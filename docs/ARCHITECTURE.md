@@ -217,7 +217,10 @@ app as `piloti:drop-paths:` then `piloti:open-path:` actions
 out of its window: in the demo's iframe the browser keeps the pointer, so it
 asks the shell to drop them (`drop-items`, `ui/dnd/drop-from-app.ts`). On
 Domicile each pointer move goes to the surface under the pointer, so the
-module only reports its drag (`drag-items`). Once the pointer leaves the
+module only reports its drag (`drag-items`). The same for a button in a
+module's titlebar: pressed and moved past the threshold, the page sends
+`drag-window` and the shell starts the window's move from there (GNOME-style;
+`watchControlDrags` in `ui/apps/module-overlay.ts`). Once the pointer leaves the
 window the shell owns the drag, as a compositor does: a layer over the whole
 screen takes the pointer, the shell draws the items, lights its targets and
 drops (`ui/dnd/app-drag.ts`). Over a module window it tells that module where

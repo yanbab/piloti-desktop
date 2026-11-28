@@ -8,7 +8,7 @@ import { currentTopZ } from "@/ui/context/windows/z-order";
 import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
 import { WindowRequestKind } from "@domicile-desktop/sdk/window-state";
-import { resolveAppModuleByUrl } from "@/core/data/app-modules";
+import { moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { WindowMenuItems } from "@/ui/components/common/WindowMenuButton";
 import {
   getAppSetting,
@@ -379,6 +379,23 @@ export function WindowManager() {
         capture: true,
       });
     };
+  }, []);
+
+  // A module's titlebar control dragged past the threshold: the window follows
+  // the pointer (the page reports where it is, in its own coordinates).
+  React.useEffect(() => {
+    const onModuleDrag = (e: Event) => {
+      const d = (e as CustomEvent<{ instance: string; on: boolean; x?: number; y?: number }>).detail;
+      if (!d.on || d.x === undefined || d.y === undefined) return;
+      const win = workspaceWindowsRef.current.find((w) => moduleInstance(w.browserUrl) === d.instance);
+      const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
+      if (!win || !view) return;
+      const rect = view.getBoundingClientRect();
+      focusWindowRef.current(win.id);
+      windowHandlesRef.current.get(win.id)?.startMove(rect.left + d.x, rect.top + d.y);
+    };
+    window.addEventListener("piloti:module-drag-window", onModuleDrag);
+    return () => window.removeEventListener("piloti:module-drag-window", onModuleDrag);
   }, []);
 
   React.useEffect(() => {

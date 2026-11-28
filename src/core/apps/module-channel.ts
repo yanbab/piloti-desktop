@@ -54,7 +54,14 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string };
+  | { do: "drag-items"; paths: string[]; icon?: string }
+  /**
+   * The user pressed a control in the module's titlebar and moved past the
+   * threshold: GNOME-style, the window follows (`on`), until the release (not
+   * `on`). `x`, `y` are the pointer in the page's coordinates. The shell sees
+   * no press in the page, so the module tells it.
+   */
+  | { do: "drag-window"; on: boolean; x?: number; y?: number };
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -194,6 +201,11 @@ export function parseRequestWords(
           : [];
         const icon = text("icon");
         return { do: "drag-items", paths, ...(icon?.startsWith("data:image/") ? { icon } : null) };
+      }
+      case "drag-window": {
+        const { x, y } = request;
+        const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
+        return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
       default:
         return null;

@@ -201,7 +201,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
               frame.contentWindow?.postMessage(msg, "*");
             });
         } else if (request.do === "close-window") shell.closeWindow(request.windowId);
-        else shell.focusWindow(request.windowId);
+        else if (request.do === "focus-window") shell.focusWindow(request.windowId);
       }
     };
     window.addEventListener("message", onMessage);

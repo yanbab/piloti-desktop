@@ -15,6 +15,7 @@ export function AppSquircleIcon({
   open,
   animateOnHover,
   playNonce,
+  overflowing,
   className,
 }: {
   iconName?: string;
@@ -24,6 +25,8 @@ export function AppSquircleIcon({
   open?: boolean;
   animateOnHover?: boolean;
   playNonce?: number;
+  /** Lets an animated icon draw past its box (the trash). */
+  overflowing?: boolean;
   className?: string;
   glyphClassName?: string;
 }) {
@@ -46,6 +49,7 @@ export function AppSquircleIcon({
           open={open}
           animateOnHover={animateOnHover}
           playNonce={playNonce}
+          overflowing={overflowing}
           className={cn(
             "pointer-events-none shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] select-none",
             squircle ? "size-[87.5%] overflow-hidden rounded-[14%]" : className

@@ -23,7 +23,7 @@ import {
   hostControlInsets,
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
-import { installWindowControlsOverlay, watchDragRegions } from "@/ui/apps/module-overlay";
+import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/ui/apps/module-overlay";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { setFxSpeed } from "@/ui/fx/motion";
 
@@ -122,6 +122,7 @@ export function mountModuleApp(
             wco?.set(geometry());
             module.publish({ dragRegions: regions, titlebarHeight });
           });
+          watchControlDrags((on, x, y) => module.request({ do: "drag-window", on, ...(on ? { x, y } : null) }), 5);
           module.onOverlay((next) => {
             visible = next;
             wco?.set(geometry());

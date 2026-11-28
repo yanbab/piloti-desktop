@@ -100,6 +100,28 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
       window.removeEventListener("blur", onUp);
     };
   }, []);
+  // A control of the module's titlebar was dragged: the window follows, and
+  // the layer keeps the pointer in the shell until the release (or 15 s).
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
+    const onWindowDrag = (e: Event) => {
+      const d = (e as CustomEvent<{ instance: string; on: boolean }>).detail;
+      if (d.instance !== instance) return;
+      clearTimeout(timer);
+      if (!d.on) return setShown(false);
+      setShown(true);
+      timer = setTimeout(off, 15_000);
+    };
+    window.addEventListener("piloti:module-drag-window", onWindowDrag);
+    return () => {
+      window.removeEventListener("piloti:module-drag-window", onWindowDrag);
+      clearTimeout(timer);
+    };
+  }, [instance]);
   // Items dragged over the view: the module lights its folder under them.
   React.useEffect(() => {
     if (!instance) return;
