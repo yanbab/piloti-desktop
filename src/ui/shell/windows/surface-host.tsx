@@ -58,6 +58,8 @@ export function SurfaceSlot({ surfaceId, className }: { surfaceId: string; class
 }
 
 export interface SurfaceEvents {
+  /** A press anywhere in the view, before it reaches the content: raises the window. */
+  onPointerDownCapture?: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
   onDoubleClick?: (event: React.MouseEvent<HTMLElement>) => void;
   onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
@@ -78,6 +80,7 @@ export function SurfacePortal({
   return createPortal(
     <div
       className={HOST_CLASS}
+      onPointerDownCapture={events.onPointerDownCapture}
       onPointerDown={events.onPointerDown}
       onDoubleClick={events.onDoubleClick}
       onContextMenu={events.onContextMenu}

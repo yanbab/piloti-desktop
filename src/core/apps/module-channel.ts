@@ -62,7 +62,8 @@ export type ModuleRequest =
  */
 export type AppDragEvent =
   | { state: "outside" }
-  | { state: "ended" }
+  /** `moved`: the items left the app's folder (it hides them until they are gone). */
+  | { state: "ended"; moved?: boolean }
   | { state: "over"; paths: string[]; x: number; y: number }
   | { state: "leave" }
   | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean };
@@ -75,8 +76,9 @@ export function parseAppDragEvent(value: unknown): AppDragEvent | null {
     : [];
   const at = typeof v?.x === "number" && typeof v?.y === "number" && Number.isFinite(v.x) && Number.isFinite(v.y);
   switch (v?.state) {
-    case "outside":
     case "ended":
+      return v.moved === true ? { state: "ended", moved: true } : { state: "ended" };
+    case "outside":
     case "leave":
       return { state: v.state };
     case "over":

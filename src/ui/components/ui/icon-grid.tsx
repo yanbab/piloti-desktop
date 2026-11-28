@@ -481,6 +481,15 @@ export function IconGrid({
   const [dropAnimOff, setDropAnimOff] = React.useState(false);
   // Folders on its own: the drag left its window, the shell draws it there.
   const [dragAway, setDragAway] = React.useState(false);
+  // Items just dropped elsewhere by the shell, hidden until they are gone.
+  const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set());
+  React.useEffect(() => {
+    if (leaving.size === 0) return;
+    const gone = [...leaving].every((id) => !items.some((i) => i.id === id));
+    // Else (the move failed, or the folder did not change): show them back.
+    const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
+    return () => window.clearTimeout(timer);
+  }, [leaving, items]);
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
   );
@@ -673,12 +682,17 @@ export function IconGrid({
   const appDrag = host.appDrag;
   React.useEffect(() => {
     if (!isDragStarted || !appDrag) return;
-    return appDrag.watch(({ state }) => {
+    return appDrag.watch((event) => {
+      const { state } = event;
       if (state === "outside") {
         setDragAway(true);
         return;
       }
       if (state !== "ended") return;
+      // Moved out of this folder: keep them hidden until the list drops them,
+      // instead of showing them back in place for a moment.
+      const dragged = dragRef.current?.draggedIds;
+      if (event.moved && dragged) setLeaving(new Set(dragged));
       setDropAnimOff(true);
       endDragRef.current(false);
       // dnd-kit still waits for a release this window will never see: its
@@ -951,7 +965,7 @@ export function IconGrid({
         const selected = selectedSet.has(item.id);
         const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
         const isDragging =
-          Boolean(drag?.active) && Boolean(drag?.draggedIds.includes(item.id));
+          (Boolean(drag?.active) && Boolean(drag?.draggedIds.includes(item.id))) || leaving.has(item.id);
         const coord =
           (!isDragging && preview ? preview[item.id] : undefined) ??
           resolvedPositions[item.id] ?? { col: 0, row: 0 };

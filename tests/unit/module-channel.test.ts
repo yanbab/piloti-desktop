@@ -142,6 +142,8 @@ describe("a drag the shell owns", () => {
   test("reads each event back, and nothing else", () => {
     expect(parseAppDragEvent({ state: "outside" })).toEqual({ state: "outside" });
     expect(parseAppDragEvent({ state: "leave", x: 1 })).toEqual({ state: "leave" });
+    expect(parseAppDragEvent({ state: "ended", moved: true })).toEqual({ state: "ended", moved: true });
+    expect(parseAppDragEvent({ state: "ended", moved: "yes" })).toEqual({ state: "ended" });
     expect(parseAppDragEvent({ to: "m", type: "drag", state: "over", paths: ["/a", "b"], x: 3, y: 4 })).toEqual({
       state: "over",
       paths: ["/a"],

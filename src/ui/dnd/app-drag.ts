@@ -115,16 +115,23 @@ export function followAppDrag(
   const onUp = (e: PointerEvent) => {
     if (!layer) return;
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
-    finish();
+    stop();
+    // Whether the items leave the app's folder: it then keeps them hidden
+    // until they are gone, rather than showing them back for a moment.
+    let moved = false;
     const under = moduleAt(point.x, point.y);
     if (under) {
+      moved = !point.copy && under.instance !== source;
       toModule(under.instance, { state: "drop", paths, x: under.x, y: under.y, copy: point.copy });
-      return;
+    } else {
+      routeItemDrop(items[0]!, items, point, {
+        onDropItems: (list, destPath, options) => {
+          moved = options?.copy !== true;
+          void moveOrCopyFromApp(piloti, list, destPath, moved === false);
+        },
+      });
     }
-    routeItemDrop(items[0]!, items, point, {
-      onDropItems: (list, destPath, options) =>
-        void moveOrCopyFromApp(piloti, list, destPath, options?.copy === true),
-    });
+    tell({ state: "ended", ...(moved ? { moved } : null) });
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") finish();

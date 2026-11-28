@@ -517,6 +517,16 @@ export function WindowManager() {
     workspaceWindows.length,
   ]);
 
+  /**
+   * A press anywhere in a window raises it, even on content that stops the
+   * event (icon views, info panes). Also when focused but under a shell window
+   * (About Computer). The views are portalled (`SurfacePortal`), so their
+   * events do not pass the window's own handler: both call this.
+   */
+  const raiseOnPress = (win: { id: string; zIndex: number }) => {
+    if (focusedWindowId !== win.id || win.zIndex < currentTopZ()) focusWindow(win.id);
+  };
+
   const overviewLayouts = React.useMemo(() => {
     if (!overviewOpen || typeof window === "undefined") return null;
     return computeOverviewWindowLayouts(
@@ -849,11 +859,7 @@ export function WindowManager() {
               // Capture: a click anywhere in the window raises it, even on
               // content that stops the event (icon views, info panes).
               // Also when focused but under a shell window (About Computer).
-              onPointerDownCapture={() => {
-                if (!isFocused || win.zIndex < currentTopZ()) {
-                  focusWindow(win.id);
-                }
-              }}
+              onPointerDownCapture={() => raiseOnPress(win)}
               style={{
                 position: "absolute",
                 top: 0,
@@ -941,6 +947,7 @@ export function WindowManager() {
           key={win.id}
           surfaceId={win.id}
           events={{
+            onPointerDownCapture: () => raiseOnPress(win),
             onPointerDown: (e) => windowHandlesRef.current.get(win.id)?.pointerDown(e),
             onDoubleClick: (e) => windowHandlesRef.current.get(win.id)?.doubleClick(e),
             onContextMenu: (e) => openTitlebarMenu(win.id, e),
@@ -970,6 +977,7 @@ export function WindowManager() {
             key={browserTabSurfaceId(tab.id)}
             surfaceId={browserTabSurfaceId(tab.id)}
             events={{
+              onPointerDownCapture: () => raiseOnPress(win),
               onPointerDown: (e) => windowHandlesRef.current.get(win.id)?.pointerDown(e),
               onDoubleClick: (e) => windowHandlesRef.current.get(win.id)?.doubleClick(e),
               onContextMenu: (e) => openTitlebarMenu(win.id, e),
