@@ -1,4 +1,5 @@
 import * as React from "react";
+import { headerButtonClass } from "@/ui/components/elements/header-bar";
 import { DownloadIcon, FolderOpenIcon, XIcon } from "lucide-react";
 import { DownloadState, type Download } from "@domicile-desktop/sdk/desktop/downloads";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
@@ -93,7 +94,7 @@ export function BrowserDownloadsMenu() {
         aria-label={_("Downloads")}
         title={_("Downloads")}
         data-slot="browser-downloads"
-        className="relative flex size-7 items-center justify-center rounded-ui-control outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/14 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/18"
+        className={`relative ${headerButtonClass}`}
       >
         <SymbolicIcon name="folder-download" fallback={DownloadIcon} className="size-3.5" />
         {progress !== undefined && <ProgressRing progress={progress} />}

@@ -16,8 +16,10 @@ import { usePopupSurface } from "@/ui/hooks/popup-layer";
 import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, HeartIcon, TagIcon } from "lucide-react";
-import { AlertCircleIcon, ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
+import { BriefcaseIcon, HeartIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
+import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
+import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
@@ -225,8 +227,8 @@ const ICON_ZOOM_LEVELS = [
   { cellWidth: 440, cellHeight: 452, iconSize: 384 },
 ] as const;
 
-// List rows step through the shared icon size scale.
-const LIST_ZOOM_LEVELS = ICON_SIZES;
+// List rows step through the shared icon size scale, with 24px between 16 and 32 as in the icon view.
+const LIST_ZOOM_LEVELS = [ICON_SIZES[0], 24, ...ICON_SIZES.slice(1)] as const;
 
 /** A folder shows its opening this long before Folders navigates into it. */
 const FOLDER_OPEN_DELAY_MS = 180;
@@ -297,6 +299,8 @@ export function FilesApp({
     value: tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
       untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
+    // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
+    enterCompletes: false,
     onSubmit: ({ suggestion, text }) => {
       const raw = text.trim();
       if (suggestion?.target.kind === "path") {
@@ -1065,6 +1069,19 @@ export function FilesApp({
     [activeSidebarPath, placesList, bookmarks.length, toggleBookmark, drives, openDrive, ejectDrive]
   );
 
+  // Back and Forward walk the folders visited in this window.
+  const [nav, setNav] = React.useState(() => startNavHistory({ location: currentPath, title: "" }));
+  React.useEffect(() => {
+    setNav((h) => navPush(h, { location: currentPath, title: currentTitle }));
+  }, [currentPath, currentTitle]);
+  const navigate = (delta: number) => {
+    const next = navGo(nav, delta);
+    if (next === nav) return;
+    setNav(next);
+    setCurrentPath(currentNavEntry(next).location);
+    setSelectedIds([]);
+  };
+
   const handleGoUp = () => {
     if (!canGoUp) return;
     const idx = currentPath.lastIndexOf("/");
@@ -1752,7 +1769,7 @@ export function FilesApp({
                           reloadDir();
                         }}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-ui-caption font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-ui-small font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
                           meta.colorClass,
                           active
                             ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
@@ -1761,7 +1778,7 @@ export function FilesApp({
                       >
                         <Icon
                           className={cn(
-                            "size-2.5",
+                            "size-3.5",
                             emblem === "favorite" && active && "fill-current"
                           )}
                         />
@@ -1823,33 +1840,82 @@ export function FilesApp({
         }
       }}
       header={
-        <HeaderBar>
+        <HeaderBar className="[&>[data-slot=header-bar-start]]:flex-1">
           <HeaderBar.Start>
             <HeaderButton
-              icon={ArrowLeftIcon}
+              icon={ChevronLeftIcon}
               label={_("Back")}
-              disabled={!canGoUp}
-              onClick={handleGoUp}
+              disabled={!canNavigate(nav, -1)}
+              onClick={() => navigate(-1)}
             />
-            <AddressBar
-              field={locationField}
-              label={_("Folder path")}
-              suggestionsLabel={_("Folders")}
-              boxClassName="w-64 max-w-full"
-              inputClassName="font-mono"
-            >
-              <button
-                type="button"
-                title={_("Click or press Ctrl+L to edit location")}
-                onClick={() => setEditingLocation(true)}
-                className="flex h-7 items-center truncate rounded-ui-control px-2 text-ui-body font-semibold text-ui-label transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
+            <HeaderButton
+              icon={ChevronRightIcon}
+              label={_("Forward")}
+              disabled={!canNavigate(nav, 1)}
+              onClick={() => navigate(1)}
+            />
+            <HeaderButton icon={RotateCwIcon} label={_("Reload")} onClick={reloadDir} />
+            {/* Searching, the filter field takes the address bar's place. */}
+            {searchOpen ? (
+              <HeaderSearch
+                fill
+                showToggle={false}
+                className="ml-1"
+                open={searchOpen}
+                onOpenChange={(open) => {
+                  setEditingLocation(false);
+                  setSearchOpen(open);
+                }}
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                placeholder={_("Filter files")}
+                inputRef={searchInputRef}
+              />
+            ) : (
+              <AddressBar
+                boxed
+                field={locationField}
+                label={_("Folder path")}
+                suggestionsLabel={_("Folders")}
+                className="ml-1"
+                inputClassName="font-mono"
+                leading={
+                  isTrashView ? (
+                    <Trash2Icon className="size-4" />
+                  ) : (
+                    <FolderIcon className="size-4" />
+                  )
+                }
+                trailing={
+                  !isVirtualView && !isTrashView && (
+                    <button
+                      type="button"
+                      aria-pressed={bookmarkedPaths.has(currentPath)}
+                      title={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
+                      aria-label={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => toggleBookmark(currentPath)}
+                      className={cn(
+                        "flex items-center justify-center transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
+                        bookmarkedPaths.has(currentPath) ? "text-ui-accent" : "opacity-70"
+                      )}
+                    >
+                      <SymbolicIcon
+                        name={bookmarkedPaths.has(currentPath) ? "starred" : "non-starred"}
+                        fallback={LucideStarIcon}
+                        className={cn("size-4", bookmarkedPaths.has(currentPath) && "fill-current")}
+                      />
+                    </button>
+                  )
+                }
               >
-                {_(currentTitle)}
-              </button>
-            </AddressBar>
+                <span className="font-medium text-ui-label">{_(currentTitle)}</span>
+              </AddressBar>
+            )}
           </HeaderBar.Start>
           <HeaderBar.End>
             <HeaderSearch
+              field={false}
               open={searchOpen}
               onOpenChange={(open) => {
                 setEditingLocation(false);

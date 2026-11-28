@@ -15,6 +15,11 @@ export interface AddressFieldOptions {
   ) => readonly AddressSuggestion[] | Promise<readonly AddressSuggestion[]>;
   /** Enter: the picked suggestion, if any, and the typed text. */
   onSubmit: (entry: { suggestion?: AddressSuggestion; text: string }) => void;
+  /**
+   * Enter goes to the completion shown after the caret (`exa` → example.com).
+   * Off for paths: `/` must stay `/`, Tab or Right completes. Default true.
+   */
+  enterCompletes?: boolean;
 }
 
 export interface AddressField {
@@ -46,7 +51,12 @@ export interface AddressField {
  * Escape to give up. Shared by the Web Browser and Folders; no shell import,
  * so it runs in an app module too.
  */
-export function useAddressField({ value, suggest, onSubmit }: AddressFieldOptions): AddressField {
+export function useAddressField({
+  value,
+  suggest,
+  onSubmit,
+  enterCompletes = true,
+}: AddressFieldOptions): AddressField {
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState("");
   const [input, setInput] = React.useState<HTMLInputElement | null>(null);
@@ -134,10 +144,11 @@ export function useAddressField({ value, suggest, onSubmit }: AddressFieldOption
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setEditing(false);
-    // Enter on a shown completion goes there (`exa` → example.com).
+    // Enter on a shown completion goes there (`exa` → example.com), unless
+    // the field types paths.
     const picked = suggestions[selected];
     if (picked) onSubmit({ suggestion: picked, text: draft });
-    else onSubmit({ text: inlineCompletion ?? draft });
+    else onSubmit({ text: (enterCompletes && inlineCompletion) || draft });
   };
 
   return {

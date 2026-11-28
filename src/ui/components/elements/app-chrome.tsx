@@ -1,5 +1,5 @@
 import * as React from "react";
-import { parseWindowButtonLayout } from "@/ui/components/ui/window";
+import { isCloseOnLeft, parseWindowButtonLayout } from "@/ui/components/ui/window";
 
 /**
  * Who draws a window's decorations around an app:
@@ -22,6 +22,11 @@ export interface AppChrome {
   menu?: (side: "left" | "right") => React.ReactNode;
   /** `host` only: pixels to keep free for the shell's controls. */
   insets?: { left: number; right: number };
+  /**
+   * `host` only: the same without the window menu button, for a header beside
+   * a sidebar collapsed to icons: the button sits above the icons there.
+   */
+  buttonInsets?: { left: number; right: number };
 }
 
 // Without a host, draw no decorations.
@@ -49,8 +54,14 @@ export const HeaderEdgesContext = React.createContext<HeaderEdges>("both");
  * Padding a `host` header keeps for the controls the shell lays over it: 24px
  * buttons 8px apart plus margins (see `AppModuleSurface`), else the usual 9px.
  */
-export function hostControlInsets(buttonLayout?: string) {
+export function hostControlInsets(buttonLayout?: string, windowMenu = false) {
   const { left, right } = parseWindowButtonLayout(buttonLayout);
   const inset = (count: number) => (count ? 14 + 32 * count : 9);
-  return { left: inset(left.length), right: inset(right.length) };
+  // The window menu button, the size of a control, opposite the close button.
+  const menuLeft = windowMenu && !isCloseOnLeft(buttonLayout);
+  const menuRight = windowMenu && !menuLeft;
+  return {
+    left: inset(left.length + (menuLeft ? 1 : 0)),
+    right: inset(right.length + (menuRight ? 1 : 0)),
+  };
 }

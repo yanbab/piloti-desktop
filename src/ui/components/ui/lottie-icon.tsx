@@ -186,6 +186,16 @@ export function LottieIcon({
       },
     });
     animRef.current = anim;
+    // Some icons draw past their canvas (the full bin's lid rises above it):
+    // let them, instead of cropping to the composition's box.
+    const unclip = () => {
+      const svg = container.querySelector("svg");
+      if (!svg) return;
+      svg.style.overflow = "visible";
+      svg.querySelectorAll(":scope > g[clip-path]").forEach((g) => g.removeAttribute("clip-path"));
+    };
+    unclip();
+    anim.addEventListener("DOMLoaded", unclip);
 
     const isStateful = openPropRef.current !== undefined;
     if (isStateful) {
@@ -250,6 +260,7 @@ export function LottieIcon({
       triggerTarget.removeEventListener("pointerenter", handleEnter);
       triggerTarget.removeEventListener("pointerleave", handleLeave);
       anim.removeEventListener("complete", onComplete);
+      anim.removeEventListener("DOMLoaded", unclip);
       anim.destroy();
       if (animRef.current === anim) {
         animRef.current = null;

@@ -89,5 +89,7 @@ describe("hostControlInsets", () => {
   test("room for the buttons on each side", () => {
     expect(hostControlInsets(":close")).toEqual({ left: 9, right: 46 });
     expect(hostControlInsets("close,minimize,maximize:")).toEqual({ left: 110, right: 9 });
+    expect(hostControlInsets(":close", true)).toEqual({ left: 46, right: 46 });
+    expect(hostControlInsets("close:", true)).toEqual({ left: 46, right: 46 });
   });
 });

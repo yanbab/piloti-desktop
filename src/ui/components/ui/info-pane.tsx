@@ -110,7 +110,7 @@ export function InfoPaneToggle({
       aria-pressed={pane.open}
       onClick={() => pane.setOpen((v) => !v)}
       className={cn(
-        "flex size-7 items-center justify-center rounded-ui-control transition-colors",
+        "flex size-ui-toolbar items-center justify-center rounded-ui-control transition-colors",
         pane.open
           ? "bg-black/10 text-ui-label dark:bg-white/15"
           : "text-ui-label-secondary hover-fill:bg-black/8 hover-fill:text-ui-label dark:hover-fill:bg-white/10"

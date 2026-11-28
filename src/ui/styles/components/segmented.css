@@ -68,3 +68,16 @@
     line-height: calc(16px * var(--piloti-font-scale, 1));
   }
 }
+
+/* In a header bar, as tall as its buttons and fields, whatever the theme
+   (unlayered, above the themes' own sizes). */
+:root [data-slot="window-titlebar"] [data-slot="segmented"] {
+  height: var(--ui-toolbar-control, 32px);
+  padding: 2px;
+  gap: 2px;
+  align-items: stretch;
+}
+:root [data-slot="window-titlebar"] [data-slot="segmented"] [data-slot="segmented-item"] {
+  height: auto;
+  padding-block: 0;
+}

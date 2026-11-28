@@ -8,7 +8,7 @@ import type { FrameRoots } from "@/core/windows/layout/frames";
 import type { StackNode } from "@/core/windows/layout/types";
 import { findMatchingWebApp, getWebAppFaviconUrl, resolveWebAppTitle } from "@/core/data/web-apps";
 import { resolveAppModuleByUrl, webViewAppId } from "@/core/data/app-modules";
-import { resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
+import { defaultMinWindowSize, resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame, type XdgDesktopEntry } from "xdg-desktop-entry";
 import { matchAppFromWayland } from "@/ui/context/AppsContext";
 
@@ -152,7 +152,8 @@ export function combineWindows({
       // windows of sites that are not installed keep a tile of their own.
       appId,
       isModule: Boolean(mod),
-      minSize: mod?.size,
+      // Its opening size is not a minimum: the module can be made smaller.
+      minSize: mod ? defaultMinWindowSize(mod.size) : undefined,
       title: isAppModule
         ? browserTitles[bw.id] || bw.title || bw.appId || mod?.id || resolvedTitle
         : resolvedTitle,
@@ -213,7 +214,7 @@ export function combineWindows({
       workspace: meta.workspace,
       position: meta.position,
       size: meta.size,
-      minSize: described.minSize ?? { width: 420, height: 300 },
+      minSize: described.minSize ?? defaultMinWindowSize(),
       minimized: meta.minimized,
       maximized: meta.maximized,
       fullscreen: meta.fullscreen,

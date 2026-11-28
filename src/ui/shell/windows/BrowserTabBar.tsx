@@ -18,6 +18,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { getContrastForeground } from "@/core/data/web-apps";
+import { useBrowserTabColor } from "@/ui/shell/windows/browser-tab-page";
 import { GlobeIcon, XIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { createPortal } from "react-dom";
@@ -33,10 +35,7 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import {
   DRAG_THRESHOLD,
-  dragFlyBackAnimation,
   dragShuffleTransition,
-  DRAG_DURATION,
-  DRAG_LIFT,
 } from "@/ui/fx/drag-feedback";
 
 /** Dragging this far above or below the bar tears the tab off into its own window. */
@@ -49,25 +48,63 @@ function cancelReorder() {
 
 const tabClass = (active: boolean, pinned = false) =>
   cn(
-    // Chrome-style: tabs share the bar up to 240px each, left-aligned, and
-    // shrink when there are many; icon, title, then close on the right.
-    "group relative flex min-w-8 max-w-60 flex-1 basis-0 items-center gap-1.5 rounded-ui-control pr-1 pl-2 text-ui-small select-none",
-    pinned && "max-w-9 min-w-9 flex-none justify-center px-0",
+    // Flat compartments: tabs fill the bar's height, share it up to 240px
+    // each and are split by hairlines; the active one takes the page colour.
+    "group relative flex min-w-0 max-w-60 flex-1 basis-0 items-stretch overflow-hidden border-ui-separator not-first:border-l text-ui-body select-none transition-colors duration-[var(--fx-duration-fade)]",
+    // A narrow tab (see `TabContents`) measures itself.
+    pinned ? "max-w-10 min-w-10 flex-none items-center justify-center" : "@container",
     active
-      ? "bg-ui-window font-medium text-ui-label shadow-2xs"
-      : "text-ui-label-secondary"
+      ? "z-1 bg-ui-window text-ui-label shadow-[0_1px_0_var(--color-ui-window)]"
+      : "text-ui-label-secondary hover-fill:bg-black/4 dark:hover-fill:bg-white/5"
   );
 
-function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolean; onClose?: () => void }) {
-  if (tab.pinned) {
-    return tab.iconUrl ? (
-      <img src={tab.iconUrl} alt="" className="size-4 shrink-0" draggable={false} />
-    ) : (
-      <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4 shrink-0" />
-    );
-  }
+/** The page's theme colour on the selected tab, as on its header bar below. */
+function tabColorStyle(color: string | null): React.CSSProperties | undefined {
+  if (!color) return undefined;
+  const fg = getContrastForeground(color);
+  return {
+    backgroundColor: color,
+    color: fg ?? undefined,
+    boxShadow: `0 1px 0 ${color}`,
+  };
+}
+
+/** Long titles fade out at the end instead of an ellipsis. */
+const TITLE_FADE = "linear-gradient(to right, #000 calc(100% - 1.5rem), transparent)";
+
+function TabIcon({ tab, className }: { tab: BrowserTab; className?: string }) {
+  // A favicon that fails to load falls back to the globe: a narrow tab shows nothing else.
+  const [failed, setFailed] = React.useState<string | null>(null);
+  return tab.iconUrl && failed !== tab.iconUrl ? (
+    <img
+      src={tab.iconUrl}
+      alt=""
+      className={cn("size-4 shrink-0", className)}
+      draggable={false}
+      onError={() => setFailed(tab.iconUrl ?? null)}
+    />
+  ) : (
+    <SymbolicIcon name="web-browser" fallback={GlobeIcon} className={cn("size-4 shrink-0", className)} />
+  );
+}
+
+function TabContents({
+  tab,
+  active,
+  onClose,
+  moving,
+}: {
+  tab: BrowserTab;
+  active: boolean;
+  onClose?: () => void;
+  /** Dragged: the title is cut, not faded. */
+  moving?: boolean;
+}) {
+  if (tab.pinned) return <TabIcon tab={tab} />;
+  // Too narrow for its title (7rem), the tab keeps only its favicon; hovered or active, its close
+  // button takes the favicon's place.
   return (
-    <>
+    <div className="flex min-w-0 flex-1 items-center gap-2 pr-1.5 pl-3 @max-[7rem]:justify-center @max-[7rem]:px-0">
       <button
         type="button"
         aria-label={_("Close Tab")}
@@ -76,18 +113,24 @@ function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolea
         onClick={onClose}
         className={cn(
           "order-last flex size-4 shrink-0 items-center justify-center rounded-ui-control text-ui-label-secondary hover-fill:bg-black/10 dark:hover-fill:bg-white/12",
-          active ? "visible" : "invisible group-hover:visible"
+          active
+            ? "visible"
+            : "invisible group-hover:visible @max-[7rem]:hidden @max-[7rem]:group-hover:flex"
         )}
       >
         <SymbolicIcon name="window-close" fallback={XIcon} className="size-3" />
       </button>
-      {tab.iconUrl ? (
-        <img src={tab.iconUrl} alt="" className="size-4 shrink-0" draggable={false} />
-      ) : (
-        <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4 shrink-0" />
-      )}
-      <span className="min-w-0 flex-1 truncate">{tab.title}</span>
-    </>
+      <TabIcon
+        tab={tab}
+        className={active ? "@max-[7rem]:hidden" : "@max-[7rem]:group-hover:hidden"}
+      />
+      <span
+        className="min-w-0 flex-1 overflow-hidden whitespace-nowrap @max-[7rem]:hidden"
+        style={moving ? undefined : { maskImage: TITLE_FADE }}
+      >
+        {tab.title}
+      </span>
+    </div>
   );
 }
 
@@ -105,6 +148,7 @@ function SortableTab({
   // Same springy neighbour shuffle as the Dock.
   const sortable = useSortable({ id: tab.id, transition: dragShuffleTransition });
   const { listeners } = sortable;
+  const pageColor = useBrowserTabColor(tab.id);
   return (
     <div
       ref={sortable.setNodeRef}
@@ -134,6 +178,7 @@ function SortableTab({
         transform: CSS.Translate.toString(sortable.transform),
         transition: sortable.transition,
         opacity: sortable.isDragging ? 0 : undefined,
+        ...tabColorStyle(active ? pageColor : null),
       }}
       className={tabClass(active, tab.pinned)}
     >
@@ -160,6 +205,7 @@ export function BrowserTabBar({
   onReload,
   onCloseOthers,
   onCloseToRight,
+  trailing,
 }: {
   hidden: boolean;
   tabs: BrowserTab[];
@@ -176,6 +222,8 @@ export function BrowserTabBar({
   /** Closes every tab but `id` (pinned ones stay). */
   onCloseOthers: (id: string) => void;
   onCloseToRight: (id: string) => void;
+  /** Sits right after the last tab (the new-tab button); the space past it drags the window. */
+  trailing?: React.ReactNode;
 }) {
   const [menuTab, setMenuTab] = React.useState<string | null>(null);
   const menuTabInfo = tabs.find((t) => t.id === menuTab);
@@ -195,18 +243,9 @@ export function BrowserTabBar({
     const maxX = bar.right - 2 - activeNodeRect.right;
     return { ...transform, x: Math.min(maxX, Math.max(minX, transform.x)), y: pull };
   }, []);
-  // Lifted by its shadow only: a tab keeps its size while it moves.
-  const liftRef = React.useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    el.style.opacity = String(DRAG_LIFT.opacity);
-    el.style.filter = DRAG_LIFT.restShadow;
-    el.style.transition = `filter ${DRAG_DURATION.lift}ms ease`;
-    requestAnimationFrame(() => {
-      el.style.filter = DRAG_LIFT.shadow;
-    });
-  }, []);
   const ids = tabs.map((t) => t.id);
   const overlayTab = overlay ? tabs.find((t) => t.id === overlay.id) : undefined;
+  const overlayColor = useBrowserTabColor(overlayTab?.id);
 
   // The modifier zeroes the vertical offset dnd-kit reports, so follow the
   // pointer itself: past DETACH_DISTANCE up or down, the tab tears off.
@@ -281,7 +320,7 @@ export function BrowserTabBar({
                 data-slot="browser-tab-bar"
                 hidden={hidden}
                 className={cn(
-                  "h-ui-control-large min-w-0 flex-1 items-stretch gap-px py-0.5",
+                  "min-w-0 flex-1 items-stretch self-stretch",
                   hidden ? "hidden" : "flex"
                 )}
               />
@@ -296,6 +335,7 @@ export function BrowserTabBar({
                 onClose={onClose}
               />
             ))}
+            {trailing}
           </ContextMenuTrigger>
           {menuTabInfo && (
             <ContextMenuContent className="min-w-48">
@@ -333,18 +373,22 @@ export function BrowserTabBar({
           <>
           {/* Pages are iframes/web views that swallow the pointer: cover them while dragging. */}
           {overlay && <div className="fixed inset-0 z-[9998] cursor-grabbing" />}
-          <DragOverlay zIndex={9999} modifiers={[keepInBar]} dropAnimation={dragFlyBackAnimation}>
+          {/* A moving tab stays flat: no shadow, fade or animation, it lands where it is dropped. */}
+          <DragOverlay zIndex={9999} modifiers={[keepInBar]} dropAnimation={null}>
             {overlayTab && overlay ? (
               <div
-                ref={liftRef}
                 data-dnd-kit-overlay=""
-                style={{ width: overlay.width, height: overlay.height }}
+                style={{
+                  width: overlay.width,
+                  height: overlay.height,
+                  ...tabColorStyle(overlayTab.id === activeId ? overlayColor : null),
+                }}
                 className={cn(
                   tabClass(overlayTab.id === activeId, overlayTab.pinned),
-                  "max-w-none min-w-0 flex-none cursor-grabbing"
+                  "max-w-none min-w-0 flex-none cursor-grabbing shadow-none transition-none"
                 )}
               >
-                <TabContents tab={overlayTab} active={overlayTab.id === activeId} />
+                <TabContents tab={overlayTab} active={overlayTab.id === activeId} moving />
               </div>
             ) : null}
           </DragOverlay>

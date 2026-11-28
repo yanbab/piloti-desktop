@@ -1114,7 +1114,7 @@ export function IconGrid({
               "group relative flex cursor-default rounded-ui-box outline-none select-none",
               compactHorizontal
                 ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
-                : "flex-col items-center justify-start gap-1 px-1 py-1.5 text-center",
+                : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
               !isDragging &&
                 "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
               isDragging && "opacity-25",
@@ -1125,8 +1125,8 @@ export function IconGrid({
               <span
                 aria-hidden
                 data-slot="icon-selection-square"
-                style={{ width: `${iconSize + 12}px`, height: `${iconSize + 12}px` }}
-                className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 rounded-ui-control bg-black/10 dark:bg-white/16"
+                style={{ width: `${iconSize + 12}px`, height: `${iconSize + 8}px` }}
+                className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 rounded-ui-control bg-black/10 dark:bg-white/16"
               />
             )}
             <div
@@ -1216,7 +1216,7 @@ export function IconGrid({
                   title="Symbolic link"
                   className="pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full bg-ui-emblem text-ui-emblem-label shadow ring-1 ring-black/25"
                 >
-                  <svg viewBox="0 0 16 16" className="size-[70%]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="var(--ui-emblem-label, #27272a)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 12 12 4M6 4h6v6" />
                   </svg>
                 </span>

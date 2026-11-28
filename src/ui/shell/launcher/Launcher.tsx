@@ -267,6 +267,9 @@ function pickLauncherWindow(w: DesktopWindowInstance): LauncherWindow {
   };
 }
 
+/** Space kept under the launcher's list: its foot and a gap above the screen's edge. */
+const LIST_BOTTOM_MARGIN = 24;
+
 export const Launcher = React.memo(function Launcher() {
   countRender("Launcher");
   const settings = useDesktopSettings(["hiddenGnomePanels", "installedWebApps", "muted", "themeMode"]);
@@ -1209,14 +1212,34 @@ export const Launcher = React.memo(function Launcher() {
     });
   };
 
+  // Room for the list down to the screen's bottom: a saved height that no
+  // longer fits (smaller screen, launcher moved down) is cut to it, so the
+  // resize grip at its foot stays on screen and a press on it is no click
+  // outside.
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  const [listRoom, setListRoom] = React.useState<number>(Infinity);
+  const measureListRoom = React.useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    setListRoom(Math.max(180, Math.floor(window.innerHeight - list.getBoundingClientRect().top - LIST_BOTTOM_MARGIN)));
+  }, []);
+  React.useLayoutEffect(() => {
+    if (!launcherOpen) return;
+    measureListRoom();
+    const frame = requestAnimationFrame(measureListRoom);
+    window.addEventListener("resize", measureListRoom);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", measureListRoom);
+    };
+  }, [launcherOpen, popupOffset.x, popupOffset.y, measureListRoom]);
+  const shownListHeight = Math.min(listHeight, listRoom);
+
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    const startHeight = listHeight;
-    const maxAllowed =
-      typeof window !== "undefined"
-        ? Math.max(240, window.innerHeight - 140)
-        : 720;
+    const startHeight = shownListHeight;
+    const maxAllowed = Number.isFinite(listRoom) ? listRoom : Math.max(240, window.innerHeight - 140);
     const heightFor = (dy: number) =>
       Math.min(maxAllowed, Math.max(180, Math.round(startHeight + dy)));
 
@@ -1329,7 +1352,8 @@ export const Launcher = React.memo(function Launcher() {
         />
       </div>
       <CommandList
-        style={{ maxHeight: `${listHeight}px` }}
+        ref={listRef}
+        style={{ maxHeight: `${shownListHeight}px` }}
       >
         {sections.length === 0 ? (
           <div className="py-6 text-center text-ui-body text-ui-label-secondary">

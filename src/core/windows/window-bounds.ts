@@ -8,6 +8,20 @@ export interface WindowDimensions {
   height: number;
 }
 
+/**
+ * How small a window can be made when its app says nothing: every shell,
+ * module and web window. An app that opens smaller keeps its own size.
+ */
+export const DEFAULT_MIN_WINDOW_SIZE: Readonly<WindowDimensions> = { width: 360, height: 260 };
+
+/** The default minimum, never above the size the window opens at. */
+export function defaultMinWindowSize(opensAt?: WindowDimensions): WindowDimensions {
+  return {
+    width: Math.min(DEFAULT_MIN_WINDOW_SIZE.width, opensAt?.width ?? Infinity),
+    height: Math.min(DEFAULT_MIN_WINDOW_SIZE.height, opensAt?.height ?? Infinity),
+  };
+}
+
 export interface ClampWindowOptions {
   minWidth?: number;
   minHeight?: number;

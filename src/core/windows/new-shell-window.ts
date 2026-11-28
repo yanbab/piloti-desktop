@@ -3,7 +3,7 @@ import type { AppDefinition, BuiltinAppId } from "@/core/data/catalog";
 import { computeCenteredOrCascadedPosition } from "@/core/windows/cascade-position";
 import type { SavedWindowBounds } from "@/core/windows/spatial-window-bounds";
 import type { DesktopWindowInstance } from "@/core/windows/types";
-import { clampWindowBounds, clampWorkspace } from "@/core/windows/window-bounds";
+import { clampWindowBounds, clampWorkspace, defaultMinWindowSize } from "@/core/windows/window-bounds";
 
 export interface NewShellWindow {
   id: string;
@@ -24,10 +24,7 @@ export interface NewShellWindow {
 
 export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
   const { definition, remembered, screen, builtin, payload } = w;
-  const minSize = definition.minSize ?? {
-    width: Math.min(360, definition.defaultSize.width),
-    height: Math.min(260, definition.defaultSize.height),
-  };
+  const minSize = definition.minSize ?? defaultMinWindowSize(definition.defaultSize);
   const size = {
     width: remembered?.size.width ?? Math.min(definition.defaultSize.width, screen.width - 48),
     height: remembered?.size.height ?? Math.min(definition.defaultSize.height, screen.height - 120),

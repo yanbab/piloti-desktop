@@ -13,8 +13,16 @@ import {
 /** What drags the window: titlebars, and what a page marks so. */
 const DRAG = '[data-slot="window-titlebar"], [data-window-drag-region], [data-app-region="drag"]';
 /** What stays clickable inside them. */
-const NO_DRAG =
-  'button, a, input, textarea, select, [role="button"], [role="tab"], [role="slider"], [contenteditable="true"], [data-window-no-drag], [data-app-region="no-drag"]';
+const CONTROL =
+  'button, a, input, textarea, select, [role="button"], [role="tab"], [role="slider"], [contenteditable="true"], [data-app-region="no-drag"]';
+/**
+ * `data-window-no-drag` also marks groups (a header bar's start and end): in
+ * the shell they still drag past the threshold, as in GNOME. Here only a marked
+ * element without controls inside is cut out, so the space and labels around
+ * the buttons drag.
+ */
+const NO_DRAG = `${CONTROL}, [data-window-no-drag]`;
+const isHole = (el: HTMLElement) => el.matches(CONTROL) || !el.querySelector(CONTROL);
 
 /**
  * Installs the stand-in for the standard API; returns `set` to change the
@@ -76,7 +84,11 @@ const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, width: r.width, hei
 /** The drag regions now, in the page's coordinates. */
 export function readDragRegions(root: ParentNode = document): Rect[] {
   const drag = Array.from(root.querySelectorAll<HTMLElement>(DRAG)).filter((el) => !el.parentElement?.closest(DRAG));
-  const holes = drag.flatMap((el) => Array.from(el.querySelectorAll<HTMLElement>(NO_DRAG)));
+  const holes = drag.flatMap((el) =>
+    Array.from(el.querySelectorAll<HTMLElement>(NO_DRAG)).filter(
+      (h) => isHole(h) && !h.parentElement?.closest(CONTROL) && h.getClientRects().length > 0
+    )
+  );
   return dragRegions(
     drag.map((el) => toRect(el.getBoundingClientRect())),
     holes.map((el) => toRect(el.getBoundingClientRect()))
