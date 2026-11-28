@@ -158,12 +158,14 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         data-window-drag-region={client ? "" : undefined}
         hidden={!showTabBar}
         className={cn(
-          "h-auto min-h-0 shrink-0 items-center gap-1.5 border-b border-ui-separator bg-black/5 py-1 dark:bg-white/4",
+          "h-9 min-h-0 shrink-0 items-stretch gap-0 border-b border-ui-separator bg-black/5 px-0 dark:bg-white/4",
           showTabBar ? "flex" : "hidden",
-          client ? "px-2.5" : "rounded-none px-1"
+          !client && "rounded-none"
         )}
       >
-        {client && <WindowControls side="left" data-window-no-drag />}
+        {client && (
+          <WindowControls side="left" data-window-no-drag className="shrink-0 border-r border-ui-separator px-3" />
+        )}
       <BrowserTabBar
         hidden={!showTabBar}
         tabs={tabs}
@@ -191,7 +193,9 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
       />
         {win.appId === "browser" && <BrowserNewTabButton windowId={win.id} className="text-ui-label-secondary" />}
-        {client && <WindowControls side="right" data-window-no-drag />}
+        {client && (
+          <WindowControls side="right" data-window-no-drag className="shrink-0 border-l border-ui-separator px-3" />
+        )}
       </WindowTitlebar>
       <div className="relative min-h-0 w-full flex-1">
       {tabs.map((tab) => {

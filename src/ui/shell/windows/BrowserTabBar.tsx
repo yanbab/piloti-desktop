@@ -49,14 +49,17 @@ function cancelReorder() {
 
 const tabClass = (active: boolean, pinned = false) =>
   cn(
-    // Chrome-style: tabs share the bar up to 240px each, left-aligned, and
-    // shrink when there are many; icon, title, then close on the right.
-    "group relative flex min-w-8 max-w-60 flex-1 basis-0 items-center gap-1.5 rounded-ui-control pr-1 pl-2 text-ui-small select-none",
-    pinned && "max-w-9 min-w-9 flex-none justify-center px-0",
+    // Flat compartments: tabs fill the bar's height, share it up to 240px
+    // each and are split by hairlines; the active one takes the page colour.
+    "group relative flex min-w-10 max-w-60 flex-1 basis-0 items-center gap-2 border-r border-ui-separator pr-1.5 pl-3 text-ui-body select-none transition-colors duration-[var(--fx-duration-fade)]",
+    pinned && "max-w-10 min-w-10 flex-none justify-center px-0",
     active
-      ? "bg-ui-window font-medium text-ui-label shadow-2xs"
-      : "text-ui-label-secondary"
+      ? "z-1 -mb-px bg-ui-window text-ui-label"
+      : "text-ui-label-secondary hover-fill:bg-black/4 dark:hover-fill:bg-white/5"
   );
+
+/** Long titles fade out at the end instead of an ellipsis. */
+const TITLE_FADE = "linear-gradient(to right, #000 calc(100% - 1.5rem), transparent)";
 
 function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolean; onClose?: () => void }) {
   if (tab.pinned) {
@@ -86,7 +89,9 @@ function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolea
       ) : (
         <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4 shrink-0" />
       )}
-      <span className="min-w-0 flex-1 truncate">{tab.title}</span>
+      <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap" style={{ maskImage: TITLE_FADE }}>
+        {tab.title}
+      </span>
     </>
   );
 }
@@ -281,7 +286,7 @@ export function BrowserTabBar({
                 data-slot="browser-tab-bar"
                 hidden={hidden}
                 className={cn(
-                  "h-ui-control-large min-w-0 flex-1 items-stretch gap-px py-0.5",
+                  "min-w-0 flex-1 items-stretch self-stretch",
                   hidden ? "hidden" : "flex"
                 )}
               />

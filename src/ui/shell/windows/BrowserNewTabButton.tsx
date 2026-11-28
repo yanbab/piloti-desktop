@@ -31,13 +31,13 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
     []
   );
   return (
-    <div data-slot="new-tab-split" data-window-no-drag className={cn("flex shrink-0 items-center", className)}>
+    <div data-slot="new-tab-split" data-window-no-drag className={cn("flex shrink-0 items-stretch", className)}>
       <button
         type="button"
         title={_("New Tab")}
         aria-label={_("New Tab")}
         onClick={() => openBrowserTab(windowId)}
-        className="flex size-7 items-center justify-center rounded-l-ui-control transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
+        className="flex w-9 items-center justify-center transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
       >
         <SymbolicIcon name="list-add" fallback={PlusIcon} className="size-4" />
       </button>
@@ -45,7 +45,7 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
         <DropdownMenuTrigger
           aria-label={_("New Tab With…")}
           title={_("New Tab With…")}
-          className="flex h-7 w-4 items-center justify-center rounded-r-ui-control outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/12 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15"
+          className="flex w-5 items-center justify-center outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/12 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15"
         >
           <SymbolicIcon name="pan-down" fallback={ChevronDownIcon} className="size-3" strokeWidth={2.5} />
         </DropdownMenuTrigger>
