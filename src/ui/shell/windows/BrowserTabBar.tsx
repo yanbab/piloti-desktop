@@ -18,6 +18,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { getContrastForeground } from "@/core/data/web-apps";
+import { useBrowserTabColor } from "@/ui/shell/windows/browser-tab-page";
 import { GlobeIcon, XIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { createPortal } from "react-dom";
@@ -33,10 +35,7 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import {
   DRAG_THRESHOLD,
-  dragFlyBackAnimation,
   dragShuffleTransition,
-  DRAG_DURATION,
-  DRAG_LIFT,
 } from "@/ui/fx/drag-feedback";
 
 /** Dragging this far above or below the bar tears the tab off into its own window. */
@@ -59,6 +58,17 @@ const tabClass = (active: boolean, pinned = false) =>
       : "text-ui-label-secondary hover-fill:bg-black/4 dark:hover-fill:bg-white/5"
   );
 
+/** The page's theme colour on the selected tab, as on its header bar below. */
+function tabColorStyle(color: string | null): React.CSSProperties | undefined {
+  if (!color) return undefined;
+  const fg = getContrastForeground(color);
+  return {
+    backgroundColor: color,
+    color: fg ?? undefined,
+    boxShadow: `0 1px 0 ${color}`,
+  };
+}
+
 /** Long titles fade out at the end instead of an ellipsis. */
 const TITLE_FADE = "linear-gradient(to right, #000 calc(100% - 1.5rem), transparent)";
 
@@ -78,7 +88,18 @@ function TabIcon({ tab, className }: { tab: BrowserTab; className?: string }) {
   );
 }
 
-function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolean; onClose?: () => void }) {
+function TabContents({
+  tab,
+  active,
+  onClose,
+  moving,
+}: {
+  tab: BrowserTab;
+  active: boolean;
+  onClose?: () => void;
+  /** Dragged: the title is cut, not faded. */
+  moving?: boolean;
+}) {
   if (tab.pinned) return <TabIcon tab={tab} />;
   // Too narrow for its title (7rem), the tab keeps only its favicon; hovered or active, its close
   // button takes the favicon's place.
@@ -105,7 +126,7 @@ function TabContents({ tab, active, onClose }: { tab: BrowserTab; active: boolea
       />
       <span
         className="min-w-0 flex-1 overflow-hidden whitespace-nowrap @max-[7rem]:hidden"
-        style={{ maskImage: TITLE_FADE }}
+        style={moving ? undefined : { maskImage: TITLE_FADE }}
       >
         {tab.title}
       </span>
@@ -127,6 +148,7 @@ function SortableTab({
   // Same springy neighbour shuffle as the Dock.
   const sortable = useSortable({ id: tab.id, transition: dragShuffleTransition });
   const { listeners } = sortable;
+  const pageColor = useBrowserTabColor(tab.id);
   return (
     <div
       ref={sortable.setNodeRef}
@@ -156,6 +178,7 @@ function SortableTab({
         transform: CSS.Translate.toString(sortable.transform),
         transition: sortable.transition,
         opacity: sortable.isDragging ? 0 : undefined,
+        ...tabColorStyle(active ? pageColor : null),
       }}
       className={tabClass(active, tab.pinned)}
     >
@@ -220,18 +243,9 @@ export function BrowserTabBar({
     const maxX = bar.right - 2 - activeNodeRect.right;
     return { ...transform, x: Math.min(maxX, Math.max(minX, transform.x)), y: pull };
   }, []);
-  // Lifted by its shadow only: a tab keeps its size while it moves.
-  const liftRef = React.useCallback((el: HTMLDivElement | null) => {
-    if (!el) return;
-    el.style.opacity = String(DRAG_LIFT.opacity);
-    el.style.filter = DRAG_LIFT.restShadow;
-    el.style.transition = `filter ${DRAG_DURATION.lift}ms ease`;
-    requestAnimationFrame(() => {
-      el.style.filter = DRAG_LIFT.shadow;
-    });
-  }, []);
   const ids = tabs.map((t) => t.id);
   const overlayTab = overlay ? tabs.find((t) => t.id === overlay.id) : undefined;
+  const overlayColor = useBrowserTabColor(overlayTab?.id);
 
   // The modifier zeroes the vertical offset dnd-kit reports, so follow the
   // pointer itself: past DETACH_DISTANCE up or down, the tab tears off.
@@ -359,18 +373,22 @@ export function BrowserTabBar({
           <>
           {/* Pages are iframes/web views that swallow the pointer: cover them while dragging. */}
           {overlay && <div className="fixed inset-0 z-[9998] cursor-grabbing" />}
-          <DragOverlay zIndex={9999} modifiers={[keepInBar]} dropAnimation={dragFlyBackAnimation}>
+          {/* A moving tab stays flat: no shadow, fade or animation, it lands where it is dropped. */}
+          <DragOverlay zIndex={9999} modifiers={[keepInBar]} dropAnimation={null}>
             {overlayTab && overlay ? (
               <div
-                ref={liftRef}
                 data-dnd-kit-overlay=""
-                style={{ width: overlay.width, height: overlay.height }}
+                style={{
+                  width: overlay.width,
+                  height: overlay.height,
+                  ...tabColorStyle(overlayTab.id === activeId ? overlayColor : null),
+                }}
                 className={cn(
                   tabClass(overlayTab.id === activeId, overlayTab.pinned),
-                  "max-w-none min-w-0 flex-none cursor-grabbing"
+                  "max-w-none min-w-0 flex-none cursor-grabbing shadow-none transition-none"
                 )}
               >
-                <TabContents tab={overlayTab} active={overlayTab.id === activeId} />
+                <TabContents tab={overlayTab} active={overlayTab.id === activeId} moving />
               </div>
             ) : null}
           </DragOverlay>

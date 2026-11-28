@@ -34,6 +34,14 @@ describe("drag regions", () => {
       { x: 120, y: 0, width: 30, height: 36 },
     ]);
   });
+  test("controls of different heights cut columns, not a mosaic", () => {
+    const buttons = Array.from({ length: 12 }, (_, i) => ({ x: 20 + i * 30, y: i % 2 ? 4 : 6, width: 24, height: 24 + (i % 3) }));
+    const regions = dragRegions([bar], buttons);
+    // The gaps between the buttons (6px) all drag, full height.
+    expect(regions).toHaveLength(13);
+    expect(regions).toContainEqual({ x: 44, y: 0, width: 6, height: 36 });
+    expect(regions.every((r) => r.height === 36)).toBe(true);
+  });
   test("what the shell accepts", () => {
     expect(parseDragRegions("x")).toBeUndefined();
     expect(parseDragRegions([{ x: 1, y: 2, width: 3, height: 4 }, { x: "a" }, { x: 0, y: 0, width: 0, height: 5 }])).toEqual([

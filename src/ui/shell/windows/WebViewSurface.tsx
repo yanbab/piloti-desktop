@@ -112,6 +112,7 @@ import {
   subscribeFrameHistory,
 } from "@/ui/shell/windows/demo-frame-history";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
+import { setBrowserTabColor, setBrowserTabMenu } from "@/ui/shell/windows/browser-tab-page";
 import { useAddressField } from "@/ui/components/address-bar/use-address-field";
 import {
   addressSuggestions,
@@ -1143,7 +1144,27 @@ export function WebViewSurface({
       : themeColor
     : null;
   const contrastFg = getContrastForeground(effectiveThemeColor);
+  // The selected tab takes the same colour (`BrowserTabBar`).
+  const tabColorId = win.browserWindowId;
+  React.useEffect(() => {
+    if (!tabColorId) return;
+    setBrowserTabColor(tabColorId, effectiveThemeColor);
+    return () => setBrowserTabColor(tabColorId, null);
+  }, [tabColorId, effectiveThemeColor]);
 
+  const pageMenuItems = (
+    <DropdownMenuItem disabled={!currentUrl} onClick={toggleInstallApp}>
+      {isInstalled ? _("Remove Web App") : _("Install Web App")}
+    </DropdownMenuItem>
+  );
+  // As a tab, the window menu is in the tab bar: it shows this page's items.
+  const pageMenuRef = React.useRef(pageMenuItems);
+  pageMenuRef.current = pageMenuItems;
+  React.useEffect(() => {
+    if (!tabbed || !tabColorId) return;
+    setBrowserTabMenu(tabColorId, pageMenuRef.current);
+    return () => setBrowserTabMenu(tabColorId, null);
+  }, [tabbed, tabColorId, currentUrl, isInstalled]);
   const chrome: AppChrome = {
     appId: win.appId,
     windowId: win.id,
@@ -1157,14 +1178,7 @@ export function WebViewSurface({
         iconUrl={win.iconUrl}
         iconName={win.iconName}
         isWebApp
-        extraItems={
-          <DropdownMenuItem
-            disabled={!currentUrl}
-            onClick={toggleInstallApp}
-          >
-            {isInstalled ? _("Remove Web App") : _("Install Web App")}
-          </DropdownMenuItem>
-        }
+        extraItems={pageMenuItems}
       />
     ),
   };
@@ -1187,15 +1201,13 @@ export function WebViewSurface({
           }
           className={cn(
             "transition-colors duration-200",
-            // The address field takes the room the centred title leaves.
-            addressField.editing && "grid-cols-[auto_minmax(0,1fr)_auto]",
+            // The address field fills the room between the buttons.
+            "[&>[data-slot=header-bar-start]]:flex-1",
             // A tinted header tints its window buttons too.
             "[&_[data-slot=window-controls]_button]:bg-[color-mix(in_srgb,currentColor_10%,transparent)] [&_[data-slot=window-controls]_button]:text-current [&_[data-slot=window-controls]_button:hover]:bg-[color-mix(in_srgb,currentColor_18%,transparent)]",
           )}
         >
           <HeaderBar.Start>
-            {/* The window menu stays with the page (Install Web App is in it). */}
-            {tabbed && chrome.menu?.("left")}
             <BrowserHistoryMenu view={webviewEl} direction="back" onOpenInNewTab={historyNewTab}>
               <button
                 type="button"
@@ -1244,68 +1256,74 @@ export function WebViewSurface({
                 <SymbolicIcon name="view-refresh" fallback={RotateCwIcon} className="size-4" />
               </button>
             )}
-          </HeaderBar.Start>
-          <HeaderBar.Title interactive>
             <AddressBar
+              boxed
               field={addressField}
               label={_("Address")}
               placeholder="https://…"
               suggestionsLabel={addressField.untouched ? _("Bookmarks") : _("Suggestions")}
               suggestionsHeading={addressField.untouched ? _("Bookmarks") : undefined}
-              className="justify-center px-2"
-              boxClassName="max-w-xl"
-              inputClassName={cn("font-medium", contrastFg && "text-inherit")}
+              className="ml-1"
+              boxClassName={cn(contrastFg && "bg-[color-mix(in_srgb,currentColor_8%,transparent)]")}
+              inputClassName={cn(contrastFg && "text-inherit")}
               ghostClassName={contrastFg ? "text-inherit opacity-50" : undefined}
-            >
-              <div className="pointer-events-none flex min-w-0 shrink items-center justify-center gap-1.5 px-4">
-                {isLoading ? (
+              leading={
+                isLoading ? (
                   <Loader2Icon
                     aria-label={_("Loading")}
-                    className={cn(
-                      "size-3.5 shrink-0 animate-spin opacity-75",
-                      !contrastFg && "text-ui-label"
-                    )}
+                    className={cn("size-4 shrink-0 animate-spin", !contrastFg && "text-ui-label")}
                   />
                 ) : compositor ? (
                   <BrowserSiteInfo view={webviewEl} security={security} site={siteHost(currentUrl)} />
-                ) : security === "secure" ? (
-                  <SymbolicIcon
-                    name="network-wireless-encrypted"
-                    fallback={LockIcon}
-                    aria-label={_("Secure Connection")}
-                    className="size-3.5 shrink-0 opacity-60"
-                  />
                 ) : security === "warning" || security === "dangerous" ? (
                   <span
                     title={_("Not Secure")}
-                    className={cn(
-                      "flex shrink-0 items-center",
-                      security === "dangerous" && "text-ui-red"
-                    )}
+                    className={cn("flex shrink-0 items-center", security === "dangerous" && "text-ui-red")}
                   >
                     <SymbolicIcon
                       name="dialog-warning"
                       fallback={TriangleAlertIcon}
                       aria-label={_("Not Secure")}
-                      className="size-3.5"
+                      className="size-4"
                     />
                   </span>
-                ) : null}
-                <button
-                  type="button"
-                  data-window-no-drag
-                  aria-label={_("Edit address")}
-                  onClick={addressField.open}
-                  className={cn(
-                    "pointer-events-auto max-w-full cursor-text truncate rounded-ui-control px-2 py-0.5 text-ui-body font-semibold transition-colors hover-fill:bg-black/6 dark:hover-fill:bg-white/10",
-                    !contrastFg && "text-ui-label"
-                  )}
-                >
-                  {win.title}
-                </button>
-              </div>
+                ) : (
+                  <SymbolicIcon
+                    name={security === "secure" ? "network-wireless-encrypted" : "web-browser"}
+                    fallback={LockIcon}
+                    aria-label={security === "secure" ? _("Secure Connection") : undefined}
+                    className="size-4 shrink-0"
+                  />
+                )
+              }
+              trailing={
+                isBrowserApp && (
+                  <button
+                    type="button"
+                    data-slot="browser-bookmark-toggle"
+                    aria-pressed={bookmarked}
+                    disabled={!currentUrl}
+                    title={bookmarked ? _("Remove Bookmark") : _("Add Bookmark")}
+                    aria-label={bookmarked ? _("Remove Bookmark") : _("Add Bookmark")}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => toggleBrowserBookmark(currentUrl, win.title)}
+                    className={cn(
+                      "-mr-1 flex size-6 items-center justify-center rounded-ui-control transition-colors disabled:opacity-35 hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
+                      bookmarked ? "text-ui-accent" : "opacity-70"
+                    )}
+                  >
+                    <SymbolicIcon
+                      name={bookmarked ? "starred" : "non-starred"}
+                      fallback={StarIcon}
+                      className={cn("size-4", bookmarked && "fill-current")}
+                    />
+                  </button>
+                )
+              }
+            >
+              <span className={cn("font-medium", !contrastFg && "text-ui-label")}>{win.title}</span>
             </AddressBar>
-          </HeaderBar.Title>
+          </HeaderBar.Start>
           <HeaderBar.End>
             {Math.abs(zoom - 1) > 0.001 && (
               <button
@@ -1332,27 +1350,6 @@ export function WebViewSurface({
                   : _("Install Extension")}
               </Button>
             )}
-            {isBrowserApp && (
-              <button
-                type="button"
-                data-slot="browser-bookmark-toggle"
-                aria-pressed={bookmarked}
-                disabled={!currentUrl}
-                title={bookmarked ? _("Remove Bookmark") : _("Add Bookmark")}
-                aria-label={bookmarked ? _("Remove Bookmark") : _("Add Bookmark")}
-                onClick={() => toggleBrowserBookmark(currentUrl, win.title)}
-                className={cn(
-                  "flex size-7 items-center justify-center rounded-ui-control transition-colors disabled:opacity-35 active:text-black dark:active:text-white hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
-                  bookmarked ? "text-ui-accent" : "text-ui-label-secondary"
-                )}
-              >
-                <SymbolicIcon
-                  name={bookmarked ? "starred" : "non-starred"}
-                  fallback={StarIcon}
-                  className={cn("size-4", bookmarked && "fill-current")}
-                />
-              </button>
-            )}
             {isBrowserApp && !tabbed && <BrowserNewTabButton windowId={win.id} />}
             {compositor && <BrowserDownloadsMenu />}
             <BrowserExtensionsMenu
@@ -1361,7 +1358,6 @@ export function WebViewSurface({
               onTogglePin={toggleExtensionPin}
               onManage={() => launchApp("settings", { payload: "extensions" })}
             />
-            {tabbed && chrome.menu?.("right")}
           </HeaderBar.End>
         </HeaderBar>
       </AppChromeProvider>

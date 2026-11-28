@@ -1,4 +1,6 @@
 import * as React from "react";
+import { WindowMenuButton } from "@/ui/components/common/WindowMenuButton";
+import { useBrowserTabMenu } from "@/ui/shell/windows/browser-tab-page";
 import {
   useWindowManager,
   type DesktopWindowInstance,
@@ -109,6 +111,8 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
   // controls and drag strip stay put whatever the tab; each tab keeps its own
   // header below, without window controls.
   const client = useAppChrome().decorations === "client";
+  // The window menu moves up here, with the selected page's items.
+  const pageMenu = useBrowserTabMenu(win.browserWindowId);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   // A tab pulled off the bar: a window of its own, under the pointer, that
   // follows it until release.
@@ -164,9 +168,12 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         )}
       >
         {client && (
-          // The padding around the buttons stays a drag handle for the window.
-          <div className="hidden shrink-0 items-center border-r border-ui-separator px-4 has-[[data-slot=window-controls]]:flex">
+          // The padding around the buttons drags the window; it is the header bar's, so
+          // the buttons stay in place when the tab bar appears.
+          // The window menu sits there too, opposite the close button, as in a header bar.
+          <div className="hidden shrink-0 items-center gap-1.5 border-r border-ui-separator px-[9px] has-[[data-slot=window-controls],[data-window-menu]]:flex">
             <WindowControls side="left" data-window-no-drag />
+            <WindowMenuButton side="left" windowId={win.id} extraItems={pageMenu ?? undefined} />
           </div>
         )}
       <BrowserTabBar
@@ -199,8 +206,10 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         }
       />
         {client && (
-          // The padding around the buttons stays a drag handle for the window.
-          <div className="hidden shrink-0 items-center border-l border-ui-separator px-4 has-[[data-slot=window-controls]]:flex">
+          // The padding around the buttons drags the window; it is the header bar's, so
+          // the buttons stay in place when the tab bar appears.
+          <div className="hidden shrink-0 items-center gap-1.5 px-[9px] has-[[data-slot=window-controls],[data-window-menu]]:flex">
+            <WindowMenuButton side="right" windowId={win.id} extraItems={pageMenu ?? undefined} />
             <WindowControls side="right" data-window-no-drag />
           </div>
         )}

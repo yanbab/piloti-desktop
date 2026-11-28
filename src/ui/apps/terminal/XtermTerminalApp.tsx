@@ -388,7 +388,11 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           </DropdownMenu>
         </HeaderBar.Title>
       </HeaderBar>
-      <div ref={hostRef} className="min-h-0 flex-1 p-2" onMouseDown={() => requestAnimationFrame(() => termRef.current?.focus())} />
+      {/* The padding is around the host: the fit addon counts rows in the host's
+          whole height (border-box), so padding on it would hide the last line. */}
+      <div className="min-h-0 flex-1 overflow-hidden p-2" onMouseDown={() => requestAnimationFrame(() => termRef.current?.focus())}>
+        <div ref={hostRef} className="h-full w-full" />
+      </div>
     </div>
   );
 }

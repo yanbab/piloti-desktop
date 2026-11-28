@@ -34,6 +34,8 @@ export interface ModuleWindowState {
   ready?: boolean;
   /** Where its own titlebar drags the window (`window-controls-overlay.ts`). */
   dragRegions?: Rect[];
+  /** Its titlebar's height: the shell centres its window controls in it. */
+  titlebarHeight?: number;
   /** What the shell should keep the module told about. */
   watch?: readonly "windows"[];
 }

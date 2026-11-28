@@ -24,10 +24,8 @@ import {
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
 import { installWindowControlsOverlay, watchDragRegions } from "@/ui/apps/module-overlay";
+import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { setFxSpeed } from "@/ui/fx/motion";
-
-/** A titlebar's height when the page has none to measure. */
-const DEFAULT_TITLEBAR_HEIGHT = 36;
 
 export type ModuleRuntime = Awaited<ReturnType<typeof createAppModuleHost>> & {
   files: ModuleFiles;
@@ -82,7 +80,11 @@ export function mountModuleApp(
     // A new language draws the app again.
     const [locale, setLocale] = React.useState(0);
     // The shell's window controls over our titlebar (not when we are a tab).
-    const [overlay, setOverlay] = React.useState({ visible: true, layout: undefined as string | undefined });
+    const [overlay, setOverlay] = React.useState({
+      visible: true,
+      layout: undefined as string | undefined,
+      menu: false,
+    });
 
     React.useEffect(() => {
       void (async () => {
@@ -104,10 +106,12 @@ export function mountModuleApp(
         const host = options.decorations === "host";
         // Window Controls Overlay: the page knows the free part of its titlebar,
         // the shell where it drags the window.
-        let titlebarHeight = DEFAULT_TITLEBAR_HEIGHT;
+        let titlebarHeight = TITLEBAR_HEIGHT;
         const geometry = () => ({
           visible,
-          insets: visible ? hostControlInsets(settings.windowButtonLayout) : { left: 0, right: 0 },
+          insets: visible
+            ? hostControlInsets(settings.windowButtonLayout, settings.showWindowMenu)
+            : { left: 0, right: 0 },
           height: titlebarHeight,
         });
         const wco = host ? installWindowControlsOverlay(geometry()) : null;
@@ -116,19 +120,19 @@ export function mountModuleApp(
             const bar = document.querySelector<HTMLElement>('[data-slot="window-titlebar"]');
             if (bar?.offsetHeight) titlebarHeight = bar.offsetHeight;
             wco?.set(geometry());
-            module.publish({ dragRegions: regions });
+            module.publish({ dragRegions: regions, titlebarHeight });
           });
           module.onOverlay((next) => {
             visible = next;
             wco?.set(geometry());
-            setOverlay({ visible, layout: settings.windowButtonLayout });
+            setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
           });
         }
-        setOverlay({ visible, layout: settings.windowButtonLayout });
+        setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
         module.desktop.watch((next) => {
           applyLook((settings = next), files);
           wco?.set(geometry());
-          setOverlay({ visible, layout: settings.windowButtonLayout });
+          setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
         });
         // "System" follows the time of day.
         window.setInterval(() => applyLook(settings, files), 60_000);
@@ -147,7 +151,11 @@ export function mountModuleApp(
         app && {
           ...app.chrome,
           ...(options.decorations === "host"
-            ? { insets: overlay.visible ? hostControlInsets(overlay.layout) : hostControlInsets("") }
+            ? {
+                insets: overlay.visible
+                  ? hostControlInsets(overlay.layout, overlay.menu)
+                  : hostControlInsets(""),
+              }
             : null),
         },
       [app, overlay]

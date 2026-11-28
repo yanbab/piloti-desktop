@@ -10,6 +10,9 @@
  * regions from the module's window state.
  */
 
+/** A header bar's height (`.ui-window-titlebar`), until the page says its own. */
+export const TITLEBAR_HEIGHT = 46;
+
 export interface Rect {
   x: number;
   y: number;
@@ -53,11 +56,22 @@ export function subtractRect(rect: Rect, hole: Rect): Rect[] {
 
 /**
  * The regions that drag the window: `drag` minus `noDrag`, rounded to whole
- * pixels, slivers dropped, at most `max` of them (the largest).
+ * pixels, slivers dropped, at most `max` of them (the largest). A control cuts
+ * its whole column out of a bar it crosses, so that controls of different
+ * heights leave a few strips between them, not dozens of pieces.
  */
-export function dragRegions(drag: readonly Rect[], noDrag: readonly Rect[], max = 16): Rect[] {
-  let pieces = drag.map((r) => ({ ...r }));
-  for (const hole of noDrag) pieces = pieces.flatMap((p) => subtractRect(p, hole));
+export function dragRegions(drag: readonly Rect[], noDrag: readonly Rect[], max = 32): Rect[] {
+  const pieces = drag.flatMap((bar) => {
+    let parts = [{ ...bar }];
+    for (const hole of noDrag) {
+      const top = Math.max(bar.y, hole.y);
+      const bottom = Math.min(bar.y + bar.height, hole.y + hole.height);
+      if (bottom <= top) continue;
+      const column = { x: hole.x, y: bar.y, width: hole.width, height: bar.height };
+      parts = parts.flatMap((p) => subtractRect(p, column));
+    }
+    return parts;
+  });
   return pieces
     .map((r) => {
       const x = Math.round(r.x);
@@ -73,7 +87,7 @@ export function dragRegions(drag: readonly Rect[], noDrag: readonly Rect[], max 
 export function parseDragRegions(value: unknown): Rect[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const rects: Rect[] = [];
-  for (const raw of value.slice(0, 16)) {
+  for (const raw of value.slice(0, 32)) {
     const r = raw as Partial<Rect> | null;
     if (
       r &&

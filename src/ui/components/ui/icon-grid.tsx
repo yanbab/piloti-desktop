@@ -1216,7 +1216,7 @@ export function IconGrid({
                   title="Symbolic link"
                   className="pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full bg-ui-emblem text-ui-emblem-label shadow ring-1 ring-black/25"
                 >
-                  <svg viewBox="0 0 16 16" className="size-[70%]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="var(--ui-emblem-label, #27272a)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 12 12 4M6 4h6v6" />
                   </svg>
                 </span>
