@@ -1,4 +1,4 @@
-import { runShellLine } from "@/platform/shared/system-commands";
+import { runShellLine, setExecutable } from "@/platform/shared/system-commands";
 import * as React from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -28,6 +28,8 @@ import { HeaderBar } from "@/ui/components/elements/header-bar";
 
 /** `"piloti"` is the JavaScript REPL; anything else is a shell path from /etc/shells. */
 const PILOTI = "piloti";
+/** The mode of a window that runs one executable file. */
+const RUN = "run";
 const AUTOEXEC = "~/.config/piloti-shell/autoexec.psh";
 
 /** The terminal colour tokens, as the page resolves them now. */
@@ -45,6 +47,7 @@ function terminalTheme() {
  */
 /** "Bash", "Zsh", "Piloti Shell": the program name, capitalized, for the menu. */
 function shellDisplayName(mode: string): string {
+  if (mode === RUN) return _("Run");
   const program = mode === PILOTI ? "piloti-shell" : mode.slice(mode.lastIndexOf("/") + 1);
   return program
     .split("-")
@@ -84,20 +87,29 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   // The demo has no programs: Piloti Shell only.
   const bashAvailable = !host.simulatedProcesses;
   const [shells, setShells] = React.useState<LoginShell[]>([]);
-  const [mode, setMode] = React.useState<string>(bashAvailable ? "" : PILOTI);
+  // `run:<file>` runs a file (a `.psh` script in Piloti Shell), else a folder to start in.
+  const initial = React.useMemo(() => {
+    const path = host.initialPath ?? "";
+    const run = path.startsWith("run:") ? path.slice(4) : "";
+    const dir = run ? run.slice(0, run.lastIndexOf("/")) || "/" : path;
+    return { run, dir, script: /\.psh$/i.test(run) || (!!run && !bashAvailable) };
+  }, [host, bashAvailable]);
+  const [mode, setMode] = React.useState<string>(
+    initial.run ? (initial.script ? PILOTI : RUN) : bashAvailable ? "" : PILOTI,
+  );
   React.useEffect(() => {
     let cancelled = false;
     void readLoginShells(system).then((list) => {
       if (cancelled) return;
       setShells(list);
-      if (!bashAvailable) return; // the web demo has no shells: they are listed, disabled
+      if (initial.run || !bashAvailable) return; // the web demo has no shells: they are listed, disabled
       const preferred = list.find((s) => s.available && s.path.endsWith("/bash")) ?? list.find((s) => s.available);
       setMode(preferred?.path ?? PILOTI);
     });
     return () => {
       cancelled = true;
     };
-  }, [bashAvailable, host, system]);
+  }, [bashAvailable, host, system, initial]);
 
   // One menu, sorted by name: piloti-shell among the real shells.
   const menuEntries = React.useMemo(
@@ -154,6 +166,22 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         });
       },
       windows: () => windowsRef.current.map(({ id, appId, title }) => ({ id, appId, title })),
+      focus: (id: string) => host.shell.focusWindow(String(id)),
+      close: (id: string) => host.shell.closeWindow(String(id)),
+      /** `chmod +x file…` / `-x`: Linux sets the bit; the demo has none, a `#!` line stands for it. */
+      chmod: async (mode: string, ...files: string[]) => {
+        if (mode !== "+x" && mode !== "-x") throw new Error("chmod: only +x and -x are supported");
+        if (!files.length) throw new Error("chmod: missing operand");
+        const paths = files.map((f) => shellCommands.resolve(String(f)));
+        if (bashAvailable) return setExecutable(system, paths, mode === "+x");
+        for (const path of paths) {
+          const text = await vfs.readText(path);
+          if (text === null) throw new Error(`chmod: ${path}: no such file`);
+          const marked = text.startsWith("#!");
+          if (mode === "+x" && !marked) await vfs.write(path, `#!/usr/bin/env piloti-shell\n${text}`);
+          if (mode === "-x" && marked) await vfs.write(path, text.slice(text.indexOf("\n") + 1));
+        }
+      },
       settings: () => live.current.settings,
       set: (patch: Record<string, unknown>) => host.desktop.update(patch as Partial<DesktopSettings>),
       launch: (appId: string, payload?: string) => host.launch(appId, payload),
@@ -183,6 +211,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           "clear              clear the screen",
           "",
           "windows()          open windows",
+          "focus(id) close(id) focus or close a window (ids from windows())",
+          "chmod +x file...   make a file runnable (-x to undo); a .psh runs on a click in Folders",
           "settings()         current settings",
           "set({ ... })       change settings, e.g. set({ themeMode: 'dark' })",
           "launch(appId, p?)  open an app, e.g. launch('nautilus', '/home')",
@@ -327,8 +357,28 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       replRef.current = repl;
       input = term.onData((d) => repl.onData(d));
       repl.start(async () => {
+        if (initial.dir) await shellCommands.commands.cd(initial.dir).catch(() => undefined);
         const text = await vfs.readText(shellCommands.resolve(AUTOEXEC));
         if (text !== null) await repl.runScript(text, "autoexec.psh", { keepGoing: true });
+        if (initial.run) {
+          const script = await vfs.readText(initial.run);
+          if (script === null) throw new Error(`${initial.run}: no such file`);
+          await repl.runScript(script, initial.run.slice(initial.run.lastIndexOf("/") + 1));
+        }
+      });
+    } else if (mode === RUN) {
+      void startShell(
+        system,
+        [initial.run],
+        { cols: term.cols, rows: term.rows },
+        (bytes) => term.write(bytes),
+        (reason, code) => term.write(`\r\n\x1b[2m[${code === undefined ? reason : `exit ${code}`}]\x1b[0m\r\n`),
+        { cwd: initial.dir },
+      ).then((session) => {
+        if (!session) return;
+        if (cancelled) return session.stop();
+        bashRef.current = session;
+        input = term.onData((d) => session.write(d));
       });
     } else {
       void startShell(
@@ -337,6 +387,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         { cols: term.cols, rows: term.rows },
         (bytes) => term.write(bytes),
         (reason) => term.write(`\r\n\x1b[2m[${reason}]\x1b[0m\r\n`),
+        { cwd: initial.dir || undefined },
       ).then((session) => {
         if (!session) return;
         if (cancelled) return session.stop();
@@ -355,7 +406,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     };
     // The session restarts on mode change only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, system, vfs]);
+  }, [mode, system, vfs, initial]);
 
   return (
     <div

@@ -38,6 +38,8 @@ export interface ReplOptions {
   complete?: (text: string) => Promise<Completion>;
   /** Terminal width, to redraw lines that wrap. */
   columns?: () => number;
+  /** Runs scripts line by line even where `eval` works (tests). */
+  lineScripts?: boolean;
 }
 
 const AsyncFunction = Object.getPrototypeOf(async function () {
@@ -47,6 +49,22 @@ const AsyncFunction = Object.getPrototypeOf(async function () {
 /** The native shell's content security policy forbids `eval`. */
 const NEEDS_EVAL = "Loops, blocks and scripts need eval, which this shell's security policy blocks.";
 const BLOCK_STATEMENT = /^\s*(for|while|do|if|switch|try|function|class|async\s+function)\b/;
+
+/** False where the content security policy blocks `eval`. */
+const canEval = (() => {
+  let known: boolean | undefined;
+  return () => {
+    if (known === undefined) {
+      try {
+        new Function("");
+        known = true;
+      } catch {
+        known = false;
+      }
+    }
+    return known;
+  };
+})();
 
 /** `evaluateLine` where `eval` is blocked: expressions and simple statements. */
 export async function evaluateWithoutEval(code: string, scope: Record<string, unknown>): Promise<unknown> {
@@ -250,7 +268,7 @@ export function formatValue(value: unknown, columns?: number, all?: boolean): st
 const KEY = /\x1b\[[0-9;]*[A-Za-z~]|\x1b.|[\s\S]/g;
 const CRLF = (s: string) => s.replace(/\r?\n/g, "\r\n");
 
-export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns }: ReplOptions) {
+export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns, lineScripts }: ReplOptions) {
   let line = "";
   let cursor = 0;
   const history: string[] = [];
@@ -294,7 +312,9 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
   const options = { textCommands, glob, programs, aliases };
   const guard = createLoopGuard(() => interrupted);
   /** The scope, plus what the checks inside loops call. */
-  const names = () => ({ ...scope(), __loop: guard });
+  /** The variables of a script that runs line by line (no `eval`). */
+  let extra: Record<string, unknown> = {};
+  const names = () => ({ ...scope(), __loop: guard, ...extra });
 
   const execute = async (code: string, evaluate?: (expression: string) => Promise<unknown>) => {
     let all = false;
@@ -322,12 +342,100 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
   };
 
   /**
+   * Where `eval` is blocked a script runs line by line: commands, `const x = …`,
+   * and `for (const x of …) {`, `while (…) {`, `if (…) {` … `} else {` blocks.
+   */
+  const runScriptLines = async (source: string, name: string, keepGoing: boolean) => {
+    type Node = { line: string; at: number; body?: Node[]; other?: Node[] };
+    const lines = source.split("\n").map((raw, i) => ({ text: raw.trim(), at: i + 1 }));
+    let index = 0;
+    const parse = (inBlock: boolean): { nodes: Node[]; other?: Node[] } => {
+      const nodes: Node[] = [];
+      while (index < lines.length) {
+        const { text, at } = lines[index++]!;
+        if (!text || text.startsWith("#") || text.startsWith("//")) continue;
+        if (/^\}\s*else\s*\{$/.test(text)) {
+          if (!inBlock) throw new Error(`${name}:${at}: unexpected else`);
+          return { nodes, other: parse(true).nodes };
+        }
+        if (text === "}") {
+          if (!inBlock) throw new Error(`${name}:${at}: unexpected }`);
+          return { nodes };
+        }
+        if (/^(for|while|if)\b.*\{$/.test(text)) {
+          const { nodes: body, other } = parse(true);
+          nodes.push({ line: text, at, body, other });
+        } else if (/^(function|class|do|try|switch)\b|=>\s*\{$/.test(text)) {
+          throw new Error(`${name}:${at}: ${NEEDS_EVAL}`);
+        } else nodes.push({ line: text, at });
+      }
+      if (inBlock) throw new Error(`${name}: missing }`);
+      return { nodes };
+    };
+    const { nodes } = parse(false);
+    const saved = extra;
+    extra = {};
+    const evaluate = (code: string) => evaluateLine(code, names());
+    let count = 0;
+    const tick = async () => {
+      if (++count % 20 === 0) await new Promise((done) => setTimeout(done, 0));
+      if (interrupted) throw new Interrupted();
+    };
+    const exec = async (list: Node[]) => {
+      for (const node of list) {
+        await tick();
+        const { line, at } = node;
+        try {
+          const loop = /^for\s*\(\s*(?:const|let|var)\s+([\w$]+)\s+of\s+([\s\S]+)\)\s*\{$/.exec(line);
+          const cond = /^(while|if)\s*\(([\s\S]+)\)\s*\{$/.exec(line);
+          const declare = /^(?:(const|let|var)\s+)?([A-Za-z_$][\w$]*)\s*([+\-*/%]?)=(?![=>])\s*([\s\S]+)$/.exec(line);
+          if (loop) {
+            for (const item of (await evaluate(loop[2]!)) as Iterable<unknown>) {
+              extra[loop[1]!] = item;
+              await exec(node.body!);
+            }
+          } else if (cond?.[1] === "while") {
+            while (await evaluate(cond[2]!)) await exec(node.body!);
+          } else if (cond) await exec((await evaluate(cond[2]!)) ? node.body! : (node.other ?? []));
+          else if (declare && (declare[1] || declare[2]! in extra)) {
+            const [, , variable, operator, expression] = declare;
+            const code = expression!.replace(/;$/, "");
+            extra[variable!] = await evaluate(operator ? `${variable} ${operator} (${code})` : code);
+          } else await execute(line.replace(/;$/, ""), evaluate);
+        } catch (error) {
+          input = null;
+          if (error instanceof Interrupted) throw error;
+          if ((error as Error).message?.startsWith(`${name}:`)) throw error;
+          const located = new Error(`${name}:${at}: ${error instanceof Error ? error.message : String(error)}`);
+          if (!keepGoing) throw located;
+          printError(located);
+        }
+      }
+    };
+    try {
+      await exec(nodes);
+    } catch (error) {
+      if (error instanceof Interrupted) return;
+      throw error;
+    } finally {
+      extra = saved;
+    }
+  };
+
+  /**
    * Runs a script as one program: JavaScript in which a line may be a command.
    * `#` starts a comment line. With `keepGoing`, a failed command does not end it.
    */
   const runScript = async (source: string, name: string, { keepGoing = false } = {}) => {
     if (depth >= 8) throw new Error(`${name}: scripts nested too deep`);
     depth += 1;
+    if (lineScripts || !canEval()) {
+      try {
+        return await runScriptLines(source, name, keepGoing);
+      } finally {
+        depth -= 1;
+      }
+    }
     const reported = new WeakSet<Error>();
     const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
     let count = 0;
@@ -446,6 +554,8 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
       else redraw();
     },
     runScript,
+    /** Runs a line as if typed, with its output (no prompt, no history). */
+    runCommand: (code: string) => during(() => execute(code)),
     /** Hands the keys to a function that runs until they say stop. */
     capture(handler: (data: string) => void) {
       input = handler;

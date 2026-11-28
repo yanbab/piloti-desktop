@@ -94,6 +94,25 @@ export async function listPathPrograms(piloti: Runner): Promise<string[]> {
     .filter(Boolean);
 }
 
+/** Whether the file has its execute bit (a real file system only). */
+export async function isExecutableFile(piloti: Runner, path: string): Promise<boolean> {
+  const result = await piloti.processes.run(["test", "-f", path, "-a", "-x", path]);
+  return result.match({ Ok: (ran) => ran.code === 0, Err: () => false });
+}
+
+/** `chmod +x` or `-x` on files (a real file system only). */
+export async function setExecutable(piloti: Runner, paths: readonly string[], on: boolean): Promise<void> {
+  const result = await piloti.processes.run(["chmod", on ? "+x" : "-x", "--", ...paths]);
+  result.match({
+    Ok: (ran) => {
+      if (ran.code !== 0) throw new Error(`chmod: ${ran.stderr?.trim() || `exit ${ran.code}`}`);
+    },
+    Err: (error) => {
+      throw new Error(`chmod: ${error.message}`);
+    },
+  });
+}
+
 /** Moves what is left of `~/.config/Piloti` (capital P) into `~/.config/piloti`. */
 export async function mergeConfigDirs(piloti: Host, from: string, into: string): Promise<void> {
   await piloti.processes.run(["sh", "-c", 'mkdir -p "$2" && cp -rn "$1"/. "$2"/ && rm -rf "$1"', "sh", from, into]);

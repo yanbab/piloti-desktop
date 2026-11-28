@@ -17,6 +17,8 @@ export interface TerminalSystem {
 
 export interface TerminalHost {
   vfs: Vfs;
+  /** A folder to start in, or `run:<file>` to run an executable or `.psh` script. */
+  initialPath?: string;
   /** In the demo, its made-up files; programs run only where `simulatedProcesses` is false. */
   system: TerminalSystem;
   shell: ShellHost;

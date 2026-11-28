@@ -12,9 +12,11 @@ export const main = mountModuleApp(
   { appId: "terminal", title: "Terminal", decorations: "host" },
   async (module) => {
     const { host: app, files, processes, desktop, shell, instance } = module;
+    const initialPath = (await module.takeOpenFile()) ?? undefined;
     const system = { files, processes } as TerminalHost["system"];
     const host: TerminalHost = {
       vfs: app.vfs,
+      initialPath,
       system,
       shell,
       apps: app.apps,
