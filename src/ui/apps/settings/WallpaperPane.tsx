@@ -39,13 +39,8 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Slider } from "@/ui/components/ui/slider";
-import {
-  useApps,
-  useDesktopSettings,
-  useSettingsSelector,
-  useUpdateSettings,
-} from "@/ui/context/DesktopStateContext";
-import { useOptionalPlugins } from "@/ui/context/PluginsContext";
+import { useApps, useDesktopSettings, useUpdateSettings, useResolvedTheme } from "@/ui/apps/settings/host";
+import { useOptionalPlugins } from "@/ui/apps/settings/host";
 import {
   ACCENT_COLORS,
   WALLPAPERS,
@@ -207,7 +202,7 @@ export function WallpaperPane() {
     displays[0]?.name?.trim() || _("Built-in Display");
   const settings = useDesktopSettings(["accentColor", "customWallpaperColors", "customWallpaperUrl", "gnomeBackground", "wallpaperColorMode", "wallpaperId"]);
   const updateSettings = useUpdateSettings();
-  const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
+  const resolvedTheme = useResolvedTheme();
   const { realFilesystem } = useCapabilities();
   const { xdgUserDirs } = useApps();
   const baseSpec = useResolvedDesktopBackgroundSpec();

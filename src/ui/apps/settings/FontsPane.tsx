@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Slider } from "@/ui/components/ui/slider";
-import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
 import type { CssFontStyle } from "@/ui/context/SettingsContext";
 import { listInstalledFontFamilies } from "@/platform/shared/system-commands";
 import { _ } from "@/core/util/i18n";

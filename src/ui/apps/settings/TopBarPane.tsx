@@ -9,7 +9,7 @@ import {
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Switch } from "@/ui/components/ui/switch";
-import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
 import { _ } from "@/core/util/i18n";
 
 export function TopBarPane() {
