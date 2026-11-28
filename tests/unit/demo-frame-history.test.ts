@@ -6,6 +6,8 @@ import {
   frameRemoved,
   frameStarted,
   resetFrameHistory,
+  frameHistoryList,
+  goFrame,
   stepFrame,
 } from "@/ui/shell/windows/demo-frame-history";
 
@@ -29,6 +31,25 @@ describe("demo frame history", () => {
     expect(stepFrame("a", 1, history)).toBe("https://two/");
     expect(canFrameGoForward("a")).toBe(false);
     expect(steps).toEqual(["back", "back", "forward", "forward"]);
+  });
+
+  it("lists a frame's pages each way and goes several steps at once", () => {
+    frameStarted("a", "https://one/");
+    framePushed("a", "https://two/");
+    framePushed("a", "https://three/");
+    expect(frameHistoryList("a", "back")).toEqual([
+      { delta: -1, url: "https://two/" },
+      { delta: -2, url: "https://one/" },
+    ]);
+    const went: number[] = [];
+    expect(goFrame("a", -2, { go: (d: number) => went.push(d) })).toBe("https://one/");
+    expect(went).toEqual([-2]);
+    expect(frameHistoryList("a", "back")).toEqual([]);
+    expect(frameHistoryList("a", "forward")).toEqual([
+      { delta: 1, url: "https://two/" },
+      { delta: 2, url: "https://three/" },
+    ]);
+    expect(goFrame("a", 3, { go: () => {} })).toBeUndefined();
   });
 
   it("never steps another tab's entry", () => {

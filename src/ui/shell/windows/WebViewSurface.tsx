@@ -108,7 +108,8 @@ import {
   framePushed,
   frameRemoved,
   frameStarted,
-  stepFrame,
+  frameHistoryList,
+  goFrame,
   subscribeFrameHistory,
 } from "@/ui/shell/windows/demo-frame-history";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
@@ -125,7 +126,11 @@ import { PageDialog, PermissionBubble } from "@/ui/shell/windows/BrowserPageProm
 import { BrowserDownloadsMenu } from "@/ui/shell/windows/BrowserDownloadsMenu";
 import { BrowserSiteInfo } from "@/ui/shell/windows/BrowserSiteInfo";
 import { BrowserNewTabButton } from "@/ui/shell/windows/BrowserNewTabButton";
-import { BrowserHistoryMenu } from "@/ui/shell/windows/BrowserHistoryMenu";
+import {
+  BrowserHistoryMenu,
+  webviewHistorySource,
+  type BrowserHistorySource,
+} from "@/ui/shell/windows/BrowserHistoryMenu";
 
 function siteHost(url: string): string {
   try {
@@ -660,13 +665,33 @@ export function WebViewSurface({
     },
   });
 
-  const stepDemoHistory = (direction: -1 | 1) => {
-    const url = stepFrame(frameId, direction);
+  const stepDemoHistory = (delta: number) => {
+    const url = goFrame(frameId, delta);
     if (url === undefined) return;
     expectLoad();
     setIsLoading(true);
     if (url) setAddress(url);
   };
+  // Back and Forward lists: the view's history, or in the demo the shell's log
+  // of the frame's pages (titles unknown: the address, or "Page").
+  const stepDemoRef = React.useRef(stepDemoHistory);
+  stepDemoRef.current = stepDemoHistory;
+  const historySource = React.useMemo<BrowserHistorySource | null>(
+    () =>
+      compositor
+        ? webviewHistorySource(webviewEl)
+        : {
+            list: async (direction) =>
+              frameHistoryList(frameId, direction).map(({ delta, url }) => ({
+                id: delta,
+                url: url ?? "",
+                title: url ? siteHost(url) || url : _("Page"),
+                favicon: "",
+              })),
+            go: (entry) => stepDemoRef.current(entry.id),
+          },
+    [compositor, webviewEl, frameId]
+  );
   const canGoBack = !compositor ? canFrameGoBack(frameId) : nativeCanGoBack;
   const handleGoBack = () => {
     if (!compositor) stepDemoHistory(-1);
@@ -1205,7 +1230,7 @@ export function WebViewSurface({
           )}
         >
           <HeaderBar.Start>
-            <BrowserHistoryMenu view={webviewEl} direction="back" onOpenInNewTab={historyNewTab}>
+            <BrowserHistoryMenu source={historySource} direction="back" onOpenInNewTab={historyNewTab}>
               <button
                 type="button"
                 title={_("Back")}
@@ -1217,7 +1242,7 @@ export function WebViewSurface({
                 <SymbolicIcon name="go-previous" fallback={ChevronLeftIcon} className="size-4" />
               </button>
             </BrowserHistoryMenu>
-            <BrowserHistoryMenu view={webviewEl} direction="forward" onOpenInNewTab={historyNewTab}>
+            <BrowserHistoryMenu source={historySource} direction="forward" onOpenInNewTab={historyNewTab}>
               <button
                 type="button"
                 title={_("Forward")}

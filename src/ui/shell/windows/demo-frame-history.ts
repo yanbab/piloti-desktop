@@ -85,6 +85,45 @@ export function stepFrame(
   return frameUrlAt(frame, index);
 }
 
+/**
+ * The Back or Forward list of `frame`, nearest first: each step it can take
+ * in one go (the entries next to the current one that are its own) and the
+ * address it lands on (null when unknown).
+ */
+export function frameHistoryList(
+  frame: string,
+  direction: "back" | "forward"
+): { delta: number; url: string | null }[] {
+  const out: { delta: number; url: string | null }[] = [];
+  if (direction === "back") {
+    for (let d = 1; index - d + 1 >= 0 && entries[index - d + 1].frame === frame; d++) {
+      out.push({ delta: -d, url: frameUrlAt(frame, index - d) });
+    }
+  } else {
+    for (let d = 1; entries[index + d]?.frame === frame; d++) {
+      out.push({ delta: d, url: entries[index + d].url });
+    }
+  }
+  return out;
+}
+
+/**
+ * Goes `delta` steps in `frame` at once (from `frameHistoryList`). Returns the
+ * address it lands on (null when unknown), or undefined when out of its reach.
+ */
+export function goFrame(
+  frame: string,
+  delta: number,
+  history: Pick<History, "go"> = window.history
+): string | null | undefined {
+  const list = frameHistoryList(frame, delta < 0 ? "back" : "forward");
+  if (delta === 0 || Math.abs(delta) > list.length) return undefined;
+  index += delta;
+  history.go(delta);
+  changed();
+  return frameUrlAt(frame, index);
+}
+
 /** A removed iframe takes its entries out of the joint history. */
 export function frameRemoved(frame: string): void {
   const before = entries.slice(0, index + 1).filter((e) => e.frame === frame).length;

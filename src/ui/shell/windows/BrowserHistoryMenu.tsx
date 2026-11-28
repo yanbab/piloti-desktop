@@ -15,18 +15,33 @@ import { historyMenuEntries, type HistoryMenuEntry } from "@/ui/shell/windows/br
 /** How long a press on Back or Forward lasts before it opens the list. */
 const LONG_PRESS_MS = 450;
 
+/** Where the list comes from: the native view's history, or the demo's log. */
+export interface BrowserHistorySource {
+  /** The pages one way, nearest first. */
+  list: (direction: "back" | "forward") => Promise<HistoryMenuEntry[]>;
+  go: (entry: HistoryMenuEntry) => void;
+}
+
+/** The native view's history (`goToHistoryEntry` by its ids). */
+export function webviewHistorySource(view: HTMLWebViewElement | null): BrowserHistorySource | null {
+  if (!view) return null;
+  return {
+    list: (direction) => view.history().then((h) => historyMenuEntries(h, direction)),
+    go: (entry) => view.goToHistoryEntry(entry.id),
+  };
+}
+
 /**
  * Back or Forward with its pages: a right-click, or a long press, lists them
- * nearest first, as Chrome does. Native only (the demo cannot read a page's
- * history); without a view the button is shown alone.
+ * nearest first, as Chrome does. Without a source the button is shown alone.
  */
 export function BrowserHistoryMenu({
-  view,
+  source,
   direction,
   onOpenInNewTab,
   children,
 }: {
-  view: HTMLWebViewElement | null;
+  source: BrowserHistorySource | null;
   direction: "back" | "forward";
   onOpenInNewTab?: (url: string) => void;
   children: React.ReactElement;
@@ -45,14 +60,14 @@ export function BrowserHistoryMenu({
   React.useEffect(() => stopWatchingMove, []);
 
   const load = React.useCallback(() => {
-    if (!view) return;
-    view
-      .history()
-      .then((h) => setEntries(historyMenuEntries(h, direction)))
+    if (!source) return;
+    source
+      .list(direction)
+      .then(setEntries)
       .catch(() => setEntries([]));
-  }, [view, direction]);
+  }, [source, direction]);
 
-  if (!view) return children;
+  if (!source) return children;
 
   const cancelPress = () => {
     if (pressRef.current) clearTimeout(pressRef.current.timer);
@@ -126,7 +141,7 @@ export function BrowserHistoryMenu({
               title={entry.url}
               onClick={(e) => {
                 if ((e.ctrlKey || e.metaKey) && onOpenInNewTab) onOpenInNewTab(entry.url);
-                else view.goToHistoryEntry(entry.id);
+                else source.go(entry);
               }}
             >
               {entry.favicon ? (
@@ -144,7 +159,7 @@ export function BrowserHistoryMenu({
             <ContextMenuItem
               onClick={() => {
                 const oldest = entries[entries.length - 1];
-                if (oldest) view.goToHistoryEntry(oldest.id);
+                if (oldest) source.go(oldest);
               }}
             >
               {_("Go to First Page")}
