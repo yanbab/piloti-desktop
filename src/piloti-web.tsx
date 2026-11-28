@@ -21,6 +21,7 @@ import { setDemoCapture } from "./core/ports/capture";
 import { installDynamicFavicon } from "./platform/web/dynamic-favicon";
 import { createWebVfs } from "./platform/web/vfs";
 import { withVfs } from "./platform/shared/with-vfs";
+import { ensureLocale } from "./core/util/i18n";
 
 setEngine(webEngine);
 setDemoCapture(useWebCapture);
@@ -52,6 +53,9 @@ const SelfiesApp = React.lazy(() =>
 const TerminalApp = React.lazy(() =>
   import("./ui/apps/terminal/shell-host").then((m) => ({ default: m.FrameTerminalApp })),
 );
+const FilesApp = React.lazy(() =>
+  import("./ui/apps/files/frame-host").then((m) => ({ default: m.FrameFilesApp })),
+);
 const SystemMonitorApp = React.lazy(() =>
   import("./ui/apps/system-monitor/shell-host").then((m) => ({ default: m.FrameSystemMonitorApp })),
 );
@@ -64,6 +68,8 @@ async function start(root: HTMLElement) {
   const finishFiles = startBootPhase("shipped files");
   await loadDataFiles().catch((error) => console.error("[piloti] no shipped files", error));
   finishFiles("home and etc");
+  // The language's strings before the first drawing.
+  await ensureLocale();
   const params = new URLSearchParams(window.location.search);
   const isolatedApp = params.get("piloti_app");
   if (isolatedApp && canRunIsolated(isolatedApp)) {
@@ -87,6 +93,8 @@ async function start(root: HTMLElement) {
                 <SelfiesApp windowId={windowId} />
               ) : isolatedApp === "terminal" ? (
                 <TerminalApp windowId={windowId} />
+              ) : isolatedApp === "files" ? (
+                <FilesApp windowId={windowId} initialPath={initialPath} />
               ) : isolatedApp === "system-monitor" ? (
                 <SystemMonitorApp windowId={windowId} />
               ) : (

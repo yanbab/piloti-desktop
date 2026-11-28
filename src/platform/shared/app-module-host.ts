@@ -15,9 +15,11 @@ import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import { createModuleApps } from "@/core/apps/module-apps";
 import { createModuleShell } from "@/core/apps/module-shell";
 import {
+  type AppDragEvent,
   type ChannelHost,
   createModuleChannel,
   newModuleId,
+  type ModuleRequest,
   type ModuleWindowState,
 } from "@/core/apps/module-channel";
 import { parseIniText, serializeIniText } from "@/core/config/ini";
@@ -207,8 +209,12 @@ export async function createAppModuleHost(
     publish: (patch: ModuleWindowState) => void channel.publish(patch),
     /** The shell says whether its window controls lie over this window's titlebar. */
     onOverlay: (listener: (visible: boolean) => void) => channel.onOverlay(listener),
+    /** What the shell did with a drag this window handed it (`drag-items`). */
+    onDrag: (listener: (event: AppDragEvent) => void) => channel.onDrag(listener),
     /** The desktop's windows, through the shell. */
     shell: createModuleShell(channel),
+    /** Asks the shell to launch an app or open a file. */
+    request: (request: ModuleRequest) => void channel.request(request),
     processes: domicile.processes,
     desktop,
     watchDir,

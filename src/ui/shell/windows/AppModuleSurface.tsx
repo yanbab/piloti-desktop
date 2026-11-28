@@ -1,6 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import * as React from "react";
 import {
+  WEBVIEW_GUEST_FOCUS_EVENT,
   WEBVIEW_LOADING_CHANGE_EVENT,
   WEBVIEW_PAGE_CHANGE_EVENT,
 } from "@domicile-desktop/sdk/webview-element";
@@ -8,6 +9,7 @@ import { initAppModules, moduleInstance, resolveAppModuleByUrl } from "@/core/da
 import { parseDragRegions, type Rect } from "@/core/apps/window-controls-overlay";
 import { moduleState, onModuleState, sendToModule } from "@/platform/shared/module-ipc";
 import { usePiloti } from "@/platform/shared/piloti";
+import { DRAG_THRESHOLD } from "@/ui/fx/drag-feedback";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { useWindowContext, WindowControls } from "@/ui/components/ui/window";
@@ -47,6 +49,107 @@ function useModuleOverlay(url: string | undefined, tabbed: boolean): Rect[] | un
   return regions;
 }
 
+/** How often a module under a shell drag hears where it is. */
+const MODULE_OVER_MS = 33;
+
+/**
+ * While the shell drags anything (items, a window, a divider), a layer over
+ * the module's view: the engine gives each pointer move to the surface under
+ * the pointer, so without it the view would take the drag and its release
+ * from the shell. Items dragged over it are reported to the module, which
+ * lights the folder under them (it takes the drop through `routeItemDrop`).
+ * A drag started in the module itself never shows it: the shell saw no press.
+ */
+function DropShield({ instance }: { instance: string | null | undefined }) {
+  const piloti = usePiloti();
+  const [shown, setShown] = React.useState(false);
+  React.useEffect(() => {
+    let press: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      if (e.button === 0) press = { x: e.clientX, y: e.clientY };
+    };
+    const onMove = (e: PointerEvent) => {
+      if ((e.buttons & 1) === 0) {
+        press = null;
+        setShown(false);
+        return;
+      }
+      if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_THRESHOLD) setShown(true);
+    };
+    const onUp = () => {
+      press = null;
+      setShown(false);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    window.addEventListener("blur", onUp);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+      window.removeEventListener("blur", onUp);
+    };
+  }, []);
+  // Items dragged over the view: the module lights its folder under them.
+  React.useEffect(() => {
+    if (!instance) return;
+    let over = false;
+    let sentAt = 0;
+    const leave = () => {
+      if (!over) return;
+      over = false;
+      sendToModule(piloti, { to: instance, type: "drag", state: "leave" });
+    };
+    const onDrag = (e: Event) => {
+      const detail = (e as CustomEvent<{
+        active?: boolean;
+        clientX?: number;
+        clientY?: number;
+        items?: readonly { path?: string }[];
+      }>).detail;
+      const rect = document
+        .querySelector(`[data-module-instance="${CSS.escape(instance)}"]`)
+        ?.getBoundingClientRect();
+      const paths = (detail?.items ?? []).flatMap((i) => (i.path?.startsWith("/") ? [i.path] : []));
+      if (!detail?.active || !rect || detail.clientX === undefined || detail.clientY === undefined) {
+        leave();
+        return;
+      }
+      const inside =
+        detail.clientX >= rect.left && detail.clientX < rect.right &&
+        detail.clientY >= rect.top && detail.clientY < rect.bottom;
+      if (!inside || paths.length === 0) {
+        leave();
+        return;
+      }
+      const now = performance.now();
+      if (over && now - sentAt < MODULE_OVER_MS) return;
+      over = true;
+      sentAt = now;
+      sendToModule(piloti, {
+        to: instance,
+        type: "drag",
+        state: "over",
+        paths,
+        x: detail.clientX - rect.left,
+        y: detail.clientY - rect.top,
+      });
+    };
+    window.addEventListener("residence:file-drag", onDrag);
+    return () => {
+      window.removeEventListener("residence:file-drag", onDrag);
+      leave();
+    };
+  }, [instance, piloti]);
+  // It takes drops for the module: the engine may not list the view under it.
+  return shown ? (
+    <div data-drop-shield data-module-instance={instance ?? undefined} className="absolute inset-0 z-30" />
+  ) : null;
+}
+
 /** A Domicile app module window (`domicile open --app <entry.js>`). */
 export function isAppModuleWindow(win: DesktopWindowInstance) {
   return Boolean(win.browserIsApp && win.browserUrl?.startsWith("domicile://app-"));
@@ -66,7 +169,7 @@ export function AppModuleSurface({
 }) {
   const isCsd = useAppChrome().decorations === "client";
   const windowCtx = useWindowContext();
-  const { setBrowserTitle, markWindowReady } = useWindowManager();
+  const { setBrowserTitle, markWindowReady, focusWindow, focusedWindowId } = useWindowManager();
   const viewRef = React.useRef<HTMLWebViewElement | null>(null);
   React.useEffect(() => {
     const view = viewRef.current;
@@ -85,6 +188,23 @@ export function AppModuleSurface({
       view.removeEventListener(WEBVIEW_LOADING_CHANGE_EVENT, sync);
     };
   }, [win.browserWindowId, win.id, setBrowserTitle, markWindowReady]);
+  // A click in the module's page never reaches the shell: the page taking the
+  // focus is what raises the window. Once another window has the focus, the
+  // view lets go of it, so that the next click takes it again.
+  const focusSelf = React.useRef(() => focusWindow(win.id));
+  focusSelf.current = () => focusWindow(win.id);
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const onGuestFocus = () => focusSelf.current();
+    view.addEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
+    return () => view.removeEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
+  }, [win.browserWindowId]);
+  const isFocused = focusedWindowId === win.id;
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!isFocused && view && view === document.activeElement) view.blur();
+  }, [isFocused]);
   const mod = resolveAppModuleByUrl(win.browserUrl);
   const isModule = Boolean(mod);
   React.useEffect(() => {
@@ -114,10 +234,13 @@ export function AppModuleSurface({
       <div className="relative min-h-0 w-full flex-1 overflow-hidden">
         <webview
           ref={viewRef}
+          data-module-view={win.id}
+          data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
           window={win.browserWindowId}
           resizing={windowCtx?.resizing ? "" : undefined}
           className="block h-full w-full bg-ui-window"
         />
+        <DropShield instance={moduleInstance(win.browserUrl)} />
         {isCsd && !tabbed && (
           <>
             <div
@@ -157,16 +280,19 @@ export function AppModuleSurface({
     );
   }
   return (
-    <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-ui-window">
+    <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden bg-ui-window">
       <HeaderBar>
         <HeaderBar.Title>{win.title}</HeaderBar.Title>
       </HeaderBar>
       <webview
         ref={viewRef}
+        data-module-view={win.id}
+          data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
         window={win.browserWindowId}
         resizing={windowCtx?.resizing ? "" : undefined}
         className="block min-h-0 w-full flex-1 bg-ui-window"
       />
+      <DropShield instance={moduleInstance(win.browserUrl)} />
     </div>
   );
 }

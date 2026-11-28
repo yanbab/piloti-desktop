@@ -1,4 +1,8 @@
 /** The shell's side of its app module windows: menus, size, and what they watch. */
+import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
+import { dropFromApp } from "@/ui/dnd/drop-from-app";
+import type { ModuleDropDetail } from "@/ui/dnd/item-drop";
+import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import * as React from "react";
 import type { DesktopWindowInstance } from "@/ui/context/windows/types";
 import { moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
@@ -87,21 +91,58 @@ export function useModuleChannel(
         if (module === windowId && actionId) sendToModule(piloti, { to: id, type: "action", actionId });
       }
     };
+    // Items dropped on a module's window: Folders takes them into its folder,
+    // an editor or a viewer opens the first.
+    const onFileDrop = (e: Event) => {
+      const detail = (e as CustomEvent<FileDropWindowDetail>).detail;
+      for (const [id, module] of modules) {
+        if (module !== detail?.windowId) continue;
+        for (const actionId of droppedActions(detail)) sendToModule(piloti, { to: id, type: "action", actionId });
+      }
+    };
+    // Items dropped on a module's view: it fills the folder under the pointer.
+    const onModuleDrop = (e: Event) => {
+      const { instance, ...drop } = (e as CustomEvent<ModuleDropDetail>).detail;
+      sendToModule(piloti, { to: instance, type: "drag", state: "drop", ...drop });
+    };
     window.addEventListener("piloti:app-action", onAppAction);
+    window.addEventListener("residence:file-drop-window", onFileDrop);
+    window.addEventListener("residence:file-drop-module", onModuleDrop);
     const stop = onModuleState(apply);
     apply();
     return () => {
       stop();
       window.removeEventListener("piloti:app-action", onAppAction);
+      window.removeEventListener("residence:file-drop-window", onFileDrop);
+      window.removeEventListener("residence:file-drop-module", onModuleDrop);
     };
   }, [key, piloti]);
 
   // Requests: any module may ask, as any program of the session could.
   const actionsRef = React.useRef(actions);
   actionsRef.current = actions;
+  const pilotiRef = React.useRef(piloti);
+  pilotiRef.current = piloti;
   React.useEffect(
     () =>
-      onModuleRequest((_id, request) => {
+      onModuleRequest((id, request) => {
+        if (request.do === "drop-items" || request.do === "drag-items") {
+          const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
+          const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
+          if (request.do === "drop-items") {
+            if (view) dropFromApp(pilotiRef.current, view, request);
+          } else if (request.paths.length === 0 || !view) {
+            endAppDrag(id);
+          } else {
+            const piloti = pilotiRef.current;
+            followAppDrag(piloti, id, view, request, (event) =>
+              sendToModule(piloti, { to: id, type: "drag", ...event }),
+            );
+          }
+          return;
+        }
+        // Launches and opens: `useModuleOpenRequests`.
+        if (request.do !== "close-window" && request.do !== "focus-window") return;
         const exists = windowsRef.current.some((w) => w.id === request.windowId);
         if (!exists) return;
         if (request.do === "close-window") actionsRef.current.close(request.windowId);

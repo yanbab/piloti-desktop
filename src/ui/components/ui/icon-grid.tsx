@@ -23,18 +23,15 @@ import {
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
-import { buildDragGhost } from "@/ui/dnd/drag-ghost";
+import { buildDragGhost, iconSnapshot } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   endItemDragBroadcast,
+  isVirtualAppItem,
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
-import {
-  useApps,
-  useWindowManagerSelector,
-  useDesktopSettings,
-} from "@/ui/context/DesktopStateContext";
+import { useFilesHost } from "@/ui/components/files-host";
 import {
   DynamicFileIcon,
   getAccentFolderIconUrl,
@@ -143,6 +140,10 @@ interface MarqueeState {
   additive: boolean;
 }
 
+/** A point past this document's edges: the pointer left the window. */
+const outsideWindow = (pt: { x: number; y: number }) =>
+  pt.x < 0 || pt.y < 0 || pt.x >= window.innerWidth || pt.y >= window.innerHeight;
+
 export function IconGrid({
   items,
   mode = "spatial",
@@ -171,12 +172,11 @@ export function IconGrid({
   className,
 }: IconGridProps) {
   const piloti = usePiloti();
-  const settings = useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
+  const host = useFilesHost();
+  const settings = host.useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
   const { realFilesystem } = useCapabilities();
-  const { getAppIconUrl } = useApps();
-  const windows = useWindowManagerSelector((wm) =>
-    wm.windows.map((w) => ({ appId: w.appId, payload: w.payload })),
-  );
+  const { getAppIconUrl } = host.useApps();
+  const { windows } = host.useWindows();
   const openFolderPaths = useOpenFolderPaths();
   const openFilePaths = React.useMemo(() => {
     const set = new Set<string>();
@@ -472,9 +472,13 @@ export function IconGrid({
     Boolean(onDropItem || onDropItems);
   const pendingDragIdsRef = React.useRef<string[] | null>(null);
   const lastPointerRef = React.useRef({ x: 0, y: 0, alt: false });
+  const trackPointerRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => () => trackPointerRef.current?.(), []);
   const [preview, setPreview] = React.useState<Record<string, GridCoord> | null>(null);
   const previewKeyRef = React.useRef("");
   const [dropAnimOff, setDropAnimOff] = React.useState(false);
+  // Folders on its own: the drag left its window, the shell draws it there.
+  const [dragAway, setDragAway] = React.useState(false);
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
   );
@@ -489,6 +493,7 @@ export function IconGrid({
       const cur = dragRef.current;
       if (!cur) return;
       lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: e.altKey || e.ctrlKey };
+      setDragAway(false);
       cur.currentX = e.clientX;
       cur.currentY = e.clientY;
       // Ctrl / Alt while dragging means "copy": show it with the cursor.
@@ -558,8 +563,29 @@ export function IconGrid({
     const ids = pending?.includes(id) ? pending : [id];
     const rect = itemRefs.current.get(id)?.getBoundingClientRect();
     lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
+    // The drop lands where the button was released. Followed from here, not
+    // once the drag effect runs: a few quick moves (a real flick, or Domicile
+    // sending them sparsely) would leave the drop at the start, and a release
+    // can come with no move at its own point.
+    trackPointerRef.current?.();
+    const track = (e: PointerEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: e.altKey || e.ctrlKey };
+    };
+    window.addEventListener("pointermove", track, true);
+    window.addEventListener("pointerup", track, true);
+    trackPointerRef.current = () => {
+      window.removeEventListener("pointermove", track, true);
+      window.removeEventListener("pointerup", track, true);
+      trackPointerRef.current = null;
+    };
     previewKeyRef.current = "";
     setDropAnimOff(false);
+    setDragAway(false);
+    if (host.appDrag)
+      host.appDrag.report(
+      items.filter((i) => ids.includes(i.id) && !isVirtualAppItem(i)).map((i) => i.path),
+      iconSnapshot(itemRefs.current.get(id)),
+    );
     setDrag({
       itemId: id,
       draggedIds: ids,
@@ -576,10 +602,12 @@ export function IconGrid({
   };
 
   const endDrag = (commit: boolean) => {
+    trackPointerRef.current?.();
     const cur = dragRef.current;
     previewKeyRef.current = "";
     setPreview(null);
     endItemDragBroadcast();
+    if (cur) host.appDrag?.report([]);
     if (cur && commit) {
       suppressClickRef.current = cur.itemId;
       const outcome = commitDrop(cur, lastPointerRef.current);
@@ -617,6 +645,14 @@ export function IconGrid({
       else onMoveItem?.(cur.itemId, dropCell, metrics);
       return "moved";
     };
+    // On its own, Folders can't see past its window: the shell takes the drop.
+    if (host.dropOutside && !isVirtualAppItem(draggedItem) && outsideWindow(pt)) {
+      host.dropOutside(
+        draggedItems.map((i) => i.path),
+        { x: pt.x, y: pt.y, copy: pt.alt },
+      );
+      return "external";
+    }
     const outcome = routeItemDrop(draggedItem, draggedItems, { x: pt.x, y: pt.y, copy: pt.alt }, {
       currentDirPath,
       onDropItems,
@@ -627,6 +663,27 @@ export function IconGrid({
   };
 
   const onDndEnd = (_e: DragEndEvent) => endDrag(true);
+
+  // The shell took the drag over (Folders on its own): it hides ours while it
+  // draws it, and once it dropped, ours ends where it is.
+  const endDragRef = React.useRef(endDrag);
+  endDragRef.current = endDrag;
+  const appDrag = host.appDrag;
+  React.useEffect(() => {
+    if (!isDragStarted || !appDrag) return;
+    return appDrag.watch(({ state }) => {
+      if (state === "outside") {
+        setDragAway(true);
+        return;
+      }
+      if (state !== "ended") return;
+      setDropAnimOff(true);
+      endDragRef.current(false);
+      // dnd-kit still waits for a release this window will never see: its
+      // pointer sensor cancels when the window's visibility changes.
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+  }, [appDrag, isDragStarted]);
 
 
   React.useEffect(() => {
@@ -1360,7 +1417,7 @@ dropAnimOff ? null : dragFlyBackAnimation
                   origin,
                 });
               }}
-              className="pointer-events-none size-full select-none"
+              className={cn("pointer-events-none size-full select-none", dragAway && "opacity-0")}
             />
           ) : null}
         </DragOverlay>,

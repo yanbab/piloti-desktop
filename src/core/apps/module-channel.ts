@@ -9,6 +9,7 @@
  * its window. This is not a security boundary: any program of the session can
  * send either.
  */
+import type { MimeAppOption } from "@/core/xdg/xdg-mimeapps";
 import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import type { Processes } from "@domicile-desktop/sdk/desktop/processes";
 import { Bus } from "@domicile-desktop/sdk/system";
@@ -39,7 +40,55 @@ export interface ModuleWindowState {
 
 export type ModuleRequest =
   | { do: "close-window"; windowId: string }
-  | { do: "focus-window"; windowId: string };
+  | { do: "focus-window"; windowId: string }
+  /** Opens an app as the shell would: a built-in one, a `.desktop` id, a program. */
+  | { do: "launch"; appId: string; payload?: string }
+  /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
+  | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
+  /** Items dragged out of the window, released at `x`, `y` (the window's coordinates). */
+  | { do: "drop-items"; paths: string[]; x: number; y: number; copy: boolean }
+  /**
+   * A drag of these items started in the window (none: it ended there). Once
+   * the pointer leaves the window, the shell gets it: it follows the drag and
+   * drops (Domicile gives each move to the surface under the pointer).
+   */
+  | { do: "drag-items"; paths: string[]; icon?: string };
+
+/**
+ * What the shell tells an app of a drag it owns (`drag-items`): to the app it
+ * came from, that it took it over (`outside`) and that it is over (`ended`);
+ * to a module window under the pointer, where it is (`over`, in the window's
+ * coordinates), that it left (`leave`), and where it was dropped (`drop`).
+ */
+export type AppDragEvent =
+  | { state: "outside" }
+  | { state: "ended" }
+  | { state: "over"; paths: string[]; x: number; y: number }
+  | { state: "leave" }
+  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean };
+
+/** Reads an `AppDragEvent` back; `null` if it is not one. */
+export function parseAppDragEvent(value: unknown): AppDragEvent | null {
+  const v = value as Record<string, unknown> | null;
+  const paths = Array.isArray(v?.paths)
+    ? v.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
+    : [];
+  const at = typeof v?.x === "number" && typeof v?.y === "number" && Number.isFinite(v.x) && Number.isFinite(v.y);
+  switch (v?.state) {
+    case "outside":
+    case "ended":
+    case "leave":
+      return { state: v.state };
+    case "over":
+      return at && paths.length > 0 ? { state: "over", paths, x: v.x as number, y: v.y as number } : null;
+    case "drop":
+      return at && paths.length > 0
+        ? { state: "drop", paths, x: v.x as number, y: v.y as number, copy: v.copy === true }
+        : null;
+    default:
+      return null;
+  }
+}
 
 export type ShellMessage =
   | { to: string; type: "action"; actionId: string }
@@ -48,7 +97,9 @@ export type ShellMessage =
   /** Whether the shell lays its window controls over the module's titlebar (not as a tab). */
   | { to: string; type: "overlay"; visible: boolean }
   /** The desktop's windows, for a module that watches them. */
-  | { to: string; type: "windows"; windows: ShellWindow[] };
+  | { to: string; type: "windows"; windows: ShellWindow[] }
+  /** A drag the shell owns (`AppDragEvent`). */
+  | ({ to: string; type: "drag" } & AppDragEvent);
 
 export const newModuleId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -94,14 +145,57 @@ export function parseRequestWords(
 ): { id: string; request: ModuleRequest } | null {
   const [command, id, encoded] = words;
   if (command !== IPC_REQUEST || !id) return null;
-  const request = decodeWord(encoded) as Partial<ModuleRequest> | null;
-  if (
-    (request?.do === "close-window" || request?.do === "focus-window") &&
-    typeof request.windowId === "string"
-  ) {
-    return { id, request: { do: request.do, windowId: request.windowId } };
-  }
-  return null;
+  const request = decodeWord(encoded) as Record<string, unknown> | null;
+  const text = (key: string) => (typeof request?.[key] === "string" ? (request[key] as string) : undefined);
+  const parsed = ((): ModuleRequest | null => {
+    switch (request?.do) {
+      case "close-window":
+      case "focus-window": {
+        const windowId = text("windowId");
+        return windowId === undefined ? null : { do: request.do, windowId };
+      }
+      case "launch": {
+        const appId = text("appId");
+        const payload = text("payload");
+        return appId ? { do: "launch", appId, ...(payload ? { payload } : null) } : null;
+      }
+      case "open": {
+        const path = text("path");
+        const kind = text("kind");
+        const app = request.preferApp as Partial<MimeAppOption> | undefined;
+        const preferApp =
+          app && typeof app.appId === "string" && typeof app.desktopId === "string"
+            ? (app as MimeAppOption)
+            : undefined;
+        if (!path?.startsWith("/")) return null;
+        return {
+          do: "open",
+          path,
+          ...(kind === "file" || kind === "directory" ? { kind } : null),
+          ...(preferApp ? { preferApp } : null),
+        };
+      }
+      case "drop-items": {
+        const paths = Array.isArray(request.paths)
+          ? request.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
+          : [];
+        const { x, y } = request;
+        if (paths.length === 0 || typeof x !== "number" || typeof y !== "number") return null;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+        return { do: "drop-items", paths, x, y, copy: request.copy === true };
+      }
+      case "drag-items": {
+        const paths = Array.isArray(request.paths)
+          ? request.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
+          : [];
+        const icon = text("icon");
+        return { do: "drag-items", paths, ...(icon?.startsWith("data:image/") ? { icon } : null) };
+      }
+      default:
+        return null;
+    }
+  })();
+  return parsed ? { id, request: parsed } : null;
 }
 
 export interface ChannelHost {
@@ -116,6 +210,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const listeners = new Set<(actionId: string) => void>();
   const overlayListeners = new Set<(visible: boolean) => void>();
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
+  const dragListeners = new Set<(event: AppDragEvent) => void>();
 
   const run = async (words: string[]) => {
     try {
@@ -144,7 +239,10 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     if (message.type === "sync") void send();
     else if (message.type === "action") listeners.forEach((l) => l(message.actionId));
     else if (message.type === "overlay") overlayListeners.forEach((l) => l(message.visible !== false));
-    else if (message.type === "windows" && Array.isArray(message.windows)) {
+    else if (message.type === "drag") {
+      const event = parseAppDragEvent(message);
+      if (event) dragListeners.forEach((l) => l(event));
+    } else if (message.type === "windows" && Array.isArray(message.windows)) {
       windowListeners.forEach((l) => l(message.windows));
     }
   };
@@ -183,6 +281,10 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onWindows(listener: (windows: ShellWindow[]) => void) {
       windowListeners.add(listener);
       return () => void windowListeners.delete(listener);
+    },
+    onDrag(listener: (event: AppDragEvent) => void) {
+      dragListeners.add(listener);
+      return () => void dragListeners.delete(listener);
     },
     /** Asks the shell for something; after the states already sent. */
     request(request: ModuleRequest) {

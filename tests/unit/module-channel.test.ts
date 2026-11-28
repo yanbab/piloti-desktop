@@ -4,6 +4,7 @@ import { documentHash, moduleDocument, moduleInstance } from "@/core/data/app-mo
 import {
   createModuleChannel,
   newModuleId,
+  parseAppDragEvent,
   parseRequestWords,
   parseStateWords,
   requestWords,
@@ -103,6 +104,63 @@ describe("module channel", () => {
     expect(parseRequestWords(stateWords("a-1", {}))).toBeNull();
     expect(parseStateWords(words)).toBeNull();
   });
+
+  test("a module asks the shell to launch and open", () => {
+    const read = (request: unknown) =>
+      parseRequestWords(["piloti-ipc-do", "a-1", encodeURIComponent(JSON.stringify(request))])?.request ?? null;
+    expect(read({ do: "launch", appId: "texts", payload: "/home/u/a.txt" })).toEqual({
+      do: "launch",
+      appId: "texts",
+      payload: "/home/u/a.txt",
+    });
+    expect(read({ do: "launch" })).toBeNull();
+    const app = { appId: "texts", desktopId: "piloti-texts.desktop", label: "Texts" };
+    expect(read({ do: "open", path: "/home/u/a.txt", kind: "file", preferApp: app, extra: 1 })).toEqual({
+      do: "open",
+      path: "/home/u/a.txt",
+      kind: "file",
+      preferApp: app,
+    });
+    // Only absolute paths, and only the kinds there are.
+    expect(read({ do: "open", path: "a.txt" })).toBeNull();
+    expect(read({ do: "open", path: "/a", kind: "socket" })).toEqual({ do: "open", path: "/a" });
+    expect(read({ do: "drop-items", paths: ["/a", "b", 3], x: -12.5, y: 40, copy: true })).toEqual({
+      do: "drop-items",
+      paths: ["/a"],
+      x: -12.5,
+      y: 40,
+      copy: true,
+    });
+    expect(read({ do: "drop-items", paths: ["/a"], x: "1", y: 2 })).toBeNull();
+    // A drag's paths; none (or none usable) ends it.
+    expect(read({ do: "drag-items", paths: ["/a", "b"] })).toEqual({ do: "drag-items", paths: ["/a"] });
+    expect(read({ do: "drag-items", paths: "x" })).toEqual({ do: "drag-items", paths: [] });
+  });
+});
+
+describe("a drag the shell owns", () => {
+  test("reads each event back, and nothing else", () => {
+    expect(parseAppDragEvent({ state: "outside" })).toEqual({ state: "outside" });
+    expect(parseAppDragEvent({ state: "leave", x: 1 })).toEqual({ state: "leave" });
+    expect(parseAppDragEvent({ to: "m", type: "drag", state: "over", paths: ["/a", "b"], x: 3, y: 4 })).toEqual({
+      state: "over",
+      paths: ["/a"],
+      x: 3,
+      y: 4,
+    });
+    expect(parseAppDragEvent({ state: "drop", paths: ["/a"], x: 1, y: 2, copy: true })).toEqual({
+      state: "drop",
+      paths: ["/a"],
+      x: 1,
+      y: 2,
+      copy: true,
+    });
+    // A place and a usable path, or nothing.
+    expect(parseAppDragEvent({ state: "drop", paths: ["/a"], x: "1", y: 2 })).toBeNull();
+    expect(parseAppDragEvent({ state: "over", paths: ["a"], x: 1, y: 2 })).toBeNull();
+    expect(parseAppDragEvent({ state: "fly" })).toBeNull();
+    expect(parseAppDragEvent(null)).toBeNull();
+  });
 });
 
 describe("module shell", () => {
@@ -153,10 +211,14 @@ describe("module shell", () => {
       toShellWindows([
         { id: "w1", appId: "texts", title: "a.txt", pid: null },
         { id: "w2", appId: "x", title: "X", pid: 7 },
+        { id: "w3", appId: "nautilus", title: "Music", pid: null, payload: "/home/u/Music" },
+        { id: "w4", appId: "settings", title: "Settings", pid: null, payload: "wifi" },
       ]),
     ).toEqual([
       { id: "w1", appId: "texts", title: "a.txt" },
       { id: "w2", appId: "x", title: "X", pid: 7 },
+      { id: "w3", appId: "nautilus", title: "Music", path: "/home/u/Music" },
+      { id: "w4", appId: "settings", title: "Settings" },
     ]);
   });
 });
