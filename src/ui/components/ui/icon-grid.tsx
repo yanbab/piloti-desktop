@@ -1114,7 +1114,7 @@ export function IconGrid({
               "group relative flex cursor-default rounded-ui-box outline-none select-none",
               compactHorizontal
                 ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
-                : "flex-col items-center justify-start gap-1 px-1 py-1.5 text-center",
+                : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
               !isDragging &&
                 "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
               isDragging && "opacity-25",
@@ -1125,8 +1125,8 @@ export function IconGrid({
               <span
                 aria-hidden
                 data-slot="icon-selection-square"
-                style={{ width: `${iconSize + 12}px`, height: `${iconSize + 12}px` }}
-                className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 rounded-ui-control bg-black/10 dark:bg-white/16"
+                style={{ width: `${iconSize + 12}px`, height: `${iconSize + 8}px` }}
+                className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 rounded-ui-control bg-black/10 dark:bg-white/16"
               />
             )}
             <div

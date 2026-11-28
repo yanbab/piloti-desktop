@@ -155,6 +155,7 @@ export function mountModuleApp(
                 insets: overlay.visible
                   ? hostControlInsets(overlay.layout, overlay.menu)
                   : hostControlInsets(""),
+                buttonInsets: hostControlInsets(overlay.visible ? overlay.layout : ""),
               }
             : null),
         },

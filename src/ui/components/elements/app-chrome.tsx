@@ -22,6 +22,11 @@ export interface AppChrome {
   menu?: (side: "left" | "right") => React.ReactNode;
   /** `host` only: pixels to keep free for the shell's controls. */
   insets?: { left: number; right: number };
+  /**
+   * `host` only: the same without the window menu button, for a header beside
+   * a sidebar collapsed to icons: the button sits above the icons there.
+   */
+  buttonInsets?: { left: number; right: number };
 }
 
 // Without a host, draw no decorations.

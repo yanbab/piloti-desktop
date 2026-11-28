@@ -17,7 +17,7 @@ import { cn } from "@/core/util/utils";
 
 /** The same icon button as the rest of the browser toolbar. */
 const TOOLBAR_BUTTON =
-  "flex size-7 items-center justify-center rounded-ui-control text-ui-label-secondary outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/10 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15";
+  "flex size-ui-toolbar items-center justify-center rounded-ui-control text-ui-label-secondary outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/10 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15";
 
 /**
  * + opens a web page tab; the chevron lists what else can open in a tab: the

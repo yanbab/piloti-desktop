@@ -45,11 +45,14 @@ function HeaderBarRoot({
   /** Replaces closing the window, e.g. to ask about unsaved changes first. */
   onClose?: () => void;
 }) {
-  const { decorations, menu, insets } = useAppChrome();
+  const chrome = useAppChrome();
+  const { decorations, menu } = chrome;
   const edges = React.useContext(HeaderEdgesContext);
   const inset = edges === "inset";
   const atStart = inset || edges === "both" || edges === "start";
   const atEnd = inset || edges === "both" || edges === "end";
+  // Beside a sidebar collapsed to icons, the window menu is above the icons.
+  const insets = edges === "inset" ? (chrome.buttonInsets ?? chrome.insets) : chrome.insets;
   const client = decorations === "client";
   const server = decorations === "server";
 
@@ -162,7 +165,7 @@ export function HeaderButton({
       aria-label={label}
       title={label}
       className={cn(
-        "size-7 hover-fill:bg-black/8 data-popup-open:bg-black/10 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15",
+        "size-ui-toolbar hover-fill:bg-black/8 data-popup-open:bg-black/10 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15",
         className,
       )}
       {...props}

@@ -1855,48 +1855,67 @@ export function FilesApp({
               onClick={() => navigate(1)}
             />
             <HeaderButton icon={RotateCwIcon} label={_("Reload")} onClick={reloadDir} />
-            <AddressBar
-              boxed
-              field={locationField}
-              label={_("Folder path")}
-              suggestionsLabel={_("Folders")}
-              className="ml-1"
-              inputClassName="font-mono"
-              leading={
-                isTrashView ? (
-                  <Trash2Icon className="size-4" />
-                ) : (
-                  <FolderIcon className="size-4" />
-                )
-              }
-              trailing={
-                !isVirtualView && !isTrashView && (
-                  <button
-                    type="button"
-                    aria-pressed={bookmarkedPaths.has(currentPath)}
-                    title={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
-                    aria-label={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => toggleBookmark(currentPath)}
-                    className={cn(
-                      "-mr-1 flex size-6 items-center justify-center rounded-ui-control transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
-                      bookmarkedPaths.has(currentPath) ? "text-ui-accent" : "opacity-70"
-                    )}
-                  >
-                    <SymbolicIcon
-                      name={bookmarkedPaths.has(currentPath) ? "starred" : "non-starred"}
-                      fallback={LucideStarIcon}
-                      className={cn("size-4", bookmarkedPaths.has(currentPath) && "fill-current")}
-                    />
-                  </button>
-                )
-              }
-            >
-              <span className="font-medium text-ui-label">{_(currentTitle)}</span>
-            </AddressBar>
+            {/* Searching, the filter field takes the address bar's place. */}
+            {searchOpen ? (
+              <HeaderSearch
+                fill
+                showToggle={false}
+                className="ml-1"
+                open={searchOpen}
+                onOpenChange={(open) => {
+                  setEditingLocation(false);
+                  setSearchOpen(open);
+                }}
+                query={searchQuery}
+                onQueryChange={setSearchQuery}
+                placeholder={_("Filter files")}
+                inputRef={searchInputRef}
+              />
+            ) : (
+              <AddressBar
+                boxed
+                field={locationField}
+                label={_("Folder path")}
+                suggestionsLabel={_("Folders")}
+                className="ml-1"
+                inputClassName="font-mono"
+                leading={
+                  isTrashView ? (
+                    <Trash2Icon className="size-4" />
+                  ) : (
+                    <FolderIcon className="size-4" />
+                  )
+                }
+                trailing={
+                  !isVirtualView && !isTrashView && (
+                    <button
+                      type="button"
+                      aria-pressed={bookmarkedPaths.has(currentPath)}
+                      title={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
+                      aria-label={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => toggleBookmark(currentPath)}
+                      className={cn(
+                        "flex items-center justify-center transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
+                        bookmarkedPaths.has(currentPath) ? "text-ui-accent" : "opacity-70"
+                      )}
+                    >
+                      <SymbolicIcon
+                        name={bookmarkedPaths.has(currentPath) ? "starred" : "non-starred"}
+                        fallback={LucideStarIcon}
+                        className={cn("size-4", bookmarkedPaths.has(currentPath) && "fill-current")}
+                      />
+                    </button>
+                  )
+                }
+              >
+                <span className="font-medium text-ui-label">{_(currentTitle)}</span>
+              </AddressBar>
+            )}
           </HeaderBar.Start>
           <HeaderBar.End>
             <HeaderSearch
+              field={false}
               open={searchOpen}
               onOpenChange={(open) => {
                 setEditingLocation(false);

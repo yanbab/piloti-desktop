@@ -127,14 +127,20 @@ function BoxedAddressBar({
       <div
         data-slot="address-box"
         className={cn(
-          "flex h-8 w-full min-w-0 items-center gap-2 rounded-ui-control border px-2 transition-colors",
+          // As tall as the header's buttons; what sits inside is square and full height.
+          "flex h-ui-toolbar w-full min-w-0 items-center rounded-ui-control border pr-0 transition-colors",
+          !leading && "pl-2.5",
           field.editing
             ? "border-ui-accent/70 bg-black/8 dark:bg-white/12"
             : "border-transparent bg-black/5 hover-fill:bg-black/8 dark:bg-white/6 dark:hover-fill:bg-white/10",
           boxClassName
         )}
       >
-        {leading && <span className="flex shrink-0 items-center opacity-70">{leading}</span>}
+        {leading && (
+          <span className="flex aspect-square h-full shrink-0 items-center justify-center opacity-70 [&>*]:max-h-full">
+            {leading}
+          </span>
+        )}
         {field.editing ? (
           <InlineCompletionInput
             ref={field.inputRef}
@@ -166,7 +172,11 @@ function BoxedAddressBar({
             <span className="truncate">{children}</span>
           </button>
         )}
-        {trailing && <span className="flex shrink-0 items-center">{trailing}</span>}
+        {trailing && (
+          <span className="flex h-full shrink-0 items-stretch [&>button]:aspect-square [&>button]:h-full [&>button]:w-auto [&>button]:rounded-none [&>button]:rounded-r-[calc(var(--ui-radius-control)-1px)]">
+            {trailing}
+          </span>
+        )}
       </div>
       {field.editing && (
         <AddressSuggestionList

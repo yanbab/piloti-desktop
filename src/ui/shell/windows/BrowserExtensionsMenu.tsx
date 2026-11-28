@@ -27,7 +27,7 @@ export interface BrowserExtensionItem {
 }
 
 const BUTTON_CLASS =
-  "relative flex size-7 items-center justify-center rounded-ui-control transition-colors disabled:pointer-events-none disabled:opacity-40";
+  "relative flex size-ui-toolbar items-center justify-center rounded-ui-control transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 function ExtensionIcon({ item }: { item: BrowserExtensionItem }) {
   return item.icon ? (

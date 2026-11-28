@@ -144,6 +144,8 @@
   --ui-control-small: 20px;
   --ui-control-medium: 24px;
   --ui-control-large: 30px;
+  /* Everything in a header bar or toolbar: buttons, fields, segmented controls. */
+  --ui-toolbar-control: 32px;
 
   /* shadcn/Base UI semantic tokens mapped onto Adwaita values */
   --radius: var(--ui-radius-control);
@@ -441,6 +443,8 @@
   --spacing-ui-control-small: var(--ui-control-small);
   --spacing-ui-control-medium: var(--ui-control-medium);
   --spacing-ui-control-large: var(--ui-control-large);
+  /* h-ui-toolbar, size-ui-toolbar: the height of every header bar control. */
+  --spacing-ui-toolbar: var(--ui-toolbar-control);
 
   /* Typography roles (size / line-height); sizes are per-theme variables */
   --text-ui-title: var(--ui-font-title);

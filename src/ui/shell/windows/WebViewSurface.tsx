@@ -143,7 +143,7 @@ import {
 import { DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
 
 const toolbarButton = cn(
-  "flex size-7 items-center justify-center rounded-ui-control transition-colors disabled:pointer-events-none disabled:opacity-35",
+  "flex size-ui-toolbar items-center justify-center rounded-ui-control transition-colors disabled:pointer-events-none disabled:opacity-35",
   "hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
 );
 
@@ -1308,7 +1308,7 @@ export function WebViewSurface({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => toggleBrowserBookmark(currentUrl, win.title)}
                     className={cn(
-                      "-mr-1 flex size-6 items-center justify-center rounded-ui-control transition-colors disabled:opacity-35 hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
+                      "flex items-center justify-center transition-colors disabled:opacity-35 hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
                       bookmarked ? "text-ui-accent" : "opacity-70"
                     )}
                   >

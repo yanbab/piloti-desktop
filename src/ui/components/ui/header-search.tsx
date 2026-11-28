@@ -18,6 +18,8 @@ export function HeaderSearch({
   placeholder,
   inputRef,
   showToggle = true,
+  field = true,
+  fill = false,
   className,
 }: {
   open: boolean
@@ -29,6 +31,10 @@ export function HeaderSearch({
   inputRef?: React.RefObject<HTMLInputElement | null>
   /** False hides the toggle (the field can still be open). */
   showToggle?: boolean
+  /** False draws only the toggle: the field is elsewhere (Folders puts it in the address bar's place). */
+  field?: boolean
+  /** The field fills the room, as tall as the address bar. */
+  fill?: boolean
   className?: string
 }) {
   const ownRef = React.useRef<HTMLInputElement | null>(null)
@@ -43,10 +49,10 @@ export function HeaderSearch({
   }
 
   return (
-    <div data-slot="header-search" className={cn("flex min-w-0 items-center gap-1.5", className)}>
+    <div data-slot="header-search" className={cn("flex min-w-0 items-center gap-1.5", fill && "flex-1", className)}>
       {/* The field gives way first when the headerbar is narrow. */}
-      {open && (
-        <div className="relative flex min-w-0 shrink items-center">
+      {open && field && (
+        <div className={cn("relative flex min-w-0 shrink items-center", fill && "flex-1")}>
           <SymbolicIcon name="system-search" fallback={SearchIcon} className="pointer-events-none absolute left-2 size-3.5 text-ui-label-secondary" />
           <input
             ref={ref}
@@ -62,7 +68,10 @@ export function HeaderSearch({
             }}
             placeholder={label}
             aria-label={label}
-            className="h-7 w-44 min-w-16 shrink rounded-ui-control border border-ui-separator bg-black/6 pr-6 pl-7 text-ui-body text-ui-label placeholder:text-ui-label-secondary focus:border-ui-accent focus:outline-none dark:bg-white/10 [&::-webkit-search-cancel-button]:hidden"
+            className={cn(
+              "min-w-16 shrink rounded-ui-control border border-ui-separator bg-black/6 pr-6 pl-7 text-ui-body text-ui-label placeholder:text-ui-label-secondary focus:border-ui-accent focus:outline-none dark:bg-white/10 [&::-webkit-search-cancel-button]:hidden",
+              "h-ui-toolbar", fill ? "w-full flex-1" : "w-44"
+            )}
           />
           {query && (
             <button
@@ -88,7 +97,7 @@ export function HeaderSearch({
           aria-pressed={open}
           onClick={toggle}
           className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-ui-control transition-colors",
+            "flex size-ui-toolbar shrink-0 items-center justify-center rounded-ui-control transition-colors",
             open
               ? "bg-black/10 text-ui-label dark:bg-white/15"
               : "text-ui-label-secondary hover-fill:bg-black/8 hover-fill:text-ui-label dark:hover-fill:bg-white/10"
