@@ -1110,5 +1110,10 @@
   "A web page, in a Domicile web view": "Una página web, en una vista web de Domicile",
   "A native Wayland client": "Un cliente Wayland nativo",
   "An X11 client, through xwayland-satellite": "Un cliente X11, a través de xwayland-satellite",
-  "A native client simulated by the browser demo": "Un cliente nativo simulado por la demo web"
+  "A native client simulated by the browser demo": "Un cliente nativo simulado por la demo web",
+  "Animation Speed": "Velocidad de las animaciones",
+  "Slow": "Lenta",
+  "Fast": "Rápida",
+  "kB": "kB",
+  "TB": "TB"
 }

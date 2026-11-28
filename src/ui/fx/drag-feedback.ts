@@ -11,7 +11,7 @@
  *   see `pointer-drag.ts` and `floating-window.ts`): the settle transition.
  */
 
-import { FX_EASE } from "@/ui/fx/motion";
+import { FX_EASE, fxScaled } from "@/ui/fx/motion";
 
 /** Calm deceleration: things coming to rest (settle after a drop or a move). */
 export const DRAG_EASE_SETTLE = FX_EASE.settle;
@@ -20,7 +20,7 @@ export const DRAG_EASE_SPRING = FX_EASE.spring;
 /** Softer spring for the ghost flying back when nothing moved. */
 export const DRAG_EASE_FLY_BACK = FX_EASE.flyBack;
 
-export const DRAG_DURATION = {
+const DRAG_BASE_DURATION = {
   /** Ghost scaling up and gaining its shadow. */
   lift: 200,
   /** Items or surfaces sliding from the drop point into place. */
@@ -29,11 +29,30 @@ export const DRAG_DURATION = {
   flyBack: 300,
   /** Neighbours making room while dragging. */
   shuffle: 320,
-  /** Hovering a closed folder this long during a drag opens it. */
-  springLoad: 700,
   /** Rows appearing under a folder that opens. */
   reveal: 200,
 } as const;
+
+/** Durations in ms, at the animation speed from the settings (`fxScaled`). */
+export const DRAG_DURATION = {
+  get lift() {
+    return fxScaled(DRAG_BASE_DURATION.lift);
+  },
+  get settle() {
+    return fxScaled(DRAG_BASE_DURATION.settle);
+  },
+  get flyBack() {
+    return fxScaled(DRAG_BASE_DURATION.flyBack);
+  },
+  get shuffle() {
+    return fxScaled(DRAG_BASE_DURATION.shuffle);
+  },
+  get reveal() {
+    return fxScaled(DRAG_BASE_DURATION.reveal);
+  },
+  /** Hovering a closed folder this long during a drag opens it: a delay, not an animation. */
+  springLoad: 700,
+};
 
 /** Pointer travel (px) before a press becomes a drag, for every surface. */
 export const DRAG_THRESHOLD = 5;
@@ -48,13 +67,17 @@ export const DRAG_LIFT = {
 
 /** dnd-kit `DragOverlay.dropAnimation` for the fly-back. */
 export const dragFlyBackAnimation = {
-  duration: DRAG_DURATION.flyBack,
+  get duration() {
+    return DRAG_DURATION.flyBack;
+  },
   easing: DRAG_EASE_FLY_BACK,
 };
 
 /** dnd-kit `useSortable({ transition })` for the neighbour shuffle. */
 export const dragShuffleTransition = {
-  duration: DRAG_DURATION.shuffle,
+  get duration() {
+    return DRAG_DURATION.shuffle;
+  },
   easing: DRAG_EASE_SPRING,
 };
 

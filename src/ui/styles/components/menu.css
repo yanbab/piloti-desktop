@@ -33,7 +33,7 @@
     outline: none;
   }
   .ui-menu[data-open] {
-    animation: ui-menu-in 150ms ease;
+    animation: ui-menu-in var(--fx-duration-fade) var(--fx-ease-fade);
   }
   @media (prefers-reduced-motion: reduce) {
     .ui-menu[data-open] {

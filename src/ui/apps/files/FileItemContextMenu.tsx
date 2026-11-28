@@ -215,7 +215,10 @@ export function FileItemContextMenu({
   const canCopy = hasSelection && (onCopyItems || onCopy);
   const canDoDuplicate = hasSelection && Boolean(onDuplicate) && !isVirtualView && !inTrash;
   const canDoCompress = hasSelection && Boolean(onCompress) && !isVirtualView && !inTrash;
-  const showCompress = Boolean(onCompress);
+  // An archive is already compressed: offer to extract it instead.
+  const showCompress =
+    Boolean(onCompress) &&
+    !targetItems.every((item) => item.kind === "file" && isExtractableArchive(item.name));
   const showExtract = Boolean(
     onExtract &&
       !isVirtualView &&

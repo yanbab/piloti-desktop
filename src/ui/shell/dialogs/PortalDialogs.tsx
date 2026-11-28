@@ -118,7 +118,6 @@ function ScreenshotPortalOverlay({
 
         {selectionRect && (
           <Button
-            size="sm"
             onClick={() =>
               onAnswer(
                 PortalAnswer.Screenshot(
@@ -133,7 +132,6 @@ function ScreenshotPortalOverlay({
         )}
 
         <Button
-          size="sm"
           variant="secondary"
           onClick={() =>
             onAnswer(
@@ -150,7 +148,6 @@ function ScreenshotPortalOverlay({
         {windows.slice(0, 3).map((w) => (
           <Button
             key={w.id}
-            size="sm"
             variant="secondary"
             onClick={() =>
               onAnswer(PortalAnswer.ScreenshotWindow(w.id, copyToClipboard))
@@ -161,7 +158,6 @@ function ScreenshotPortalOverlay({
         ))}
 
         <Button
-          size="sm"
           variant="ghost"
           onClick={() => onAnswer(PortalAnswer.Canceled())}
         >
@@ -261,14 +257,12 @@ function ScreenCastPortalDialog({
 
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             Cancel
           </Button>
           <Button
-            size="sm"
             disabled={selected.size === 0}
             onClick={() => {
               const chosen: CastSource[] = Array.from(selected)
@@ -643,13 +637,12 @@ export function FileChooserPortalDialog({
             )}
             <div className="flex gap-2">
               <Button
-                size="sm"
                 variant="secondary"
                 onClick={() => onAnswer(PortalAnswer.Canceled())}
               >
                 Cancel
               </Button>
-              <Button size="sm" disabled={!canConfirm} onClick={confirm}>
+              <Button disabled={!canConfirm} onClick={confirm}>
                 {body.acceptLabel ||
                   (body.mode === FileChooserMode.Save ? "Save" : "Open")}
               </Button>
@@ -741,14 +734,12 @@ function AppChooserPortalDialog({
         )}
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             {_("Cancel")}
           </Button>
           <Button
-            size="sm"
             disabled={!selected}
             onClick={() => confirmChoice(selected)}
           >
@@ -799,14 +790,12 @@ function DynamicLauncherPortalDialog({
         />
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             Cancel
           </Button>
           <Button
-            size="sm"
             disabled={!name.trim()}
             onClick={() => onAnswer(PortalAnswer.DynamicLauncher(name.trim()))}
           >
@@ -962,14 +951,12 @@ function GlobalShortcutsPortalDialog({
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             {_("Cancel")}
           </Button>
           <Button
-            size="sm"
             onClick={() =>
               onAnswer(
                 PortalAnswer.GlobalShortcuts(
@@ -1059,14 +1046,12 @@ function RemoteDesktopPortalDialog({
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             Deny
           </Button>
           <Button
-            size="sm"
             onClick={() =>
               onAnswer(
                 PortalAnswer.RemoteDesktop(
@@ -1159,14 +1144,12 @@ function PrintPortalDialog({
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             Cancel
           </Button>
           <Button
-            size="sm"
             onClick={() => {
               const opts = {
                 colorMode: undefined,
@@ -1453,14 +1436,12 @@ function PermissionPortalDialog({
 
         <div className="mt-4 flex justify-end gap-2">
           <Button
-            size="sm"
             variant="secondary"
             onClick={() => onAnswer(PortalAnswer.Canceled())}
           >
             {denyLabel}
           </Button>
           <Button
-            size="sm"
             variant={destructive ? "destructive" : "default"}
             onClick={() =>
               onAnswer(
@@ -1596,7 +1577,7 @@ export function PortalDialogs() {
           {describePortalKind(current)}.
         </p>
         <div className="mt-4 flex justify-end gap-2">
-          <Button size="sm" variant="secondary" onClick={dismissFallback}>
+          <Button variant="secondary" onClick={dismissFallback}>
             Dismiss
           </Button>
         </div>

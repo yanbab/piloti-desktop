@@ -76,6 +76,7 @@ import { subscribeLocale } from "@/core/util/i18n";
 import type { DesktopIconAlign } from "@/core/files/desktop-icons";
 import type { SavedWindowBounds } from "@/core/windows/spatial-window-bounds";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
+import { setFxSpeed } from "@/ui/fx/motion";
 
 import type {
   WindowDecorationMode,
@@ -791,6 +792,10 @@ export function useSettingsValue(options?: {
   const reducedMotion = Boolean(
     settings.reduceMotion || domicileReducedMotion || osReducedMotion
   );
+
+  React.useLayoutEffect(() => {
+    setFxSpeed(settings.animationSpeed, document.documentElement);
+  }, [settings.animationSpeed]);
 
   React.useLayoutEffect(() => {
     applyInterface(document.documentElement, settingsRef.current, reducedMotion);

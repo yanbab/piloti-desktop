@@ -23,6 +23,9 @@
     <key name="reduce-motion" type="b">
       <default>false</default>
     </key>
+    <key name="animation-speed" type="d">
+      <default>1.0</default>
+    </key>
     <key name="more-transparency" type="b">
       <default>true</default>
     </key>

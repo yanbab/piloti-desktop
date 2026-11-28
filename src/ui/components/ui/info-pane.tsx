@@ -1,5 +1,5 @@
 import * as React from "react"
-import { InfoIcon } from "@/ui/components/ui/symbols";
+import { PanelRightIcon } from "lucide-react";
 
 import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"
@@ -9,6 +9,10 @@ import { PanelResizeHandle, usePanelWidth } from "@/ui/components/ui/resizable-p
  * The right-hand info pane (Folders' "Get Info", App Store details): a
  * resizable side panel using the sidebar's resize code, and its toggle.
  * Dragging it narrower than `collapseBelow` closes it.
+ *
+ * Its content: an `InfoPaneHeader` (big icon, name, a line or two), then
+ * `InfoPaneRows` of `InfoPaneRow` (label left, value right) and
+ * `InfoPaneSection`s. Apps fill these in; how they look stays here.
  */
 export function useInfoPane(
   id: string,
@@ -78,8 +82,9 @@ export function InfoPane({
       />
       <aside
         aria-label={label ?? _("Info Pane")}
+        // The main pane's background, a separator, no header bar.
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto border-l border-ui-separator bg-ui-sidebar/70 p-3 text-ui-label",
+          "flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto border-l border-ui-separator px-3 pt-5 pb-3 text-ui-label",
           className
         )}
       >
@@ -89,10 +94,10 @@ export function InfoPane({
   )
 }
 
-/** The headerbar button that shows or hides the info pane: (i), or `icon`. */
+/** The headerbar button that shows or hides the info pane: the sidebar icon (never an (i)). */
 export function InfoPaneToggle({
   pane,
-  icon: Icon = InfoIcon,
+  icon: Icon = PanelRightIcon,
 }: {
   pane: ReturnType<typeof useInfoPane>
   icon?: React.ComponentType<{ className?: string }>
@@ -113,5 +118,82 @@ export function InfoPaneToggle({
     >
       <Icon className="size-4" />
     </button>
+  )
+}
+
+/** The top of the pane: a big icon, the name, and up to two lines under it. */
+export function InfoPaneHeader({
+  icon,
+  title,
+  subtitle,
+  detail,
+  children,
+}: {
+  icon: React.ReactNode
+  title: React.ReactNode
+  subtitle?: React.ReactNode
+  detail?: React.ReactNode
+  /** Under the text: actions such as Install or Open. */
+  children?: React.ReactNode
+}) {
+  return (
+    <header data-slot="info-pane-header" className="flex flex-col items-center gap-1 text-center">
+      <div className="mb-2 size-24 shrink-0 [&>*]:size-full">{icon}</div>
+      <h2 className="w-full text-ui-title font-bold break-words text-ui-label select-text">
+        {title}
+      </h2>
+      {subtitle && <p className="w-full text-ui-body text-ui-label-secondary">{subtitle}</p>}
+      {detail && <p className="w-full text-ui-small text-ui-label-secondary">{detail}</p>}
+      {children && <div className="mt-2 flex w-full gap-2 [&>*]:flex-1">{children}</div>}
+    </header>
+  )
+}
+
+/** A titled group under the header, such as Tags. */
+export function InfoPaneSection({
+  title,
+  children,
+}: {
+  title: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section data-slot="info-pane-section" className="flex flex-col gap-1.5">
+      <h3 className="px-1 text-ui-small font-semibold text-ui-label-secondary">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
+/** Rows in a rounded group, as in Settings. */
+export function InfoPaneRows({ children }: { children: React.ReactNode }) {
+  return (
+    <dl data-slot="info-pane-rows" className="ui-form-group">
+      {children}
+    </dl>
+  )
+}
+
+/** A row: the label on the left, the value on the right (cut with … when long). */
+export function InfoPaneRow({
+  label,
+  value,
+  title,
+}: {
+  label: React.ReactNode
+  value: React.ReactNode
+  /** The whole value, shown on hover when it is cut. */
+  title?: string
+}) {
+  return (
+    <div data-slot="info-pane-row" className="ui-form-row min-w-0">
+      <dt className="shrink-0 text-ui-body text-ui-label-secondary">{label}</dt>
+      <dd
+        title={title}
+        className="min-w-0 truncate text-right text-ui-body text-ui-label select-text"
+      >
+        {value}
+      </dd>
+    </div>
   )
 }

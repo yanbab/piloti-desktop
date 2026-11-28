@@ -258,6 +258,7 @@ export function LottieIcon({
   return (
     <div
       ref={containerRef}
+      data-slot="lottie-icon"
       aria-hidden="true"
       className={cn(
         "pointer-events-none flex shrink-0 items-center justify-center select-none [&_svg]:size-full",

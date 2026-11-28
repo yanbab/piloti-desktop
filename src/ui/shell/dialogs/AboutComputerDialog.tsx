@@ -1,5 +1,7 @@
 import { DesktopBackgroundLayers } from "@/ui/shell/desktop/DesktopBackgroundLayers";
 import * as React from "react";
+import { createPortal } from "react-dom";
+import { currentTopZ, nextZ } from "@/ui/context/windows/z-order";
 import { usePiloti } from "@/platform/shared/piloti";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -198,16 +200,24 @@ export function AboutComputerDialog() {
     { label: _("Memory"), value: _(info.memory) },
   ];
 
-  const [pos, setPos] = React.useState(() => ({
-    x:
-      typeof window !== "undefined"
-        ? Math.max(24, Math.round((window.innerWidth - 300) / 2))
-        : 240,
-    y:
-      typeof window !== "undefined"
-        ? Math.max(48, Math.round((window.innerHeight - 420) / 2))
-        : 120,
-  }));
+  // A window among the others: it goes behind the one clicked next, and stays
+  // in the work area, under the menu bar.
+  const [stage] = React.useState(() =>
+    typeof document !== "undefined"
+      ? document.querySelector<HTMLElement>("[data-window-stage]")
+      : null
+  );
+  const [zIndex, setZIndex] = React.useState(nextZ);
+  const raise = () => setZIndex((z) => (z === currentTopZ() ? z : nextZ()));
+
+  const [pos, setPos] = React.useState(() => {
+    const width = stage?.clientWidth ?? window.innerWidth;
+    const height = stage?.clientHeight ?? window.innerHeight;
+    return {
+      x: Math.max(24, Math.round((width - 300) / 2)),
+      y: Math.max(24, Math.round((height - 420) / 2)),
+    };
+  });
 
   // The window fits its content (measured once rendered).
   const contentRef = React.useRef<HTMLDivElement | null>(null);
@@ -224,7 +234,7 @@ export function AboutComputerDialog() {
 
   if (!aboutOpen) return null;
 
-  return (
+  const frame = (
     <Window
       position={pos}
       onPositionChange={setPos}
@@ -234,16 +244,17 @@ export function AboutComputerDialog() {
       bounds="parent"
       buttonLayout={closeOnLeft ? "close:" : ":close"}
       onClose={() => setAboutOpen(false)}
-      style={{ position: "fixed", top: 0, left: 0, zIndex: 420 }}
+      onPointerDownCapture={raise}
+      style={{ position: stage ? "absolute" : "fixed", top: 0, left: 0, zIndex }}
     >
       <WindowMain className="relative">
         {/* Measured: the window is exactly as tall as its content. */}
         <div ref={contentRef} className="flex flex-col rounded-[inherit]">
-          {/* Vibrant header strip, edge to edge, over a solid body; drag it
+          {/* Header strip, opaque like the body (no vibrancy); drag it
               to move. */}
           <header
             data-window-drag-region=""
-            className="relative flex flex-col items-center gap-1 rounded-t-[inherit] border-b border-ui-separator bg-ui-sidebar px-4 pt-4 pb-4 text-center"
+            className="relative flex flex-col items-center gap-1 rounded-t-[inherit] border-b border-ui-separator bg-ui-window px-4 pt-4 pb-4 text-center"
           >
             <div className={cn("absolute top-2.5", closeOnLeft ? "left-2.5" : "right-2.5")} data-window-no-drag>
               <WindowControls side={closeOnLeft ? "left" : "right"} />
@@ -297,5 +308,6 @@ export function AboutComputerDialog() {
       </WindowMain>
     </Window>
   );
+  return stage ? createPortal(frame, stage) : frame;
 }
 

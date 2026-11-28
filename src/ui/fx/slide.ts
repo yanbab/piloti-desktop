@@ -10,11 +10,9 @@
 import * as React from "react";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 
-export const SLIDE_DURATION = FX_DURATION.slide;
-
 /** CSS `transition` for the given properties, `transform` by default. */
 export function slideTransition(...properties: string[]): string {
-  return fxTransition(SLIDE_DURATION, "settle", ...properties);
+  return fxTransition(FX_DURATION.slide, "settle", ...properties);
 }
 
 /**
@@ -28,7 +26,7 @@ export function useSlidePresence(open: boolean): boolean {
       setMounted(true);
       return;
     }
-    const timer = window.setTimeout(() => setMounted(false), SLIDE_DURATION + 10);
+    const timer = window.setTimeout(() => setMounted(false), FX_DURATION.slide + 10);
     return () => window.clearTimeout(timer);
   }, [open]);
   return open || mounted;

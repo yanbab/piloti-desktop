@@ -146,8 +146,7 @@ export function PowerActionDialog() {
           <Button
             type="button"
             variant="secondary"
-            size="default"
-            className="h-9 w-full rounded-ui-control font-semibold"
+            className="w-full"
             onClick={() => cancelPowerAction()}
           >
             {_("Cancel")}
@@ -157,9 +156,8 @@ export function PowerActionDialog() {
             variant={
               activePowerAction === "poweroff" ? "destructive" : "default"
             }
-            size="default"
             autoFocus
-            className="h-9 w-full rounded-ui-control font-semibold"
+            className="w-full"
             onClick={() =>
               void confirmPowerAction(settings.restoreWindowsOnLogin)
             }

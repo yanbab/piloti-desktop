@@ -2,7 +2,6 @@ import { hostFiles } from "@/core/files/host-files";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { PanelRightIcon } from "lucide-react";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/ui/apps/files/folder-view";
 import { Segmented } from "@/ui/components/ui/segmented";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
@@ -23,7 +22,16 @@ import { BriefcaseIcon, HeartIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon, ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { NicePathLabel } from "@/ui/components/common/NicePathLabel";
-import { InfoPane, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import {
+  InfoPane,
+  InfoPaneHeader,
+  InfoPaneRow,
+  InfoPaneRows,
+  InfoPaneSection,
+  InfoPaneToggle,
+  useInfoPane,
+} from "@/ui/components/ui/info-pane";
+import { formatFileSize } from "@/core/files/file-size";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
@@ -1638,18 +1646,21 @@ export function FilesApp({
               ? _("%s File", inspectedItem.name.split(".").pop()?.toUpperCase() ?? "")
               : _("File")
           : _("Folder");
-        const displaySize = inspectedItem
-          ? inspectedItem.kind === "directory"
-            ? inspectedChildren
-              ? _("%d items", inspectedChildren.filter((e) => !e.name.startsWith(".")).length)
+        const childCount = inspectedItem
+          ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
+          : shownItems.length;
+        const displaySize =
+          !inspectedItem || inspectedItem.kind === "directory"
+            ? childCount !== undefined
+              ? _("%d items", childCount)
               : "—"
             : inspectedStat?.size !== undefined
-              ? _("%d bytes", inspectedStat.size)
-              : "—"
-          : _("%d items", shownItems.length);
+              ? formatFileSize(inspectedStat.size)
+              : "—";
         const modifiedLabel = inspectedStat?.modifiedMs
-          ? new Date(inspectedStat.modifiedMs).toLocaleDateString(
+          ? new Date(inspectedStat.modifiedMs).toLocaleString(
               getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+              { dateStyle: "medium", timeStyle: "short" },
             )
           : "—";
         const emblemOrder: readonly EmblemId[] = [
@@ -1660,14 +1671,13 @@ export function FilesApp({
         ];
         return (
           <InfoPane pane={infoPane}>
-            <div className="flex flex-col items-center gap-2 border-b border-ui-separator pb-3 text-center">
-              <div className="size-16 shrink-0">
-                {!inspectedItem || inspectedItem.kind === "directory" ? (
+            <InfoPaneHeader
+              icon={
+                !inspectedItem || inspectedItem.kind === "directory" ? (
                   <ThemeFolderIcon
                     accentColor={settings.accentColor}
                     opened={false}
                     pathOrName={inspectedItem?.path ?? currentPath}
-                    className="size-full"
                   />
                 ) : (
                   <DynamicFileIcon
@@ -1675,88 +1685,70 @@ export function FilesApp({
                     name={inspectedItem.name}
                     iconCandidates={inspectedItem.iconCandidates}
                     isEmpty={inspectedItem.isEmpty}
-                    className="size-full"
                   />
-                )}
-              </div>
-              <div className="w-full truncate text-ui-body font-semibold">
-                {displayName}
-              </div>
-              <div className="text-ui-small text-ui-label-secondary">
-                {displayKind}
-              </div>
-            </div>
-            <dl className="space-y-2 text-ui-small">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="min-w-0">
-                  <dt className="text-ui-dim">{_("Size")}</dt>
-                  <dd className="truncate font-medium">{displaySize}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-ui-dim">{_("Modified")}</dt>
-                  <dd className="truncate font-medium">{modifiedLabel}</dd>
-                </div>
-              </div>
-              <div>
-                <dt className="text-ui-dim">{_("Where")}</dt>
-                <dd className="flex min-w-0 text-ui-small text-ui-label-secondary">
-                  <NicePathLabel path={inspectedItem?.path ?? currentPath} />
-                </dd>
-              </div>
+                )
+              }
+              title={displayName}
+              subtitle={`${displayKind} · ${displaySize}`}
+            />
+            <InfoPaneRows>
+              <InfoPaneRow label={_("Size")} value={displaySize} />
+              <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
+              <InfoPaneRow
+                label={_("Where")}
+                value={<NicePathLabel path={inspectedItem?.path ?? currentPath} />}
+                title={inspectedItem?.path ?? currentPath}
+              />
               {inspectedItem?.kind === "file" &&
                 // Only the demo counts opens.
                 Boolean(inspectedItem.accessCount) && (
-                  <div>
-                    <dt className="text-ui-dim">{_("Opens")}</dt>
-                    <dd className="font-medium">{inspectedItem.accessCount}</dd>
-                  </div>
+                  <InfoPaneRow label={_("Opens")} value={inspectedItem.accessCount} />
                 )}
-              {inspectedPath && !isTrashView && (
-                <div>
-                  <dt className="mb-1 text-ui-dim">{_("Tags")}</dt>
-                  <dd className="flex flex-wrap gap-1">
-                    {emblemOrder.map((emblem) => {
-                      const meta = EMBLEM_META[emblem];
-                      const active = inspectedEmblems.includes(emblem);
-                      const Icon =
-                        emblem === "favorite"
-                          ? HeartIcon
-                          : emblem === "important"
-                            ? AlertCircleIcon
-                            : emblem === "work"
-                              ? BriefcaseIcon
-                              : TagIcon;
-                      return (
-                        <button
-                          key={emblem}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            toggleEmblem(inspectedPath, emblem);
-                            reloadDir();
-                          }}
+            </InfoPaneRows>
+            {inspectedPath && !isTrashView && (
+              <InfoPaneSection title={_("Tags")}>
+                <div className="flex flex-wrap gap-1">
+                  {emblemOrder.map((emblem) => {
+                    const meta = EMBLEM_META[emblem];
+                    const active = inspectedEmblems.includes(emblem);
+                    const Icon =
+                      emblem === "favorite"
+                        ? HeartIcon
+                        : emblem === "important"
+                          ? AlertCircleIcon
+                          : emblem === "work"
+                            ? BriefcaseIcon
+                            : TagIcon;
+                    return (
+                      <button
+                        key={emblem}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          toggleEmblem(inspectedPath, emblem);
+                          reloadDir();
+                        }}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-ui-caption font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
+                          meta.colorClass,
+                          active
+                            ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
+                            : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+                        )}
+                      >
+                        <Icon
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-ui-caption font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
-                            meta.colorClass,
-                            active
-                              ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
-                              : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+                            "size-2.5",
+                            emblem === "favorite" && active && "fill-current"
                           )}
-                        >
-                          <Icon
-                            className={cn(
-                              "size-2.5",
-                              emblem === "favorite" && active && "fill-current"
-                            )}
-                          />
-                          {_(meta.label)}
-                        </button>
-                      );
-                    })}
-                  </dd>
+                        />
+                        {_(meta.label)}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-            </dl>
+              </InfoPaneSection>
+            )}
           </InfoPane>
         );
       })()
@@ -1899,7 +1891,7 @@ export function FilesApp({
                 </DropdownMenu>
               </>
             )}
-            <InfoPaneToggle pane={infoPane} icon={PanelRightIcon} />
+            <InfoPaneToggle pane={infoPane} />
           </HeaderBar.End>
         </HeaderBar>
       }

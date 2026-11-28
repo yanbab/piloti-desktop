@@ -47,6 +47,8 @@ export interface DesktopSettings {
   clockShowDate: boolean;
   showBatteryPercentage: boolean;
   reduceMotion: boolean;
+  /** Animation speed: 2 plays every effect twice as fast, 0.5 twice as slow. */
+  animationSpeed: number;
   moreTransparency: boolean;
   customAccentHex?: string;
   highContrast: boolean;
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   clockShowDate: false,
   showBatteryPercentage: false,
   reduceMotion: false,
+  animationSpeed: 1,
   moreTransparency: true,
   windowDecorationMode: "auto",
   windowButtonLayout: ":close",

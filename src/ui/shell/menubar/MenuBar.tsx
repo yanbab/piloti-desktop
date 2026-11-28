@@ -578,6 +578,18 @@ export const MenuBar = React.memo(function MenuBar() {
   const pilotiTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const controlPanelPopupRef = React.useRef<HTMLDivElement | null>(null);
   const rightClusterRef = React.useRef<HTMLDivElement | null>(null);
+  // The launcher rests under the screen's top-right corner, not under the
+  // tray: the tray changes width (clock, indicators) and the launcher must
+  // not move while it is open. Where it was dragged is a translate on top.
+  const launcherAnchor = React.useMemo(
+    () => ({
+      getBoundingClientRect: () => {
+        const bottom = rightClusterRef.current?.getBoundingClientRect().bottom ?? 0;
+        return new DOMRect(window.innerWidth, 0, 0, bottom);
+      },
+    }),
+    [],
+  );
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1212,14 +1224,15 @@ export const MenuBar = React.memo(function MenuBar() {
               <SymbolicIcon name="view-app-grid" fallback={LayoutGridIcon} className="size-4 text-ui-label/90 dark:text-white/90" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
-              anchor={rightClusterRef}
+              anchor={launcherAnchor}
               align="end"
-              alignOffset={-8}
+              alignOffset={5}
               sideOffset={6}
               keepMounted
-              collisionAvoidance={{ side: "flip", align: "shift" }}
+              // The launcher keeps itself on screen (`Launcher.tsx`).
+              collisionAvoidance={{ side: "none", align: "none" }}
               data-menu="launcher"
-              // 5px collision padding + 1: as far from the edge as the Piloti menu.
+              // 6px from the screen edge (alignOffset 5 + mr-px), like the Piloti menu.
               className="mr-px w-[312px] max-w-[calc(100vw-16px)] overflow-hidden p-0"
             >
               <Launcher />

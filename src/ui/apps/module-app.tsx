@@ -24,6 +24,7 @@ import {
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
 import { installWindowControlsOverlay, watchDragRegions } from "@/ui/apps/module-overlay";
+import { setFxSpeed } from "@/ui/fx/motion";
 
 /** A titlebar's height when the page has none to measure. */
 const DEFAULT_TITLEBAR_HEIGHT = 36;
@@ -44,6 +45,7 @@ export interface ModuleAppOptions {
 function applyLook(settings: DesktopSettings, files: ModuleFiles): void {
   const root = document.documentElement;
   applyInterface(root, settings, settings.reduceMotion);
+  setFxSpeed(settings.animationSpeed, root);
   applyFonts(root, settings);
   applyColors(root, settings, resolveTheme(settings.themeMode, { hour: new Date().getHours() }));
   // As in the shell: only Adwaita draws the interface with its symbolic icons.

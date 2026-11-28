@@ -346,17 +346,18 @@
 }
 
 /* Beside items with icons, the others' text starts where theirs does (an
-   `ml-auto` icon is a submenu arrow, not an item's icon). */
-:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img):first-child:not(.ml-auto))) {
+   `ml-auto` icon is a submenu arrow, not an item's icon; an animated app
+   icon is an icon too). */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
   padding-left: 31px;
 }
 
-:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has([role="menuitemcheckbox"], [role="menuitemradio"]):has(> * > :is(svg, img):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img):first-child:not(.ml-auto))) {
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has([role="menuitemcheckbox"], [role="menuitemradio"]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
   padding-left: 47px;
 }
 
 /* Check and radio items line up with the text beside them too. */
-:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img):first-child:not(.ml-auto)) :is([role="menuitemcheckbox"], [role="menuitemradio"]) {
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) :is([role="menuitemcheckbox"], [role="menuitemradio"]) {
   padding-left: 47px;
 }
 

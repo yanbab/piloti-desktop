@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { FX_DURATION, fxCssVariables, fxTransition } from "@/ui/fx/motion";
+import { FX_DURATION, fxCssVariables, fxTransition, setFxSpeed } from "@/ui/fx/motion";
 
 const root = join(import.meta.dir, "../..");
 
@@ -27,6 +27,14 @@ describe("piloti-fx", () => {
     expect(fxTransition(200, "spring", "left", "top")).toBe(
       "left 200ms cubic-bezier(0.34, 1.45, 0.5, 1), top 200ms cubic-bezier(0.34, 1.45, 0.5, 1)",
     );
+  });
+
+  test("the animation speed scales every duration", () => {
+    setFxSpeed(2);
+    expect(FX_DURATION.slide).toBe(175);
+    setFxSpeed(0);
+    expect(FX_DURATION.slide).toBe(350);
+    setFxSpeed(1);
   });
 
   test("no curve is written out outside piloti-fx", () => {

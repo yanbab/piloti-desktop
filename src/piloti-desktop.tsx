@@ -106,6 +106,12 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
 }
 
 export const Shell: ShellModule = (root, piloti) => {
+  // No white page while the desktop boots: `globals.css` paints the window
+  // colour behind every page, and the wallpaper only comes with the first
+  // render. Transparent shows the compositor's own background instead.
+  for (const element of [document.documentElement, document.body, root]) {
+    element.style.backgroundColor = "transparent";
+  }
   // Log from the first line, so a start that hangs still leaves its trace.
   installConsoleCapture();
   attachConsoleDiskSink(createShellLogWriter(piloti));

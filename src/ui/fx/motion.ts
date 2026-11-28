@@ -17,19 +17,19 @@ export const FX_EASE = {
   spring: "cubic-bezier(0.34, 1.45, 0.5, 1)",
   /** Softer spring: a drag ghost flying back. */
   flyBack: "cubic-bezier(0.34, 1.35, 0.5, 1)",
-  /** Accelerating away: a window scaling into the Dock. */
-  minimize: "cubic-bezier(0.45, 0, 0.75, 0.6)",
+  /** Fading in or out: windows, menus, dialogs, tooltips. */
+  fade: "cubic-bezier(0, 0, 0.2, 1)",
   /** The genie minimize: slow start, fast funnel. */
   genie: "cubic-bezier(0.4, 0, 0.9, 0.8)",
-  /** A window growing to fill the screen or back. */
-  maximize: "cubic-bezier(0.25, 0.8, 0.3, 1)",
   /** The Dock tile bouncing while an app starts. */
   bounce: "cubic-bezier(0.28, 0.84, 0.42, 1)",
   /** A wrong password shaking the field. */
   shake: "cubic-bezier(0.36, 0.07, 0.19, 0.97)",
 } as const;
 
-export const FX_DURATION = {
+const BASE_DURATION = {
+  /** Fading in or out: windows, menus, dialogs, tooltips (`FX_EASE.fade`). */
+  fade: 150,
   /** Small changes: a size, a highlight. */
   quick: 200,
   /** A folder icon opening its flap. */
@@ -42,11 +42,59 @@ export const FX_DURATION = {
   overview: 350,
   /** Edge panels sliding in and out (`ui/fx/slide.ts`). */
   slide: 350,
-  minimize: 360,
-  maximize: 380,
+  /**
+   * A window scaling to a new place, on `FX_EASE.settle`: floating (Picture
+   * in Picture), minimize and restore with the scale effect, maximize.
+   */
+  scale: 350,
   shake: 420,
   genie: 560,
 } as const;
+
+export type FxDurationName = keyof typeof BASE_DURATION;
+
+let speed = 1;
+
+/** The animation speed from the settings: 2 is twice as fast. */
+export function fxSpeed(): number {
+  return speed;
+}
+
+/** `ms` at the current animation speed, for timings outside `FX_DURATION`. */
+export function fxScaled(ms: number): number {
+  return Math.round(ms / speed);
+}
+
+/**
+ * Durations in ms at the current animation speed. Read them when the
+ * animation starts, not into a constant at load, so the speed setting applies.
+ */
+export const FX_DURATION = Object.defineProperties(
+  {} as Record<FxDurationName, number>,
+  Object.fromEntries(
+    Object.entries(BASE_DURATION).map(([name, ms]) => [
+      name,
+      { enumerable: true, get: () => fxScaled(ms) },
+    ]),
+  ),
+) as Readonly<Record<FxDurationName, number>>;
+
+const MIN_SPEED = 0.25;
+const MAX_SPEED = 4;
+
+/**
+ * Sets the animation speed (settings ▸ Appearance), for code through
+ * `FX_DURATION` and for CSS through the `--fx-duration-*` variables on `root`.
+ */
+export function setFxSpeed(value: number, root?: HTMLElement): void {
+  speed = Number.isFinite(value) && value > 0 ? Math.min(MAX_SPEED, Math.max(MIN_SPEED, value)) : 1;
+  if (!root) return;
+  for (const [name, ms] of Object.entries(BASE_DURATION)) {
+    const property = `--fx-duration-${kebab(name)}`;
+    if (speed === 1) root.style.removeProperty(property);
+    else root.style.setProperty(property, `${fxScaled(ms)}ms`);
+  }
+}
 
 export type FxEase = keyof typeof FX_EASE;
 
@@ -57,11 +105,11 @@ export function fxTransition(duration: number, ease: FxEase, ...properties: stri
     .join(", ");
 }
 
-/** The `--fx-*` CSS variables, as `fx.css` declares them. */
+/** The `--fx-*` CSS variables at normal speed, as `fx.css` declares them. */
 export function fxCssVariables(): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [name, value] of Object.entries(FX_EASE)) vars[`--fx-ease-${kebab(name)}`] = value;
-  for (const [name, value] of Object.entries(FX_DURATION)) vars[`--fx-duration-${kebab(name)}`] = `${value}ms`;
+  for (const [name, value] of Object.entries(BASE_DURATION)) vars[`--fx-duration-${kebab(name)}`] = `${value}ms`;
   return vars;
 }
 

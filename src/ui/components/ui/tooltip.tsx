@@ -40,7 +40,7 @@ function TooltipContent({
       >
         <TooltipPrimitive.Popup data-slot="tooltip-content"
           className={cn(
-            "flex items-center rounded-ui-control px-3 py-1.5 text-ui-body font-medium text-ui-label shadow-ui-dock-label ui-material-dock-label animate-in fade-in-0 zoom-in-95 duration-100 motion-reduce:animate-none dark:text-white/95",
+            "flex items-center rounded-ui-control px-3 py-1.5 text-ui-body font-medium text-ui-label shadow-ui-dock-label ui-material-dock-label animate-in fade-in-0 zoom-in-95 duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-fade)] motion-reduce:animate-none dark:text-white/95",
             className,
           )}
           {...props}
@@ -157,7 +157,7 @@ function GlobalTitleTooltip() {
           sideOffset={8}
           className={TOOLTIP_LAYER}
         >
-          <TooltipPrimitive.Popup data-slot="tooltip-content" className="flex max-w-xs items-center rounded-ui-control px-3 py-1.5 text-ui-body font-medium text-ui-label shadow-ui-dock-label ui-material-dock-label animate-in fade-in-0 zoom-in-95 duration-100 motion-reduce:animate-none dark:text-white/95">
+          <TooltipPrimitive.Popup data-slot="tooltip-content" className="flex max-w-xs items-center rounded-ui-control px-3 py-1.5 text-ui-body font-medium text-ui-label shadow-ui-dock-label ui-material-dock-label animate-in fade-in-0 zoom-in-95 duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-fade)] motion-reduce:animate-none dark:text-white/95">
             {state.text}
           </TooltipPrimitive.Popup>
         </TooltipPrimitive.Positioner>

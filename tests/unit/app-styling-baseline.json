@@ -4,7 +4,7 @@
   "console/ConsoleApp.tsx": 410,
   "desktop-icons/DesktopIconsApp.tsx": 9,
   "files/FileItemContextMenu.tsx": 2,
-  "files/FilesApp.tsx": 63,
+  "files/FilesApp.tsx": 41,
   "image-viewer/ImageViewerApp.tsx": 61,
   "login/LoginScreenApp.tsx": 75,
   "piloti-demo/PilotiDemoApp.tsx": 6,

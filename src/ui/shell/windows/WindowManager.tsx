@@ -4,6 +4,7 @@ import { canResize } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/ui/shell/windows/WorkspaceTransition";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
+import { currentTopZ } from "@/ui/context/windows/z-order";
 import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
 import { WindowRequestKind } from "@domicile-desktop/sdk/window-state";
@@ -214,7 +215,7 @@ export function WindowManager() {
         if (windowElementsRef.current.get(win.id) === el) {
           el.style.transformOrigin = "top left";
         }
-      }, 250);
+      }, FX_DURATION.open + 10);
     }
   }, [domReadyIds, getDockRef, reducedMotion, settings.debugMode, windows]);
 
@@ -239,7 +240,8 @@ export function WindowManager() {
       }
 
       setClosingWindowIds((prev) => new Set(prev).add(win.id));
-      el.style.transition = "opacity 160ms ease-out";
+      const fade = FX_DURATION.fade;
+      el.style.transition = fxTransition(fade, "fade", "opacity");
       el.style.opacity = "0";
       window.setTimeout(() => {
         setClosingWindowIds((prev) => {
@@ -248,7 +250,7 @@ export function WindowManager() {
           return next;
         });
         closeWindow(win.id);
-      }, 160);
+      }, fade);
     },
     [closeWindow, closingWindowIds, reducedMotion]
   );
@@ -674,6 +676,8 @@ export function WindowManager() {
 
       <div
         ref={workspaceStageRef}
+        // Shell windows outside the window list (About Computer) join it here.
+        data-window-stage=""
         className="pointer-events-none absolute inset-0 z-[1] [&>*]:pointer-events-auto"
       >
         {renderedWindows.map((win) => {
@@ -780,8 +784,11 @@ export function WindowManager() {
                 }
               }}
               onWheel={(e) => e.stopPropagation()}
-              onPointerDown={() => {
-                if (!isFocused) {
+              // Capture: a click anywhere in the window raises it, even on
+              // content that stops the event (icon views, info panes).
+              // Also when focused but under a shell window (About Computer).
+              onPointerDownCapture={() => {
+                if (!isFocused || win.zIndex < currentTopZ()) {
                   focusWindow(win.id);
                 }
               }}
@@ -801,7 +808,7 @@ export function WindowManager() {
                     ? "none"
                     : // No opacity fade: while a window is part transparent the
                     // vibrant sidebar cannot blur what is behind the window.
-                    fxTransition(FX_DURATION.overview, "settle", "transform"),
+                    fxTransition(FX_DURATION.scale, "settle", "transform"),
               }}
               className={cn(
                 "contain-[layout_style] outline-none",

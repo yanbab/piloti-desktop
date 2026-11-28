@@ -182,7 +182,9 @@ function minimizeAnimation(
         { transformOrigin: origin, transform: "scale(1)" },
         { transformOrigin: origin, transform: `scale(${fit})` },
       ],
-      options: { duration: FX_DURATION.minimize, easing: FX_EASE.minimize },
+      // The scale of Picture in Picture and maximize: the same duration and
+      // settle curve both ways.
+      options: { duration: FX_DURATION.scale, easing: FX_EASE.settle },
     }
   }
 
@@ -366,6 +368,9 @@ function Window({
           animation.cancel()
         })
         .catch(() => {})
+    } else if (minimizeEffect === "scale") {
+      // Settles into place, like it settled into the Dock.
+      node.animate([...keyframes].reverse(), { ...options, fill: "backwards" })
     } else {
       // Reversed, the ease-in of minimizing becomes an ease-out.
       node.animate(keyframes, {
@@ -433,7 +438,7 @@ function Window({
         },
         { transformOrigin: "0 0", transform: "none" },
       ],
-      { duration: FX_DURATION.maximize, easing: FX_EASE.maximize }
+      { duration: FX_DURATION.scale, easing: FX_EASE.settle }
     )
   }, [maximized])
 

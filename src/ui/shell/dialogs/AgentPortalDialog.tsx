@@ -77,11 +77,10 @@ export function AgentPortalDialog({
           )}
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <Button size="sm" variant="secondary" autoFocus onClick={() => onAnswer(PortalAnswer.Canceled())}>
+          <Button variant="secondary" autoFocus onClick={() => onAnswer(PortalAnswer.Canceled())}>
             {current ? _("Cancel") : _("Deny")}
           </Button>
           <Button
-            size="sm"
             disabled={!ready}
             onClick={() =>
               onAnswer(
