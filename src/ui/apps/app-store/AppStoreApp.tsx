@@ -1,5 +1,5 @@
 import { listInstalledFontFamilies } from "@/platform/shared/system-commands";
-import { InfoPane, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -997,6 +997,11 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
     [items, selectedId],
   );
   const infoPane = useInfoPane("app-store-info");
+  // Picking an item shows its details.
+  const { setOpen: setInfoOpen } = infoPane;
+  React.useEffect(() => {
+    if (selectedId) setInfoOpen(true);
+  }, [selectedId, setInfoOpen]);
 
   const pendingAbortRef = React.useRef<AbortController | null>(null);
 
@@ -1756,27 +1761,207 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
       rightPane={
         <InfoPane pane={infoPane}>
           {selectedItem ? (
-            <div className="flex flex-col items-center gap-2 text-center">
-              {selectedItem.faviconUrl ? (
-                <WebAppFavicon
-                  url={selectedItem.faviconUrl}
-                  title={selectedItem.title}
-                  className="size-16 shrink-0"
+            <div className="flex flex-col gap-4">
+              <InfoPaneHeader
+                icon={
+                  selectedItem.kind === "app" && selectedItem.appDef ? (
+                    <AppSquircleIcon
+                      iconUrl={getAppIconUrl(selectedItem.appDef.id)}
+                      iconName={selectedItem.appDef.iconName}
+                      className="size-16"
+                    />
+                  ) : selectedItem.kind === "extension" ? (
+                    selectedItem.faviconUrl ? (
+                      <WebAppFavicon
+                        url={selectedItem.faviconUrl}
+                        title={selectedItem.title}
+                        className="size-16"
+                      />
+                    ) : (
+                      <div className="flex size-16 items-center justify-center rounded-2xl bg-violet-500/12 text-violet-500">
+                        <PuzzleIcon className="size-8" />
+                      </div>
+                    )
+                  ) : selectedItem.kind === "plugin" ? (
+                    <div className="flex size-16 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-500">
+                      <BlocksIcon className="size-8" />
+                    </div>
+                  ) : selectedItem.kind === "font" && selectedItem.font ? (
+                    <div
+                      style={{
+                        fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
+                      }}
+                      className="flex size-16 items-center justify-center rounded-2xl bg-amber-500/12 text-ui-title font-semibold text-amber-600 dark:text-amber-400"
+                    >
+                      Aa
+                    </div>
+                  ) : (
+                    <WebAppFavicon
+                      url={selectedItem.faviconUrl}
+                      title={selectedItem.title}
+                      className="size-16"
+                    />
+                  )
+                }
+                title={
+                  <span
+                    style={
+                      selectedItem.kind === "font" && selectedItem.font
+                        ? {
+                        fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
+                      }
+                        : undefined
+                    }
+                  >
+                    {selectedItem.title}
+                  </span>
+                }
+                subtitle={selectedItem.subtitle}
+                detail={(() => {
+                  const upd =
+                    selectedItem.kind === "flatpak" && selectedItem.flatpak
+                      ? flatpakUpdateById.get(selectedItem.flatpak.appId)
+                      : undefined;
+                  return upd?.version ? _("Upgrade available: %s", upd.version) : undefined;
+                })()}
+              >
+                  {!selectedItem.installed ? (
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={isBusy}
+                      onClick={() => handleInstall(selectedItem)}
+                    >
+                      {_("Install")}
+                    </Button>
+                  ) : (
+                    <>
+                      {selectedItem.kind === "flatpak" &&
+                      selectedItem.flatpak &&
+                      flatpakUpdateById.has(selectedItem.flatpak.appId) ? (
+                        <Button
+                          type="button"
+                          className="flex-1"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleUpgradeFlatpak(selectedItem.flatpak!.appId)
+                          }
+                        >
+                          {updatingTarget === selectedItem.flatpak.appId
+                            ? _("Upgrading…")
+                            : _("Upgrade")}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="flex-1"
+                          onClick={() => handleOpen(selectedItem)}
+                        >
+                          {selectedItem.kind === "font" ? _("Apply") : _("Open")}
+                        </Button>
+                      )}
+                      {selectedItem.kind === "plugin" &&
+                        selectedItem.plugin && (
+                          <Button
+                            type="button"
+                            variant={selectedItem.plugin.enabled ? "outline" : "default"}
+                            className="flex-1"
+                            onClick={() => {
+                              const p = selectedItem.plugin!;
+                              const nextEnabled = !p.enabled;
+                              if (p.discovered) {
+                                togglePlugin(p.id, nextEnabled);
+                              } else {
+                                const next = nextEnabled
+                                  ? settings.enabledPluginIds.includes(p.id)
+                                    ? settings.enabledPluginIds
+                                    : [...settings.enabledPluginIds, p.id]
+                                  : settings.enabledPluginIds.filter(
+                                      (id) => id !== p.id,
+                                    );
+                                updateSettings({ enabledPluginIds: next });
+                              }
+                            }}
+                          >
+                            {selectedItem.plugin.enabled
+                              ? _("Disable")
+                              : _("Enable")}
+                          </Button>
+                        )}
+                      {selectedItem.removable && (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          className="flex-1"
+                          disabled={isBusy}
+                          onClick={() => handleUninstall(selectedItem)}
+                        >
+                          {_("Uninstall")}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </InfoPaneHeader>
+                  {selectedItem.kind === "font" && selectedItem.font && (
+                    <div
+                      style={{
+                        fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
+                      }}
+                      className="mt-3 w-full rounded-ui-box border border-ui-separator bg-ui-group p-3 text-left text-ui-body leading-relaxed text-ui-label"
+                    >
+                      <div className="text-ui-title font-semibold">
+                        ABCDEFGHIJKLM
+                      </div>
+                      <div className="text-ui-body text-ui-label-secondary">
+                        abcdefghijklm 0123456789
+                      </div>
+                      <div className="mt-1 text-ui-body text-ui-label-secondary">
+                        {_("The quick brown fox jumps over the lazy dog.")}
+                      </div>
+                    </div>
+                  )}
+              <InfoPaneRows>
+                <InfoPaneRow label={_("Category")} value={_(selectedItem.category)} />
+                <InfoPaneRow
+                  label={_("Source")}
+                  value={
+                    selectedItem.kind === "flatpak"
+                    ? selectedItem.flatpak?.origin || "Flathub"
+                    : selectedItem.kind === "web"
+                      ? _("Web App")
+                      : selectedItem.kind === "extension"
+                        ? _("Web Extension")
+                        : selectedItem.kind === "plugin"
+                          ? _("Desktop Plugin")
+                          : selectedItem.kind === "font"
+                            ? selectedItem.font?.source === "System"
+                              ? _("System Font")
+                              : selectedItem.font?.source === "Document"
+                                ? _("Document Font")
+                                : _("Web Font")
+                            : _("System (Debian)")
+                  }
                 />
-              ) : (
-                <AppSquircleIcon
-                  iconUrl={getAppIconUrl(selectedItem.appDef?.id ?? selectedItem.id)}
-                  className="size-16"
+                <InfoPaneRow
+                  label={_("ID")}
+                  value={
+                    selectedItem.flatpak?.appId ||
+                    selectedItem.appDef?.id ||
+                    selectedItem.extension?.id ||
+                    selectedItem.plugin?.id ||
+                    selectedItem.font?.family ||
+                    selectedItem.id
+                  }
                 />
-              )}
-              <div className="text-ui-body font-bold text-ui-label">{selectedItem.title}</div>
-              <p className="text-ui-body text-ui-label-secondary">{selectedItem.subtitle}</p>
-              <dl className="mt-2 grid w-full grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-left text-ui-body">
-                <dt className="text-ui-label-secondary">{_("Kind")}</dt>
-                <dd className="truncate text-right">{_(selectedItem.kind === "web" ? "Web App" : selectedItem.kind === "flatpak" ? "Flatpak" : selectedItem.kind === "app" ? "Application" : selectedItem.kind === "extension" ? "Extension" : selectedItem.kind === "plugin" ? "Plugin" : "Font")}</dd>
-                <dt className="text-ui-label-secondary">{_("Status")}</dt>
-                <dd className="truncate text-right">{selectedItem.installed ? _("Installed") : _("Not installed")}</dd>
-              </dl>
+                {selectedItem.webApp?.url && (
+                  <InfoPaneRow label={_("URL")} value={selectedItem.webApp.url} title={selectedItem.webApp.url} />
+                )}
+                <InfoPaneRow
+                  label={_("Status")}
+                  value={selectedItem.installed ? _("Installed") : _("Available")}
+                />
+              </InfoPaneRows>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-1 py-6 text-center">
@@ -2494,249 +2679,6 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
             )}
           </main>
 
-          {/* Right-side Infos Inspector Panel (AppFinder / Files style) */}
-          {selectedItem && (
-            <aside
-              onClick={(e) => e.stopPropagation()}
-              className="flex w-72 shrink-0 flex-col border-l border-ui-separator bg-ui-sidebar"
-            >
-              <div className="flex h-10 shrink-0 items-center gap-2 border-b border-ui-separator px-3">
-                <button
-                  type="button"
-                  aria-label={_("Close")}
-                  onClick={() => setSelectedId(null)}
-                  className="flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary transition-colors hover-fill:bg-black/8 hover-fill:text-ui-label dark:hover-fill:bg-white/10"
-                >
-                  <XIcon className="size-3.5" />
-                </button>
-                <span className="text-ui-body font-semibold text-ui-label">
-                  {_("Infos")}
-                </span>
-              </div>
-
-              <div className="flex-1 space-y-4 overflow-y-auto p-4">
-                <div className="flex flex-col items-center text-center">
-                  {selectedItem.kind === "app" && selectedItem.appDef ? (
-                    <AppSquircleIcon
-                      iconUrl={getAppIconUrl(selectedItem.appDef.id)}
-                      iconName={selectedItem.appDef.iconName}
-                      className="size-16"
-                    />
-                  ) : selectedItem.kind === "extension" ? (
-                    selectedItem.faviconUrl ? (
-                      <WebAppFavicon
-                        url={selectedItem.faviconUrl}
-                        title={selectedItem.title}
-                        className="size-16"
-                      />
-                    ) : (
-                      <div className="flex size-16 items-center justify-center rounded-2xl bg-violet-500/12 text-violet-500">
-                        <PuzzleIcon className="size-8" />
-                      </div>
-                    )
-                  ) : selectedItem.kind === "plugin" ? (
-                    <div className="flex size-16 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-500">
-                      <BlocksIcon className="size-8" />
-                    </div>
-                  ) : selectedItem.kind === "font" && selectedItem.font ? (
-                    <div
-                      style={{
-                        fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
-                      }}
-                      className="flex size-16 items-center justify-center rounded-2xl bg-amber-500/12 text-ui-title font-semibold text-amber-600 dark:text-amber-400"
-                    >
-                      Aa
-                    </div>
-                  ) : (
-                    <WebAppFavicon
-                      url={selectedItem.faviconUrl}
-                      title={selectedItem.title}
-                      className="size-16"
-                    />
-                  )}
-                  <h3
-                    style={
-                      selectedItem.kind === "font" && selectedItem.font
-                        ? {
-                            fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
-                          }
-                        : undefined
-                    }
-                    className="mt-3 text-ui-title font-bold text-ui-label"
-                  >
-                    {selectedItem.title}
-                  </h3>
-                  <p className="mt-1 text-ui-body leading-snug text-ui-label-secondary">
-                    {selectedItem.subtitle}
-                  </p>
-                  {selectedItem.kind === "font" && selectedItem.font && (
-                    <div
-                      style={{
-                        fontFamily: `"${selectedItem.font.family}", ${selectedItem.font.fontCategory === "Monospace" ? "monospace" : selectedItem.font.fontCategory === "Serif" ? "serif" : "sans-serif"}`,
-                      }}
-                      className="mt-3 w-full rounded-ui-box border border-ui-separator bg-ui-group p-3 text-left text-ui-body leading-relaxed text-ui-label"
-                    >
-                      <div className="text-ui-title font-semibold">
-                        ABCDEFGHIJKLM
-                      </div>
-                      <div className="text-ui-body text-ui-label-secondary">
-                        abcdefghijklm 0123456789
-                      </div>
-                      <div className="mt-1 text-ui-body text-ui-label-secondary">
-                        {_("The quick brown fox jumps over the lazy dog.")}
-                      </div>
-                    </div>
-                  )}
-                  {(() => {
-                    const upd =
-                      selectedItem.kind === "flatpak" && selectedItem.flatpak
-                        ? flatpakUpdateById.get(selectedItem.flatpak.appId)
-                        : undefined;
-                    if (!upd?.version) return null;
-                    return (
-                      <div className="mt-1.5 text-ui-small font-medium text-ui-accent">
-                        {_("Upgrade available: %s", upd.version)}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {!selectedItem.installed ? (
-                    <Button
-                      type="button"
-                      className="w-full"
-                      disabled={isBusy}
-                      onClick={() => handleInstall(selectedItem)}
-                    >
-                      {_("Install")}
-                    </Button>
-                  ) : (
-                    <>
-                      {selectedItem.kind === "flatpak" &&
-                      selectedItem.flatpak &&
-                      flatpakUpdateById.has(selectedItem.flatpak.appId) ? (
-                        <Button
-                          type="button"
-                          className="flex-1"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void handleUpgradeFlatpak(selectedItem.flatpak!.appId)
-                          }
-                        >
-                          {updatingTarget === selectedItem.flatpak.appId
-                            ? _("Upgrading…")
-                            : _("Upgrade")}
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="flex-1"
-                          onClick={() => handleOpen(selectedItem)}
-                        >
-                          {selectedItem.kind === "font" ? _("Apply") : _("Open")}
-                        </Button>
-                      )}
-                      {selectedItem.kind === "plugin" &&
-                        selectedItem.plugin && (
-                          <Button
-                            type="button"
-                            variant={selectedItem.plugin.enabled ? "outline" : "default"}
-                            className="flex-1"
-                            onClick={() => {
-                              const p = selectedItem.plugin!;
-                              const nextEnabled = !p.enabled;
-                              if (p.discovered) {
-                                togglePlugin(p.id, nextEnabled);
-                              } else {
-                                const next = nextEnabled
-                                  ? settings.enabledPluginIds.includes(p.id)
-                                    ? settings.enabledPluginIds
-                                    : [...settings.enabledPluginIds, p.id]
-                                  : settings.enabledPluginIds.filter(
-                                      (id) => id !== p.id,
-                                    );
-                                updateSettings({ enabledPluginIds: next });
-                              }
-                            }}
-                          >
-                            {selectedItem.plugin.enabled
-                              ? _("Disable")
-                              : _("Enable")}
-                          </Button>
-                        )}
-                      {selectedItem.removable && (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          className="flex-1"
-                          disabled={isBusy}
-                          onClick={() => handleUninstall(selectedItem)}
-                        >
-                          {_("Uninstall")}
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                <div className="divide-y divide-ui-separator/60 overflow-hidden rounded-ui-box border border-ui-separator bg-ui-group text-ui-body">
-                  <div className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="text-ui-label-secondary">{_("Category")}</span>
-                    <span className="font-medium text-ui-label">
-                      {_(selectedItem.category)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="text-ui-label-secondary">{_("Source")}</span>
-                    <span className="font-medium text-ui-label">
-                      {selectedItem.kind === "flatpak"
-                        ? selectedItem.flatpak?.origin || "Flathub"
-                        : selectedItem.kind === "web"
-                          ? _("Web App")
-                          : selectedItem.kind === "extension"
-                            ? _("Web Extension")
-                            : selectedItem.kind === "plugin"
-                              ? _("Desktop Plugin")
-                              : selectedItem.kind === "font"
-                                ? selectedItem.font?.source === "System"
-                                  ? _("System Font")
-                                  : selectedItem.font?.source === "Document"
-                                    ? _("Document Font")
-                                    : _("Web Font")
-                                : _("System (Debian)")}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="text-ui-label-secondary">{_("ID")}</span>
-                    <span className="max-w-[150px] truncate font-mono text-ui-small text-ui-label">
-                      {selectedItem.flatpak?.appId ||
-                        selectedItem.appDef?.id ||
-                        selectedItem.extension?.id ||
-                        selectedItem.plugin?.id ||
-                        selectedItem.font?.family ||
-                        selectedItem.id}
-                    </span>
-                  </div>
-                  {selectedItem.webApp?.url && (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2">
-                      <span className="text-ui-label-secondary">{_("URL")}</span>
-                      <span className="max-w-[150px] truncate font-mono text-ui-small text-ui-accent">
-                        {selectedItem.webApp.url}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="text-ui-label-secondary">{_("Status")}</span>
-                    <span className="font-medium text-ui-label">
-                      {selectedItem.installed ? _("Installed") : _("Available")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          )}
         </div>
         )}
       </AppSplitView>
