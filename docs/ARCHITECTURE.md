@@ -203,6 +203,17 @@ demo's iframe it has Piloti Shell only, and asks the page around it for the
 settings, launching and opening (`FrameRequest` in `app-bridge.ts`). Every
 module should have such an iframe entry, so it can be tried in the demo.
 
+The App Store (`app-store`) takes an `AppStoreHost` (`ui/apps/app-store/host.ts`:
+settings, icons, launch and open, notifications, plugins), the same way: the shell
+provides one from its contexts (`shell-host.tsx`); the module and the iframe build
+one with `standalone-host.ts`, which reads the settings, the icon themes, the
+plugins and the web apps (`.desktop` files) itself and asks the shell to launch
+and open. It reads the built-in apps with `loadAppCatalog`, which the shell does
+at its start, and learns `$HOME` first like Folders. Settings has the same split
+for its panes (`ui/apps/settings/host.tsx`); only the shell's host exists yet.
+The lists show a page of rows at a time: hundreds of rows with a menu each made
+every state change slow.
+
 Folders (`files`, windows of the app `nautilus`) and the views it shares with
 the Desktop (icon grid, folder layout, item menu, path label) take a `FilesHost`
 (`ui/components/files-host.ts`): settings, apps and icons, launch and open, the

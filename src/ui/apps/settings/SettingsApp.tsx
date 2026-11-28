@@ -37,17 +37,6 @@ import {
   writeVfsStateString,
 } from "@/core/state/vfs-state";
 import { cn } from "@/core/util/utils";
-import { ExtensionsPane } from "./ExtensionsPane";
-import { SystemPane } from "./SystemPane";
-import { AppearancePane } from "./AppearancePane";
-import { DisplaysPane } from "./DisplaysPane";
-import { DockPane } from "./DockPane";
-import { FontsPane } from "./FontsPane";
-import { KeyboardPane } from "./KeyboardPane";
-import { NotificationsPane } from "./NotificationsPane";
-import { SecurityPane } from "./SecurityPane";
-import { TopBarPane } from "./TopBarPane";
-import { WallpaperPane } from "./WallpaperPane";
 
 type SettingsPaneId =
   | "appearance"
@@ -140,6 +129,19 @@ const PANE_TO_GNOME: Partial<Record<SettingsPaneId, GnomeSettingsPanel>> = {
   appearance: "appearance",
   wallpaper: "background",
 };
+
+// Each pane is a chunk of its own: only the one shown is loaded.
+const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
+const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
+const AppearancePane = React.lazy(() => import("./AppearancePane").then((m) => ({ default: m.AppearancePane })));
+const DisplaysPane = React.lazy(() => import("./DisplaysPane").then((m) => ({ default: m.DisplaysPane })));
+const DockPane = React.lazy(() => import("./DockPane").then((m) => ({ default: m.DockPane })));
+const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default: m.FontsPane })));
+const KeyboardPane = React.lazy(() => import("./KeyboardPane").then((m) => ({ default: m.KeyboardPane })));
+const NotificationsPane = React.lazy(() => import("./NotificationsPane").then((m) => ({ default: m.NotificationsPane })));
+const SecurityPane = React.lazy(() => import("./SecurityPane").then((m) => ({ default: m.SecurityPane })));
+const TopBarPane = React.lazy(() => import("./TopBarPane").then((m) => ({ default: m.TopBarPane })));
+const WallpaperPane = React.lazy(() => import("./WallpaperPane").then((m) => ({ default: m.WallpaperPane })));
 
 const SETTINGS_ACTIVE_PANE_KEY = "piloti.settings.activePane.v1";
 
@@ -302,6 +304,7 @@ export function SettingsApp({
               : "overflow-y-auto",
           )}
         >
+          <React.Suspense fallback={null}>
           {activePane === "appearance" && <AppearancePane />}
           {activePane === "fonts" && <FontsPane />}
           {activePane === "dock" && <DockPane />}
@@ -313,6 +316,7 @@ export function SettingsApp({
           {activePane === "wallpaper" && <WallpaperPane />}
           {activePane === "system" && <SystemPane />}
           {activePane === "extensions" && <ExtensionsPane />}
+          </React.Suspense>
         </div>
       )}
     </AppSplitView>
