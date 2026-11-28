@@ -164,7 +164,10 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         )}
       >
         {client && (
-          <WindowControls side="left" data-window-no-drag className="shrink-0 border-r border-ui-separator px-3" />
+          // The padding around the buttons stays a drag handle for the window.
+          <div className="hidden shrink-0 items-center border-r border-ui-separator px-4 has-[[data-slot=window-controls]]:flex">
+            <WindowControls side="left" data-window-no-drag />
+          </div>
         )}
       <BrowserTabBar
         hidden={!showTabBar}
@@ -194,7 +197,10 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
       />
         {win.appId === "browser" && <BrowserNewTabButton windowId={win.id} className="text-ui-label-secondary" />}
         {client && (
-          <WindowControls side="right" data-window-no-drag className="shrink-0 border-l border-ui-separator px-3" />
+          // The padding around the buttons stays a drag handle for the window.
+          <div className="hidden shrink-0 items-center border-l border-ui-separator px-4 has-[[data-slot=window-controls]]:flex">
+            <WindowControls side="right" data-window-no-drag />
+          </div>
         )}
       </WindowTitlebar>
       <div className="relative min-h-0 w-full flex-1">
