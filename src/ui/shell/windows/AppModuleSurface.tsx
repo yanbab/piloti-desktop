@@ -1,6 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import * as React from "react";
 import {
+  WEBVIEW_GUEST_FOCUS_EVENT,
   WEBVIEW_LOADING_CHANGE_EVENT,
   WEBVIEW_PAGE_CHANGE_EVENT,
 } from "@domicile-desktop/sdk/webview-element";
@@ -143,7 +144,10 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
       leave();
     };
   }, [instance, piloti]);
-  return shown ? <div data-drop-shield className="absolute inset-0 z-30" /> : null;
+  // It takes drops for the module: the engine may not list the view under it.
+  return shown ? (
+    <div data-drop-shield data-module-instance={instance ?? undefined} className="absolute inset-0 z-30" />
+  ) : null;
 }
 
 /** A Domicile app module window (`domicile open --app <entry.js>`). */
@@ -165,7 +169,7 @@ export function AppModuleSurface({
 }) {
   const isCsd = useAppChrome().decorations === "client";
   const windowCtx = useWindowContext();
-  const { setBrowserTitle, markWindowReady } = useWindowManager();
+  const { setBrowserTitle, markWindowReady, focusWindow, focusedWindowId } = useWindowManager();
   const viewRef = React.useRef<HTMLWebViewElement | null>(null);
   React.useEffect(() => {
     const view = viewRef.current;
@@ -184,6 +188,23 @@ export function AppModuleSurface({
       view.removeEventListener(WEBVIEW_LOADING_CHANGE_EVENT, sync);
     };
   }, [win.browserWindowId, win.id, setBrowserTitle, markWindowReady]);
+  // A click in the module's page never reaches the shell: the page taking the
+  // focus is what raises the window. Once another window has the focus, the
+  // view lets go of it, so that the next click takes it again.
+  const focusSelf = React.useRef(() => focusWindow(win.id));
+  focusSelf.current = () => focusWindow(win.id);
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const onGuestFocus = () => focusSelf.current();
+    view.addEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
+    return () => view.removeEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
+  }, [win.browserWindowId]);
+  const isFocused = focusedWindowId === win.id;
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!isFocused && view && view === document.activeElement) view.blur();
+  }, [isFocused]);
   const mod = resolveAppModuleByUrl(win.browserUrl);
   const isModule = Boolean(mod);
   React.useEffect(() => {

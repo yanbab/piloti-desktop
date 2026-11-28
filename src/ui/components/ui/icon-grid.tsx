@@ -472,6 +472,8 @@ export function IconGrid({
     Boolean(onDropItem || onDropItems);
   const pendingDragIdsRef = React.useRef<string[] | null>(null);
   const lastPointerRef = React.useRef({ x: 0, y: 0, alt: false });
+  const trackPointerRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => () => trackPointerRef.current?.(), []);
   const [preview, setPreview] = React.useState<Record<string, GridCoord> | null>(null);
   const previewKeyRef = React.useRef("");
   const [dropAnimOff, setDropAnimOff] = React.useState(false);
@@ -561,6 +563,21 @@ export function IconGrid({
     const ids = pending?.includes(id) ? pending : [id];
     const rect = itemRefs.current.get(id)?.getBoundingClientRect();
     lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
+    // The drop lands where the button was released. Followed from here, not
+    // once the drag effect runs: a few quick moves (a real flick, or Domicile
+    // sending them sparsely) would leave the drop at the start, and a release
+    // can come with no move at its own point.
+    trackPointerRef.current?.();
+    const track = (e: PointerEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: e.altKey || e.ctrlKey };
+    };
+    window.addEventListener("pointermove", track, true);
+    window.addEventListener("pointerup", track, true);
+    trackPointerRef.current = () => {
+      window.removeEventListener("pointermove", track, true);
+      window.removeEventListener("pointerup", track, true);
+      trackPointerRef.current = null;
+    };
     previewKeyRef.current = "";
     setDropAnimOff(false);
     setDragAway(false);
@@ -585,6 +602,7 @@ export function IconGrid({
   };
 
   const endDrag = (commit: boolean) => {
+    trackPointerRef.current?.();
     const cur = dragRef.current;
     previewKeyRef.current = "";
     setPreview(null);
