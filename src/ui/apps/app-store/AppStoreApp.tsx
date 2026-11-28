@@ -3,6 +3,7 @@ import { InfoPane, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-p
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
+import type { AppStoreHost } from "@/ui/apps/app-store/host";
 import { BriefcaseIcon, CheckCircle2Icon, Code2Icon, LayersIcon, SparklesIcon } from "lucide-react";
 import { ArrowUpCircleIcon, BlocksIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, FlaskConicalIcon, Gamepad2Icon, GlobeIcon, MusicIcon, PackageIcon, PaletteIcon, PuzzleIcon, RefreshCwIcon, ServerIcon, SlidersHorizontalIcon, TypeIcon, WrenchIcon, XIcon } from "@/ui/components/ui/symbols";
 import { createPortal } from "react-dom";
@@ -41,15 +42,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/ui/components/ui/context-menu";
-import {
-  useApps,
-  useSystemBackends,
-  useWindowActions,
-  useDesktopSettings,
-  useSettingsSelector,
-  useUpdateSettings,
-} from "@/ui/context/DesktopStateContext";
-import { usePlugins } from "@/ui/context/PluginsContext";
 import type { DiscoveredPlugin } from "@/core/plugins/types";
 import {
   type AptUpdatePackage,
@@ -174,18 +166,18 @@ const WebAppFavicon: React.FC<{
 
 const STORE_PAGE_SIZE = 60;
 
-export const AppStoreApp: React.FC<AppStoreAppProps> = ({
+export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = ({
+  host,
   windowId,
   initialPayload,
 }) => {
   const piloti = usePiloti();
-  const { getAppIconUrl, refreshXdgApps } = useApps();
+  const { getAppIconUrl, refreshApps: refreshXdgApps } = host.useApps();
   const { systemServices } = useCapabilities();
-  const settings = useDesktopSettings(["enabledPluginIds", "installedWebApps", "pinnedAppIds"]);
-  const updateSettings = useUpdateSettings();
-  const { pushNotification } = useSystemBackends();
-  const { launchApp, openWebUrl } = useWindowActions();
-  const { plugins: discoveredPlugins, togglePlugin } = usePlugins();
+  const settings = host.useStoreSettings();
+  const updateSettings = host.useUpdateSettings();
+  const { notify: pushNotification, launchApp, openWebUrl } = host.useActions();
+  const { plugins: discoveredPlugins, togglePlugin } = host.usePlugins();
 
   const [flatpakCaps, setFlatpakCaps] = React.useState<FlatpakCapabilities>({
     available: false,

@@ -1,4 +1,7 @@
-import type { Files } from "@domicile-desktop/sdk/desktop/files";
+import type { Files as HostFiles } from "@domicile-desktop/sdk/desktop/files";
+
+/** What plugin discovery reads: no search. */
+type Files = Omit<HostFiles, "search">;
 import type {
   DiscoveredPlugin,
   PilotiPluginContext,

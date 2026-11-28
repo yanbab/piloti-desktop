@@ -27,6 +27,14 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     csd: false,
     size: { width: 196, height: 320 },
   },
+  // The App Store, drawn with its own header.
+  {
+    id: "app-store",
+    dir: `${APPS_ROOT}/app-store`,
+    csd: true,
+    drag: { left: 96, right: 200, height: 36 },
+    size: { width: 860, height: 560 },
+  },
   { id: "image-viewer", dir: `${APPS_ROOT}/image-viewer`, csd: false, size: { width: 640, height: 480 } },
   { id: "selfies", dir: `${APPS_ROOT}/selfies`, csd: false, size: { width: 520, height: 420 } },
   // Folders' windows are the app `nautilus` (`files` is its component).

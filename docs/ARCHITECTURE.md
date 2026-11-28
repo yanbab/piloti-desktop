@@ -164,7 +164,7 @@ Domicile app module:
   animated icons). Its stylesheet holds only the Tailwind classes of the files
   it imports (`moduleCssSources` in `vite.plugins.ts`). Shared components reach the shell only through small
   contexts (`ui/components/app-icons.ts`, `files-host.ts`), never `ui/context/`.
-- Built with `npm run build:apps` → `dist/apps/<id>/` (`calculator`, `files`, `image-viewer`, `selfies`, `system-monitor`, `terminal`, `texts`).
+- Built with `npm run build:apps` → `dist/apps/<id>/` (`app-store`, `calculator`, `files`, `image-viewer`, `selfies`, `system-monitor`, `terminal`, `texts`).
 
 A module and the shell talk as in Electron (`core/apps/module-channel.ts`):
 

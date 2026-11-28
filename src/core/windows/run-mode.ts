@@ -11,6 +11,7 @@ export type RunIn = "shell" | "isolated";
 
 /** Apps with both an app module (`src/ui/apps/<id>`) and an iframe entry. */
 export const ISOLATABLE_APPS: readonly string[] = [
+  "app-store",
   "calculator",
   "files",
   "image-viewer",

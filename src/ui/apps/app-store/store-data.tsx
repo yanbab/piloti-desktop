@@ -41,15 +41,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/ui/components/ui/context-menu";
-import {
-  useApps,
-  useSystemBackends,
-  useWindowActions,
-  useDesktopSettings,
-  useSettingsSelector,
-  useUpdateSettings,
-} from "@/ui/context/DesktopStateContext";
-import { usePlugins } from "@/ui/context/PluginsContext";
 import type { DiscoveredPlugin } from "@/core/plugins/types";
 import {
   type AptUpdatePackage,

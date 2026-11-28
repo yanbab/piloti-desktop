@@ -69,8 +69,8 @@ const TerminalApp = React.lazy(() =>
 );
 
 const AppStoreApp = React.lazy(() =>
-  import("@/ui/apps/app-store/AppStoreApp").then((m) => ({
-    default: m.AppStoreApp,
+  import("@/ui/apps/app-store/shell-host").then((m) => ({
+    default: m.ShellAppStoreApp,
   }))
 );
 

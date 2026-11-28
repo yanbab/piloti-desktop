@@ -56,6 +56,9 @@ const TerminalApp = React.lazy(() =>
 const FilesApp = React.lazy(() =>
   import("./ui/apps/files/frame-host").then((m) => ({ default: m.FrameFilesApp })),
 );
+const AppStoreApp = React.lazy(() =>
+  import("./ui/apps/app-store/frame-host").then((m) => ({ default: m.FrameAppStoreApp })),
+);
 const SystemMonitorApp = React.lazy(() =>
   import("./ui/apps/system-monitor/shell-host").then((m) => ({ default: m.FrameSystemMonitorApp })),
 );
@@ -79,6 +82,7 @@ async function start(root: HTMLElement) {
     const windowId = params.get("windowId") ?? "";
     const isCsd = params.get("csd") !== "0";
     const initialPath = params.get("path") ?? undefined;
+    const initialPayload = initialPath;
     createRoot(root).render(
       <ShellErrorBoundary>
         <PilotiQueryProvider>
@@ -95,6 +99,8 @@ async function start(root: HTMLElement) {
                 <TerminalApp windowId={windowId} />
               ) : isolatedApp === "files" ? (
                 <FilesApp windowId={windowId} initialPath={initialPath} />
+              ) : isolatedApp === "app-store" ? (
+                <AppStoreApp windowId={windowId} initialPayload={initialPayload} />
               ) : isolatedApp === "system-monitor" ? (
                 <SystemMonitorApp windowId={windowId} />
               ) : (
