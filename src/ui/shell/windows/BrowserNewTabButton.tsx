@@ -15,6 +15,10 @@ import { APP_CATALOG } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
+/** The same icon button as the rest of the browser toolbar. */
+const TOOLBAR_BUTTON =
+  "flex size-7 items-center justify-center rounded-ui-control text-ui-label-secondary outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/10 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15";
+
 /**
  * + opens a web page tab; the chevron lists what else can open in a tab: the
  * app modules (native only). Folders and Terminal join once they are modules.
@@ -31,13 +35,14 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
     []
   );
   return (
-    <div data-slot="new-tab-split" data-window-no-drag className={cn("flex shrink-0 items-center", className)}>
+    <div data-slot="new-tab-split" className={cn("flex shrink-0 items-center gap-1", className)}>
       <button
         type="button"
         title={_("New Tab")}
         aria-label={_("New Tab")}
+        data-window-no-drag
         onClick={() => openBrowserTab(windowId)}
-        className="flex size-7 items-center justify-center rounded-l-ui-control transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
+        className={TOOLBAR_BUTTON}
       >
         <SymbolicIcon name="list-add" fallback={PlusIcon} className="size-4" />
       </button>
@@ -45,9 +50,10 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
         <DropdownMenuTrigger
           aria-label={_("New Tab With…")}
           title={_("New Tab With…")}
-          className="flex h-7 w-4 items-center justify-center rounded-r-ui-control outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/12 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15"
+          data-window-no-drag
+          className={TOOLBAR_BUTTON}
         >
-          <SymbolicIcon name="pan-down" fallback={ChevronDownIcon} className="size-3" strokeWidth={2.5} />
+          <SymbolicIcon name="pan-down" fallback={ChevronDownIcon} className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem onClick={() => openBrowserTab(windowId)}>
