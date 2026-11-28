@@ -194,8 +194,10 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
           for (const t of right) closeBrowserTab(win.id, t.id);
         }}
         onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
+        trailing={
+          win.appId === "browser" && <BrowserNewTabButton windowId={win.id} className="px-1.5" />
+        }
       />
-        {win.appId === "browser" && <BrowserNewTabButton windowId={win.id} className="text-ui-label-secondary" />}
         {client && (
           // The padding around the buttons stays a drag handle for the window.
           <div className="hidden shrink-0 items-center border-l border-ui-separator px-4 has-[[data-slot=window-controls]]:flex">
