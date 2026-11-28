@@ -1,4 +1,5 @@
 import * as React from "react";
+import { headerButtonClass } from "@/ui/components/elements/header-bar";
 import { AppWindowIcon, ChevronDownIcon, FolderIcon, GlobeIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import {
@@ -16,8 +17,7 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
 /** The same icon button as the rest of the browser toolbar. */
-const TOOLBAR_BUTTON =
-  "flex size-ui-toolbar items-center justify-center rounded-ui-control text-ui-label-secondary outline-none transition-colors hover-fill:bg-black/8 data-[popup-open]:bg-black/10 dark:hover-fill:bg-white/10 dark:data-[popup-open]:bg-white/15";
+const TOOLBAR_BUTTON = `${headerButtonClass} text-ui-label-secondary`;
 
 /**
  * + opens a web page tab; the chevron lists what else can open in a tab: the

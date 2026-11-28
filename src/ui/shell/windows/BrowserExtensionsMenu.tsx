@@ -1,4 +1,5 @@
 import { PinOffIcon } from "lucide-react";
+import { headerButtonClass } from "@/ui/components/elements/header-bar";
 import { PinIcon, PuzzleIcon, SettingsIcon } from "@/ui/components/ui/symbols";
 import {
   DropdownMenu,
@@ -26,8 +27,7 @@ export interface BrowserExtensionItem {
   onActivate: () => void;
 }
 
-const BUTTON_CLASS =
-  "relative flex size-ui-toolbar items-center justify-center rounded-ui-control transition-colors disabled:pointer-events-none disabled:opacity-40";
+const BUTTON_CLASS = `relative ${headerButtonClass}`;
 
 function ExtensionIcon({ item }: { item: BrowserExtensionItem }) {
   return item.icon ? (
