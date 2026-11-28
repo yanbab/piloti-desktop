@@ -9,6 +9,7 @@ import {
   ContextMenuTrigger,
 } from "@/ui/components/ui/context-menu";
 import { _ } from "@/core/util/i18n";
+import { DRAG_THRESHOLD } from "@/ui/fx/drag-feedback";
 import { historyMenuEntries, type HistoryMenuEntry } from "@/ui/shell/windows/browser-history-menu";
 
 /** How long a press on Back or Forward lasts before it opens the list. */
@@ -33,6 +34,15 @@ export function BrowserHistoryMenu({
   const [entries, setEntries] = React.useState<HistoryMenuEntry[]>([]);
   const pressRef = React.useRef<{ timer: ReturnType<typeof setTimeout> } | null>(null);
   const firedRef = React.useRef(false);
+  const [open, setOpen] = React.useState(false);
+  // The button is in the titlebar: a press that moves drags the window. Before
+  // the long press, the move cancels it; after, it closes the list.
+  const moveRef = React.useRef<(() => void) | null>(null);
+  const stopWatchingMove = () => {
+    moveRef.current?.();
+    moveRef.current = null;
+  };
+  React.useEffect(() => stopWatchingMove, []);
 
   const load = React.useCallback(() => {
     if (!view) return;
@@ -48,9 +58,33 @@ export function BrowserHistoryMenu({
     if (pressRef.current) clearTimeout(pressRef.current.timer);
     pressRef.current = null;
   };
+  const watchMove = (x: number, y: number) => {
+    stopWatchingMove();
+    const onMove = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - x, e.clientY - y) <= DRAG_THRESHOLD) return;
+      cancelPress();
+      setOpen(false);
+      stopWatchingMove();
+    };
+    const onUp = () => stopWatchingMove();
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    moveRef.current = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  };
 
   return (
-    <ContextMenu onOpenChange={(open) => open && load()}>
+    <ContextMenu
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) load();
+      }}
+    >
       <ContextMenuTrigger
         className="contents"
         onPointerDown={(e) => {
@@ -59,6 +93,7 @@ export function BrowserHistoryMenu({
           const target = e.target as HTMLElement;
           const { clientX, clientY } = e;
           cancelPress();
+          watchMove(clientX, clientY);
           pressRef.current = {
             timer: setTimeout(() => {
               firedRef.current = true;
@@ -70,7 +105,6 @@ export function BrowserHistoryMenu({
           };
         }}
         onPointerUp={cancelPress}
-        onPointerLeave={cancelPress}
         onClickCapture={(e) => {
           // The press opened the list: the release is not a click on Back.
           if (firedRef.current) {
