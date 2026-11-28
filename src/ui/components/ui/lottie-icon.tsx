@@ -93,6 +93,7 @@ export function LottieIcon({
   dropRange = [24, 44],
   playNonce = 0,
   animateOnHover,
+  overflowing = false,
   className,
 }: {
   src: string;
@@ -103,6 +104,8 @@ export function LottieIcon({
   dropRange?: readonly [number, number];
   playNonce?: number;
   animateOnHover?: boolean;
+  /** The icon may draw past its canvas (the full bin's lid); others stay in their box. */
+  overflowing?: boolean;
   className?: string;
 }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -194,8 +197,10 @@ export function LottieIcon({
       svg.style.overflow = "visible";
       svg.querySelectorAll(":scope > g[clip-path]").forEach((g) => g.removeAttribute("clip-path"));
     };
-    unclip();
-    anim.addEventListener("DOMLoaded", unclip);
+    if (overflowing) {
+      unclip();
+      anim.addEventListener("DOMLoaded", unclip);
+    }
 
     const isStateful = openPropRef.current !== undefined;
     if (isStateful) {
@@ -260,7 +265,7 @@ export function LottieIcon({
       triggerTarget.removeEventListener("pointerenter", handleEnter);
       triggerTarget.removeEventListener("pointerleave", handleLeave);
       anim.removeEventListener("complete", onComplete);
-      anim.removeEventListener("DOMLoaded", unclip);
+      if (overflowing) anim.removeEventListener("DOMLoaded", unclip);
       anim.destroy();
       if (animRef.current === anim) {
         animRef.current = null;
