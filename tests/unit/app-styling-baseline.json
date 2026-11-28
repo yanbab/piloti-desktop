@@ -1,5 +1,6 @@
 {
-  "app-store/AppStoreApp.tsx": 252,
+  "app-store/AppStoreApp.tsx": 247,
+  "app-store/store-data.tsx": 5,
   "calculator/CalculatorApp.tsx": 244,
   "console/ConsoleApp.tsx": 410,
   "desktop-icons/DesktopIconsApp.tsx": 9,

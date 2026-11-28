@@ -101,506 +101,39 @@ import {
 } from "@/platform/shared/web-apps-store";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
-interface AppStoreAppProps {
-  windowId?: string;
-  /** `install:deb:<path>` / `install:flatpak:<path>` when a package file was opened. */
-  initialPayload?: string;
-}
+import {
+AppStoreAppProps,
+  StoreCategory,
+  AppGenreCategory,
+  SoftwareSourcesState,
+  DEFAULT_SOFTWARE_SOURCES,
+  ChromeExtensionEntry,
+  CuratedFontEntry,
+  CURATED_WEB_EXTENSIONS,
+  CuratedPluginEntry,
+  CURATED_DESKTOP_PLUGINS,
+  CURATED_FONTS,
+  WEB_SIMULATED_APT_UPDATES,
+  WEB_SIMULATED_FLATPAK_UPDATES,
+  DesktopPluginStoreData,
+  FontStoreData,
+  StoreItem,
+  StoreMetaState,
+  STORE_META_STORAGE_KEY,
+  CORE_BUILTIN_IDS,
+  loadStoreMeta,
+  saveStoreMeta,
+  classifyWebAppCategory,
+  normalizeStoreCategory,
+  classifyCatalogCategory,
+  SIDEBAR_ITEMS,
+  COLLECTION_ITEMS,
+  classifyFlatpakCategory,
+  CATEGORY_ITEMS,
+  parsePackagePayload,
+  SOURCE_TOGGLES,
+} from "@/ui/apps/app-store/store-data";
 
-type StoreCategory =
-  | "all"
-  | "installed"
-  | "updates"
-  | "gnome-apps"
-  | "kde-apps"
-  | "web-apps"
-  | "web-extensions"
-  | "desktop-plugins"
-  | "fonts"
-  | "Games"
-  | "Graphics"
-  | "Development"
-  | "Productivity"
-  | "Multimedia"
-  | "Science"
-  | "Utilities";
-
-type AppGenreCategory =
-  | "Games"
-  | "Graphics"
-  | "Development"
-  | "Productivity"
-  | "Multimedia"
-  | "Science"
-  | "Utilities";
-
-interface SoftwareSourcesState {
-  webApps: boolean;
-  flatpak: boolean;
-  system: boolean;
-  webExtensions: boolean;
-  desktopPlugins: boolean;
-  fonts: boolean;
-}
-
-const DEFAULT_SOFTWARE_SOURCES: SoftwareSourcesState = {
-  webApps: true,
-  flatpak: true,
-  system: true,
-  webExtensions: true,
-  desktopPlugins: true,
-  fonts: true,
-};
-
-export interface ChromeExtensionEntry {
-  id: string;
-  name: string;
-  description?: string;
-  version?: string;
-  enabled?: boolean;
-  iconUrl?: string;
-  storeUrl?: string;
-  category?: AppGenreCategory;
-}
-
-interface CuratedFontEntry {
-  family: string;
-  category: "Sans" | "Serif" | "Monospace" | "Display";
-  subtitle: string;
-  defaultInstalled?: boolean;
-}
-
-const CURATED_WEB_EXTENSIONS: ChromeExtensionEntry[] = [
-  {
-    id: "cjpalhdlnbpafiamejdnhcphjbkeiagm",
-    name: "uBlock Origin",
-    description: "Efficient wide-spectrum content and ad blocker",
-    version: "1.60.0",
-    category: "Utilities",
-    storeUrl: "https://chromewebstore.google.com/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm",
-  },
-  {
-    id: "nngceckbapebfimnlniiiahkandclblb",
-    name: "Bitwarden",
-    description: "Secure and free open-source password manager",
-    version: "2024.11.0",
-    category: "Utilities",
-    storeUrl: "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb",
-  },
-  {
-    id: "eimadpbcbfnmbkopoojfekhnkhdbieeh",
-    name: "Dark Reader",
-    description: "Dark mode for every website with custom contrast",
-    version: "4.9.92",
-    category: "Utilities",
-    storeUrl: "https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh",
-  },
-  {
-    id: "fmkadmapgofadopljbjfkapdkoienihi",
-    name: "React Developer Tools",
-    description: "Inspect React component hierarchies in DevTools",
-    version: "6.0.1",
-    category: "Development",
-    storeUrl: "https://chromewebstore.google.com/detail/react-developer-tools/fmkadmapgofadopljbjfkapdkoienihi",
-  },
-  {
-    id: "dbepggeogbaibhgnhhndojpepiihcmeb",
-    name: "Vimium",
-    description: "The hacker's browser: keyboard-driven navigation",
-    version: "2.1.2",
-    category: "Productivity",
-    storeUrl: "https://chromewebstore.google.com/detail/vimium/dbepggeogbaibhgnhhndojpepiihcmeb",
-  },
-  {
-    id: "clngdbkpkpeebahjckkjfobafhncgmne",
-    name: "Stylus",
-    description: "Redesign the web with custom userstyles",
-    version: "2.2.0",
-    category: "Graphics",
-    storeUrl: "https://chromewebstore.google.com/detail/stylus/clngdbkpkpeebahjckkjfobafhncgmne",
-  },
-  {
-    id: "hlepfoohegkhhmjieoechaddaejaokhf",
-    name: "Refined GitHub",
-    description: "Simplifies the GitHub interface and adds useful features",
-    version: "24.11.1",
-    category: "Development",
-    storeUrl: "https://chromewebstore.google.com/detail/refined-github/hlepfoohegkhhmjieoechaddaejaokhf",
-  },
-  {
-    id: "mnjggcdmjocbbbhaepdhchncahnbgone",
-    name: "SponsorBlock",
-    description: "Skip sponsorships, intros, and outros on YouTube",
-    version: "5.9.5",
-    category: "Multimedia",
-    storeUrl: "https://chromewebstore.google.com/detail/sponsorblock-for-youtube/mnjggcdmjocbbbhaepdhchncahnbgone",
-  },
-  {
-    id: "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
-    name: "1Password",
-    description: "Password manager and passkey autofill extension",
-    version: "8.10.50",
-    category: "Utilities",
-    storeUrl: "https://chromewebstore.google.com/detail/1password-%E2%80%93-password-mana/aeblfdkhhhdcdjpifhhbdiojplfjncoa",
-  },
-];
-
-interface CuratedPluginEntry {
-  id: string;
-  name: string;
-  description: string;
-  version: string;
-  kind: "plugin" | "theme";
-  sourceType: "css" | "js" | "folder";
-  category: AppGenreCategory;
-}
-
-const CURATED_DESKTOP_PLUGINS: CuratedPluginEntry[] = [
-  {
-    id: "aurora-drift",
-    name: "Aurora Drift",
-    description: "Animated aurora borealis desktop wallpaper & panel glow",
-    version: "1.0.0",
-    kind: "theme",
-    sourceType: "css",
-    category: "Graphics",
-  },
-  {
-    id: "app-indicator",
-    name: "AppIndicator Tray",
-    description: "Menu bar status indicators for background desktop apps",
-    version: "1.0.0",
-    kind: "plugin",
-    sourceType: "js",
-    category: "Utilities",
-  },
-  {
-    id: "pomodoro-pill",
-    name: "Pomodoro Focus Pill",
-    description: "Minimalist focus timer in the top menu bar",
-    version: "0.4.2",
-    kind: "plugin",
-    sourceType: "js",
-    category: "Productivity",
-  },
-  {
-    id: "catppuccin-mocha",
-    name: "Catppuccin Mocha",
-    description: "Soothing pastel dark theme for Piloti shell & GTK",
-    version: "1.2.0",
-    kind: "theme",
-    sourceType: "css",
-    category: "Graphics",
-  },
-  {
-    id: "window-tiling-snap",
-    name: "Quarter Tiling Snap",
-    description: "Keyboard shortcuts for quarter-screen window snapping",
-    version: "0.9.1",
-    kind: "plugin",
-    sourceType: "js",
-    category: "Utilities",
-  },
-];
-
-const CURATED_FONTS: CuratedFontEntry[] = [
-  { family: "Inter", category: "Sans", subtitle: "Clean UI sans-serif designed for computer screens", defaultInstalled: true },
-  { family: "Cantarell", category: "Sans", subtitle: "GNOME & Adwaita classic humanist sans-serif", defaultInstalled: true },
-  { family: "Adwaita Sans", category: "Sans", subtitle: "Modern GNOME desktop interface sans-serif", defaultInstalled: true },
-  { family: "Roboto", category: "Sans", subtitle: "Neo-grotesque geometric sans-serif by Google", defaultInstalled: true },
-  { family: "Noto Sans", category: "Sans", subtitle: "Universal multi-script humanist sans-serif", defaultInstalled: true },
-  { family: "Ubuntu", category: "Sans", subtitle: "Humanist sans-serif with distinctive warmth", defaultInstalled: false },
-  { family: "JetBrains Mono", category: "Monospace", subtitle: "Developer monospace font with code ligatures", defaultInstalled: true },
-  { family: "Fira Code", category: "Monospace", subtitle: "Free monospaced font with programming ligatures", defaultInstalled: false },
-  { family: "Source Code Pro", category: "Monospace", subtitle: "Monospaced coding font family by Adobe", defaultInstalled: false },
-  { family: "Adwaita Mono", category: "Monospace", subtitle: "GNOME default monospace terminal font", defaultInstalled: true },
-  { family: "Noto Serif", category: "Serif", subtitle: "Balanced editorial serif for long-form reading", defaultInstalled: true },
-  { family: "Playfair Display", category: "Display", subtitle: "High-contrast transitional serif for headings", defaultInstalled: false },
-  { family: "Merriweather", category: "Serif", subtitle: "Readable screen serif with sturdy letterforms", defaultInstalled: false },
-  { family: "Space Grotesk", category: "Display", subtitle: "Proportional geometric display sans-serif", defaultInstalled: false },
-];
-
-const WEB_SIMULATED_APT_UPDATES: AptUpdatePackage[] = [
-  {
-    name: "libgtk-4-1",
-    currentVersion: "4.14.2+ds-1",
-    newVersion: "4.14.4+ds-1",
-    architecture: "amd64",
-  },
-  {
-    name: "pipewire",
-    currentVersion: "1.0.5-1",
-    newVersion: "1.0.7-1",
-    architecture: "amd64",
-  },
-  {
-    name: "mesa-vulkan-drivers",
-    currentVersion: "24.0.6-1",
-    newVersion: "24.1.1-1",
-    architecture: "amd64",
-  },
-];
-
-const WEB_SIMULATED_FLATPAK_UPDATES: FlatpakUpdateEntry[] = [
-  {
-    appId: "org.gnome.Calendar",
-    name: "Calendar",
-    version: "46.1",
-    branch: "stable",
-  },
-  {
-    appId: "org.kde.kdenlive",
-    name: "Kdenlive",
-    version: "24.08.2",
-    branch: "stable",
-  },
-];
-
-interface DesktopPluginStoreData {
-  id: string;
-  name: string;
-  description: string;
-  version?: string;
-  kind?: "plugin" | "theme";
-  sourceType: "css" | "js" | "folder";
-  enabled: boolean;
-  installed: boolean;
-  discovered?: DiscoveredPlugin;
-}
-
-interface FontStoreData {
-  family: string;
-  fontCategory: "Sans" | "Serif" | "Monospace" | "Display";
-  source: "System" | "Web" | "Document";
-  sampleText: string;
-}
-
-interface StoreItem {
-  id: string;
-  kind: "app" | "web" | "flatpak" | "extension" | "plugin" | "font";
-  title: string;
-  subtitle: string;
-  category: AppGenreCategory;
-  installed: boolean;
-  removable: boolean;
-  appDef?: AppDefinition;
-  webApp?: InstalledWebApp;
-  flatpak?: FlatpakAppEntry;
-  extension?: ChromeExtensionEntry;
-  plugin?: DesktopPluginStoreData;
-  font?: FontStoreData;
-  faviconUrl?: string;
-}
-
-interface StoreMetaState {
-  fakeInstalledAppIds: string[];
-  fakeRemovedAppIds: string[];
-}
-
-const STORE_META_STORAGE_KEY = "residence:app-store-state:v1";
-
-const CORE_BUILTIN_IDS = new Set([
-  "nautilus",
-  "settings",
-  "console",
-  "texts",
-  "terminal",
-  "app-store",
-]);
-
-function loadStoreMeta(): StoreMetaState {
-  try {
-    const parsed = readVfsStateJson<Partial<StoreMetaState>>(
-      VFS_STATE_PATHS.appStoreMeta,
-      STORE_META_STORAGE_KEY,
-    );
-    if (parsed && typeof parsed === "object") {
-      return {
-        fakeInstalledAppIds: Array.isArray(parsed.fakeInstalledAppIds)
-          ? parsed.fakeInstalledAppIds
-          : [],
-        fakeRemovedAppIds: Array.isArray(parsed.fakeRemovedAppIds)
-          ? parsed.fakeRemovedAppIds
-          : [],
-      };
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return { fakeInstalledAppIds: [], fakeRemovedAppIds: [] };
-}
-
-function saveStoreMeta(meta: StoreMetaState) {
-  try {
-    writeVfsStateJson(VFS_STATE_PATHS.appStoreMeta, meta);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function classifyWebAppCategory(
-  app: InstalledWebApp,
-): AppGenreCategory {
-  const hay = `${app.title} ${app.keywords ?? ""}`.toLowerCase();
-  if (
-    /whiteboard|drawing|paint|photo|svg|3d|sculpt|sketch|diagram|image|vector/.test(
-      hay,
-    )
-  ) {
-    return "Graphics";
-  }
-  if (
-    /developer|code|json|sql|css|regex|crypto|encode|docs|game engine/.test(hay)
-  ) {
-    return "Development";
-  }
-  if (/audio|music|sound|radio|midi|video|stream|webrtc/.test(hay)) {
-    return "Multimedia";
-  }
-  if (/math|graph|geometry|calculator|weather|astronomy|globe/.test(hay)) {
-    return "Science";
-  }
-  if (/markdown|notes|pomodoro|clock|meeting/.test(hay)) {
-    return "Productivity";
-  }
-  return "Utilities";
-}
-
-function normalizeStoreCategory(
-  raw: string | undefined,
-  app: InstalledWebApp,
-): AppGenreCategory {
-  if (raw === "Multimedia" || raw === "Audio & Media") return "Multimedia";
-  if (raw === "Science" || raw === "Science & Math") return "Science";
-  if (
-    raw === "Games" ||
-    raw === "Graphics" ||
-    raw === "Development" ||
-    raw === "Productivity" ||
-    raw === "Utilities"
-  ) {
-    return raw;
-  }
-  return classifyWebAppCategory(app);
-}
-
-function classifyCatalogCategory(
-  cat: string,
-): AppGenreCategory {
-  if (cat === "Graphics") return "Graphics";
-  if (cat === "Development") return "Development";
-  if (cat === "Office" || cat === "Internet") return "Productivity";
-  if (cat === "AudioVideo" || cat === "Media") return "Multimedia";
-  return "Utilities";
-}
-
-const SIDEBAR_ITEMS: Array<{
-  id: StoreCategory;
-  label: string;
-  icon: React.ReactNode;
-}> = [
-  { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
-  {
-    id: "installed",
-    label: "Installed",
-    icon: <CheckCircle2Icon className="size-4" />,
-  },
-  {
-    id: "updates",
-    label: "Updates",
-    icon: <ArrowUpCircleIcon className="size-4" />,
-  },
-];
-
-const COLLECTION_ITEMS: Array<{
-  id: "gnome-apps" | "kde-apps" | "web-apps" | "web-extensions" | "desktop-plugins" | "fonts";
-  label: string;
-  icon: React.ReactNode;
-}> = [
-  {
-    id: "gnome-apps",
-    label: "GNOME",
-    icon: <LayersIcon className="size-4" />,
-  },
-  {
-    id: "kde-apps",
-    label: "KDE",
-    icon: <Code2Icon className="size-4" />,
-  },
-  {
-    id: "web-apps",
-    label: "Web Apps",
-    icon: <GlobeIcon className="size-4" />,
-  },
-  {
-    id: "web-extensions",
-    label: "Web Extensions",
-    icon: <PuzzleIcon className="size-4" />,
-  },
-  {
-    id: "desktop-plugins",
-    label: "Desktop Plugins",
-    icon: <BlocksIcon className="size-4" />,
-  },
-  {
-    id: "fonts",
-    label: "Fonts",
-    icon: <TypeIcon className="size-4" />,
-  },
-];
-
-function classifyFlatpakCategory(
-  mainCategories?: string[],
-): AppGenreCategory {
-  const cats = (mainCategories ?? []).map((c) => c.toLowerCase());
-  if (cats.includes("game")) return "Games";
-  if (cats.includes("graphics")) return "Graphics";
-  if (cats.includes("development")) return "Development";
-  if (cats.includes("office")) return "Productivity";
-  if (cats.includes("audiovideo")) return "Multimedia";
-  if (cats.includes("science") || cats.includes("education")) {
-    return "Science";
-  }
-  return "Utilities";
-}
-
-const CATEGORY_ITEMS: Array<{
-  id: AppGenreCategory;
-  label: string;
-  icon: React.ReactNode;
-}> = [
-  { id: "Games", label: "Games", icon: <Gamepad2Icon className="size-4" /> },
-  {
-    id: "Graphics",
-    label: "Graphics",
-    icon: <PaletteIcon className="size-4" />,
-  },
-  {
-    id: "Development",
-    label: "Development",
-    icon: <Code2Icon className="size-4" />,
-  },
-  {
-    id: "Productivity",
-    label: "Productivity",
-    icon: <BriefcaseIcon className="size-4" />,
-  },
-  {
-    id: "Multimedia",
-    label: "Multimedia",
-    icon: <MusicIcon className="size-4" />,
-  },
-  {
-    id: "Science",
-    label: "Science",
-    icon: <FlaskConicalIcon className="size-4" />,
-  },
-  {
-    id: "Utilities",
-    label: "Utilities",
-    icon: <WrenchIcon className="size-4" />,
-  },
-];
 
 const WebAppFavicon: React.FC<{
   url?: string;
@@ -639,24 +172,7 @@ const WebAppFavicon: React.FC<{
   );
 };
 
-function parsePackagePayload(
-  payload: string | undefined,
-): { format: "deb" | "flatpak"; path: string } | null {
-  const match = payload?.match(/^install:(deb|flatpak):(.+)$/);
-  return match ? { format: match[1] as "deb" | "flatpak", path: match[2] ?? "" } : null;
-}
-
-const SOURCE_TOGGLES: ReadonlyArray<{
-  key: keyof SoftwareSourcesState;
-  label: () => string;
-}> = [
-  { key: "webApps", label: () => _("Web Apps") },
-  { key: "flatpak", label: () => _("Flatpak") },
-  { key: "system", label: () => _("System (Debian)") },
-  { key: "webExtensions", label: () => _("Web Extensions") },
-  { key: "desktopPlugins", label: () => _("Desktop Plugins") },
-  { key: "fonts", label: () => _("Fonts") },
-];
+const STORE_PAGE_SIZE = 60;
 
 export const AppStoreApp: React.FC<AppStoreAppProps> = ({
   windowId,
@@ -691,6 +207,9 @@ export const AppStoreApp: React.FC<AppStoreAppProps> = ({
 
   const [category, setCategory] = React.useState<StoreCategory>("all");
   const [query, setQuery] = React.useState("");
+  // Lists show a page of rows at first: hundreds of rows with a context menu each made every state change slow.
+  const [shownCount, setShownCount] = React.useState<Record<string, number>>({});
+  React.useEffect(() => setShownCount({}), [category, query]);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
   const sidebarRef = React.useRef<HTMLElement | null>(null);
@@ -2713,7 +2232,7 @@ export const AppStoreApp: React.FC<AppStoreAppProps> = ({
                             : "grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-2.5",
                         )}
                       >
-                        {group.list.map((item) => {
+                        {group.list.slice(0, shownCount[group.id] ?? STORE_PAGE_SIZE).map((item) => {
                           const isSelected = selectedId === item.id;
                           const upgradable =
                             item.kind === "flatpak" && item.flatpak
@@ -2959,6 +2478,22 @@ export const AppStoreApp: React.FC<AppStoreAppProps> = ({
                           );
                         })}
                       </div>
+                      {group.list.length > (shownCount[group.id] ?? STORE_PAGE_SIZE) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="mx-auto flex"
+                          onClick={() =>
+                            setShownCount((prev) => ({
+                              ...prev,
+                              [group.id]: (prev[group.id] ?? STORE_PAGE_SIZE) + STORE_PAGE_SIZE,
+                            }))
+                          }
+                        >
+                          {_("Show more (%d left)", group.list.length - (shownCount[group.id] ?? STORE_PAGE_SIZE))}
+                        </Button>
+                      )}
                     </section>
                   ))}
               </div>
