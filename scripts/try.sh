@@ -1,12 +1,14 @@
 #!/bin/sh
 # Try a branch, from the Mac: in the web demo, on the Linux VM, or both.
 #
-#   scripts/try.sh <branch> [web|vm|deb|all]
+#   scripts/try.sh                    this folder as it is, on the VM and in the web demo
+#   scripts/try.sh <branch> [web|vm|shell|deb|all]
 #
-#     web   web demo of the branch in its own worktree, opened in the browser (default)
-#     vm    VM builds the shell from the branch and reloads the session (fast)
-#     deb   VM builds the .deb from the branch and installs it (full, asks sudo)
-#     all   vm, then web
+#     web    web demo of the branch in its own worktree, opened in the browser (default)
+#     vm     VM builds the shell and the app modules, reloads the session
+#     shell  as vm, without the modules (faster)
+#     deb    VM builds the .deb and installs it (full, asks sudo)
+#     all    vm, then web (default for ".")
 #
 #   <branch> is a branch on GitHub (claude/project-thread-xxxx, main...), or
 #   "." for this folder as it is, uncommitted changes included.
@@ -31,8 +33,8 @@ TREES="$ROOT/${PILOTI_TREES:-$PILOTI_TREES_DEFAULT}"
 die() { echo "try: $*" >&2; exit 1; }
 
 case "${1:-}" in
-  "" | -h | --help)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  -h | --help)
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   --list)
@@ -52,9 +54,9 @@ case "${1:-}" in
     ;;
 esac
 
-BRANCH="$1"
-MODE="${2:-web}"
-case "$MODE" in web | vm | deb | all) ;; *) die "unknown mode '$MODE' (web, vm, deb, all)" ;; esac
+BRANCH="${1:-.}"
+if [ "$BRANCH" = "." ]; then MODE="${2:-all}"; else MODE="${2:-web}"; fi
+case "$MODE" in web | vm | shell | deb | all) ;; *) die "unknown mode '$MODE' (web, vm, shell, deb, all)" ;; esac
 
 # --- web -----------------------------------------------------------------
 
@@ -133,9 +135,11 @@ run_vm() {
 case "$MODE" in
   web) run_web ;;
   vm) run_vm dev ;;
+  shell) run_vm shell ;;
   deb) run_vm deb ;;
   all)
-    run_vm dev
+    # The web demo starts even if the VM is unreachable.
+    run_vm dev || echo "try: VM step failed, starting the web demo anyway" >&2
     run_web
     ;;
 esac

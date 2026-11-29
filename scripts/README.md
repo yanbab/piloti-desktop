@@ -10,10 +10,12 @@ on the Linux VM, or both. This checkout never changes branch.
 ```sh
 sh scripts/try.sh --list                 # recent branches on GitHub
 sh scripts/try.sh <branch>               # web demo of the branch
-sh scripts/try.sh <branch> vm            # VM: build the shell, reload the session (fast)
+sh scripts/try.sh <branch> vm            # VM: build shell + app modules, reload the session
+sh scripts/try.sh <branch> shell         # VM: shell only (fast)
 sh scripts/try.sh <branch> deb           # VM: build and install the .deb (full)
 sh scripts/try.sh <branch> all           # vm, then web
-sh scripts/try.sh . vm                   # this folder, uncommitted changes included
+sh scripts/try.sh                        # = "." all: work in progress (uncommitted too) on the VM, then in the web demo
+sh scripts/try.sh . vm                   # same, VM only
 sh scripts/try.sh --clean                # remove the web worktrees
 ```
 
@@ -23,8 +25,15 @@ sh scripts/try.sh --clean                # remove the web worktrees
   the browser. Ctrl+C stops it.
 - **vm** and **deb**: over ssh. The VM keeps its own clone with Linux
   `node_modules` (made on first use); `vm-try.sh` is copied there and run.
-  Use `deb` when apps or `.desktop` files changed: `vm` only reloads the shell.
-  After `deb`, log out and back in.
+  `vm` rebuilds the shell and the app modules and reloads the session; the
+  modules are copied to `/usr/share/piloti-desktop/apps` with `sudo` (a terminal,
+  or sudo without password). Without sudo (Remote Control) the shell is still
+  reloaded and the script prints the one `ssh -t … sudo cp` line to finish.
+  `shell` skips the modules. Use `deb` only when `.desktop` files, icons or
+  system files changed; then log out and back in.
+- **Work in progress**: `sh scripts/try.sh` (no argument) copies this folder as
+  it is, uncommitted changes included, to the VM, then opens the same folder in
+  the web demo. If the VM is unreachable the web demo starts anyway.
 
 The settings (ssh target, the VM's folder, the git repository, the worktree
 folder, and the shared, local and build folders used inside the VM) are in `scripts/try.conf`. To change them for yourself, put the lines in
