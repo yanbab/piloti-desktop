@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { BriefcaseIcon, HeartIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
@@ -91,11 +91,6 @@ export interface IconGridProps {
   onActivateItem: (item: IconGridItem) => void;
   onContextMenuItem?: (item: IconGridItem, event: React.MouseEvent) => void;
   /**
-   * Direct favorite toggle: a heart on each icon, faint on hover, full on the
-   * heart itself, red when the item is a favorite.
-   */
-  onToggleFavorite?: (item: IconGridItem) => void;
-  /**
    * For grids that navigate in place (Folders): a folder shows its opening
    * for this long before `onActivateItem` runs, as a window opening does on
    * the desktop.
@@ -158,7 +153,6 @@ export function IconGrid({
   onDropItems,
   onActivateItem,
   onContextMenuItem,
-  onToggleFavorite,
   folderOpenDelayMs,
   stretchCells = false,
   renamingId = null,
@@ -341,7 +335,6 @@ export function IconGrid({
   const effectiveCellHeight = compactHorizontal ? 30 : cellHeight;
   const emblemSize = Math.max(18, Math.round(iconSize * 0.32));
   const emblemGlyphSize = Math.max(10, Math.round(emblemSize * 0.58));
-  const heartSize = Math.max(18, Math.round(iconSize * 0.34));
   const emblemStackOverlap = Math.max(5, Math.round(emblemSize * 0.36));
 
   const metrics = React.useMemo(
@@ -1120,15 +1113,6 @@ export function IconGrid({
               isDragging && "opacity-25",
             )}
           >
-            {selected && !compactHorizontal && (
-              // Light square behind the selected icon, as in Finder.
-              <span
-                aria-hidden
-                data-slot="icon-selection-square"
-                style={{ width: `${iconSize + 12}px`, height: `${iconSize + 8}px` }}
-                className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 rounded-ui-control bg-black/10 dark:bg-white/16"
-              />
-            )}
             <div
               style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
               className={cn(
@@ -1221,91 +1205,21 @@ export function IconGrid({
                   </svg>
                 </span>
               )}
-              {item.path && onToggleFavorite && item.kind !== "desktop-entry" && (() => {
-                const isFavorite = (emblemsMap[item.path] ?? []).includes("favorite");
-                return (
-                  <span
-                    role="button"
-                    tabIndex={-1}
-                    data-slot="icon-favorite-toggle"
-                    aria-label={isFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
-                    aria-pressed={isFavorite}
-                    title={isFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
-                    // Not a drag handle and not a selection click.
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      onToggleFavorite(item);
-                    }}
-                    style={{
-                      width: `${heartSize}px`,
-                      height: `${heartSize}px`,
-                      // Inline: label colour rules on the grid reach every span.
-                      color: isFavorite ? "var(--ui-red)" : "var(--ui-emblem)",
-                    }}
-                    className={cn(
-                      "absolute -top-1 -right-1 z-20 flex cursor-default items-center justify-center transition-opacity duration-150",
-                      isFavorite
-                        ? "opacity-100 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
-                        : "opacity-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] group-hover:opacity-25 hover:!opacity-100",
-                    )}
-                  >
-                    <HeartIcon
-                      style={{ width: `${heartSize}px`, height: `${heartSize}px` }}
-                      className={cn(isFavorite && "fill-current")}
-                      strokeWidth={isFavorite ? 2 : 2.25}
-                    />
-                  </span>
-                );
-              })()}
-              {item.path && (emblemsMap[item.path] ?? []).some(
-                (emblemId) => !(onToggleFavorite && emblemId === "favorite"),
-              ) && (
+              {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
                 <div
                   className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
-                  // The favorite toggle sits on top; the other emblems stack under it.
-                  style={
-                    onToggleFavorite && item.kind !== "desktop-entry"
-                      ? { marginTop: `${heartSize + 2}px` }
-                      : undefined
-                  }
                 >
                   {(emblemsMap[item.path] ?? [])
-                    .filter((emblemId) => !(onToggleFavorite && emblemId === "favorite"))
                     .map((emblemId, emblemIdx) => {
                     const meta = EMBLEM_META[emblemId];
                     const overlapStyle =
                       emblemIdx > 0
                         ? { marginTop: `-${emblemStackOverlap}px` }
                         : undefined;
-                    if (emblemId === "favorite") {
-                      return (
-                        <span
-                          key={emblemId}
-                          aria-label={meta.label}
-                          style={{
-                            width: `${heartSize}px`,
-                            height: `${heartSize}px`,
-                            color: "var(--ui-red)",
-                            ...overlapStyle,
-                          }}
-                          className="flex items-center justify-center !text-ui-red drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
-                        >
-                          <HeartIcon
-                            style={{
-                              width: `${heartSize}px`,
-                              height: `${heartSize}px`,
-                              color: "var(--ui-red)",
-                            }}
-                            className="fill-current !text-ui-red"
-                          />
-                        </span>
-                      );
-                    }
                     const EmblemIcon =
-                      emblemId === "important"
+                      emblemId === "favorite"
+                        ? StarIcon
+                        : emblemId === "important"
                         ? AlertCircleIcon
                         : emblemId === "work"
                           ? BriefcaseIcon

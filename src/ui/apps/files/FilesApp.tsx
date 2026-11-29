@@ -18,7 +18,7 @@ import { usePopupSurface } from "@/ui/hooks/popup-layer";
 import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, HeartIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
 import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
@@ -166,7 +166,7 @@ function buildXdgPlaces(
     id: "favorites",
     label: "Favorites",
     path: WEB_VFS_FAVORITES_URI,
-    icon: <HeartIcon className="size-4" />,
+    icon: <LucideStarIcon className="size-4" />,
   },
   {
     id: "desktop",
@@ -274,11 +274,6 @@ export function FilesApp({
   const { openPath, openPathWith } = host.useOpenPath();
 
   const viewMenuState = useWindowMenuState(windowId ?? null);
-  // Direct manipulation: the heart on an icon or list row (de)favorites it.
-  const toggleFavoriteItem = React.useCallback((item: IconGridItem) => {
-    if (!item.path || item.kind === "desktop-entry") return;
-    toggleEmblem(item.path, "favorite");
-  }, []);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -1784,7 +1779,7 @@ export function FilesApp({
                     const active = inspectedEmblems.includes(emblem);
                     const Icon =
                       emblem === "favorite"
-                        ? HeartIcon
+                        ? LucideStarIcon
                         : emblem === "important"
                           ? AlertCircleIcon
                           : emblem === "work"
@@ -1980,8 +1975,7 @@ export function FilesApp({
                 {_("Empty Trash")}
               </Button>
             )}
-            {!isAppsView && (
-              <>
+            <>
                 <Segmented
                   iconOnly
                   value={viewMode}
@@ -2013,7 +2007,6 @@ export function FilesApp({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </>
-            )}
             <InfoPaneToggle pane={infoPane} />
           </HeaderBar.End>
         </HeaderBar>
@@ -2058,8 +2051,9 @@ export function FilesApp({
             // Another folder: new scroll position, cursor and drag state.
             key={currentPath}
             tree={tree}
-            sort={sortBy === "manual" ? undefined : { by: sortBy, dir: sortDir }}
+            sort={sortBy === "manual" || isAppsView ? undefined : { by: sortBy, dir: sortDir }}
             onSort={(column) => {
+              if (isAppsView) return;
               const next = nextListViewSort({ by: sortBy, dir: sortDir }, column);
               setSortBy(next.by as typeof sortBy);
               setSortDir(next.dir);
@@ -2070,7 +2064,6 @@ export function FilesApp({
             onSelectIds={setSelectedIds}
             openFilePaths={openFilePaths}
             emblemsOf={(item) => getEmblems(item.path)}
-            onToggleFavorite={toggleFavoriteItem}
             renamingId={renamingId}
             onCommitRename={handleCommitRename}
             onCancelRename={() => setRenamingId(null)}
@@ -2106,7 +2099,6 @@ export function FilesApp({
               setBgMenu(null);
               setItemMenu({ item, x: e.clientX, y: e.clientY });
             }}
-            onToggleFavorite={toggleFavoriteItem}
             renamingId={renamingId}
             onCommitRename={handleCommitRename}
             onCancelRename={() => setRenamingId(null)}

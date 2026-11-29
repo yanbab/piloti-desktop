@@ -25,7 +25,7 @@ const settings = defineSettings("org.piloti.folders", {
   "sort-by": "name",
   "sort-dir": "asc",
   "grid-zoom": 5,
-  "list-zoom": 0,
+  "list-zoom": 1,
   "show-hidden": false,
   "info-pane": false,
   "info-pane-width": 240,

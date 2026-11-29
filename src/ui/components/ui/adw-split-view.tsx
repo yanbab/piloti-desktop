@@ -109,8 +109,17 @@ function usePageTitleAlignment(containerRef: React.RefObject<HTMLDivElement | nu
       const row = Array.from(
         container.querySelectorAll<HTMLElement>('[data-slot="grouped-form-row"]'),
       ).find((el) => el.getBoundingClientRect().width > 0);
+      // Adwaita lines up with the group's box; the other themes with the row text.
+      const group =
+        document.documentElement.dataset.interfaceTheme === "adwaita"
+          ? Array.from(
+              container.querySelectorAll<HTMLElement>('[data-slot="grouped-form-group"]'),
+            ).find((el) => el.getBoundingClientRect().width > 0)
+          : undefined;
       const target = anchor
         ? { left: anchor.getBoundingClientRect().left }
+        : group
+        ? { left: group.getBoundingClientRect().left }
         : row
         ? {
             left:
