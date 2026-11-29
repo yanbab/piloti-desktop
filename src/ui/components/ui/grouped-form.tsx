@@ -173,8 +173,67 @@ function GroupedFormExpanderRow({
   )
 }
 
+/** A group whose header row opens a list of rows below it (Settings › Security permissions). */
+function GroupedFormAccordion({
+  title,
+  description,
+  badge,
+  open,
+  onOpenChange,
+  children,
+  className,
+}: {
+  title: React.ReactNode
+  description?: React.ReactNode
+  /** A small count shown beside the title. */
+  badge?: React.ReactNode
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <div className={className}>
+      <button
+        type="button"
+        onClick={() => onOpenChange(!open)}
+        aria-expanded={open}
+        data-slot="settings-list-row"
+        className={cn(
+          "flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors",
+          open ? "bg-black/4 dark:bg-white/6" : "hover-fill:bg-black/3 dark:hover-fill:bg-white/4"
+        )}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-ui-body font-semibold text-ui-label">{title}</span>
+            {badge != null && (
+              <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">
+                {badge}
+              </span>
+            )}
+          </div>
+          {description && (
+            <div className="truncate text-ui-small text-ui-label-tertiary">{description}</div>
+          )}
+        </div>
+        <ChevronDownIcon
+          className={cn(
+            "size-4 shrink-0 text-ui-label-tertiary transition-transform duration-150",
+            open && "rotate-180"
+          )}
+        />
+      </button>
+      {open && (
+        <div className="divide-y divide-ui-separator/70 border-t border-ui-separator/70">{children}</div>
+      )}
+    </div>
+  )
+}
+
 export {
   GroupedForm,
+  GroupedFormAccordion,
   GroupedFormExpanderRow,
   GroupedFormGroup,
   GroupedFormRow,

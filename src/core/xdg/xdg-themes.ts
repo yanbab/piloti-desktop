@@ -30,13 +30,17 @@ async function subdirs(files: XdgFileReader, dir: string): Promise<{ name: strin
     .filter((entry) => isDir(entry) && !entry.name.startsWith("."));
 }
 
-/** Qt style plugin names (`libqt6ct-style.so`, `libkvantum.so`…): file names without `lib` and `style`. */
+/** Qt style plugin names (`adwaita.so`, `libkvantum.so`…): file names without `lib` and `style`; not the qt5ct/qt6ct platform themes. */
 function qtStyleName(file: string): string | null {
-  const match = /^lib(.+)\.so$/.exec(file);
+  const match = /^(?:lib)?(.+)\.so$/.exec(file);
   if (!match) return null;
   const name = match[1].replace(/-?style$/, "");
-  return name || null;
+  return name && !/^qt[56]ct$/.test(name) ? name : null;
 }
+
+/** An icon theme lists directories or inherits another (Yaru-dark only inherits Yaru). */
+const isIconTheme = (index: string) =>
+  !/^Hidden=true/m.test(index) && (/^Directories=\S/m.test(index) || /^Inherits=\S/m.test(index));
 
 export async function listInstalledThemes(files: XdgFileReader): Promise<InstalledThemes> {
   const gtk = new Set<string>();
@@ -48,8 +52,14 @@ export async function listInstalledThemes(files: XdgFileReader): Promise<Install
     ...GTK_THEME_DIRS.map(async (base) => {
       await Promise.all(
         (await subdirs(files, base)).map(async ({ name }) => {
-          const inside = await subdirs(files, `${base}/${name}`);
-          if (inside.some((d) => d.name === "gtk-3.0" || d.name === "gtk-4.0")) gtk.add(name);
+          for (const dir of ["gtk-3.0", "gtk-4.0"]) {
+            // Default and Emacs only hold gtk-keys.css (key bindings): a stylesheet makes a theme.
+            const res = await files.readDir(`${base}/${name}/${dir}`);
+            if (res.match({ Ok: (list) => list.some((e) => e.name === "gtk.css"), Err: () => false })) {
+              gtk.add(name);
+              return;
+            }
+          }
         }),
       );
     }),
@@ -57,10 +67,11 @@ export async function listInstalledThemes(files: XdgFileReader): Promise<Install
       await Promise.all(
         (await subdirs(files, base)).map(async ({ name }) => {
           const index = await files.readText(`${base}/${name}/index.theme`);
-          if (!index.match({ Ok: (text) => text.trim().length > 0, Err: () => false })) return;
+          const text = index.match({ Ok: (t) => t, Err: () => "" });
+          if (!text.trim()) return;
           const inside = await subdirs(files, `${base}/${name}`);
           if (inside.some((d) => d.name === "cursors")) cursors.add(name);
-          if (!HIDDEN_ICON_THEMES.has(name) && inside.some((d) => d.name !== "cursors")) icons.add(name);
+          if (!HIDDEN_ICON_THEMES.has(name) && isIconTheme(text)) icons.add(name);
         }),
       );
     }),

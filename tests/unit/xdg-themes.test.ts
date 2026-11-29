@@ -36,23 +36,24 @@ describe("installed themes", () => {
     const files = reader({
       usr: {
         share: {
-          themes: { Orchis: { "gtk-3.0": {} }, Emacs: { "gtk-2.0": {} } },
+          themes: { Orchis: { "gtk-3.0": { "gtk.css": "" } }, Emacs: { "gtk-3.0": { "gtk-keys.css": "" } } },
           icons: {
-            Papirus: { "index.theme": "[Icon Theme]", "48x48": {} },
+            Papirus: { "index.theme": "[Icon Theme]\nDirectories=48x48", "48x48": {} },
+            "Yaru-dark": { "index.theme": "[Icon Theme]\nInherits=Yaru" },
             Bibata: { "index.theme": "[Icon Theme]", cursors: {} },
-            Both: { "index.theme": "[Icon Theme]", cursors: {}, scalable: {} },
-            hicolor: { "index.theme": "[Icon Theme]", "16x16": {} },
+            Both: { "index.theme": "[Icon Theme]\nDirectories=scalable", cursors: {}, scalable: {} },
+            hicolor: { "index.theme": "[Icon Theme]\nDirectories=16x16", "16x16": {} },
             NoIndex: { "16x16": {} },
           },
         },
-        lib: { "x86_64-linux-gnu": { qt6: { plugins: { styles: { "libkvantum.so": "", "libqt6ct-style.so": "" } } } } },
+        lib: { "x86_64-linux-gnu": { qt6: { plugins: { styles: { "libkvantum.so": "", "libqt6ct-style.so": "", "adwaita.so": "" } } } } },
       },
     });
     expect(await listInstalledThemes(files)).toEqual({
       gtk: ["Orchis"],
-      icons: ["Both", "Papirus"],
+      icons: ["Both", "Papirus", "Yaru-dark"],
       cursors: ["Bibata", "Both"],
-      qt: ["kvantum", "qt6ct"],
+      qt: ["adwaita", "kvantum"],
     });
   });
 });

@@ -1148,5 +1148,6 @@
   "Show all GNOME Control Center panels instead of hiding panels already managed by Settings.": "Mostrar todos los paneles del Centro de control de GNOME en lugar de ocultar los ya gestionados por la configuración de Piloti.",
   "GNOME Settings…": "Ajustes de GNOME…",
   "Open GNOME Settings (Shift+Click) or Settings": "Abrir los ajustes de GNOME (Mayús+clic) o los ajustes",
-  "More menus": "Más menús"
+  "More menus": "Más menús",
+  "List rows, GTK, Qt, icon and cursor themes": "Filas de lista, temas GTK, Qt, iconos y cursor"
 }
