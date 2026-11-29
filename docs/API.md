@@ -5,7 +5,7 @@
 | Member | What |
 |---|---|
 | `.vfs` | files |
-| `.desktop`, `.settings`, `.plugins` | what the shell adds |
+| `.apps`, `.openUrl`, `.notify`, `.desktop`, `.settings`, `.plugins` | what the shell adds |
 | `.files`, `.processes`, `.dbus`… | Domicile, left as it is |
 
 It is one object: `usePiloti()`, the `piloti` argument in engine code, a
@@ -79,20 +79,13 @@ not sent to GNOME. The icon theme is sent only. Needs `dconf`; the file's
 header gives the format.
 
 An app file's `[General]` section holds keys the shell applies to the app
-(`getAppSetting`, `setAppSetting`, `piloti.desktop.apps`). Unknown schemas read as text.
+(`getAppSetting`, `setAppSetting`, `piloti.apps`). Unknown schemas read as text.
 Remembered state (window bounds, history) is not a setting.
 
-## desktop
-
-`piloti.windows` is Linux client windows; `desktop.windows` is every window of
-the shell, those included.
+## apps, windows and the desktop
 
 ```
-windows.list  windows.get(id)           { id, appId, title, workspace,
-windows.on("change", fn)                  position, size, minimized, maximized }
-windows.focus(id)  close(id)  minimize(id)  toggleMaximize(id)
-windows.workArea                        what a maximized window fills
-
+apps.list(options?)                     the installed apps a menu shows (async)
 apps.launch(appId, { payload?, forceNew? })
 apps.getSetting(appId, key)             keys the shell applies to an app
 apps.setSetting(appId, key, value)      null removes it
@@ -100,7 +93,19 @@ apps.setSetting(appId, key, value)      null removes it
 openUrl(url, { title?, asApp? })
 notify({ summary, body?, urgency?, appName? })
 toggleLauncher()  toggleOverview()
+
+desktop.windows.list  .get(id)          { id, appId, kind, workspace, title,
+desktop.windows.on("change", fn)          position, size, minimized, maximized }
+desktop.windows.focus(id)  close(id)  minimize(id)  toggleMaximize(id)
+desktop.windows.workArea                what a maximized window fills
 ```
+
+`kind` is `shell` (a built-in app), `module` (an app module), `web` or `linux`.
+`piloti.windows` is Domicile's own (Linux client windows, the compositor's
+plumbing), so the desktop's every window is `desktop.windows` in the shell.
+An app outside the shell (an app module, a demo iframe) sees a flat contract
+instead, with `windows` meaning `desktop.windows`: see
+[MODULE-PROTOCOL.md](./MODULE-PROTOCOL.md).
 
 ## plugins
 

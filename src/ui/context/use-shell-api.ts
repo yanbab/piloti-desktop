@@ -1,4 +1,4 @@
-/** Connects the public `piloti.desktop`, `.settings` and `.plugins` to the shell. */
+/** Connects the public `piloti.apps`, `.desktop`, `.settings` and `.plugins` to the shell. */
 import * as React from "react";
 import {
   useSystemBackends,
@@ -6,6 +6,9 @@ import {
   useWindowActions,
 } from "@/ui/context/DesktopStateContext";
 import { WindowManagerStoreContext } from "@/ui/context/windows/window-manager-store";
+import { moduleInstance } from "@/core/data/app-modules";
+import { createInstalledApps } from "@/core/apps/installed-apps";
+import { getEngine } from "@/core/ports/engine";
 import { getAppSetting, setAppSetting } from "@/core/config/app-settings";
 import { usePiloti } from "@/platform/shared/piloti";
 import { listSettingsSchemas, settingsFor } from "@/core/state/settings";
@@ -19,6 +22,7 @@ import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 export const toPilotiWindow = (w: DesktopWindowInstance): PilotiWindow => ({
   id: w.id,
   appId: w.appId,
+  kind: w.pid ? "linux" : moduleInstance(w.browserUrl) ? "module" : w.browserUrl ? "web" : "shell",
   title: w.title,
   workspace: w.workspace,
   position: { x: w.position.x, y: w.position.y },
@@ -49,6 +53,8 @@ export function useShellApi(plugins: readonly DiscoveredPlugin[]): void {
         workArea: getWorkArea,
       },
       apps: {
+        list: (options) =>
+          createInstalledApps(piloti, { session: getEngine().capabilities.systemServices }).list(options),
         launch: (appId, options) => act().launchApp(appId, options),
         getSetting: getAppSetting,
         setSetting: setAppSetting,

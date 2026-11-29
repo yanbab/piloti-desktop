@@ -139,7 +139,7 @@ export interface PilotiPluginContext {
   wallpapers: {
     register: (wallpaper: PluginWallpaperInput) => () => void;
   };
-  /** What is undone when the plugin stops; the rest is on `piloti.desktop`. */
+  /** What is undone when the plugin stops; the rest is on `piloti.apps`, `.desktop`, `.openUrl` and `.notify`. */
   windows: {
     /** Show a window scaled and moved, without changing its geometry. */
     setPresentation: (windowId: string, presentation: WindowPresentation | null) => void;

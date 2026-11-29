@@ -1,5 +1,5 @@
 /**
- * The objects behind `piloti.desktop`, `.settings` and `.plugins`. They exist
+ * The objects behind `piloti.apps`, `.desktop`, `.settings` and `.plugins`. They exist
  * as soon as `piloti` does; the shell gives them their actions and publishes
  * its state once it renders (`context/use-shell-api.ts`). Until then lists are
  * empty and calls do nothing.
@@ -8,7 +8,6 @@
  */
 import type {
   OnChange,
-  PilotiDesktop,
   PilotiPlugin,
   PilotiSettings,
   PilotiShellApi,
@@ -18,11 +17,11 @@ import type {
 
 /** What the shell does for the calls. */
 export interface ShellApiActions {
-  windows: Pick<PilotiDesktop["windows"], "focus" | "close" | "minimize" | "toggleMaximize"> & {
+  windows: Pick<PilotiShellApi["desktop"]["windows"], "focus" | "close" | "minimize" | "toggleMaximize"> & {
     workArea: () => WorkArea;
   };
-  apps: PilotiDesktop["apps"];
-  desktop: Pick<PilotiDesktop, "openUrl" | "notify" | "toggleLauncher" | "toggleOverview">;
+  apps: PilotiShellApi["apps"];
+  desktop: Pick<PilotiShellApi, "openUrl" | "notify" | "toggleLauncher" | "toggleOverview">;
   settings: Omit<PilotiSettings, "schemas"> & { schemas: () => readonly string[] };
 }
 
@@ -68,6 +67,16 @@ export const publishPlugins = plugins.publish;
 const NO_AREA: WorkArea = { x: 0, y: 0, width: 0, height: 0 };
 
 export const shellApi: PilotiShellApi = {
+  apps: {
+    list: async (options) => (await actions?.apps.list(options)) ?? [],
+    launch: (appId, options) => actions?.apps.launch(appId, options),
+    getSetting: (appId, key) => actions?.apps.getSetting(appId, key),
+    setSetting: (appId, key, value) => actions?.apps.setSetting(appId, key, value),
+  },
+  openUrl: (url, options) => actions?.desktop.openUrl(url, options),
+  notify: (notification) => actions?.desktop.notify(notification),
+  toggleLauncher: () => actions?.desktop.toggleLauncher(),
+  toggleOverview: () => actions?.desktop.toggleOverview(),
   desktop: {
     windows: {
       get list() {
@@ -83,15 +92,6 @@ export const shellApi: PilotiShellApi = {
       },
       on: windows.on,
     },
-    apps: {
-      launch: (appId, options) => actions?.apps.launch(appId, options),
-      getSetting: (appId, key) => actions?.apps.getSetting(appId, key),
-      setSetting: (appId, key, value) => actions?.apps.setSetting(appId, key, value),
-    },
-    openUrl: (url, options) => actions?.desktop.openUrl(url, options),
-    notify: (notification) => actions?.desktop.notify(notification),
-    toggleLauncher: () => actions?.desktop.toggleLauncher(),
-    toggleOverview: () => actions?.desktop.toggleOverview(),
   },
   settings: {
     get: (schema, key) => actions?.settings.get(schema, key),

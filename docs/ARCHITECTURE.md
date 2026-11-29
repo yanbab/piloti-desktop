@@ -86,7 +86,7 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 
 ## Shell
 
-- The public `piloti.desktop`, `.settings` and `.plugins` are typed in
+- The public `piloti.apps`, `.desktop`, `.settings` and `.plugins` are typed in
   `core/ports/shell-api.ts`; `ui/context/use-shell-api.ts` connects them to the shell.
 - Notifications, session lock, power and capture live in `ui/context/backends/`;
   `SystemBackendsContext` joins them with the hardware state.

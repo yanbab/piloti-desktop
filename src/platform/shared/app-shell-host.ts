@@ -20,13 +20,13 @@ export function createShellAppHost(piloti: Piloti): AppHost {
     apps: {
       list: (options) =>
         createInstalledApps(piloti, { session: getEngine().capabilities.systemServices }).list(options),
-      launch: (appId, options) => piloti.desktop.apps.launch(appId, options),
+      launch: (appId, options) => piloti.apps.launch(appId, options),
     },
     // The demo's folders have fixed names.
     userDir: () => `${VFS_HOME}/Desktop`,
     readState: (key, isValid) => readVfsStateJson(stateFile(key), undefined, isValid),
     writeState: (key, value) => void writeVfsStateJson(stateFile(key), value, false),
-    notify: (notification) => piloti.desktop.notify(notification),
+    notify: (notification) => piloti.notify(notification),
     close: (windowId) => {
       // The demo's iframe asks the page around it.
       if (window.parent !== window) {

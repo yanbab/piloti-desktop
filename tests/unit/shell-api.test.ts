@@ -51,3 +51,15 @@ describe("shell API", () => {
     expect(members.filter((name) => !new RegExp(`\\b${name}\\b`).test(doc))).toEqual([]);
   });
 });
+
+describe("window kinds", () => {
+  const base = { id: "w", appId: "a", title: "t", workspace: 0, position: { x: 0, y: 0 }, size: { width: 1, height: 1 }, minimized: false, maximized: false };
+  it("a window is a Linux client, a module, a web page or a built-in app", async () => {
+    const { toPilotiWindow } = await import("@/ui/context/use-shell-api");
+    const kind = (extra: object) => toPilotiWindow({ ...base, ...extra } as never).kind;
+    expect(kind({ pid: 42 })).toBe("linux");
+    expect(kind({ browserUrl: "https://example.org" })).toBe("web");
+    expect(kind({ browserUrl: "x://m#app&i=files-1" })).toBe("module");
+    expect(kind({})).toBe("shell");
+  });
+});

@@ -274,7 +274,7 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
           },
         },
         notify: (notification) =>
-          piloti.desktop.notify({ ...notification, appName: pluginId }),
+          piloti.notify({ ...notification, appName: pluginId }),
         storage: {
           get: <T = unknown,>(key: string) => {
             try {
@@ -385,9 +385,9 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
             keywords: cmd.keywords,
             run: () => {
               if (cmd.url) {
-                piloti.desktop.openUrl(cmd.url, { title: cmd.title });
+                piloti.openUrl(cmd.url, { title: cmd.title });
               } else if (cmd.appId) {
-                piloti.desktop.apps.launch(cmd.appId);
+                piloti.apps.launch(cmd.appId);
               } else if (cmd.exec && cmd.exec.length > 0) {
                 spawnProgram(piloti, cmd.exec);
               }

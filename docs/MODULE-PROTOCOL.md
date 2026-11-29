@@ -61,7 +61,7 @@ window's `watch` list; the shell's `useModuleShellState` then sends a
 `notifications`, `plugins` (`ShellStateMap` in `core/ports/shell-state.ts`).
 The wallpaper preview stays a shell component; Settings will ask for it later.
 
-## The app contract (calls built; flat types and `windows` kind still to do)
+## The app contract (built)
 
 Apps, app modules, the demo's iframes and plugins see one flat `piloti`, typed
 as `ShellApi` in `core/ports/shell-api.ts`. In the shell it is the real thing;
@@ -83,16 +83,15 @@ piloti.plugins    list  on("change")                   (unchanged)
 piloti.openUrl(url, options)    piloti.notify(notification)
 ```
 
-- `piloti.desktop` goes away, and so do the separate `Apps` port and
-  `ShellHost`: they become views of this contract.
+- In the shell `piloti.apps`, `.openUrl` and `.notify` are flat too; the
+  unified window list stays `piloti.desktop.windows` there, because
+  `piloti.windows` is Domicile's. The separate `Apps` port and `ShellHost`
+  remain until their consumers move onto the contract.
 - Only what the contract names can be called from a module (an allowlist in
   the shell). Arguments and results are JSON. Live lists are a property plus
   `on("change")`, pushed by the shell as the state channel does today.
 - Needs: a call with reply id on the channel, `watch` keys for `windows` and
   `plugins` (already there), and a mirror in `app-bridge` for the iframe.
-
-Open point: how the shell's own code reaches the unified `windows` without
-clashing with Domicile's (`piloti.windows` stays the compositor's there).
 
 Built: `core/ports/shell-calls.ts` holds the allowlist (`SHELL_CALLS`), the
 call/reply shapes, `runShellCall` (shell side) and `createCallClient` /

@@ -3,6 +3,8 @@
  * in `docs/API.md`. A change here is an API change. The shell fills it in
  * (`engine/shell-api.ts`).
  */
+import type { ListAppsOptions } from "@/core/ports/apps";
+import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
 import type { SettingValue } from "@/core/ports/settings";
 import type { WorkArea } from "@/core/windows/window-presentation";
 
@@ -11,10 +13,14 @@ export type { WorkArea };
 /** Calls `listener` when the live property next to it changes. Returns stop. */
 export type OnChange = (type: "change", listener: () => void) => () => void;
 
-/** A window of the shell (built-in apps, web windows and Linux clients). */
+/** What a window is: a built-in app, an app module, a web page, or a Linux client. */
+export type PilotiWindowKind = "shell" | "module" | "web" | "linux";
+
+/** A window of the desktop, whatever it is. */
 export interface PilotiWindow {
   readonly id: string;
   readonly appId: string;
+  readonly kind: PilotiWindowKind;
   readonly title: string;
   readonly workspace: number;
   readonly position: { readonly x: number; readonly y: number };
@@ -53,7 +59,12 @@ export interface OpenUrlOptions {
   asApp?: boolean;
 }
 
-/** The shell's own windows; `piloti.windows` stays Domicile's (Linux clients). */
+/**
+ * Every window of the desktop, `kind` telling what each is. It sits in
+ * `piloti.desktop` here because `piloti.windows` is Domicile's own (the
+ * compositor's plumbing); to an app outside the shell it is `piloti.windows`
+ * (`ports/shell-calls.ts`).
+ */
 export interface PilotiDesktopWindows {
   readonly list: readonly PilotiWindow[];
   get(id: string): PilotiWindow | undefined;
@@ -66,7 +77,9 @@ export interface PilotiDesktopWindows {
   on: OnChange;
 }
 
-export interface PilotiDesktopApps {
+export interface PilotiApps {
+  /** The installed applications a menu would show, by name. */
+  list(options?: ListAppsOptions): Promise<XdgDesktopEntry[]>;
   launch(appId: string, options?: LaunchOptions): void;
   /** A key the shell applies to an app, e.g. `color-scheme`. */
   getSetting(appId: string, key: string): string | undefined;
@@ -75,11 +88,6 @@ export interface PilotiDesktopApps {
 
 export interface PilotiDesktop {
   readonly windows: PilotiDesktopWindows;
-  readonly apps: PilotiDesktopApps;
-  openUrl(url: string, options?: OpenUrlOptions): void;
-  notify(notification: PilotiNotification): void;
-  toggleLauncher(): void;
-  toggleOverview(): void;
 }
 
 /** Settings as schema + key, e.g. `get("org.piloti.desktop.dock", "icon-size")`. */
@@ -99,6 +107,11 @@ export interface PilotiPlugins {
 }
 
 export interface PilotiShellApi {
+  readonly apps: PilotiApps;
+  openUrl(url: string, options?: OpenUrlOptions): void;
+  notify(notification: PilotiNotification): void;
+  toggleLauncher(): void;
+  toggleOverview(): void;
   readonly desktop: PilotiDesktop;
   readonly settings: PilotiSettings;
   readonly plugins: PilotiPlugins;
