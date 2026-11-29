@@ -1,3 +1,16 @@
+piloti-desktop (0.11.1-1) unstable; urgency=medium
+
+  * Release v0.11.1 "Bugfixes":
+    - Global menu: finds LibreOffice and GNOME app menus; shortcut menus for
+      apps that export none; overflow button and real submenus.
+    - Dock and Window menu: window titles, desktop actions, Unity badges and
+      quicklists, Information; a click raises all windows.
+    - appstream:// and apps:// links.
+    - Appearance: Advanced section and XDG theme lists; Folders and Adwaita
+      fixes; renamed apps.
+
+ -- yanbab <yanbab@gmail.com>  Sun, 29 Nov 2026 22:56:25 +0100
+
 piloti-desktop (0.11.0-1) unstable; urgency=medium
 
   * Release v0.11.0:

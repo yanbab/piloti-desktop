@@ -2,6 +2,69 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.1 — 2026-11-29
+
+Bugfixes, and the global menu and Dock brought up to real apps.
+
+- Global menu: menus exported over D-Bus are found by unnamed connections and
+  unusual paths (LibreOffice, GNOME apps, dconf Editor) and shown as the app
+  exports them. Firefox, Chromium, Geany and qpdfview get menus that type their
+  shortcuts. Menus that don't fit go under an overflow button; submenus open as
+  submenus.
+- Menu bar: Help is the command search, the app's own help and the issue link;
+  the shortcuts window and the universal Print are gone. Debug mode names the
+  window kind and menu source.
+- Windows: the Window menu and the Dock list windows by document or folder, the
+  active one checked.
+- Dock: a click raises all of an app's windows; right-click shows its desktop
+  actions and Unity LauncherEntry badges, progress and quicklist, and
+  Information opens it in the App Store.
+- Links: `appstream://<id>` opens the App Store, `apps://<id>` opens Folders'
+  Applications.
+- Folders: favorites are a star emblem, Applications in list view, aligned list.
+- Appearance: Advanced section; GTK, Qt, icon and cursor theme lists read the
+  XDG theme folders; Adwaita fixes. The session sets the Qt platform theme.
+- Renamed apps (Settings, System, Images, Browser); Hello World and seven web
+  apps removed; About Computer shows the build.
+- Fixes: tab drag and tear-off, drag stuck after a missed release, native first
+  paint, menus open without fade.
+- Development: `scripts/try.sh` tries a branch, or all unmerged work
+  (`--all`), on the VM and in the web demo.
+
+### Commits
+
+- `8c9dfb9` Menu bar: overflow button and real submenus; submenu rows keep their spacing
+- `b0451cb` Folders: favorites are a star emblem, Applications in list, list aligned; Adwaita group titles on the group edge
+- `5f02223` Window list, titles and Dock: checkmark, document titles, apps' own entries, app links
+- `77a6898` Remove Welcome.html default file; menus open without fade, only closing fades
+- `bc2a278` feat(settings): Advanced is an accordion like Security permissions; theme default reads Default
+- `60aa972` try.sh: full mode (deb, then web)
+- `f81dfbd` try.sh --all: merge every branch with unmerged work in a scratch worktree, then vm and web
+- `e0ae10c` try.sh: one command tries the work in progress on the VM (shell and modules) and the web demo
+- `4e96516` About Computer shows the build (branch, commit, time); GNOME Settings button on Appearance only; Settings naming
+- `86b9a75` fix(settings): theme lists: icon themes that only inherit, Qt styles without lib prefix, GTK needs gtk.css
+- `f3640ba` fix(settings): theme lists read the XDG theme folders (core/xdg/xdg-themes); add Adwaita GTK themes
+- `3c1e565` docs: try.sh deb needs a terminal for sudo; how to finish the install
+- `d076687` fix(deb): build-deb Recommends qt5ct and qt6ct like debian/control
+- `b1dac00` feat(settings): Advanced section in Appearance; Qt platform theme set by the session
+- `c0b0dcc` Global menu: show discovered menus as exported; trim the shell's own entries
+- `b457c2a` Global menu: find unnamed and unusual D-Bus exports; shortcut menus for apps without any
+- `297f017` All VM scripts read their paths from scripts/try.conf
+- `f843e99` try.sh settings in scripts/try.conf (+ ignored try.local.conf)
+- `cf44efa` README: Images
+- `e1b5dfc` Rename apps (Settings, System, Images, Browser), drop Hello World and 7 web apps, Reload desktop, pinned web apps open in the Browser
+- `205cd02` Fix drag stuck when its release was missed before any move
+- `df4bd98` Torn window keeps its size while carried
+- `e851029` Torn window opaque; dragged tab keeps its bottom line and left hairline
+- `5ea045d` Torn tab: window appears at once, no lift or settle animation
+- `b12f31f` Dock a single-tab window by carrying it onto another window's tab bar
+- `19c358e` Fade in from transparent and out to transparent; no hard-coded page colour
+- `7f9b0a3` Tab bar always shown (constant ALWAYS_SHOW_TAB_BAR); a lone tab moves the window
+- `d6aea43` Tab bar: tabs slide sideways only, vertical pull past the threshold detaches
+- `63e5bb9` try.sh: reinstall when the cloned node_modules do not match the lock file
+- `f9c75c4` Native first paint: html and body transparent from the first statement
+- `3d3c484` Packaging: AppStream metadata and description from package.json
+
 ## 0.11.0 — 2026-11-29
 
 The architecture release: heavy apps run as separate app modules, with a demo
