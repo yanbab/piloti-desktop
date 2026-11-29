@@ -16,6 +16,7 @@ sh scripts/try.sh <branch> deb           # VM: build and install the .deb (full)
 sh scripts/try.sh <branch> all           # vm, then web
 sh scripts/try.sh                        # = "." all: work in progress (uncommitted too) on the VM, then in the web demo
 sh scripts/try.sh . vm                   # same, VM only
+sh scripts/try.sh --all                  # main + every GitHub branch with work not yet in main, merged, on the VM and web
 sh scripts/try.sh --clean                # remove the web worktrees
 ```
 
@@ -77,3 +78,10 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 | `generate-piloti-icons.mjs` | `node scripts/generate-piloti-icons.mjs` | Icons and default tree, after changing `data/files/`. |
 | `data-files.mjs` | (imported) | Lists `data/files/` for the web demo (`__fs/`). Used by `vite.config.ts`. |
 | `version.mjs` | (imported) | Build version: `package.json`'s, then `-N` for the commits since the tag. `PILOTI_REVISION` overrides N. |
+
+`--all` fetches GitHub, merges every branch that has commits not in `main` into
+a scratch worktree (`.claude/worktrees/try-all`, from `origin/main`), and runs
+`vm` then `web` on it. Nothing is pushed and `main` and your folder are not
+touched. A branch that conflicts with the others is skipped and listed
+(`SKIPPED`). Only pushed work counts: uncommitted changes are not in it.
+Add a mode to pick one target (`--all vm`, `--all web`).
