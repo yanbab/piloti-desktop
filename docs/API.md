@@ -272,3 +272,12 @@ File operations are not in the Folders undo history. Code:
 | `useFileUndoState()` | undo and redo labels |
 
 `useSettings()` re-renders on any change and is for contexts only (tested).
+
+## Known issues
+
+- **Calls from an app module are slow.** Each call (`piloti.apps.launch`,
+  `windows.close`…) starts a `piloti send` program, so a module's request costs
+  a process launch (tested on the VM, 2026-11-29: noticeably slow). To fix:
+  keep one process open and send the calls as lines on its input, as Domicile's
+  own Settings does with `domicile-app-host` (`processes.spawn` with `stdin`).
+  The contract does not change; only the carrier in `core/apps/module-channel.ts`.
