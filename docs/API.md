@@ -100,7 +100,7 @@ desktop.windows.focus(id)  close(id)  minimize(id)  toggleMaximize(id)
 desktop.windows.workArea                what a maximized window fills
 ```
 
-`kind` is `shell` (a built-in app), `module` (an app module), `web` or `linux`.
+`kind` is `shell` (a built-in app), `module` (an app module), `web` or `native` (a Linux client).
 `piloti.windows` is Domicile's own (Linux client windows, the compositor's
 plumbing), so the desktop's every window is `desktop.windows` in the shell.
 An app outside the shell (an app module, a demo iframe) sees a flat contract

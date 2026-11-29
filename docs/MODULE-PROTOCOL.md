@@ -77,7 +77,7 @@ piloti.windows    list  get(id)  focus(id)  close(id)  minimize(id)
                   toggleMaximize(id)  workArea  on("change")
                   each window: { id, appId, title, kind, pid?, path?,
                   workspace, position, size, minimized, maximized }
-                  kind: "shell" | "module" | "linux" | "web"
+                  kind: "shell" | "module" | "native" | "web"
 piloti.settings   get  set  reset  watch  schemas      (unchanged)
 piloti.plugins    list  on("change")                   (unchanged)
 piloti.openUrl(url, options)    piloti.notify(notification)

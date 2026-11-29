@@ -14,7 +14,7 @@ export type { WorkArea };
 export type OnChange = (type: "change", listener: () => void) => () => void;
 
 /** What a window is: a built-in app, an app module, a web page, or a Linux client. */
-export type PilotiWindowKind = "shell" | "module" | "web" | "linux";
+export type PilotiWindowKind = "shell" | "module" | "web" | "native";
 
 /** A window of the desktop, whatever it is. */
 export interface PilotiWindow {
