@@ -1,3 +1,17 @@
+piloti-desktop (0.11.0-1) unstable; urgency=medium
+
+  * Release v0.11.0:
+    - App modules: System Monitor, Terminal, Folders and App Store run as their
+      own apps, with a demo iframe each.
+    - One checked contract between apps and the shell (piloti.apps, openUrl,
+      notify, window focus and close); flat shell API with window kinds.
+    - Module windows: window controls overlay, titlebar drag, drops in and out.
+    - Browser: shared address bar, history, bookmarks, site permissions.
+    - On-screen keyboard.
+    - Known: Alt/Super+drag does not move module windows yet.
+
+ -- yanbab <yanbab@gmail.com>  Sun, 29 Nov 2026 14:49:00 +0100
+
 piloti-desktop (0.10.17-1) unstable; urgency=medium
 
   * Release v0.10.17:

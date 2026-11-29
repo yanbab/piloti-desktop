@@ -2,6 +2,119 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.0 — 2026-11-29
+
+The architecture release: heavy apps run as separate app modules, with a demo
+iframe each, and apps reach the shell through one small contract.
+
+- App modules: System Monitor, Terminal, Folders and App Store can run as their
+  own processes (System Monitor, Terminal and App Store separately by default
+  on Linux; Folders stays in the shell). Each has an iframe entry in the demo.
+- Module windows: Window Controls Overlay (`navigator.windowControlsOverlay`,
+  `--titlebar-area-*`), steady window buttons, titlebar buttons that also drag
+  the window, drops from and to module windows, and the shell owns drags that
+  cross them.
+- App contract: modules and iframes call the shell through a checked allowlist
+  (`piloti.apps`, `openUrl`, `notify`, window focus and close), with an API
+  version. The shell API is flat: `piloti.apps.list()`, `piloti.desktop.windows`
+  with a `kind` (shell, module, web, native). See `docs/MODULE-PROTOCOL.md` and
+  `docs/API.md` (module calls are slow for now, noted there).
+- Windows: views are rendered once and shown in their window; browser tabs are
+  layout trees; one default minimum size.
+- Browser: address bar shared with Folders, suggestions, history, bookmarks,
+  site permissions and dialogs, Back and Forward lists, new tab look.
+- On-screen keyboard drawn by the shell; piloti-fx effects grouped.
+- Settings stays in the shell; its panes load on demand and its changes ignore
+  the echo of their own write.
+- Known: Alt/Super+drag does not move app module windows yet (needs a binding
+  in Domicile's compositor).
+
+### Commits
+
+- `aca3f9c` Folders in its own process: leave room to drag the window, and let a tall region drag only by its top
+- `7174b18` App Store runs on its own by default on Linux
+- `43eeba8` Settings: changes read the current state and run their effects once, ignore the echo of their own write; share module state sends; public window kind in one place
+- `5e3cb11` API.md: note that module calls are slow, and how to fix it
+- `23eaf13` Remove the shell state channel and the Settings host: no consumer
+- `3c75f4e` Check contract arguments, add an API version, close and focus windows through the contract
+- `d63c2ec` Window kind: isolated demo windows are modules, Wayland clients native
+- `2b3e16a` Launch apps from modules and iframes through the app contract
+- `0245efb` Rename window kind linux to native
+- `2047929` Flatten the shell API: piloti.apps (with list), openUrl, notify; windows get a kind
+- `e23735f` Add contract calls from app modules and iframes to the shell, with an allowlist
+- `8278896` Add a shell-to-module state channel (notifications, plugins) and document the module protocol
+- `1c72e16` Settings: each pane loads on demand; App Store host tests; docs
+- `ba85fc6` Settings: panes read the shell through a SettingsHost
+- `d09a2eb` Terminal module learns $HOME before loading; Piloti Script template in /etc/skel
+- `f57d69c` Module titlebar buttons drag the window, Texts bottom room, only the trash icon may overflow
+- `0cee392` App Store: one info pane, using the shared InfoPane
+- `c4d0c11` Piloti shell: run .psh without eval, run executables from Folders, chmod/focus/close
+- `3761fa8` App Store as an app module with an iframe entry (AppStoreHost)
+- `4ee05e2` Launcher: the list never runs past the screen, so its resize grip stays reachable
+- `fce2926` Animated icons may draw past their canvas (the full bin's lid was cropped)
+- `7d72bef` App Store: lists show pages of 60 rows, data moved to store-data.tsx
+- `849ac6c` Windows: one default minimum size, 360x260, for shell, module and web windows
+- `5c54912` Browser: the Back and Forward lists in the web demo too
+- `db4982a` Browser: a press on Back or Forward that drags the window no longer opens their list
+- `ff03474` Browser toolbar: buttons share the header button's look (pressed and open states)
+- `3fc8df5` Menu bar: app modules get their whole menus back (View for Folders)
+- `a52c031` Toolbars: one control height for every header bar, search in the address bar's place
+- `8cd534e` Toolbars: one address bar for Browser and Folders, steady window buttons
+- `739c738` Redesign the look of browser tabs (#1)
+- `0012c44` A click raises a window again, and dropped icons stay hidden
+- `700c979` Module windows: a click in the page raises them; drops land at the release
+- `99ae37d` UX polish: shared fade and scale FX, animation speed, info pane, focus and dialogs
+- `7646256` Module windows take drops, and never swallow a shell drag
+- `c5d38fa` Menus take the keyboard from the app while open
+- `f8f3617` Drags across a module window: the shell owns them, as a compositor does
+- `e6599fd` Folders module: the shell takes over a drag that leaves the window
+- `516a627` Folders module: drag items out of its window
+- `5bc5d88` DevTools: show how each window runs (shell, iframe, app module, web, Wayland, X11)
+- `336e263` App modules: a stylesheet with only the Tailwind classes they use
+- `d930f4b` Slimmer app modules: languages and Lottie on demand, no shell contexts
+- `f1e1146` fix(dnd): Escape or a missed release ends any drag
+- `b35b352` fix(windows): an app module sizes its window only when alone in it
+- `41628ae` Folders module: usePiloti() accepts the module's own Domicile
+- `6cdd4b8` Folders as an app module (and a demo iframe), still in the shell by default
+- `9a1bc54` docs(agents): VM DevTools over a plain WebSocket, not Playwright
+- `28d7a8a` docs(agents): one VM checking section, modules need deb
+- `16118c2` docs(agents): how to reach and check the running shell on the VM
+- `87ac7db` docs(agents): scripted checks on the Linux VM
+- `76d230d` fix(windows): an app module alone in its window is a tab view too
+- `8317a37` feat(windows): views rendered once, shown in their window
+- `9198b08` chore(apps): remove the "hello" test app module
+- `f14517b` feat(apps): the Terminal runs separately by default on Linux
+- `49126c0` fix(windows): a module tab that can't start opens the app in the shell
+- `4811e9f` refactor(windows): one placement record per frame
+- `52c0588` refactor(windows): browser tabs as layout trees
+- `3ad4c97` feat(address): inline completion in the address bar, as in the Launcher
+- `11a1e1c` fix(osk): even spacing between rows, keys on one grid
+- `ceb3f12` feat(windows): layout model for tabs and splits of any window
+- `971bca0` feat(osk, fx): the keyboard panel and piloti-fx, with the files the previous commit missed
+- `543671b` feat(osk): on-screen keyboard drawn by the shell; group effects in piloti-fx (ui/fx)
+- `2f0a42a` feat(apps): the Terminal runs separately in the demo too, in its iframe
+- `fc5c372` feat(apps): the Terminal can run separately, as an app module
+- `04a134d` feat(address): one address bar for the Web Browser, Folders and the Launcher
+- `d53ea70` feat(apps): System Monitor runs separately by default on Linux
+- `f43ee2f` feat(apps): Window Controls Overlay for app modules: navigator.windowControlsOverlay, --titlebar-area-*, drag regions sent to the shell
+- `6bea1ea` feat(browser): the tab bar is the window's titlebar; each tab keeps its own header
+- `13d8a79` fix(scripts): vm-try.sh uses its own clone on the VM's disk, refuses shared folders, shows progress
+- `97ea008` feat(apps): ShellHost for the desktop's windows; System Monitor runs separately
+- `7142e7d` fix(scripts): vm-try.sh fetches the branch into a named ref, not FETCH_HEAD
+- `186ab4b` feat(browser): app modules open and live as tabs of a Web Browser window
+- `d0567ef` fix(scripts): vm-try.sh fetches from GitHub, not the VM clone's origin
+- `5842e1b` feat(scripts): try.sh tries a branch in the web demo or on the VM; scripts/README.md
+- `660d48f` feat(browser): drop a carried tab on another window's tabs to move it there
+- `54617df` fix(plugins): move the showcase plugin to the new API
+- `80150bf` feat(browser): Back and Forward list their pages on right-click or long press
+- `b0ab784` feat(browser): site panel behind the lock: permissions (ask/allow/block), camera and microphone choice, reset
+- `41b043c` feat(browser): site permission requests, page dialogs, richer tab menu
+- `a2a7a00` fix(browser): a dragged tab keeps its size; feedback when pulling and tearing it off
+- `6522f96` feat(browser): address suggestions, history, bookmarks menu, page context menu
+- `fd63544` feat(browser): downloads on the desktop; demo Back/Forward follow links
+- `9c183da` fix(browser): tabs stay in the bar; pulling one off makes a window that follows the pointer
+- `49f6e79` feat(browser): forward, reload/stop, zoom, find in page, shortcuts
+
 ## 0.10.17 — 2026-11-28
 
 - Overview: a dragged window follows the pointer, instead of only its icon.
