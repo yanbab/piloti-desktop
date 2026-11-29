@@ -12,9 +12,7 @@ import {
   stateWords,
 } from "@/core/apps/module-channel";
 import { createModuleShell } from "@/core/apps/module-shell";
-import { createModuleShellState } from "@/core/apps/module-shell-state";
 import { createCallClient, createShellCalls, runShellCall } from "@/core/ports/shell-calls";
-import type { PluginsRuntime } from "@/core/ports/shell-state";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import { toShellWindows } from "@/core/windows/shell-windows";
 
@@ -221,43 +219,6 @@ describe("module shell", () => {
       { id: "w3", appId: "nautilus", title: "Music", path: "/home/u/Music" },
       { id: "w4", appId: "settings", title: "Settings" },
     ]);
-  });
-});
-
-describe("module shell state", () => {
-  const runtime: PluginsRuntime = { wallpapers: [], safeMode: false, loading: false, ready: true };
-
-  test("watches each piece on its own, and keeps the others", async () => {
-    const { host, ran, signal } = fakeHost();
-    const channel = createModuleChannel(host, "a-1");
-    const shell = createModuleShell(channel);
-    const state = createModuleShellState(channel);
-    const plugins: PluginsRuntime[] = [];
-    const stopPlugins = state.watchState("plugins", (v) => plugins.push(v));
-    shell.watchWindows(() => undefined);
-    const notes: unknown[] = [];
-    const stopNotes = state.watchState("notifications", (v) => notes.push(v));
-    await new Promise((r) => setTimeout(r, 5));
-    expect(parseStateWords(ran.at(-1)!.slice(2))?.state.watch).toEqual(["plugins", "windows", "notifications"]);
-
-    await signal({ to: "other", type: "state", key: "plugins", value: runtime });
-    await signal({ to: "a-1", type: "state", key: "plugins", value: runtime });
-    // Not what it says it is: ignored.
-    await signal({ to: "a-1", type: "state", key: "plugins", value: "nope" as never });
-    await signal({ to: "a-1", type: "state", key: "notifications", value: [] });
-    expect(plugins).toEqual([runtime]);
-    expect(notes).toEqual([[]]);
-
-    // A second listener gets what is known without asking again.
-    const second: PluginsRuntime[] = [];
-    const stopSecond = state.watchState("plugins", (v) => second.push(v));
-    expect(second).toEqual([runtime]);
-
-    stopSecond();
-    stopPlugins();
-    stopNotes();
-    await new Promise((r) => setTimeout(r, 5));
-    expect(parseStateWords(ran.at(-1)!.slice(2))?.state.watch).toEqual(["windows"]);
   });
 });
 

@@ -16,10 +16,9 @@ import { Bus } from "@domicile-desktop/sdk/system";
 import type { Rect } from "@/core/apps/window-controls-overlay";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import { createCallClient, isShellCallPath, parseShellReply, type ShellCall, type ShellReply } from "@/core/ports/shell-calls";
-import { parseShellState, type ShellStateKey, type ShellStateMap } from "@/core/ports/shell-state";
 
 /** What a module asks the shell to keep it told about. */
-export type WatchKey = "windows" | ShellStateKey;
+export type WatchKey = "windows";
 
 export const IPC_COMMAND = "piloti-ipc";
 /** A request to the shell, answered once: close or focus a window. */
@@ -105,8 +104,6 @@ export type ShellMessage =
   | { to: string; type: "overlay"; visible: boolean }
   /** The desktop's windows, for a module that watches them. */
   | { to: string; type: "windows"; windows: ShellWindow[] }
-  /** A piece of the shell's state, for a module that watches it (`ShellStateHost`). */
-  | { to: string; type: "state"; key: ShellStateKey; value: ShellStateMap[ShellStateKey] }
   /** The answer to a `call` request. */
   | ({ to: string; type: "reply" } & ShellReply)
   /** A drag the shell owns (`AppDragEvent`). */
@@ -218,7 +215,6 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const overlayListeners = new Set<(visible: boolean) => void>();
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
   const dragListeners = new Set<(event: AppDragEvent) => void>();
-  const stateListeners = new Set<(key: ShellStateKey, value: ShellStateMap[ShellStateKey]) => void>();
   const watching = new Set<WatchKey>();
 
   const run = async (words: string[]) => {
@@ -257,9 +253,6 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     } else if (message.type === "reply") {
       const reply = parseShellReply(message);
       if (reply) calls.receive(reply);
-    } else if (message.type === "state") {
-      const value = parseShellState(message.key, message.value);
-      if (value !== undefined) stateListeners.forEach((l) => l(message.key, value));
     }
   };
 
@@ -301,10 +294,6 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onWindows(listener: (windows: ShellWindow[]) => void) {
       windowListeners.add(listener);
       return () => void windowListeners.delete(listener);
-    },
-    onState(listener: (key: ShellStateKey, value: ShellStateMap[ShellStateKey]) => void) {
-      stateListeners.add(listener);
-      return () => void stateListeners.delete(listener);
     },
     /** Starts or stops asking the shell to keep this module told of `key`. */
     watch(key: WatchKey, on: boolean) {

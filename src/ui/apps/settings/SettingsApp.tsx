@@ -19,7 +19,11 @@ import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { Button } from "@/ui/components/ui/button";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
-import { useSystemBackends, useWindowActions } from "@/ui/apps/settings/host";
+import {
+  useSettings,
+  useSystemBackends,
+  useWindowActions,
+} from "@/ui/context/DesktopStateContext";
 import type { GnomeSettingsPanel } from "@/platform/native/index";
 import { _ } from "@/core/util/i18n";
 import {

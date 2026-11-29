@@ -15,7 +15,6 @@ import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import { createModuleApps } from "@/core/apps/module-apps";
 import { createModuleShell } from "@/core/apps/module-shell";
 import { createShellCalls, SHELL_API_VERSION } from "@/core/ports/shell-calls";
-import { createModuleShellState } from "@/core/apps/module-shell-state";
 import {
   type AppDragEvent,
   type ChannelHost,
@@ -225,8 +224,6 @@ export async function createAppModuleHost(
     onDrag: (listener: (event: AppDragEvent) => void) => channel.onDrag(listener),
     /** The desktop's windows, through the shell. */
     shell: createModuleShell(channel),
-    /** State only the shell holds (notifications, plugin runtime), pushed on watch. */
-    shellState: createModuleShellState(channel),
     /** The app contract: `calls.apps.list()`, `calls.windows.focus(id)`… answered by the shell. */
     calls,
     /** Asks the shell to launch an app or open a file. */

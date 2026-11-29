@@ -285,7 +285,7 @@ export function WindowManager() {
       void import("@/ui/apps/texts/TextsApp");
       void import("@/ui/apps/image-viewer/ImageViewerApp");
       void import("@/ui/apps/terminal/XtermTerminalApp");
-      void import("@/ui/apps/settings/shell-host");
+      void import("@/ui/apps/settings/SettingsApp");
     };
     const ric = (
       window as {

@@ -13,7 +13,11 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
-import { useSystemBackends, useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
+import {
+  useSystemBackends,
+  useDesktopSettings,
+  useUpdateSettings,
+} from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import {
   ComputerHardwareIllustration,

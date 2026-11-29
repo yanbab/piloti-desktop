@@ -4,7 +4,6 @@ import { subscribeLocale } from "@/core/util/i18n";
 import type { AppDragEvent, ModuleRequest } from "@/core/apps/module-channel";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import type { ShellReply } from "@/core/ports/shell-calls";
-import type { ShellStateKey, ShellStateMap } from "@/core/ports/shell-state";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 
 /** What an app in the demo's iframe asks the page around it, beyond a module's requests. */
@@ -12,7 +11,6 @@ export type FrameRequest =
   | ModuleRequest
   | { do: "watch-windows"; on: boolean }
   | { do: "watch-settings"; on: boolean }
-  | { do: "watch-state"; key: ShellStateKey; on: boolean }
   | { do: "update-settings"; patch: Partial<DesktopSettings> };
 
 export type ShellToAppMessage =
@@ -39,12 +37,6 @@ export type ShellToAppMessage =
       /** For a frame watching the desktop's windows (`ShellHost`). */
       type: "piloti:shell-windows";
       windows: ShellWindow[];
-    }
-  | {
-      /** For a frame watching a piece of the shell's state (`ShellStateHost`). */
-      type: "piloti:shell-state";
-      key: ShellStateKey;
-      value: ShellStateMap[ShellStateKey];
     }
   /** The answer to a `call` request of the frame. */
   | { type: "piloti:shell-reply"; reply: ShellReply }

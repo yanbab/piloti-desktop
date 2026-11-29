@@ -11,8 +11,12 @@ import {
   RefreshCwIcon,
   Trash2Icon,
 } from "@/ui/components/ui/symbols";
-import { useWindowActions, useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
-import { usePlugins } from "@/ui/apps/settings/host";
+import {
+  useWindowActions,
+  useDesktopSettings,
+  useUpdateSettings,
+} from "@/ui/context/DesktopStateContext";
+import { usePlugins } from "@/ui/context/PluginsContext";
 import { Button } from "@/ui/components/ui/button";
 import {
   GroupedForm,

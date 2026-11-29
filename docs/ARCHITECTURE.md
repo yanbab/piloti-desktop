@@ -209,8 +209,7 @@ provides one from its contexts (`shell-host.tsx`); the module and the iframe bui
 one with `standalone-host.ts`, which reads the settings, the icon themes, the
 plugins and the web apps (`.desktop` files) itself and asks the shell to launch
 and open. It reads the built-in apps with `loadAppCatalog`, which the shell does
-at its start, and learns `$HOME` first like Folders. Settings has the same split
-for its panes (`ui/apps/settings/host.tsx`); only the shell's host exists yet.
+at its start, and learns `$HOME` first like Folders.
 The lists show a page of rows at a time: hundreds of rows with a menu each made
 every state change slow.
 

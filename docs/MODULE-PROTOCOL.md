@@ -22,8 +22,7 @@ security boundary: any program of the session can send these.
 
 | `do` | Fields | The shell… |
 |---|---|---|
-| `close-window`, `focus-window` | `windowId` | closes (it may ask first) or focuses that window |
-| `launch` | `appId`, `payload?` | opens an app as it would: built-in, a `.desktop` id, a program; `browser` with a URL as payload opens the page |
+| `call` | `callId`, `path`, `args` | runs a call of the app contract and answers with a `reply` message |
 | `open` | `path`, `kind?`, `preferApp?` | opens a file or folder with its default app, or the one chosen |
 | `drag-items` | `paths`, `icon?` | follows a drag that started in the window (none: it ended there) |
 | `drop-items` | `paths`, `x`, `y`, `copy` | drops items released outside the window (iframe) |
@@ -41,25 +40,15 @@ By the D-Bus signal `org.piloti.Shell.Message` (JSON; `to` is the module):
 | `action` | `actionId` | a menu action; the module hears it as the window event `piloti:app-action` |
 | `overlay` | `visible` | whether the shell lays its window controls over the module's titlebar |
 | `windows` | `windows` | the desktop's windows, when the module watches them (at most every 250 ms) |
+| `reply` | `callId`, `ok`, `value?` or `error` | the answer to a `call` request |
 | `drag` | `AppDragEvent` | a drag the shell owns: `outside`, `ended` (`moved?`), `over`, `leave`, `drop` |
 
 ## What a module reads itself
 
 Settings (dconf through `desktop.current/watch/update`), the `.desktop` files and
 icon themes, files (`vfs`), plugins (`discoverPlugins`) and web apps (`.desktop`
-files). Hosts of the apps: `AppStoreHost`, `FilesHost`, `SettingsHost`
+files). Hosts of the apps: `AppStoreHost`, `FilesHost`
 (see ARCHITECTURE.md).
-
-## Shell state
-
-State only the shell holds is pushed to a module that asks. A module calls
-`shellState.watchState(key, listener)` (`createModuleShellState`; in the demo
-iframe `createFrameShellState`). The first listener of a key puts it in the
-window's `watch` list; the shell's `useModuleShellState` then sends a
-`{type:"state", key, value}` message (D-Bus `org.piloti.Shell.Message`, or
-`piloti:shell-state` over postMessage) at once and on each change. Keys:
-`notifications`, `plugins` (`ShellStateMap` in `core/ports/shell-state.ts`).
-The wallpaper preview stays a shell component; Settings will ask for it later.
 
 ## The app contract (built)
 
@@ -89,7 +78,7 @@ piloti.openUrl(url, options)    piloti.notify(notification)
   remain until their consumers move onto the contract.
 - Only what the contract names can be called from a module (an allowlist in
   the shell). Arguments and results are JSON. Live lists are a property plus
-  `on("change")`, pushed by the shell as the state channel does today.
+  `on("change")`, pushed by the shell like the windows list today.
 - Needs: a call with reply id on the channel, `watch` keys for `windows` and
   `plugins` (already there), and a mirror in `app-bridge` for the iframe.
 

@@ -17,7 +17,11 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Switch } from "@/ui/components/ui/switch";
-import { useSystemBackends, useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
+import {
+  useSystemBackends,
+  useDesktopSettings,
+  useUpdateSettings,
+} from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 
 const TIMEOUT_ITEMS: { value: string; label: string }[] = [

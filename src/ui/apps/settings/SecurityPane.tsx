@@ -16,7 +16,7 @@ import {
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Switch } from "@/ui/components/ui/switch";
-import { useApps } from "@/ui/apps/settings/host";
+import { useApps, useSettings } from "@/ui/context/DesktopStateContext";
 import { APP_CATALOG, isBuiltinAppEntry } from "@/core/data/catalog";
 import {
   getAppSecurityPrefs,

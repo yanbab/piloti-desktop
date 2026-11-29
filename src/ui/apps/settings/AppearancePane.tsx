@@ -16,8 +16,8 @@ import {
 import { Segmented } from "@/ui/components/ui/segmented";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
-import { useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
-import { useOptionalPlugins } from "@/ui/apps/settings/host";
+import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";

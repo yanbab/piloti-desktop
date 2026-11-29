@@ -30,9 +30,6 @@ export function receiveModuleCommand(words: readonly string[]): boolean {
 
 export const moduleState = (id: string) => states.get(id);
 
-/** The modules that have told the shell their state. */
-export const moduleIds = (): string[] => [...states.keys()];
-
 export const forgetModule = (id: string) => void states.delete(id);
 
 export function onModuleState(listener: () => void): () => void {

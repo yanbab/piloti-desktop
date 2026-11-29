@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import { useDesktopSettings, useUpdateSettings } from "@/ui/apps/settings/host";
+import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { CONFIG_LAYOUTS as LAYOUTS, useKeymaps } from "@/ui/hooks/keyboard";
 

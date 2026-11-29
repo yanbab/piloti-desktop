@@ -75,8 +75,8 @@ const AppStoreApp = React.lazy(() =>
 );
 
 const SettingsApp = React.lazy(() =>
-  import("@/ui/apps/settings/shell-host").then((m) => ({
-    default: m.ShellSettingsApp,
+  import("@/ui/apps/settings/SettingsApp").then((m) => ({
+    default: m.SettingsApp,
   }))
 );
 
