@@ -7,14 +7,14 @@
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import { createTabDropIndicator, findTabDropTarget, type TabDropTarget } from "@/ui/shell/windows/browser-tab-drop";
 
-/** While carried, the window is a little smaller, opaque: it is held. */
-const HELD = { scale: "0.94", opacity: "1" };
+/** While carried, the window keeps its size and opacity. */
+const HELD = { scale: "", opacity: "" };
 /** Over another window's tabs: it shrinks back toward a tab, about to join them. */
 const JOINING = { scale: "0.32", opacity: "0.8" };
 /** Above every window while carried, so a window raised under it stays below. */
 const CARRIED_Z = "9990";
 
-/** The new window is under the pointer at once, a little smaller, opaque: it is held. */
+/** The new window is under the pointer at once. */
 function lift(node: HTMLElement, originX: number) {
   node.style.transformOrigin = `${originX}px ${TEAR_GRAB_Y}px`;
   node.style.transition = "none";
