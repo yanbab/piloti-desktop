@@ -27,9 +27,9 @@ sh scripts/try.sh --clean                # remove the web worktrees
   After `deb`, log out and back in.
 
 The settings (ssh target, the VM's folder, the git repository, the worktree
-folder) are in `scripts/try.conf`. To change them for yourself, put the lines in
+folder, and the shared, local and build folders used inside the VM) are in `scripts/try.conf`. To change them for yourself, put the lines in
 `scripts/try.local.conf` (ignored by git); an environment variable of the same
-name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`) wins over both.
+name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`, `PILOTI_SHARED`, `PILOTI_LOCAL`, `PILOTI_BUILD`) wins over both.
 The VM's folder is on its disk, not a link or `/mnt/hgfs` (refused).
 
 An ssh key saves typing the password each time:
