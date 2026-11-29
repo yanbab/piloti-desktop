@@ -38,9 +38,6 @@ Suggests:
  network-manager,
  pipewire
 Provides: wayland-session
-Description: Hybrid Web/Linux Wayland desktop shell built on Domicile
- Piloti Desktop is a Wayland desktop shell built on the Domicile compositor.
- It provides a unified menu bar, magnifying dock, spatial desktop icons,
- launcher, overview, control panel, built-in desktop applications, custom
- Piloti icon theme (with Lottie animated icons), CLI control utilities,
- and a Wayland session entry for display managers (GDM, SDDM, LightDM).
+Description: A Wayland desktop for Linux, built with web technology
+ Generated from package.json (description and piloti.details) by
+ scripts/build-deb.mjs; this text is only used for source builds.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Piloti Desktop
+Comment=A Wayland desktop for Linux, built with web technology
+Exec=piloti
+Icon=piloti-desktop
+Categories=System;
+NoDisplay=true

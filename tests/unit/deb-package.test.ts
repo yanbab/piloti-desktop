@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   buildDebPackage,
+  generateMetainfo,
   REPO_ROOT,
   shouldIncludeDataFile,
   stagePackageRoot,
@@ -109,4 +110,24 @@ describe("Debian packaging (data/files -> .deb)", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   }, 15_000);
+});
+
+describe("package.json is the one source for the .deb and the website text", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+
+  test("the website description is the package description", () => {
+    const html = fs.readFileSync(path.join(REPO_ROOT, "docs", "index.html"), "utf8");
+    expect(html).toContain(`<meta name="description" content="${pkg.description}" />`);
+  });
+
+  test("AppStream metadata carries name, summary, details and the website screenshots", () => {
+    const xml = generateMetainfo(pkg, "1.2.3");
+    expect(xml).toContain("<name>Piloti Desktop</name>");
+    expect(xml).toContain(`<summary>${pkg.description}</summary>`);
+    expect(xml).toContain("desktop-id\">piloti-desktop.desktop<");
+    expect(xml).toContain("/v1.2.3/docs/assets/screenshot-light.png");
+    for (const s of pkg.piloti.screenshots) {
+      expect(fs.existsSync(path.join(REPO_ROOT, s.file))).toBe(true);
+    }
+  });
 });

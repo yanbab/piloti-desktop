@@ -129,6 +129,12 @@ export function stagePackageRoot({
     stagedFiles.push({ rel, mode, size: content.length });
   }
 
+  const metainfoRel = "usr/share/metainfo/org.piloti.Desktop.metainfo.xml";
+  const metainfo = Buffer.from(generateMetainfo(pkg, pkgVersion), "utf8");
+  fs.mkdirSync(path.join(stageDir, path.dirname(metainfoRel)), { recursive: true });
+  fs.writeFileSync(path.join(stageDir, metainfoRel), metainfo, { mode: 0o644 });
+  stagedFiles.push({ rel: metainfoRel, mode: 0o644, size: metainfo.length });
+
   // Install compiled Domicile shell bundle
   const shellDstRel = "usr/share/piloti-desktop/shell.js";
   const shellDst = path.join(stageDir, shellDstRel);
@@ -220,6 +226,72 @@ function debVersion(version) {
   return built.startsWith(`${version}-`) ? built : `${version}-1`;
 }
 
+
+/** Debian `Description:` lines (summary, then the details) from package.json. */
+function debianDescription(pkg) {
+  const lines = [`Description: ${pkg.description}`];
+  (pkg.piloti?.details ?? []).forEach((para, i) => {
+    if (i > 0) lines.push(" .");
+    for (const l of wrapText(para, 78)) lines.push(` ${l}`);
+  });
+  return lines;
+}
+
+function wrapText(text, width) {
+  const out = [];
+  let line = "";
+  for (const w of text.split(/\s+/)) {
+    if (line && line.length + 1 + w.length > width) {
+      out.push(line);
+      line = w;
+    } else {
+      line = line ? `${line} ${w}` : w;
+    }
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+const xmlEscape = (t) =>
+  String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * AppStream metadata (name, summary, details, screenshots) from package.json,
+ * so software centres show the same text and pictures as the website.
+ * Screenshots point at the release tag, so they follow the images of each release.
+ */
+export function generateMetainfo(pkg, version) {
+  const meta = pkg.piloti ?? {};
+  const base = "https://raw.githubusercontent.com/yanbab/piloti-desktop";
+  const shots = (meta.screenshots ?? [])
+    .map(
+      (s, i) =>
+        `    <screenshot${i === 0 ? ' type="default"' : ""}>\n      <caption>${xmlEscape(s.caption)}</caption>\n      <image type="source">${base}/v${version}/${s.file}</image>\n    </screenshot>`
+    )
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.piloti.Desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>${xmlEscape(meta.displayName ?? "Piloti Desktop")}</name>
+  <summary>${xmlEscape(pkg.description)}</summary>
+  <description>
+${(meta.details ?? []).map((p) => `    <p>${xmlEscape(p)}</p>`).join("\n")}
+  </description>
+  <launchable type="desktop-id">piloti-desktop.desktop</launchable>
+  <icon type="stock">piloti-desktop</icon>
+  <url type="homepage">https://github.com/yanbab/piloti-desktop</url>
+  <screenshots>
+${shots}
+  </screenshots>
+  <releases>
+    <release version="${version}"/>
+  </releases>
+</component>
+`;
+}
+
 function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
   const pkg = readPackageJson(repoRoot);
   const srcControl = fs.readFileSync(
@@ -246,12 +318,7 @@ function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
     `Installed-Size: ${installedSizeKiB}`,
     `Maintainer: ${maintainer}`,
     `Homepage: ${homepage}`,
-    "Description: Hybrid Web/Linux Wayland desktop shell built on Domicile",
-    " Piloti Desktop is a Wayland desktop shell built on the Domicile compositor.",
-    " It provides a unified menu bar, magnifying dock, spatial desktop icons,",
-    " launcher, overview, control panel, built-in desktop applications, custom",
-    " Piloti icon theme (with Lottie animated icons), CLI control utilities,",
-    " and a Wayland session entry for display managers (GDM, SDDM, LightDM).",
+    ...debianDescription(pkg),
     "",
   ].join("\n");
 }

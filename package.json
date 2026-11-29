@@ -2,7 +2,18 @@
   "name": "piloti-desktop",
   "version": "0.11.0",
   "private": true,
-  "description": "Piloti Desktop — A Linux Wayland desktop shell built on Domicile",
+  "description": "A Wayland desktop for Linux, built with web technology. Animated icons, live wallpapers, GNOME and XDG compatible.",
+  "piloti": {
+    "displayName": "Piloti Desktop",
+    "details": [
+      "Piloti Desktop is a Wayland desktop shell built on the Domicile compositor. It has a menu bar, a magnifying dock, spatial desktop icons, a launcher, an overview and a control panel.",
+      "It ships its own desktop applications, the Piloti icon theme with animated Lottie icons, command-line utilities, and a Wayland session entry for GDM, SDDM and LightDM."
+    ],
+    "screenshots": [
+      { "file": "docs/assets/screenshot-light.png", "caption": "Dock, menu bar and windows" },
+      { "file": "docs/assets/screenshot-dark.png", "caption": "The same desktop in dark mode" }
+    ]
+  },
   "type": "module",
   "domicile": {
     "shell": "dist/shell.js"
