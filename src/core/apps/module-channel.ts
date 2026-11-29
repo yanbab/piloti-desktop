@@ -46,8 +46,6 @@ export interface ModuleWindowState {
 }
 
 export type ModuleRequest =
-  | { do: "close-window"; windowId: string }
-  | { do: "focus-window"; windowId: string }
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
   | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
   /** Items dragged out of the window, released at `x`, `y` (the window's coordinates). */
@@ -162,11 +160,6 @@ export function parseRequestWords(
   const text = (key: string) => (typeof request?.[key] === "string" ? (request[key] as string) : undefined);
   const parsed = ((): ModuleRequest | null => {
     switch (request?.do) {
-      case "close-window":
-      case "focus-window": {
-        const windowId = text("windowId");
-        return windowId === undefined ? null : { do: request.do, windowId };
-      }
       case "open": {
         const path = text("path");
         const kind = text("kind");

@@ -5,7 +5,7 @@
 import type { createModuleChannel } from "@/core/apps/module-channel";
 import type { ShellHost, ShellWindow } from "@/core/ports/shell-host";
 
-type Channel = Pick<ReturnType<typeof createModuleChannel>, "watch" | "onWindows" | "request">;
+type Channel = Pick<ReturnType<typeof createModuleChannel>, "watch" | "onWindows" | "call">;
 
 export function createModuleShell(channel: Channel): ShellHost {
   const listeners = new Set<(windows: readonly ShellWindow[]) => void>();
@@ -28,7 +28,7 @@ export function createModuleShell(channel: Channel): ShellHost {
         void channel.watch("windows", false);
       };
     },
-    closeWindow: (windowId) => void channel.request({ do: "close-window", windowId }),
-    focusWindow: (windowId) => void channel.request({ do: "focus-window", windowId }),
+    closeWindow: (windowId) => void channel.call("windows.close", [windowId]).catch(() => undefined),
+    focusWindow: (windowId) => void channel.call("windows.focus", [windowId]).catch(() => undefined),
   };
 }

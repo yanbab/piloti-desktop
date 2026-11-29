@@ -14,7 +14,7 @@ import { Bus } from "@domicile-desktop/sdk/system";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import { createModuleApps } from "@/core/apps/module-apps";
 import { createModuleShell } from "@/core/apps/module-shell";
-import { createShellCalls } from "@/core/ports/shell-calls";
+import { createShellCalls, SHELL_API_VERSION } from "@/core/ports/shell-calls";
 import { createModuleShellState } from "@/core/apps/module-shell-state";
 import {
   type AppDragEvent,
@@ -203,6 +203,16 @@ export async function createAppModuleHost(
     /^XDG_DESKTOP_DIR="?\$HOME\/([^"\n]+)"?/m.exec(userDirs ?? "")?.[1]?.replace(/\/+$/, "") ?? "Desktop";
   host.userDir = () => `${home}/${desktopDir}`;
 
+  const calls = createShellCalls(channel.call);
+  // A module and a shell of other versions say so, instead of failing call by call.
+  void calls.apiVersion().then(
+    (version) => {
+      if (version !== SHELL_API_VERSION)
+        console.warn(`[piloti] ${appId} is built for shell API ${SHELL_API_VERSION}, the shell has ${version}`);
+    },
+    () => console.warn(`[piloti] ${appId}: the shell does not know its API version (an older shell?)`),
+  );
+
   return {
     host,
     home,
@@ -218,7 +228,7 @@ export async function createAppModuleHost(
     /** State only the shell holds (notifications, plugin runtime), pushed on watch. */
     shellState: createModuleShellState(channel),
     /** The app contract: `calls.apps.list()`, `calls.windows.focus(id)`… answered by the shell. */
-    calls: createShellCalls(channel.call),
+    calls,
     /** Asks the shell to launch an app or open a file. */
     request: (request: ModuleRequest) => void channel.request(request),
     processes: domicile.processes,

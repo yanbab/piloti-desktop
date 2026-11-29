@@ -5,7 +5,15 @@
  */
 import type { PilotiShellApi } from "@/core/ports/shell-api";
 
+/**
+ * The version of this contract. A path or argument change that old apps
+ * cannot follow raises it; an app built for another one says so
+ * (`calls.apiVersion()`), and the shell answers only what it still knows.
+ */
+export const SHELL_API_VERSION = 1;
+
 export const SHELL_CALLS = [
+  "apiVersion",
   "apps.list",
   "apps.launch",
   "apps.getSetting",
@@ -22,6 +30,7 @@ type Async<F> = F extends (...args: infer A) => infer R ? (...args: A) => Promis
 
 /** The contract as an app outside the shell calls it: every method answers later. */
 export interface ShellCalls {
+  apiVersion(): Promise<number>;
   apps: { [K in "list" | "launch" | "getSetting" | "setSetting"]: Async<PilotiShellApi["apps"][K]> };
   windows: {
     [K in "focus" | "close" | "minimize" | "toggleMaximize"]: Async<PilotiShellApi["desktop"]["windows"][K]>;
@@ -46,13 +55,74 @@ export type ShellReply =
   | { callId: string; ok: true; value?: unknown }
   | { callId: string; ok: false; error: string };
 
+const isString = (v: unknown): v is string => typeof v === "string";
+const optional = <T>(v: unknown, ok: (v: unknown) => v is T): v is T | undefined => v === undefined || ok(v);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Keeps only the named keys of `v`, each of the right type; `null` if one is wrong. */
+function pick(v: unknown, keys: Record<string, (x: unknown) => boolean>): Record<string, unknown> | undefined | null {
+  if (v === undefined) return undefined;
+  if (!isObject(v)) return null;
+  const out: Record<string, unknown> = {};
+  for (const [key, ok] of Object.entries(keys)) {
+    if (v[key] === undefined) continue;
+    if (!ok(v[key])) return null;
+    out[key] = v[key];
+  }
+  return out;
+}
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+const isUrgency = (v: unknown): v is "low" | "normal" | "critical" =>
+  v === "low" || v === "normal" || v === "critical";
+
+/**
+ * The arguments of a call, cleaned: only what the contract names, each of its
+ * type. `null` if they are not those of the call, which then does not run.
+ */
+export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknown[] | null {
+  const [a, b, c] = args;
+  switch (path) {
+    case "apiVersion":
+      return [];
+    case "apps.list": {
+      const options = pick(a, { deferIconDataLoad: isBool, locale: isString, iconSize: isNumber, iconScale: isNumber });
+      return options === null ? null : [options];
+    }
+    case "apps.launch": {
+      const options = pick(b, { payload: isString, forceNew: isBool });
+      return isString(a) && a && options !== null ? [a, options] : null;
+    }
+    case "apps.getSetting":
+      return isString(a) && isString(b) ? [a, b] : null;
+    case "apps.setSetting":
+      return isString(a) && isString(b) && (c === null || isString(c)) ? [a, b, c] : null;
+    case "windows.focus":
+    case "windows.close":
+    case "windows.minimize":
+    case "windows.toggleMaximize":
+      return isString(a) && a ? [a] : null;
+    case "openUrl": {
+      const options = pick(b, { title: isString, asApp: isBool });
+      return isString(a) && /^[a-z][a-z0-9+.-]*:/i.test(a) && options !== null ? [a, options] : null;
+    }
+    case "notify": {
+      const note = pick(a, { summary: isString, body: isString, urgency: isUrgency, appName: isString });
+      return note && isString(note.summary) ? [note] : null;
+    }
+  }
+}
+
 /**
  * Runs `call` on `api` (the shell's own contract object) and says how it went.
  * A path outside `SHELL_CALLS`, or one that is not a function, is refused.
  */
 export async function runShellCall(api: unknown, call: ShellCall): Promise<ShellReply> {
-  const { callId, path, args } = call;
+  const { callId, path } = call;
   if (!isShellCallPath(path)) return { callId, ok: false, error: `not allowed: ${String(path)}` };
+  const args = checkArgs(path, Array.isArray(call.args) ? call.args : []);
+  if (!args) return { callId, ok: false, error: `bad arguments: ${path}` };
   let owner: unknown = api;
   let fn: unknown = api;
   for (const part of path.split(".")) {

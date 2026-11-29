@@ -152,12 +152,7 @@ export function useModuleChannel(
           }
           return;
         }
-        // Launches and opens: `useModuleOpenRequests`.
-        if (request.do !== "close-window" && request.do !== "focus-window") return;
-        const exists = windowsRef.current.some((w) => w.id === request.windowId);
-        if (!exists) return;
-        if (request.do === "close-window") actionsRef.current.close(request.windowId);
-        else actionsRef.current.focus(request.windowId);
+        // Opens: `useModuleOpenRequests`; calls: `useModuleCalls`.
       }),
     [],
   );

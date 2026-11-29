@@ -90,19 +90,19 @@ describe("module channel", () => {
     const { host, ran } = fakeHost();
     const channel = createModuleChannel(host, "a-1");
     void channel.publish({ ready: true });
-    await channel.request({ do: "close-window", windowId: "w 1" });
+    await channel.request({ do: "open", path: "/w 1" });
     expect(ran).toHaveLength(2);
     expect(parseStateWords(ran[0]!.slice(2))?.state).toEqual({ ready: true });
     expect(parseRequestWords(ran[1]!.slice(2))).toEqual({
       id: "a-1",
-      request: { do: "close-window", windowId: "w 1" },
+      request: { do: "open", path: "/w 1" },
     });
   });
 
   test("a request is one word, and only a known one is read", () => {
-    const words = requestWords("a-1", { do: "focus-window", windowId: "a b'\"" });
+    const words = requestWords("a-1", { do: "open", path: "/a b'\"" });
     expect(words[2]).not.toMatch(/\s/);
-    expect(parseRequestWords(words)?.request).toEqual({ do: "focus-window", windowId: "a b'\"" });
+    expect(parseRequestWords(words)?.request).toEqual({ do: "open", path: "/a b'\"" });
     expect(parseRequestWords(["piloti-ipc-do", "a-1", encodeURIComponent('{"do":"rm -rf"}')])).toBeNull();
     expect(parseRequestWords(stateWords("a-1", {}))).toBeNull();
     expect(parseStateWords(words)).toBeNull();
@@ -195,15 +195,15 @@ describe("module shell", () => {
     expect(parseStateWords(ran.at(-1)!.slice(2))?.state.watch).toEqual([]);
   });
 
-  test("closes and focuses through the shell", async () => {
+  test("closes and focuses through the contract", async () => {
     const { host, ran } = fakeHost();
     const shell = createModuleShell(createModuleChannel(host, "a-1"));
     shell.closeWindow("w1");
     shell.focusWindow("w2");
     await new Promise((r) => setTimeout(r, 5));
-    expect(ran.map((argv) => parseRequestWords(argv.slice(2))?.request)).toEqual([
-      { do: "close-window", windowId: "w1" },
-      { do: "focus-window", windowId: "w2" },
+    expect(ran.map((argv) => parseRequestWords(argv.slice(2))?.request)).toMatchObject([
+      { do: "call", path: "windows.close", args: ["w1"] },
+      { do: "call", path: "windows.focus", args: ["w2"] },
     ]);
   });
 
@@ -322,5 +322,32 @@ describe("app contract calls", () => {
     );
     expect(failure).toContain("did not answer");
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("app contract arguments", () => {
+  const run = (path: string, args: unknown[]) =>
+    runShellCall(
+      { apps: { launch: (...a: unknown[]) => a, list: async (...a: unknown[]) => a }, openUrl: (...a: unknown[]) => a },
+      { callId: "1", path: path as never, args },
+    );
+
+  test("only the named arguments of the right type go through", async () => {
+    expect(await run("apps.launch", ["texts", { payload: "/a", evil: 1 }])).toEqual({
+      callId: "1",
+      ok: true,
+      value: ["texts", { payload: "/a" }],
+    });
+    expect(await run("apps.launch", [])).toMatchObject({ ok: false });
+    expect(await run("apps.launch", [{ toString: 1 }])).toMatchObject({ ok: false });
+    expect(await run("apps.launch", ["texts", { payload: 5 }])).toMatchObject({ ok: false });
+    expect(await run("apps.list", [{ deferIconDataLoad: true, applicationDirs: ["/x"] }])).toEqual({
+      callId: "1",
+      ok: true,
+      value: [{ deferIconDataLoad: true }],
+    });
+    expect(await run("openUrl", ["javascript"])).toMatchObject({ ok: false });
+    expect(await run("openUrl", ["https://example.org", { asApp: "yes" }])).toMatchObject({ ok: false });
+    expect(await run("openUrl", ["https://example.org"])).toMatchObject({ ok: true });
   });
 });

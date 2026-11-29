@@ -1,5 +1,6 @@
 /** `ShellHost` for an app in the demo's iframe: the page around it answers. */
 import type { ShellHost, ShellWindow } from "@/core/ports/shell-host";
+import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { postToShell, type ShellToAppMessage } from "@/platform/shared/app-bridge";
 
 export function createFrameShellHost(windowId: string): ShellHost {
@@ -22,9 +23,7 @@ export function createFrameShellHost(windowId: string): ShellHost {
         postToShell({ type: "piloti:shell-request", windowId, request: { do: "watch-windows", on: false } });
       };
     },
-    closeWindow: (target) =>
-      postToShell({ type: "piloti:shell-request", windowId, request: { do: "close-window", windowId: target } }),
-    focusWindow: (target) =>
-      postToShell({ type: "piloti:shell-request", windowId, request: { do: "focus-window", windowId: target } }),
+    closeWindow: (target) => void createFrameShellCalls(windowId).windows.close(target).catch(() => undefined),
+    focusWindow: (target) => void createFrameShellCalls(windowId).windows.focus(target).catch(() => undefined),
   };
 }

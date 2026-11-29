@@ -101,3 +101,10 @@ call/reply shapes, `runShellCall` (shell side) and `createCallClient` /
 in `use-module-calls.ts` and `IsolatedAppFrame.tsx` against
 `platform/shared/shell-contract.ts`. A call that is not named, or that the
 shell does not answer within 15 s, is refused or rejects.
+
+Arguments are checked before a call runs (`checkArgs`): only the keys the
+contract names, each of its type, else the call is refused with `bad
+arguments`. `SHELL_API_VERSION` is 1; a module asks `calls.apiVersion()` at
+its start and warns if it differs. Closing and focusing windows, and launching
+apps, are calls; what stays a request is what needs the shell's UI (`open`,
+`drag-items`, `drop-items`).

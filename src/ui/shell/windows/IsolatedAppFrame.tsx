@@ -212,9 +212,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
               const msg: ShellToAppMessage = { type: "piloti:drag", ...event };
               frame.contentWindow?.postMessage(msg, "*");
             });
-        } else if (request.do === "close-window") shell.closeWindow(request.windowId);
-        else if (request.do === "focus-window") shell.focusWindow(request.windowId);
-        else if (request.do === "call") {
+        } else if (request.do === "call") {
           const { do: _do, ...call } = request;
           void runShellCall(createShellContract(live.current.piloti), call).then((reply) => {
             const msg: ShellToAppMessage = { type: "piloti:shell-reply", reply };
