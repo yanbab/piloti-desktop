@@ -68,6 +68,11 @@ export function killAppProcesses(piloti: Host, app: AppProcess): void {
   if (app.appId) run(["pkill", "-9", "-f", app.appId]);
 }
 
+/** Types a chord (`ctrl+shift+t`) into whatever has the keyboard, as real input. */
+export async function typeKeyChord(piloti: Host, chord: string): Promise<void> {
+  await piloti.processes.run(["domicile", "key", chord]).catch(() => undefined);
+}
+
 /** Starts a plugin command's program, without waiting for it. */
 export function spawnProgram(piloti: Host, argv: readonly string[]): void {
   void piloti.processes.spawn(argv).catch(() => undefined);
