@@ -11,6 +11,7 @@
 #     shell  as vm, without the modules (faster)
 #     deb    VM builds the .deb and installs it (full, asks sudo)
 #     all    vm, then web (default for ".")
+#     full   deb, then web
 #
 #   <branch> is a branch on GitHub (claude/project-thread-xxxx, main...), or
 #   "." for this folder as it is, uncommitted changes included.
@@ -36,7 +37,7 @@ die() { echo "try: $*" >&2; exit 1; }
 
 case "${1:-}" in
   -h | --help)
-    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   --list)
@@ -59,7 +60,7 @@ esac
 BRANCH="${1:-.}"
 case "$BRANCH" in --all) BRANCH="+" ;; esac
 if [ "$BRANCH" = "." ] || [ "$BRANCH" = "+" ]; then MODE="${2:-all}"; else MODE="${2:-web}"; fi
-case "$MODE" in web | vm | shell | deb | all) ;; *) die "unknown mode '$MODE' (web, vm, shell, deb, all)" ;; esac
+case "$MODE" in web | vm | shell | deb | all | full) ;; *) die "unknown mode '$MODE' (web, vm, shell, deb, all, full)" ;; esac
 
 # --- web -----------------------------------------------------------------
 
@@ -168,6 +169,10 @@ case "$MODE" in
   vm) run_vm dev ;;
   shell) run_vm shell ;;
   deb) run_vm deb ;;
+  full)
+    run_vm deb || echo "try: VM step failed, starting the web demo anyway" >&2
+    run_web
+    ;;
   all)
     # The web demo starts even if the VM is unreachable.
     run_vm dev || echo "try: VM step failed, starting the web demo anyway" >&2

@@ -17,6 +17,7 @@ sh scripts/try.sh <branch> all           # vm, then web
 sh scripts/try.sh                        # = "." all: work in progress (uncommitted too) on the VM, then in the web demo
 sh scripts/try.sh . vm                   # same, VM only
 sh scripts/try.sh --all                  # main + every GitHub branch with work not yet in main, merged, on the VM and web
+sh scripts/try.sh --all full             # same, with the .deb on the VM instead of vm
 sh scripts/try.sh --clean                # remove the web worktrees
 ```
 
