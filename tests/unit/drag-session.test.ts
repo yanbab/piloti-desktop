@@ -46,6 +46,20 @@ describe("drag session", () => {
     expect(ended).toEqual(["lost"]);
   });
 
+  test("a pointer drag whose release was missed before any move ends on the first move", () => {
+    const target = new EventTarget();
+    let end: { cancelled: boolean } | null = null;
+    startPointerDrag(
+      { clientX: 0, clientY: 0, pointerId: 1 },
+      { target, threshold: 0, onMove: () => {}, onEnd: (_e, info) => (end = info) },
+    );
+    // The pointerup never came: the pointer moves with no button.
+    target.dispatchEvent(pointer("pointermove", 5, 0, 0));
+    g.dispatchEvent(pointer("pointermove", 6, 0, 0));
+    expect(end).toMatchObject({ cancelled: true });
+    expect(activeDragCount()).toBe(0);
+  });
+
   test("a new press ends a drag whose release was missed", () => {
     const ended: string[] = [];
     trackDrag((r) => ended.push(r));
