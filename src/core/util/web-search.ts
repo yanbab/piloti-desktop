@@ -1,5 +1,5 @@
 /**
- * Web search for the Web Browser address bar, the Launcher's "Search the web"
+ * Web search for the Browser address bar, the Launcher's "Search the web"
  * and new tabs. One provider for now (DuckDuckGo Lite); a provider setting
  * comes later.
  *

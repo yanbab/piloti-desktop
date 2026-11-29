@@ -630,9 +630,9 @@ export const MenuBar = React.memo(function MenuBar() {
 
     const shellMenu = "Piloti";
     add([shellMenu], _("About Computer"), () => setAboutOpen(true));
-    add([shellMenu], _("Desktop Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
+    add([shellMenu], _("Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
     add([shellMenu], _("App Store"), () => launchApp("app-store"));
-    add([shellMenu], _("Restart Piloti Desktop"), () => window.location.reload());
+    add([shellMenu], _("Reload desktop"), () => window.location.reload());
     add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
     add([shellMenu], _("Restart…"), () => requestPowerAction("restart"));
     add([shellMenu], _("Turn Off…"), () => requestPowerAction("poweroff"));
@@ -774,7 +774,7 @@ export const MenuBar = React.memo(function MenuBar() {
                   launchApp("settings");
                 }}
               >
-                {_("Desktop Settings")}
+                {_("Settings")}
                 <MenuShortcutLabel
                   shortcut="Alt+,"
                   model={settings.computerModel}
@@ -791,7 +791,7 @@ export const MenuBar = React.memo(function MenuBar() {
               {/* The shell is a web page: reloading it restarts the desktop.
                   Devtools stays in the Launcher. */}
               <MenubarItem onClick={() => window.location.reload()}>
-                {_("Restart Piloti Desktop")}
+                {_("Reload desktop")}
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={(e) => handlePowerMenuClick("restart", e)}>
@@ -851,7 +851,7 @@ export const MenuBar = React.memo(function MenuBar() {
                           launchApp("settings");
                         }}
                       >
-                        {_("Desktop Settings")}
+                        {_("Settings")}
                         <MenuShortcutLabel
                           shortcut="Alt+,"
                           model={settings.computerModel}

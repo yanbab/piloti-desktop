@@ -48,7 +48,7 @@ export interface AddressField {
 /**
  * The editing state of an address bar: open and close, the typed text, the
  * suggestions and the one picked with the arrows, Tab to complete a path,
- * Escape to give up. Shared by the Web Browser and Folders; no shell import,
+ * Escape to give up. Shared by the Browser and Folders; no shell import,
  * so it runs in an app module too.
  */
 export function useAddressField({

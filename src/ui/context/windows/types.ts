@@ -37,9 +37,9 @@ export interface WindowsContextValue {
   ) => void;
   setBrowserFavicon: (browserWindowId: string, favicon: string) => void;
   setBrowserTitle: (browserWindowId: string, title: string) => void;
-  /** Opens `url` (or the start page) in a new tab of Web Browser window `windowId`. */
+  /** Opens `url` (or the start page) in a new tab of Browser window `windowId`. */
   openBrowserTab: (windowId: string, url?: string) => void;
-  /** Opens app module `moduleId` as a tab of Web Browser window `windowId` (native only). */
+  /** Opens app module `moduleId` as a tab of Browser window `windowId` (native only). */
   openModuleTab: (windowId: string, moduleId: string) => void;
   selectBrowserTab: (windowId: string, tabId: string) => void;
   closeBrowserTab: (windowId: string, tabId: string) => void;
@@ -51,7 +51,7 @@ export interface WindowsContextValue {
     tabId: string,
     at?: { x: number; y: number }
   ) => string | undefined;
-  /** Moves a tab into another Web Browser window, at `index` among its tabs. */
+  /** Moves a tab into another Browser window, at `index` among its tabs. */
   moveBrowserTab: (fromWindowId: string, tabId: string, toWindowId: string, index: number) => void;
   pinBrowserTab: (windowId: string, tabId: string, pinned: boolean) => void;
   /** Opens the tab closed last again, in this window. */
@@ -125,6 +125,6 @@ export type WindowActionsValue = Pick<
 
 /** What the shell keeps about a window Domicile lists (Wayland or browser). */
 export interface ExternalWindowMeta extends WindowPlacement {
-  /** Opened by the Web Browser: grouped under its Dock icon whatever the page. */
+  /** Opened by the Browser: grouped under its Dock icon whatever the page. */
   browserApp?: boolean;
 }

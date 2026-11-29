@@ -5,9 +5,9 @@ and a URL. Framing headers were checked when listed and may change.
 
 **Work in the web demo (iframe) and natively**
 
-- Graphics: [Excalidraw](https://excalidraw.com/), [tldraw](https://tldraw.com/), [Diagrams.net](https://embed.diagrams.net/), [Mermaid](https://mermaid.live/), [Photopea](https://www.photopea.com/), [JS Paint](https://jspaint.app/), [Sketchpad](https://sketch.io/sketchpad/), [Draw.chat](https://draw.chat/), [WBO](https://wbo.ophir.dev/), [Squoosh](https://squoosh.app/), [SVGOMG](https://svgomg.net/), [Three.js Editor](https://threejs.org/editor/), [SculptGL](https://stephaneginier.com/sculptgl/)
-- Utilities: [Calculator](https://notse.github.io/Calculator/), [Desmos](https://www.desmos.com/calculator), [GeoGebra](https://www.geogebra.org/classic), [PairDrop](https://pairdrop.net/), [CyberChef](https://gchq.github.io/CyberChef/), [Pomofocus](https://pomofocus.io/), [Time.is](https://time.is/)
-- Development: [DevDocs](https://devdocs.io/), [IT-Tools](https://it-tools.tech/), [Transform](https://transform.tools/), [JSON Crack](https://jsoncrack.com/editor), [SQLite Viewer](https://sqliteviewer.app/), [Omatsuri](https://omatsuri.app/), [Strudel](https://strudel.cc/)
+- Graphics: [tldraw](https://tldraw.com/), [Diagrams.net](https://embed.diagrams.net/), [Mermaid](https://mermaid.live/), [JS Paint](https://jspaint.app/), [Sketchpad](https://sketch.io/sketchpad/), [Draw.chat](https://draw.chat/), [WBO](https://wbo.ophir.dev/), [Squoosh](https://squoosh.app/), [SVGOMG](https://svgomg.net/), [Three.js Editor](https://threejs.org/editor/), [SculptGL](https://stephaneginier.com/sculptgl/)
+- Utilities: [Calculator](https://notse.github.io/Calculator/), [GeoGebra](https://www.geogebra.org/classic), [PairDrop](https://pairdrop.net/), [Pomofocus](https://pomofocus.io/), [Time.is](https://time.is/)
+- Development: [Transform](https://transform.tools/), [JSON Crack](https://jsoncrack.com/editor), [SQLite Viewer](https://sqliteviewer.app/), [Omatsuri](https://omatsuri.app/), [Strudel](https://strudel.cc/)
 - Writing: [StackEdit](https://stackedit.io/), [Dillinger](https://dillinger.io/), [CryptPad](https://cryptpad.fr/) (iframe needs an HTTPS parent)
 - Media: [AudioMass](https://audiomass.co/), [Chrome Music Lab](https://musiclab.chromeexperiments.com/), [A Soft Murmur](https://asoftmurmur.com/), [Radio Garden](https://radio.garden/), [BitMidi](https://bitmidi.com/)
 - Maps and sky: [Earth Nullschool](https://earth.nullschool.net/), [Ventusky](https://www.ventusky.com/), [Stellarium](https://stellarium-web.org/)

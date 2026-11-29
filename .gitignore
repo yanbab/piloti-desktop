@@ -39,3 +39,6 @@ _*
 !/.gitignore
 !/.github/
 !/.env.example
+
+# Local settings of scripts/try.sh
+scripts/try.local.conf

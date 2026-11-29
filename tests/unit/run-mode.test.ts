@@ -9,7 +9,7 @@ describe("run mode", () => {
     try {
       setEngine(nativeEngine);
       expect(canRunIsolated("settings")).toBe(false);
-      for (const id of ["texts", "calculator", "files", "image-viewer", "selfies", "system-monitor", "terminal"]) {
+      for (const id of ["texts", "calculator", "files", "images", "selfies", "system", "terminal"]) {
         expect(canRunIsolated(id)).toBe(true);
         expect(APP_MODULES.some((m) => m.id === id)).toBe(true);
       }
@@ -31,7 +31,7 @@ describe("run mode", () => {
     try {
       setEngine(nativeEngine);
       expect(getRunIn("texts")).toBe("isolated");
-      expect(getRunIn("image-viewer")).toBe("isolated");
+      expect(getRunIn("images")).toBe("isolated");
       expect(getRunIn("calculator")).toBe("shell");
       expect(getRunIn("terminal")).toBe("isolated");
       expect(getRunIn("app-store")).toBe("isolated");

@@ -10,7 +10,7 @@ import {
   WindowControls,
   WindowMain,
 } from "@/ui/components/ui/window";
-import { PILOTI_VERSION } from "@/core/util/version";
+import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
   useWindowActions,
   useWindowManagerSelector,
@@ -194,6 +194,21 @@ export function AboutComputerDialog() {
 
   const rows = [
     { label: _("Desktop"), value: `Piloti v${PILOTI_VERSION}` },
+    ...(PILOTI_BUILD.commit
+      ? [
+          {
+            label: _("Build"),
+            value: `${PILOTI_BUILD.branch || _("detached")} @ ${PILOTI_BUILD.commit}`,
+          },
+          {
+            label: _("Built"),
+            value: new Date(PILOTI_BUILD.time).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            }),
+          },
+        ]
+      : []),
     { label: _("Platform"), value: platformLabel },
     { label: _("Processor"), value: _(info.processor) },
     { label: _("Graphics"), value: _(info.graphics) },

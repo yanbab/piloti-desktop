@@ -29,8 +29,8 @@ import { useSetting } from "@/ui/hooks/use-setting";
 import {
   monitorSettings,
   type MonitorAppInfo,
-  type SystemMonitorHost,
-} from "@/ui/apps/system-monitor/host";
+  type SystemHost,
+} from "@/ui/apps/system/host";
 import { DRAG_THRESHOLD, dragShuffleCss, settleFromOffset } from "@/ui/fx/drag-feedback";
 import {
   formatWidgetLayout,
@@ -38,11 +38,11 @@ import {
   placeWidget,
   type WidgetLayout,
   type WidgetSize,
-} from "@/ui/apps/system-monitor/widget-grid";
+} from "@/ui/apps/system/widget-grid";
 import { XIcon } from "@/ui/components/ui/symbols";
 
 /**
- * System Monitor: one page of widgets, always fitted to the window, that the
+ * System: one page of widgets, always fitted to the window, that the
  * user places by dragging them on a grid, as icons on the desktop.
  *
  * The numbers come from `/proc` (`useSystemStats`), made up by the browser VFS
@@ -88,7 +88,7 @@ interface Stats {
  * of the running apps' windows, as `appId:pid` pairs joined by commas.
  */
 function useSystemStats(
-  host: SystemMonitorHost,
+  host: SystemHost,
   apps: string,
   runningAppIds: string[],
   info: Record<string, MonitorAppInfo>,
@@ -352,19 +352,19 @@ function AppsWidget({
 
 // ── App ──────────────────────────────────────────────────────────────────
 
-export interface SystemMonitorAppProps {
-  host: SystemMonitorHost;
+export interface SystemAppProps {
+  host: SystemHost;
 }
 
 /** The desktop's windows, from the host. */
-function useShellWindows(host: SystemMonitorHost): readonly ShellWindow[] {
+function useShellWindows(host: SystemHost): readonly ShellWindow[] {
   const [windows, setWindows] = React.useState<readonly ShellWindow[]>([]);
   React.useEffect(() => host.shell.watchWindows(setWindows), [host]);
   return windows;
 }
 
 /** Names and icons of the running apps, asked for when the list changes. */
-function useAppInfo(host: SystemMonitorHost, runningIds: string): Record<string, MonitorAppInfo> {
+function useAppInfo(host: SystemHost, runningIds: string): Record<string, MonitorAppInfo> {
   const [info, setInfo] = React.useState<Record<string, MonitorAppInfo>>({});
   React.useEffect(() => {
     let current = true;
@@ -383,7 +383,7 @@ function useAppInfo(host: SystemMonitorHost, runningIds: string): Record<string,
   return info;
 }
 
-export const SystemMonitorApp: React.FC<SystemMonitorAppProps> = ({ host }) => {
+export const SystemApp: React.FC<SystemAppProps> = ({ host }) => {
   const windows = useShellWindows(host);
   const runningIds = Array.from(new Set(windows.map((w) => w.appId))).join(",");
   // Only Linux client windows have a process of their own; in the demo each app is given one.
@@ -485,11 +485,11 @@ export const SystemMonitorApp: React.FC<SystemMonitorAppProps> = ({ host }) => {
 
   return (
     <div
-      data-slot="system-monitor"
+      data-slot="system"
       className="flex h-full w-full flex-col overflow-hidden bg-[color-mix(in_srgb,var(--ui-accent)_10%,var(--ui-window))] text-ui-label select-none"
     >
       <HeaderBar className="border-transparent bg-transparent">
-        <HeaderBar.Title>{_("System Monitor")}</HeaderBar.Title>
+        <HeaderBar.Title>{_("System")}</HeaderBar.Title>
       </HeaderBar>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2.5 pb-2">
         <DndContext

@@ -1,5 +1,5 @@
 /**
- * Web Browser history: the pages visited, for the address bar's suggestions,
+ * Browser history: the pages visited, for the address bar's suggestions,
  * in `~/.config/piloti/browser/history.json` (most recent first, 500 at most).
  */
 import { VFS_HOME } from "@/core/state/vfs-home";

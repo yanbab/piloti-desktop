@@ -250,7 +250,7 @@ export function AdvancedPane() {
               <GroupedFormRowTitle>{_("Full GNOME Settings")}</GroupedFormRowTitle>
               <GroupedFormRowDescription>
                 {_(
-                  "Show all GNOME Control Center panels instead of hiding panels already managed by Piloti Settings."
+                  "Show all GNOME Control Center panels instead of hiding panels already managed by Settings."
                 )}
               </GroupedFormRowDescription>
             </GroupedFormRowLabel>
@@ -329,7 +329,7 @@ export function AdvancedPane() {
                 disabled={!settings.notificationsEnabled}
                 onClick={() =>
                   pushNotification({
-                    appName: "System Monitor",
+                    appName: "System",
                     summary: "Critical Battery / Alert Preview",
                     body: "Urgent notifications stay pinned until you dismiss them.",
                     urgency: "critical",

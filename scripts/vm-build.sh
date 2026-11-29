@@ -8,8 +8,11 @@
 # own, installs Linux node_modules in it, builds, and copies the .deb back.
 set -eu
 
-SHARED="${PILOTI_SHARED:-$(cd "$(dirname "$0")/.." && pwd)}"
-BUILD="${PILOTI_BUILD:-$HOME/.cache/piloti-deb-build}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/try.conf"
+[ ! -f "$HERE/try.local.conf" ] || . "$HERE/try.local.conf"
+SHARED="${PILOTI_SHARED:-$(cd "$HERE/.." && pwd)}"
+BUILD="${PILOTI_BUILD:-$(eval echo "$PILOTI_BUILD_DEFAULT")}"
 OUT="${PILOTI_OUT:-$SHARED/dist}"
 
 mkdir -p "$BUILD"

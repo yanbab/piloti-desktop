@@ -13,8 +13,11 @@
 # (scripts/vm-build.sh) once after those files change.
 set -eu
 
-SHARED="${PILOTI_SHARED:-$HOME/Projets/Piloti}"
-LOCAL="${PILOTI_LOCAL:-$HOME/Projets/piloti-desktop}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/try.conf"
+[ ! -f "$HERE/try.local.conf" ] || . "$HERE/try.local.conf"
+SHARED="${PILOTI_SHARED:-$(eval echo "$PILOTI_SHARED_DEFAULT")}"
+LOCAL="${PILOTI_LOCAL:-$(eval echo "$PILOTI_LOCAL_DEFAULT")}"
 
 sync_sources() {
   rsync -a --delete --itemize-changes \

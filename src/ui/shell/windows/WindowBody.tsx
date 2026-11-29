@@ -15,12 +15,6 @@ const CalculatorApp = React.lazy(() =>
   }))
 );
 
-const HelloWorldApp = React.lazy(() =>
-  import("@/ui/apps/hello/HelloWorldApp").then((m) => ({
-    default: m.HelloWorldApp,
-  }))
-);
-
 const PilotiDemoApp = React.lazy(() =>
   import("@/ui/apps/piloti-demo/PilotiDemoApp").then((m) => ({
     default: m.PilotiDemoApp,
@@ -33,9 +27,9 @@ const SelfiesApp = React.lazy(() =>
   }))
 );
 
-const SystemMonitorApp = React.lazy(() =>
-  import("@/ui/apps/system-monitor/shell-host").then((m) => ({
-    default: m.ShellSystemMonitorApp,
+const SystemApp = React.lazy(() =>
+  import("@/ui/apps/system/shell-host").then((m) => ({
+    default: m.ShellSystemApp,
   }))
 );
 
@@ -57,9 +51,9 @@ const TextsApp = React.lazy(() =>
   }))
 );
 
-const ImageViewerApp = React.lazy(() =>
-  import("@/ui/apps/image-viewer/shell-host").then((m) => ({
-    default: m.ShellImageViewerApp,
+const ImagesApp = React.lazy(() =>
+  import("@/ui/apps/images/shell-host").then((m) => ({
+    default: m.ShellImagesApp,
   }))
 );
 
@@ -98,13 +92,12 @@ const BUILTIN_APPS: Partial<
   calculator: (win) => <CalculatorApp windowId={win.id} />,
   console: (win) => <ConsoleApp initialModule={win.payload} />,
   files: (win) => <FilesApp initialPath={win.payload} windowId={win.id} />,
-  "hello-world": () => <HelloWorldApp />,
-  "image-viewer": (win) => <ImageViewerApp initialPath={win.payload} windowId={win.id} />,
+  "images": (win) => <ImagesApp initialPath={win.payload} windowId={win.id} />,
   "login-screen": (win) => <LoginScreenApp windowId={win.id} />,
   "piloti-demo": () => <PilotiDemoApp />,
   selfies: (win) => <SelfiesApp windowId={win.id} />,
   settings: (win) => <SettingsApp initialPane={win.payload} />,
-  "system-monitor": () => <SystemMonitorApp />,
+  "system": () => <SystemApp />,
   terminal: (win) => <TerminalApp initialPath={win.payload} windowId={win.id} />,
   texts: (win) => <TextsApp initialPath={win.payload} windowId={win.id} />,
 };

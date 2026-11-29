@@ -1,4 +1,4 @@
 #!/bin/sh
-# piloti-settings — Open Piloti Desktop Settings
+# piloti-settings — Open Settings
 set -eu
 exec /usr/bin/piloti open settings "$@"

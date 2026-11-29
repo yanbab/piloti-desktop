@@ -1,5 +1,5 @@
 /**
- * CPU and memory from `/proc`, for System Monitor. One `sh` per sample reads
+ * CPU and memory from `/proc`, for System. One `sh` per sample reads
  * the machine totals and every process, so a sample is a single subprocess.
  * The figures are computed in `core/system-stats.ts`.
  */

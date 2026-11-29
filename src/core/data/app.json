@@ -1,27 +1,12 @@
 {
   "webApps": [
     {
-      "id": "web:https://chromewebstore.google.com/",
-      "title": "Chrome Web Store",
-      "url": "https://chromewebstore.google.com/",
-      "category": "Utilities",
-      "keywords": "chrome web store extensions addons ublock dark reader",
-      "launcherDefault": true
-    },
-    {
-      "id": "web:https://excalidraw.com/",
-      "title": "Excalidraw",
-      "url": "https://excalidraw.com/",
-      "category": "Graphics",
-      "keywords": "whiteboard drawing diagram sketch pwa",
-      "launcherDefault": true
-    },
-    {
       "id": "web:https://tldraw.com/",
       "title": "tldraw",
       "url": "https://tldraw.com/",
       "category": "Graphics",
-      "keywords": "whiteboard canvas drawing diagram wireframe"
+      "keywords": "whiteboard canvas drawing diagram wireframe",
+      "launcherDefault": true
     },
     {
       "id": "web:https://embed.diagrams.net/",
@@ -37,14 +22,6 @@
       "url": "https://mermaid.live/",
       "category": "Graphics",
       "keywords": "diagram flowchart sequence gantt markdown"
-    },
-    {
-      "id": "web:https://www.photopea.com/",
-      "title": "Photopea",
-      "url": "https://www.photopea.com/",
-      "category": "Graphics",
-      "keywords": "photo image editor psd raster vector pwa",
-      "launcherDefault": true
     },
     {
       "id": "web:https://jspaint.app/",
@@ -111,14 +88,6 @@
       "keywords": "calculator math arithmetic utility"
     },
     {
-      "id": "web:https://www.desmos.com/calculator",
-      "title": "Desmos Graphing Calculator",
-      "url": "https://www.desmos.com/calculator",
-      "category": "Science & Math",
-      "keywords": "math graph plot equations pwa",
-      "launcherDefault": true
-    },
-    {
       "id": "web:https://www.geogebra.org/classic",
       "title": "GeoGebra Classic",
       "url": "https://www.geogebra.org/classic",
@@ -133,14 +102,6 @@
       "keywords": "file share airdrop webrtc transfer pwa"
     },
     {
-      "id": "web:https://gchq.github.io/CyberChef/",
-      "title": "CyberChef",
-      "url": "https://gchq.github.io/CyberChef/",
-      "category": "Development",
-      "keywords": "encode decode hash crypto hex base64 utility",
-      "launcherDefault": true
-    },
-    {
       "id": "web:https://pomofocus.io/",
       "title": "Pomofocus",
       "url": "https://pomofocus.io/",
@@ -153,22 +114,6 @@
       "url": "https://time.is/",
       "category": "Productivity",
       "keywords": "clock time timezone atomic reference"
-    },
-    {
-      "id": "web:https://devdocs.io/",
-      "title": "DevDocs",
-      "url": "https://devdocs.io/",
-      "category": "Development",
-      "keywords": "documentation api reference offline developer pwa",
-      "launcherDefault": true
-    },
-    {
-      "id": "web:https://it-tools.tech/",
-      "title": "IT-Tools",
-      "url": "https://it-tools.tech/",
-      "category": "Development",
-      "keywords": "developer utilities jwt uuid regex diff json pwa",
-      "launcherDefault": true
     },
     {
       "id": "web:https://transform.tools/",

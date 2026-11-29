@@ -114,7 +114,7 @@ export const COLLECTION_APPS: CollectionAppEntry[] = [
   },
   {
     appId: "org.gnome.SystemMonitor",
-    name: "System Monitor",
+    name: "System",
     description: "View current processes and monitor system state",
     mainCategories: ["System"],
     iconUrl: flathubIcon("org.gnome.SystemMonitor"),

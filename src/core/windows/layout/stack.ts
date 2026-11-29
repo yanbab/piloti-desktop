@@ -1,6 +1,6 @@
 /**
  * Changes to one stack of tabs. Each returns `null` for "no change". Generalises
- * the Web Browser's tab groups (`core/windows/tab-groups.ts`) to any view.
+ * the Browser's tab groups (`core/windows/tab-groups.ts`) to any view.
  */
 import type { StackNode, SurfaceId } from "./types";
 

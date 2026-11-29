@@ -130,6 +130,7 @@ export const Dock = React.memo(function Dock() {
   const {
     launchApp,
     launchXdgApp,
+    openWebUrl,
     focusWindow,
     closeWindow,
     forceQuitApp,
@@ -242,7 +243,7 @@ export const Dock = React.memo(function Dock() {
       const opens =
         detail.item.kind === "file" &&
         (hoveredId === "texts" ||
-          hoveredId === "image-viewer" ||
+          hoveredId === "images" ||
           hoveredId === "nautilus");
       // An app can be dropped on any tile: it is pinned there.
       setDropTargetAppId(opens || isAppLauncherItem(detail.item) ? hoveredId : null);
@@ -274,11 +275,11 @@ export const Dock = React.memo(function Dock() {
         if (detail?.appId === "texts" && item.kind === "file") {
           launchApp("texts", { payload: item.path });
         } else if (
-          detail?.appId === "image-viewer" &&
+          detail?.appId === "images" &&
           item.kind === "file" &&
           /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(item.name ?? item.path)
         ) {
-          launchApp("image-viewer", { payload: item.path });
+          launchApp("images", { payload: item.path });
         } else if (detail?.appId === "nautilus" && item.kind === "directory") {
           launchApp("nautilus", { payload: item.path, forceNew: true });
         } else if (detail?.appId === "__dock__" && item.kind === "directory") {
@@ -539,10 +540,14 @@ export const Dock = React.memo(function Dock() {
     const appWins = windows.filter((w) => w.appId === appId);
     if (appWins.length === 0) {
       setLaunchNonces((prev) => ({ ...prev, [appId]: (prev[appId] ?? 0) + 1 }));
+      const webApp = (settings.installedWebApps ?? []).find((a) => a.id === appId);
       const xdgEntry = installedXdgApps.find(
         (e) => e.appId === appId || e.desktopId === appId
       );
-      if (xdgEntry) {
+      if (webApp) {
+        // A pinned web app opens as a page of the Browser, like in the Launcher.
+        openWebUrl(webApp.url);
+      } else if (xdgEntry) {
         launchXdgApp(xdgEntry);
       } else {
         launchApp(appId);
@@ -1015,7 +1020,10 @@ export const Dock = React.memo(function Dock() {
                       (e) =>
                         e.appId === contextApp.id || e.desktopId === contextApp.id
                     );
-                    if (xdgEntry) {
+                    const webApp = (settings.installedWebApps ?? []).find((a) => a.id === contextApp.id);
+                    if (webApp) {
+                      openWebUrl(webApp.url);
+                    } else if (xdgEntry) {
                       launchXdgApp(xdgEntry);
                     } else {
                       launchApp(contextApp.id, { forceNew: true });

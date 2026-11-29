@@ -1,6 +1,6 @@
 import path from "node:path";
 // @ts-expect-error -- a plain script
-import { buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "./scripts/version.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -16,7 +16,10 @@ const id = process.env.APP ?? "calculator";
 const HOME_FIRST = new Set(["files", "app-store", "terminal"]);
 
 export default defineConfig({
-  define: { __PILOTI_VERSION__: JSON.stringify(buildVersion()) },
+  define: {
+    __PILOTI_VERSION__: JSON.stringify(buildVersion()),
+    __PILOTI_BUILD__: JSON.stringify(buildInfo()),
+  },
   base: "./",
   plugins: [
     moduleCssSources(`src/ui/apps/${id}/main.tsx`, path.resolve(__dirname, "src")),

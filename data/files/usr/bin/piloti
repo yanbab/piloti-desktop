@@ -47,7 +47,7 @@ Usage:
   piloti reload [shell.js]                    Hot-reload shell into running session
   piloti which-shell                          Print active Domicile shell path
   piloti open [--app] <app|url|file> [arg]    Open built-in app, URL, or file
-  piloti settings [pane]                      Open Desktop Settings (optional pane)
+  piloti settings [pane]                      Open Settings (optional pane)
   piloti theme dark|light|system|toggle       Change the color scheme
   piloti launcher | overview                  Toggle Launcher or Overview
   piloti screenshot [file]                    Take screenshot
@@ -122,6 +122,7 @@ start_session() {
   export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-piloti}"
   export DESKTOP_SESSION="${DESKTOP_SESSION:-piloti}"
   export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
+  export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct:qt5ct}"
 
   # Expose Chrome DevTools on localhost:9222 when enabled in Piloti settings
   # (dconf or settings.ini) or via PILOTI_DEVTOOLS=1.

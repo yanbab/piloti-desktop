@@ -56,6 +56,14 @@ export interface DesktopSettings {
   windowButtonLayout: string;
   showWindowMenu: boolean;
   iconTheme: string;
+  /** GTK 3/4 theme name; empty keeps the system's. */
+  gtkTheme: string;
+  /** Qt style (Fusion, Breeze…); empty keeps the system's. */
+  qtStyle: string;
+  /** Mouse cursor theme; empty keeps the system's. */
+  cursorTheme: string;
+  /** Alternating row shading in lists (Folders, System Monitor). */
+  alternateListRows: boolean;
   syncGnomeSettings: boolean;
   preferGnomeControlCenter: boolean;
   hiddenGnomePanels: string[];
@@ -150,6 +158,10 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   windowButtonLayout: ":close",
   showWindowMenu: true,
   iconTheme: "Piloti",
+  gtkTheme: "",
+  qtStyle: "",
+  cursorTheme: "",
+  alternateListRows: false,
   syncGnomeSettings: true,
   preferGnomeControlCenter: false,
   hiddenGnomePanels: [...DEFAULT_HIDDEN_GNOME_PANELS],

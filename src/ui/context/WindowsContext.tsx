@@ -238,7 +238,7 @@ export function useWindowsValue(
         {
           id: "shell:settings-1",
           appId: "settings",
-          title: "Desktop Settings",
+          title: "Settings",
           iconName: settingsDef.iconName,
           builtinComponent: "settings",
           clientFrame: true,
@@ -317,7 +317,7 @@ export function useWindowsValue(
   );
 
   // The views of each frame, keyed by window id, views by window id too
-  // (`core/windows/layout/frames.ts`). For now only Web Browser windows hold
+  // (`core/windows/layout/frames.ts`). For now only Browser windows hold
   // several (tabs, each a Domicile browser window): a frame is keyed by its
   // first view and keeps its place in frameMeta under that key, even after
   // that tab closes; only the active tab is shown. A frame holding only the
@@ -334,7 +334,7 @@ export function useWindowsValue(
   const pendingTabGroupsRef = React.useRef<string[]>([]);
   /** App modules asked for as tabs: the first window of that module joins `group`. */
   const pendingModuleTabsRef = React.useRef<Array<{ group: string; moduleId: string; until: number }>>([]);
-  /** Web Browser windows asked for and not yet listed by Domicile. */
+  /** Browser windows asked for and not yet listed by Domicile. */
   const pendingBrowserAppRef = React.useRef(0);
 
   const { unreadyWindowIds, markWindowReady, markWindowUnready } = useWindowReadiness();
@@ -1630,11 +1630,10 @@ export function useWindowsValue(
         "piloti-texts": "texts",
         "piloti-calculator": "calculator",
         "piloti-demo": "piloti-demo",
-        "piloti-hello-world": "hello-world",
         "piloti-selfies": "selfies",
-        "piloti-system-monitor": "system-monitor",
+        "piloti-system": "system",
         "piloti-browser": "browser",
-        "piloti-image-viewer": "image-viewer",
+        "piloti-images": "images",
         "piloti-login": "login-screen",
         "piloti-appstore": "app-store",
         "piloti-applications": "app-store",
@@ -1904,7 +1903,7 @@ export function useWindowsValue(
     }
     const records = combinedWindows.map((w) =>
       serializeWindowToXdgSession(
-        // Web Browser windows come back as Browser windows, not web apps.
+        // Browser windows come back as Browser windows, not web apps.
         w.browserWindowId && w.appId === "browser" ? { ...w, payload: "browser" } : w,
         primaryMonitorName
       )
@@ -1936,7 +1935,7 @@ export function useWindowsValue(
         const entry = demoFiles().entry(filePath);
         if (entry && entry.kind === "file") {
           if (isImageVfsFile(entry.name, entry.content)) {
-            launchApp("image-viewer", { payload: entry.path });
+            launchApp("images", { payload: entry.path });
             return;
           }
           if (demoFiles().isTextEditable(entry.name)) {

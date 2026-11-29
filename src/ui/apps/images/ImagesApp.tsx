@@ -10,15 +10,15 @@ import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { pathAfterRename } from "@/core/ports/vfs";
-import type { ImageViewerHost } from "@/ui/apps/image-viewer/host";
+import type { ImagesHost } from "@/ui/apps/images/host";
 
-export interface ImageViewerAppProps {
-  host: ImageViewerHost;
+export interface ImagesAppProps {
+  host: ImagesHost;
   initialPath?: string;
   windowId?: string;
 }
 
-const STATE_KEY = "image-viewer-state";
+const STATE_KEY = "images-state";
 /** Skip persisting unsaved crops larger than this (data URL chars) to keep state files small. */
 const MAX_PERSISTED_CROP_CHARS = 3_000_000;
 const MAX_PERSISTED_FILES = 200;
@@ -35,7 +35,7 @@ interface PersistedImageViewState {
 
 type PersistedImageViewStateMap = Record<string, PersistedImageViewState>;
 
-function readImageViewStateMap(host: ImageViewerHost): PersistedImageViewStateMap {
+function readImageViewStateMap(host: ImagesHost): PersistedImageViewStateMap {
   return (
     host.readState<PersistedImageViewStateMap>(
       STATE_KEY,
@@ -49,7 +49,7 @@ function isLocalImagePath(path: string): boolean {
   return path.startsWith("/");
 }
 
-export const ImageViewerApp: React.FC<ImageViewerAppProps> = ({
+export const ImagesApp: React.FC<ImagesAppProps> = ({
   host,
   initialPath,
   windowId = "",
@@ -415,8 +415,8 @@ export const ImageViewerApp: React.FC<ImageViewerAppProps> = ({
   }, [canSave, cropping, handleSave, resetView]);
 
   const fileName = activePath
-    ? (activePath.split("/").filter(Boolean).pop() ?? _("Image Viewer"))
-    : _("Image Viewer");
+    ? (activePath.split("/").filter(Boolean).pop() ?? _("Images"))
+    : _("Images");
 
   const isRenameableVfsFile =
     Boolean(activePath) &&

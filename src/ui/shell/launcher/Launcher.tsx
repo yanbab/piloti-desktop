@@ -740,8 +740,8 @@ export const Launcher = React.memo(function Launcher() {
           value: "settings:__overview__",
           score: scoreMatch(
             tokens,
-            "System Settings",
-            "gnome control center preferences"
+            "GNOME Settings",
+            "system settings gnome control center preferences"
           ),
           icon: (
             <AppSquircleIcon
@@ -749,7 +749,7 @@ export const Launcher = React.memo(function Launcher() {
               className="size-5 shrink-0 rounded-[5px]"
             />
           ),
-          label: "Open System Settings",
+          label: "Open GNOME Settings",
           onSelect: () => runAndClose(() => openGnomeSettings()),
         },
         ...availableGnomePanels
@@ -768,7 +768,7 @@ export const Launcher = React.memo(function Launcher() {
               />
             ),
             label: panel.name,
-            hint: "System Settings",
+            hint: "GNOME Settings",
             onSelect: () => runAndClose(() => openGnomeSettings(panel.panelId)),
           })),
       ]);

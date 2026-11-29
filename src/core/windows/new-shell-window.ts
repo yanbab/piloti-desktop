@@ -40,7 +40,7 @@ export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
     screen.height,
     { minWidth: minSize.width, minHeight: minSize.height },
   );
-  const holdsDocument = builtin === "texts" || builtin === "image-viewer";
+  const holdsDocument = builtin === "texts" || builtin === "images";
   return {
     id: w.id,
     appId: w.appId,

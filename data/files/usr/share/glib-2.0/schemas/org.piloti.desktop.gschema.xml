@@ -20,6 +20,18 @@
     <key name="icon-theme" type="s">
       <default>'Piloti'</default>
     </key>
+    <key name="gtk-theme" type="s">
+      <default>''</default>
+    </key>
+    <key name="qt-style" type="s">
+      <default>''</default>
+    </key>
+    <key name="cursor-theme" type="s">
+      <default>''</default>
+    </key>
+    <key name="alternate-list-rows" type="b">
+      <default>false</default>
+    </key>
     <key name="reduce-motion" type="b">
       <default>false</default>
     </key>

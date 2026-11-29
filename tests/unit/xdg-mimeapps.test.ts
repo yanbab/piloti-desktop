@@ -34,7 +34,7 @@ describe("xdg-mimeapps", () => {
     ] as never[];
     const video = resolveAppsForMime("video/mp4", config, installed);
     // Installed apps that declare the type rank above the built-in browser fallback.
-    expect(video.map((a) => a.label)).toEqual(["Player", "Web Browser"]);
+    expect(video.map((a) => a.label)).toEqual(["Player", "Browser"]);
     expect(video[0]?.entry?.desktopId).toBe("org.example.Player.desktop");
   });
 

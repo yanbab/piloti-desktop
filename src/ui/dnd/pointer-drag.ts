@@ -82,7 +82,7 @@ export function startPointerDrag(press: PressPoint, options: PointerDragOptions)
     if (!moved) {
       if (Math.hypot(d.dx, d.dy) < threshold) return;
       moved = true;
-      untrack = trackDrag(endEarly);
+      untrack = trackDrag(endEarly, { pressed: true });
       if (options.clearSelection !== false) {
         (globalThis as { getSelection?: () => Selection | null }).getSelection?.()?.removeAllRanges();
       }
