@@ -9,7 +9,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import { useCaptureActivity } from "@/ui/shell/menubar/capture-activity";
 import { CapturingKind } from "@domicile-desktop/sdk/portal";
-import { BatteryChargingIcon, BatteryIcon, BatteryLowIcon, BellIcon, BellOffIcon, BluetoothIcon, BluetoothOffIcon, ChevronDownIcon, ChevronRightIcon, PauseIcon, PlayIcon, LayoutGridIcon, SquareIcon, WifiOffIcon } from "lucide-react";
+import { BatteryChargingIcon, BatteryIcon, BatteryLowIcon, BellIcon, BellOffIcon, BluetoothIcon, BluetoothOffIcon, ChevronsRightIcon, PauseIcon, PlayIcon, LayoutGridIcon, SquareIcon, WifiOffIcon } from "lucide-react";
 import { SoundVolumeIcon } from "@/ui/components/common/SoundVolumeIcon";
 import { WifiSignalIcon } from "@/ui/components/common/WifiSignalIcon";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
@@ -39,6 +39,9 @@ import {
   MenubarMenu,
   MenubarSeparator,
   MenubarShortcut,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
   MenubarTrigger,
 } from "@/ui/components/ui/menubar";
 import {
@@ -70,6 +73,7 @@ import {
 } from "@/core/windows/shortcut-menus";
 import { typeKeyChord } from "@/platform/shared/system-commands";
 import { cn } from "@/core/util/utils";
+import { BAR_OVERFLOW_ATTRIBUTE, BAR_SECTION_ATTRIBUTE, useMenuOverflow } from "./use-menu-overflow";
 import { installSelectAll } from "@/core/windows/select-all";
 import type { WindowsContextValue } from "@/ui/context/WindowsContext";
 import { selectionEqual } from "@/ui/context/windows/window-manager-store";
@@ -95,43 +99,6 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
 
-function RemoteSubmenuGroup({
-  entry,
-  hasCheckable,
-  computerModel,
-}: {
-  entry: Exclude<RemoteMenuEntry, { kind: "separator" }>;
-  hasCheckable: boolean;
-  computerModel: "mac" | "pc";
-}) {
-  const [expanded, setExpanded] = React.useState(false);
-  return (
-    <div>
-      <MenubarItem
-        closeOnClick={false}
-        disabled={!entry.enabled}
-        className={cn("justify-between", hasCheckable && "pl-8")}
-        onClick={(e) => {
-          e.preventDefault();
-          setExpanded((v) => !v);
-        }}
-      >
-        <span>{entry.label}</span>
-        {expanded ? (
-          <SymbolicIcon name="pan-down" fallback={ChevronDownIcon} className="ml-2 size-3.5 opacity-70" />
-        ) : (
-          <SymbolicIcon name="pan-end" fallback={ChevronRightIcon} className="ml-2 size-3.5 opacity-70" />
-        )}
-      </MenubarItem>
-      {expanded && entry.submenu && (
-        <div className="my-0.5 ml-2.5 max-h-56 overflow-y-auto border-l border-ui-separator/60 pl-1">
-          {renderRemoteMenuItems(entry.submenu, computerModel)}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function renderRemoteMenuItems(
   entries: readonly RemoteMenuEntry[],
   computerModel: "mac" | "pc",
@@ -146,12 +113,14 @@ function renderRemoteMenuItems(
 
     if (entry.submenu && entry.submenu.length > 0) {
       return (
-        <RemoteSubmenuGroup
-          key={entry.id}
-          entry={entry}
-          hasCheckable={hasCheckable}
-          computerModel={computerModel}
-        />
+        <MenubarSub key={entry.id}>
+          <MenubarSubTrigger disabled={!entry.enabled} className={hasCheckable ? "pl-8" : undefined}>
+            {entry.label}
+          </MenubarSubTrigger>
+          <MenubarSubContent className="max-h-(--available-height) overflow-y-auto">
+            {renderRemoteMenuItems(entry.submenu, computerModel)}
+          </MenubarSubContent>
+        </MenubarSub>
       );
     }
 
@@ -472,6 +441,10 @@ export const MenuBar = React.memo(function MenuBar() {
     remoteMenu?.sections.filter(
       (s) => discovered || (!isTitle(s.title, helpNames) && !isTitle(s.title, windowNames)),
     ) ?? [];
+  // The app's menus that don't fit go under a "»" button at their end.
+  const barRef = React.useRef<HTMLDivElement | null>(null);
+  const shownSections = useMenuOverflow(barRef, barSections.map((s) => s.title));
+  const hiddenSections = barSections.slice(shownSections);
   // Its loose entries, without the separators that would start or end the menu.
   const discoveredActions = (discovered ? exportedMenu!.appActions : []).filter(
     (entry, i, all) => entry.kind !== "separator" || (i > 0 && i < all.length - 1),
@@ -753,7 +726,7 @@ export const MenuBar = React.memo(function MenuBar() {
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear
             whole (last ones first) instead of being cut mid-word. */}
-        <Menubar modal={false} className="min-w-0 flex-1 flex-wrap content-start overflow-hidden">
+        <Menubar ref={barRef} modal={false} className="min-w-0 flex-1 flex-wrap content-start overflow-hidden">
           {/* System / Piloti Logo Menu — flush to top-left screen corner for Fitt's law */}
           <MenubarMenu>
             <MenubarTrigger
@@ -882,19 +855,49 @@ export const MenuBar = React.memo(function MenuBar() {
 
           {/* Contextual App Menus (live XDG/D-Bus menus when exported, else catalog fallback) */}
           {remoteMenu && remoteMenu.sections.length > 0
-            ? barSections.map((section) => (
-              <MenubarMenu
-                key={`remote-${remoteMenu.sections.indexOf(section)}-${section.title}`}
-                onOpenChange={(open) => {
-                  if (open) remoteMenu.aboutToShowSection?.(remoteMenu.sections.indexOf(section));
-                }}
-              >
-                <MenubarTrigger>{section.title}</MenubarTrigger>
-                <MenubarContent>
-                  {renderRemoteMenuItems(section.items, settings.computerModel)}
-                </MenubarContent>
-              </MenubarMenu>
-            ))
+            ? (
+              <>
+                {barSections.slice(0, shownSections).map((section) => (
+                  <MenubarMenu
+                    key={`remote-${remoteMenu.sections.indexOf(section)}-${section.title}`}
+                    onOpenChange={(open) => {
+                      if (open) remoteMenu.aboutToShowSection?.(remoteMenu.sections.indexOf(section));
+                    }}
+                  >
+                    <MenubarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{section.title}</MenubarTrigger>
+                    <MenubarContent>
+                      {renderRemoteMenuItems(section.items, settings.computerModel)}
+                    </MenubarContent>
+                  </MenubarMenu>
+                ))}
+                {hiddenSections.length > 0 && (
+                  <MenubarMenu
+                    onOpenChange={(open) => {
+                      if (!open) return;
+                      for (const section of hiddenSections) {
+                        remoteMenu.aboutToShowSection?.(remoteMenu.sections.indexOf(section));
+                      }
+                    }}
+                  >
+                    <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
+                      <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
+                    </MenubarTrigger>
+                    <MenubarContent>
+                      {renderRemoteMenuItems(
+                        hiddenSections.map((section) => ({
+                          kind: "item" as const,
+                          id: `more-${remoteMenu.sections.indexOf(section)}`,
+                          label: section.title,
+                          enabled: true,
+                          submenu: section.items,
+                        })),
+                        settings.computerModel,
+                      )}
+                    </MenubarContent>
+                  </MenubarMenu>
+                )}
+              </>
+            )
             : activeAppDef.menus
               .filter((section) => section.title !== "View")
               .map((section) => {

@@ -1147,5 +1147,6 @@
   "detached": "détaché",
   "Show all GNOME Control Center panels instead of hiding panels already managed by Settings.": "Afficher tous les panneaux du Centre de contrôle GNOME au lieu de masquer ceux déjà gérés par les Paramètres.",
   "GNOME Settings…": "Paramètres GNOME…",
-  "Open GNOME Settings (Shift+Click) or Settings": "Ouvrir les paramètres GNOME (Maj+Clic) ou les paramètres"
+  "Open GNOME Settings (Shift+Click) or Settings": "Ouvrir les paramètres GNOME (Maj+Clic) ou les paramètres",
+  "More menus": "Autres menus"
 }

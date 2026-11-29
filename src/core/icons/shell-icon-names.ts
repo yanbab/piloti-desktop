@@ -60,6 +60,7 @@ export const SHELL_XDG_ICON_GROUPS: Record<string, readonly string[]> = {
 export const SYMBOLIC_ICONS = {
   "pan-down": [],
   "pan-end": [],
+  "view-more-horizontal": ["view-more"],
   "go-previous": [],
   "window-close": [],
   "window-minimize": [],
