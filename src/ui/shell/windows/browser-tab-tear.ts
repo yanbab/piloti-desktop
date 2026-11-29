@@ -5,7 +5,6 @@
  * position is committed once, on release.
  */
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
-import { DRAG_DURATION, DRAG_EASE_SETTLE, DRAG_EASE_SPRING } from "@/ui/fx/drag-feedback";
 import { createTabDropIndicator, findTabDropTarget, type TabDropTarget } from "@/ui/shell/windows/browser-tab-drop";
 
 /** While carried, the window is a little smaller and see-through: it is held. */
@@ -15,27 +14,20 @@ const JOINING = { scale: "0.32", opacity: "0.8" };
 /** Above every window while carried, so a window raised under it stays below. */
 const CARRIED_Z = "9990";
 
-/** The new window grows out of the tab under the pointer. */
+/** The new window is under the pointer at once, a little smaller and see-through: it is held. */
 function lift(node: HTMLElement, originX: number) {
   node.style.transformOrigin = `${originX}px ${TEAR_GRAB_Y}px`;
   node.style.transition = "none";
-  node.style.scale = "0.6";
-  node.style.opacity = "0";
-  void node.offsetWidth;
-  node.style.transition = `scale ${DRAG_DURATION.lift}ms ${DRAG_EASE_SPRING}, opacity ${DRAG_DURATION.lift}ms ease`;
   node.style.scale = HELD.scale;
   node.style.opacity = HELD.opacity;
 }
 
-/** Put down: back to full size, then the inline styles go. */
+/** Put down: full size at once. */
 function settle(node: HTMLElement) {
-  node.style.transition = `scale ${DRAG_DURATION.lift}ms ${DRAG_EASE_SETTLE}, opacity ${DRAG_DURATION.lift}ms ease`;
+  node.style.transition = "none";
   node.style.scale = "";
   node.style.opacity = "";
-  window.setTimeout(() => {
-    node.style.transition = "";
-    node.style.transformOrigin = "";
-  }, DRAG_DURATION.lift + 50);
+  node.style.transformOrigin = "";
 }
 
 interface Point {
@@ -100,7 +92,6 @@ export function followTornTab(
   let pointerAt = { x: pointer.clientX, y: pointer.clientY };
   const showJoining = (joining: boolean) => {
     if (!lifted) return;
-    lifted.style.transition = `scale ${DRAG_DURATION.lift}ms ${DRAG_EASE_SPRING}, opacity ${DRAG_DURATION.lift}ms ease`;
     lifted.style.scale = joining ? JOINING.scale : HELD.scale;
     lifted.style.opacity = joining ? JOINING.opacity : HELD.opacity;
   };
@@ -116,11 +107,20 @@ export function followTornTab(
       node.style.zIndex = String(Number(CARRIED_Z) - 1);
     }
   };
+  // As soon as the window is in the page (not a frame later): look now, then
+  // on every change until it is there.
   let tries = 0;
-  const waitForWindow = () => {
-    if (!tryLift() && tries++ < 30) requestAnimationFrame(waitForWindow);
-  };
-  requestAnimationFrame(waitForWindow);
+  const mounts = new MutationObserver(() => {
+    if (tryLift()) mounts.disconnect();
+  });
+  if (!tryLift()) {
+    mounts.observe(document.body, { childList: true, subtree: true });
+    const waitForWindow = () => {
+      if (!tryLift() && tries++ < 30) requestAnimationFrame(waitForWindow);
+      else mounts.disconnect();
+    };
+    requestAnimationFrame(waitForWindow);
+  }
   startPointerDrag(pointer, {
     threshold: 0,
     onMove: (event, { dx, dy }) => {
@@ -145,6 +145,7 @@ export function followTornTab(
     onEnd: () => {
       cancelAnimationFrame(frame);
       cover.remove();
+      mounts.disconnect();
       tries = Infinity;
       guard?.disconnect();
       indicator?.remove();
