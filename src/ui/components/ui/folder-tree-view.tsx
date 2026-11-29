@@ -16,7 +16,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
-import { BriefcaseIcon, HeartIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
 import {
   AlertCircleIcon,
   ChevronDownIcon,
@@ -56,7 +56,7 @@ const features = tableFeatures({
   expandedRowModel: createExpandedRowModel(),
 });
 
-type ColumnId = "name" | "kind" | "size" | "modified" | "favorite";
+type ColumnId = "name" | "kind" | "size" | "modified";
 export type TreeSortColumn = "name" | "kind" | "size" | "modified";
 
 const COLUMN_WIDTHS: Record<ColumnId, string> = {
@@ -64,7 +64,6 @@ const COLUMN_WIDTHS: Record<ColumnId, string> = {
   kind: "88px",
   size: "88px",
   modified: "104px",
-  favorite: "32px",
 };
 const columns = (Object.keys(COLUMN_WIDTHS) as ColumnId[]).map((id) => ({ id }));
 
@@ -113,7 +112,6 @@ export interface FolderTreeViewProps {
   /** Files open in a window are dimmed. */
   openFilePaths: ReadonlySet<string>;
   emblemsOf: (item: IconGridItem) => readonly VfsEmblemId[];
-  onToggleFavorite: (item: IconGridItem) => void;
   renamingId: string | null;
   onCommitRename: (item: IconGridItem, name: string) => void;
   onCancelRename: () => void;
@@ -140,7 +138,6 @@ export function FolderTreeView({
   onSelectIds,
   openFilePaths,
   emblemsOf,
-  onToggleFavorite,
   renamingId,
   onCommitRename,
   onCancelRename,
@@ -420,42 +417,6 @@ export function FolderTreeView({
         </span>
       );
     }
-    if (column === "favorite") {
-      const isFavorite = emblems.includes("favorite");
-      const label = isFavorite ? _("Remove from Favorites") : _("Add to Favorites");
-      return (
-        <span className="flex justify-center">
-          {item.kind !== "desktop-entry" && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-slot="list-favorite-toggle"
-              aria-pressed={isFavorite}
-              aria-label={label}
-              title={label}
-              onPointerDown={(e) => e.stopPropagation()}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                refocus();
-              }}
-              onDoubleClick={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleFavorite(item);
-              }}
-              className={cn(
-                "inline-flex size-6 items-center justify-center rounded-ui-control transition-opacity duration-150",
-                isFavorite
-                  ? "text-red-500 opacity-100"
-                  : "text-ui-label-secondary opacity-0 group-hover:opacity-60 hover:!opacity-100",
-              )}
-            >
-              <HeartIcon className={cn("size-3.5", isFavorite && "fill-current")} />
-            </button>
-          )}
-        </span>
-      );
-    }
     const expanded = row.getCanExpand() && row.getIsExpanded();
     return (
       <span
@@ -546,13 +507,26 @@ export function FolderTreeView({
           ) : (
             <span className="truncate">{item.name}</span>
           )}
-          {emblems
-            .filter((id) => id !== "favorite")
-            .map((id) => {
-              const Icon =
-                id === "important" ? AlertCircleIcon : id === "work" ? BriefcaseIcon : TagIcon;
-              return <Icon key={id} className={cn("size-3 shrink-0", VFS_EMBLEM_META[id].colorClass)} />;
-            })}
+          {emblems.map((id) => {
+            const Icon =
+              id === "favorite"
+                ? StarIcon
+                : id === "important"
+                  ? AlertCircleIcon
+                  : id === "work"
+                    ? BriefcaseIcon
+                    : TagIcon;
+            return (
+              <Icon
+                key={id}
+                className={cn(
+                  "size-3 shrink-0",
+                  VFS_EMBLEM_META[id].colorClass,
+                  id === "favorite" && "fill-current",
+                )}
+              />
+            );
+          })}
         </span>
       </span>
     );
@@ -592,9 +566,6 @@ export function FolderTreeView({
           className="sticky top-0 z-10 grid items-stretch border-b border-ui-separator bg-ui-window px-2 text-ui-small font-semibold text-ui-label-secondary"
         >
           {visibleColumns.map((id) => {
-            if (id === "favorite") {
-              return <span key={id} role="columnheader" aria-label={_("Favorites")} />;
-            }
             const active = sort?.by === id;
             const right = id === "size" || id === "modified";
             const Arrow = sort?.dir === "desc" ? ChevronDownIcon : ChevronUpIcon;
@@ -616,6 +587,7 @@ export function FolderTreeView({
                   }}
                   className={cn(
                     "flex w-full min-w-0 items-center gap-1 px-3 outline-none data-[active]:text-ui-label",
+                    id === "name" && "pl-7",
                     right && "flex-row-reverse",
                   )}
                 >

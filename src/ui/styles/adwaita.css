@@ -567,8 +567,8 @@ aside [data-slot="window-titlebar"],
 }
 
 :where(:root:not([data-interface-theme="cupertino"])) [data-slot="grouped-form-section-title"] {
-  /* Same left edge as the row titles (rows are inset 16px). */
-  padding-inline: 16px;
+  /* The left edge of the group's box, not of its rows' text. */
+  padding-inline: 0;
   font-size: var(--ui-font-body);
   font-weight: var(--piloti-font-weight-semibold, 500);
   letter-spacing: -0.005em;

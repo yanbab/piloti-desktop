@@ -34,7 +34,6 @@ import {
   undoFileOperation,
 } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
-import { toggleEmblem } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
@@ -293,11 +292,6 @@ export function DesktopIconsApp({
         isDesktop
         onDropItems={ops.dropItems}
         onActivateItem={handleActivateItem}
-        onToggleFavorite={(item) => {
-          if (item.path && item.kind !== "desktop-entry") {
-            toggleEmblem(item.path, "favorite");
-          }
-        }}
         onContextMenuItem={(item, e) => {
           e.preventDefault();
           e.stopPropagation();
