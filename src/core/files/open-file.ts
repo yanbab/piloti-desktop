@@ -19,6 +19,8 @@ export type OpenAction =
   | { type: "extract"; path: string }
   /** A `.deb` / `.flatpakref` file: hand over to the App Store to install. */
   | { type: "install-package"; path: string; format: "deb" | "flatpak" }
+  /** An executable file or `.psh` script: run it in the Terminal. */
+  | { type: "run-file"; path: string }
   /** No installed app: show it in the web viewer (PDF, audio, video…). */
   | { type: "web-file"; path: string };
 
@@ -34,7 +36,17 @@ export interface ResolveOpenInput {
   /** The user chose this application explicitly ("Open With"). */
   preferApp?: MimeAppOption;
   homeDir?: string;
+  /** The file may be run (execute bit; in the demo, a `#!` first line). */
+  executable?: boolean;
 }
+
+/** Files that run when they are executable (no extension counts too). */
+const RUNNABLE = /(^[^.]+$|\.(sh|bash|zsh|psh|py|pl|rb|js|mjs|appimage|run|bin)$)/i;
+
+/** The first line of a script that starts with `#!`. */
+export const hasShebang = (content?: string) => !!content?.startsWith("#!");
+
+export const isRunnableName = (name: string) => RUNNABLE.test(name);
 
 export function actionForApp(app: MimeAppOption, path: string): OpenAction {
   if (app.builtinAppId) return { type: "app", appId: app.builtinAppId, path };
@@ -53,6 +65,7 @@ export function resolveOpenAction(input: ResolveOpenInput): OpenAction {
     return preferApp ? actionForApp(preferApp, path) : { type: "folder", path };
   }
   if (preferApp) return actionForApp(preferApp, path);
+  if (input.executable && RUNNABLE.test(name)) return { type: "run-file", path };
 
   if (/\.desktop$/i.test(name) && content) {
     const entry = parseDesktopEntry(content, { filePath: path });

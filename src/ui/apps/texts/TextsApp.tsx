@@ -246,10 +246,11 @@ const adwEditorTheme = EditorView.theme({
   ".cm-scroller": {
     overflow: "auto",
     fontFamily: "var(--font-ui-mono)",
-    paddingBottom: "32px",
   },
+  // The room under the last line is the content's: a scroller's own padding
+  // can leave it cut off at the window's bottom edge.
   ".cm-content": {
-    padding: "10px 4px",
+    padding: "10px 4px 40px",
     caretColor: "var(--ui-accent)",
   },
   ".cm-gutters": {

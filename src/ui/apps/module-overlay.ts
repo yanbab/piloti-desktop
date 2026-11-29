@@ -124,3 +124,65 @@ export function watchDragRegions(publish: (regions: Rect[]) => void): () => void
     if (timer) clearTimeout(timer);
   };
 }
+
+/** What still takes the press itself: a field the user types in or selects text from. */
+const FIELD = 'input, textarea, select, [contenteditable="true"], [role="slider"]';
+
+/**
+ * GNOME-style: pressing a button in the titlebar and moving past `threshold`
+ * drags the window (a click stays a click). The shell's strips cannot see a
+ * press on a control, so the page reports the drag: `drag(true, x, y)` at the
+ * start, `drag(false)` at the release. Returns the function that stops it.
+ */
+export function watchControlDrags(
+  drag: (on: boolean, x?: number, y?: number) => void,
+  threshold: number
+): () => void {
+  let press: { x: number; y: number } | null = null;
+  let dragging = false;
+  const end = () => {
+    if (dragging) drag(false);
+    press = null;
+    dragging = false;
+  };
+  const onDown = (e: PointerEvent) => {
+    end();
+    if (e.button !== 0 || !(e.target instanceof Element)) return;
+    const control = e.target.closest(CONTROL);
+    if (!control || control.matches(FIELD) || !control.closest(DRAG)) return;
+    press = { x: e.clientX, y: e.clientY };
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!press || dragging) return;
+    if ((e.buttons & 1) === 0) return end();
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= threshold) return;
+    dragging = true;
+    drag(true, e.clientX, e.clientY);
+  };
+  // The drag ended, so the click that follows the release is not one.
+  const onClick = (e: MouseEvent) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  let suppressClick = false;
+  const onUp = () => {
+    suppressClick = dragging;
+    end();
+    if (suppressClick) setTimeout(() => (suppressClick = false), 0);
+  };
+  window.addEventListener("pointerdown", onDown, true);
+  window.addEventListener("pointermove", onMove, true);
+  window.addEventListener("pointerup", onUp, true);
+  window.addEventListener("pointercancel", onUp, true);
+  window.addEventListener("click", onClick, true);
+  return () => {
+    end();
+    window.removeEventListener("pointerdown", onDown, true);
+    window.removeEventListener("pointermove", onMove, true);
+    window.removeEventListener("pointerup", onUp, true);
+    window.removeEventListener("pointercancel", onUp, true);
+    window.removeEventListener("click", onClick, true);
+  };
+}

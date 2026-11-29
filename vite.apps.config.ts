@@ -13,7 +13,7 @@ const id = process.env.APP ?? "calculator";
 // itself for Folders) is a chunk of its own, next to the entry: the .deb copies
 // the module's directory flat. Folders learns `$HOME` before loading the app
 // (`src/ui/apps/files/main.tsx`), which the build checks.
-const HOME_FIRST = new Set(["files", "app-store"]);
+const HOME_FIRST = new Set(["files", "app-store", "terminal"]);
 
 export default defineConfig({
   define: { __PILOTI_VERSION__: JSON.stringify(buildVersion()) },

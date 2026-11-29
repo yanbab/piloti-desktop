@@ -898,6 +898,7 @@ export const Dock = React.memo(function Dock() {
                 trashEmpty ? "__user_trash__" : "__user_trash_full__"
               )}
               open={false}
+              overflowing
               className="size-full"
             />
           </DockItem>

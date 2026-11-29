@@ -181,8 +181,10 @@ functions other than file commands, bare numbers, `true`, `false` and `null`
 keep their type. `name(…)`, `name = …` and `name + …` stay JavaScript.
 
 **On Linux** the shell's security policy forbids `eval`, so JavaScript is limited
-to expressions and simple statements (calls, `await`, `const`). Loops, blocks and
-`.psh` scripts only run in the browser demo.
+to expressions and simple statements (calls, `await`, `const`). A `.psh` script
+there runs line by line, with `const`/`let`, `x += …`, `for (const x of …) {`,
+`while (…) {` and `if (…) { … } else { … }` blocks (one construct per line, no
+functions). In the browser demo a script is one JavaScript program.
 
 **Programs** run on a pseudo-terminal in the current folder, so interactive ones
 work. Shell names win over programs (`ls` is the shell's; `/bin/ls` is not).
@@ -225,6 +227,12 @@ for (const name of ['a.txt', 'b.txt']) {
 desktop: they pause every 50 ms and Ctrl+C stops them. In a function that is not
 `async` a loop cannot pause, and is stopped after 5 s.
 
+**Running a file from Folders.** Opening an executable file (Linux: its execute
+bit; demo: a `#!` first line) named `*.sh`, `*.psh`, `*.py`, `*.AppImage`… or
+without extension runs it in a Terminal window (`launchApp("terminal",
+{ payload: "run:<path>" })`): a `.psh` in Piloti Shell, from its folder, any
+other file as a program. A folder as payload opens the Terminal there.
+
 `~/.config/piloti-shell/autoexec.psh` runs when the shell starts, and goes on
 after a failed command (not after a JavaScript error): put aliases and `cd`
 there.
@@ -245,7 +253,8 @@ a program's `-a` is its own. `x.map(JSON.stringify)` avoids the table.
 | `touch`, `mkdir [-p]`, `cp [-r]`, `mv`, `ln -s` | create and move, on `piloti.vfs` |
 | `rm [-r] [-f]`, `rmdir`, `trash` | `rm` is for good; it refuses `/`, home and the current folder |
 | `open`, `clear`, `help` | open with its app; clear; list functions |
-| `windows`, `settings`, `set`, `apps`, `launch`, `notify` | the desktop |
+| `windows`, `focus`, `close`, `settings`, `set`, `apps`, `launch`, `notify` | the desktop |
+| `chmod +x/-x file…` | make runnable (demo: a `#!` line) |
 | `alias`, `unalias`, `source`, `top` | see above |
 | `run(cmd)` | a `sh -c` command, returns `{ code, stdout, stderr }` |
 | `files`, `piloti` | Domicile's files; the desktop |

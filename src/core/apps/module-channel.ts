@@ -56,7 +56,14 @@ export type ModuleRequest =
    */
   | { do: "drag-items"; paths: string[]; icon?: string }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
-  | ({ do: "call" } & ShellCall);
+  | ({ do: "call" } & ShellCall)
+  /**
+   * The user pressed a control in the module's titlebar and moved past the
+   * threshold: GNOME-style, the window follows (`on`), until the release (not
+   * `on`). `x`, `y` are the pointer in the page's coordinates. The shell sees
+   * no press in the page, so the module tells it.
+   */
+  | { do: "drag-window"; on: boolean; x?: number; y?: number };
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -194,6 +201,11 @@ export function parseRequestWords(
         const path = request.path;
         if (!callId || !isShellCallPath(path)) return null;
         return { do: "call", callId, path, args: Array.isArray(request.args) ? request.args : [] };
+      }
+      case "drag-window": {
+        const { x, y } = request;
+        const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
+        return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
       default:
         return null;

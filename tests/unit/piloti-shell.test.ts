@@ -4,6 +4,7 @@ import { createRepl, expandAliases, formatValue, runLine, type ProgramRunner } f
 import { createShellCommands } from "@/ui/apps/terminal/piloti-commands";
 import { runTop } from "@/ui/apps/terminal/piloti-top";
 import { runInTerminal } from "@/ui/apps/terminal/piloti-run";
+import { parseMimeAppsList } from "@/core/xdg/xdg-mimeapps";
 import type { Vfs } from "@/core/ports/vfs";
 
 const programs: ProgramRunner = {
@@ -142,6 +143,19 @@ describe("piloti shell scripts, aliases, ls and top", () => {
     expect(out).toContain("hi two");
   });
 
+  test("a script without eval runs line by line, with blocks", async () => {
+    const echo = (...words: unknown[]) => words.join(" ");
+    let out = "";
+    const repl = createRepl({ write: (t) => (out += t), scope: () => ({ echo }), lineScripts: true });
+    await repl.runScript(
+      ["# c", "const names = ['a', 'b']", "let n = 0", "for (const x of names) {", "  echo item $x", "  n += 1", "}",
+        "if (n === 2) {", "  echo two $n", "} else {", "  echo other", "}"].join("\n"),
+      "s.psh",
+    );
+    expect(out).toBe("item a\r\nitem b\r\ntwo 2\r\n");
+    await expect(repl.runScript("echo ok\nfunction f() {\n}", "b.psh")).rejects.toThrow("b.psh:2");
+  });
+
   test("a script is one program: variables, blocks and objects span lines", async () => {
     const echo = (...words: unknown[]) => words.join(" ");
     const seen: unknown[] = [];
@@ -199,5 +213,15 @@ describe("piloti shell scripts, aliases, ls and top", () => {
     });
     expect(out.indexOf("busy")).toBeLessThan(out.indexOf("idle"));
     expect(out.endsWith("\x1b[?1049l")).toBe(true);
+  });
+});
+
+describe("running executable files", () => {
+  const base = { path: "/h/a", kind: "file" as const, config: parseMimeAppsList("") };
+  test("only an executable, runnable file runs", async () => {
+    const { resolveOpenAction } = await import("@/core/files/open-file");
+    expect(resolveOpenAction({ ...base, name: "a.psh", executable: true })).toEqual({ type: "run-file", path: "/h/a" });
+    expect(resolveOpenAction({ ...base, name: "a.png", executable: true }).type).not.toBe("run-file");
+    expect(resolveOpenAction({ ...base, name: "a.psh", executable: false }).type).not.toBe("run-file");
   });
 });

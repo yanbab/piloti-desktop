@@ -4,11 +4,13 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useApps, useWindowActions } from "@/ui/context/DesktopStateContext";
 import { demoFiles } from "@/core/ports/demo-files";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
-import { launchDesktopCommand } from "@/platform/shared/system-commands";
+import { isExecutableFile, launchDesktopCommand } from "@/platform/shared/system-commands";
 import { recordFsRecentFile } from "@/platform/shared/fs-bridge";
 import {
   type OpenAction,
   actionForApp,
+  hasShebang,
+  isRunnableName,
   resolveOpenAction,
 } from "@/core/files/open-file";
 import {
@@ -99,6 +101,9 @@ export function useOpenPath() {
           openFileWithXdgApp(action.entry, action.path);
           return;
         }
+        case "run-file":
+          launchApp("terminal", { payload: `run:${action.path}`, forceNew: true });
+          return;
         case "launch-entry":
           launchXdgApp(action.entry);
           return;
@@ -142,11 +147,20 @@ export function useOpenPath() {
       if (kind === "file") {
         void recordFsRecentFile(piloti, path, mime);
       }
+      const content = vfsEntry?.kind === "file" ? vfsEntry.content : undefined;
+      // Linux: the execute bit. Demo: a file has none, a `#!` line stands for it.
+      const executable =
+        kind === "file" && isRunnableName(name) && !options.preferApp
+          ? realFilesystem
+            ? await isExecutableFile(piloti, path)
+            : hasShebang(content)
+          : false;
       const action = resolveOpenAction({
+        executable,
         path,
         name,
         kind,
-        content: vfsEntry?.kind === "file" ? vfsEntry.content : undefined,
+        content,
         config,
         installed: installedXdgApps,
         preferApp: options.preferApp,

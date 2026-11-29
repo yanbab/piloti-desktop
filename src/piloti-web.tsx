@@ -96,7 +96,7 @@ async function start(root: HTMLElement) {
               ) : isolatedApp === "selfies" ? (
                 <SelfiesApp windowId={windowId} />
               ) : isolatedApp === "terminal" ? (
-                <TerminalApp windowId={windowId} />
+                <TerminalApp windowId={windowId} initialPath={initialPath} />
               ) : isolatedApp === "files" ? (
                 <FilesApp windowId={windowId} initialPath={initialPath} />
               ) : isolatedApp === "app-store" ? (

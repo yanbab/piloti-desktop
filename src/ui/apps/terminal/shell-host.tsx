@@ -46,7 +46,7 @@ function useWatchable<T>(value: T) {
   );
 }
 
-export const ShellTerminalApp = ({ windowId = "" }: { windowId?: string; initialPath?: string }) => {
+export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: string; initialPath?: string }) => {
   const piloti = usePiloti();
   const shell = useShellHost();
   const settings = useSettingsSelector((v) => v.settings);
@@ -64,6 +64,7 @@ export const ShellTerminalApp = ({ windowId = "" }: { windowId?: string; initial
   const host = React.useMemo<TerminalHost>(
     () => ({
       vfs: piloti.vfs,
+      initialPath,
       system: { files: hostFiles(piloti), processes: piloti.processes },
       shell,
       apps: { list: async () => live.current.installedXdgApps },
@@ -83,13 +84,13 @@ export const ShellTerminalApp = ({ windowId = "" }: { windowId?: string; initial
         }),
       simulatedProcesses: !getEngine().capabilities.systemServices,
     }),
-    [piloti, shell, desktop, focus, windowId],
+    [piloti, shell, desktop, focus, windowId, initialPath],
   );
   return <XtermTerminalApp host={host} />;
 };
 
 /** In the demo's iframe: the page around it holds the windows, settings and apps. */
-export const FrameTerminalApp = ({ windowId }: { windowId: string }) => {
+export const FrameTerminalApp = ({ windowId, initialPath }: { windowId: string; initialPath?: string }) => {
   const piloti = usePiloti();
   // Says it is ready and takes the desktop's theme.
   useIsolatedAppBridge(windowId, true);
@@ -98,6 +99,7 @@ export const FrameTerminalApp = ({ windowId }: { windowId: string }) => {
     const request = (request: FrameRequest) => postToShell({ type: "piloti:shell-request", windowId, request });
     return {
       vfs: piloti.vfs,
+      initialPath,
       system: { files: hostFiles(piloti), processes: piloti.processes },
       shell: createFrameShellHost(windowId),
       apps: createShellAppHost(piloti).apps,
@@ -116,6 +118,6 @@ export const FrameTerminalApp = ({ windowId }: { windowId: string }) => {
         }),
       simulatedProcesses: true,
     };
-  }, [piloti, windowId]);
+  }, [piloti, windowId, initialPath]);
   return <XtermTerminalApp host={host} />;
 };

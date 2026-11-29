@@ -152,6 +152,11 @@ export function useModuleChannel(
           }
           return;
         }
+        if (request.do === "drag-window") {
+          // The window manager moves the window; the shield keeps the pointer in the shell.
+          window.dispatchEvent(new CustomEvent("piloti:module-drag-window", { detail: { instance: id, ...request } }));
+          return;
+        }
         // Opens: `useModuleOpenRequests`; calls: `useModuleCalls`.
       }),
     [],
