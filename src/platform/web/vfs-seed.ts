@@ -170,7 +170,7 @@ export function topUpDefaults(entries: WebVfsEntry[], kv: KeyValueStorage | null
     }
     // Old demos had copies of the system's app launchers in the home folder,
     // which listed those apps twice.
-    for (const name of ["appstore", "calculator", "console", "files", "image-viewer", "login", "notepad", "settings"]) {
+    for (const name of ["appstore", "calculator", "console", "files", "images", "login", "notepad", "settings"]) {
       const copy = `${VFS_HOME}/.local/share/applications/piloti-${name}.desktop`;
       const index = entries.findIndex((e) => e.path === copy);
       if (index >= 0) {

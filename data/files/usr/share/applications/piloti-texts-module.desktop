@@ -1,8 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Texts (module)
+Name[fr]=Textes (module)
+Name[es]=Textos (módulo)
 Comment=Spike: Texts as an isolated Domicile app module
 Exec=domicile open --app /usr/share/piloti-desktop/apps/texts/texts.js
 Icon=accessories-text-editor
 Categories=Utility;TextEditor;
 OnlyShowIn=Piloti;
+X-Piloti-IconName=file-text
+X-Piloti-XdgIcons=accessories-text-editor;org.gnome.TextEditor;piloti-texts;

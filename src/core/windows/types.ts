@@ -16,7 +16,7 @@ export interface DesktopWindowInstance {
   browserWindowId?: string;
   browserUrl?: string;
   browserIsApp?: boolean;
-  /** Tabs of a Web Browser window (each one a Domicile browser window);
+  /** Tabs of a Browser window (each one a Domicile browser window);
    *  `browserWindowId` is the active one. Absent for a single page. */
   browserTabs?: BrowserTab[];
   clientFrame?: boolean;

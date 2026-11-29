@@ -231,12 +231,11 @@ export type BuiltinAppId =
   | "terminal"
   | "app-store"
   | "calculator"
-  | "image-viewer"
+  | "images"
   | "selfies"
-  | "system-monitor"
+  | "system"
   | "login-screen"
-  | "piloti-demo"
-  | "hello-world";
+  | "piloti-demo";
 
 export interface AppMenuSection {
   title: string;
@@ -399,13 +398,13 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
     },
   ],
-  "system-monitor": [
+  "system": [
     {
       title: "View",
       items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
     },
   ],
-  "image-viewer": [
+  "images": [
     {
       title: "File",
       items: [

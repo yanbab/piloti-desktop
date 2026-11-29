@@ -5,7 +5,7 @@ import { cn } from "@/core/util/utils"
 
 /**
  * A list view (table) with sortable column headers: Folders' list view, the
- * System Monitor apps list. Click a header to sort by it; click it again to
+ * System apps list. Click a header to sort by it; click it again to
  * flip the direction.
  */
 

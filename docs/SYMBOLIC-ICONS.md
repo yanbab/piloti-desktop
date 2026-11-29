@@ -157,7 +157,7 @@ No standard name, Papirus-only names, spinners, and the favourite heart.
 | `ui/apps/app-store/AppStoreApp.tsx` | Briefcase, CheckCircle2, Code2, Layers, Sparkles |
 | `ui/apps/console/ConsoleApp.tsx` | Cpu, Database, Gauge |
 | `ui/apps/files/FilesApp.tsx` | Briefcase, Heart, Tag |
-| `ui/apps/image-viewer/ImageViewerApp.tsx` | Crop |
+| `ui/apps/images/ImagesApp.tsx` | Crop |
 | `ui/apps/piloti-demo/PilotiDemoApp.tsx` | Boxes |
 | `ui/apps/settings/SettingsApp.tsx` | Dock |
 | `ui/apps/settings/FontsPane.tsx` | ChevronsUpDown |

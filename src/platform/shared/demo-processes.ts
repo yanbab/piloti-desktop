@@ -1,6 +1,6 @@
 /**
  * The browser demo has no processes. Its apps are given made-up process ids, so
- * `/proc`, System Monitor and `top` agree on which process is which app.
+ * `/proc`, System and `top` agree on which process is which app.
  */
 const apps = new Map<string, number>();
 let nextPid = 1000;

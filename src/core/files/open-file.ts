@@ -10,7 +10,7 @@ import { parseDesktopEntry, type XdgDesktopEntry } from "@/core/xdg/xdg-desktop-
 /** What opening a file should do. Pure data: `useOpenPath` performs it. */
 export type OpenAction =
   | { type: "folder"; path: string }
-  /** A built-in shell app (Texts, Image Viewer, Web Browser, …) with the file as payload. */
+  /** A built-in shell app (Texts, Images, Browser, …) with the file as payload. */
   | { type: "app"; appId: string; path: string }
   /** An installed application (.deb, Flatpak, web app, …) launched with the file. */
   | { type: "xdg"; entry: XdgDesktopEntry; path: string }
@@ -87,7 +87,7 @@ export function resolveOpenAction(input: ResolveOpenInput): OpenAction {
   const first = apps[0];
   if (first) return actionForApp(first, path);
 
-  if (isImageName(name)) return { type: "app", appId: "image-viewer", path };
+  if (isImageName(name)) return { type: "app", appId: "images", path };
   if (isTextEditableVfsFile(name)) return { type: "app", appId: "texts", path };
   return { type: "web-file", path };
 }

@@ -17,7 +17,7 @@ export interface PageMenuCommands {
   forward: () => void;
   reload: () => void;
   print: () => void;
-  /** Absent outside the Web Browser (web apps have no tabs). */
+  /** Absent outside the Browser (web apps have no tabs). */
   openInNewTab?: (url: string) => void;
   openInNewWindow: (url: string) => void;
   searchWeb: (text: string) => void;

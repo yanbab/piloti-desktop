@@ -45,8 +45,8 @@ const CalculatorApp = React.lazy(() =>
   })),
 );
 
-const ImageViewerApp = React.lazy(() =>
-  import("./ui/apps/image-viewer/shell-host").then((m) => ({ default: m.ShellImageViewerApp })),
+const ImagesApp = React.lazy(() =>
+  import("./ui/apps/images/shell-host").then((m) => ({ default: m.ShellImagesApp })),
 );
 const SelfiesApp = React.lazy(() =>
   import("./ui/apps/selfies/shell-host").then((m) => ({ default: m.ShellSelfiesApp })),
@@ -60,8 +60,8 @@ const FilesApp = React.lazy(() =>
 const AppStoreApp = React.lazy(() =>
   import("./ui/apps/app-store/frame-host").then((m) => ({ default: m.FrameAppStoreApp })),
 );
-const SystemMonitorApp = React.lazy(() =>
-  import("./ui/apps/system-monitor/shell-host").then((m) => ({ default: m.FrameSystemMonitorApp })),
+const SystemApp = React.lazy(() =>
+  import("./ui/apps/system/shell-host").then((m) => ({ default: m.FrameSystemApp })),
 );
 
 const root = document.getElementById("root");
@@ -92,8 +92,8 @@ async function start(root: HTMLElement) {
             <React.Suspense fallback={null}>
               {isolatedApp === "calculator" ? (
                 <CalculatorApp windowId={windowId} isCsd={isCsd} />
-              ) : isolatedApp === "image-viewer" ? (
-                <ImageViewerApp initialPath={initialPath} windowId={windowId} />
+              ) : isolatedApp === "images" ? (
+                <ImagesApp initialPath={initialPath} windowId={windowId} />
               ) : isolatedApp === "selfies" ? (
                 <SelfiesApp windowId={windowId} />
               ) : isolatedApp === "terminal" ? (
@@ -102,8 +102,8 @@ async function start(root: HTMLElement) {
                 <FilesApp windowId={windowId} initialPath={initialPath} />
               ) : isolatedApp === "app-store" ? (
                 <AppStoreApp windowId={windowId} initialPayload={initialPayload} />
-              ) : isolatedApp === "system-monitor" ? (
-                <SystemMonitorApp windowId={windowId} />
+              ) : isolatedApp === "system" ? (
+                <SystemApp windowId={windowId} />
               ) : (
                 <TextsApp initialPath={initialPath} windowId={windowId} />
               )}

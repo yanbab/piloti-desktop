@@ -14,16 +14,16 @@ export const ISOLATABLE_APPS: readonly string[] = [
   "app-store",
   "calculator",
   "files",
-  "image-viewer",
+  "images",
   "selfies",
-  "system-monitor",
+  "system",
   "terminal",
   "texts",
 ];
 const ISOLATABLE = new Set(ISOLATABLE_APPS);
 
 /** Apps heavy enough to run on their own unless chosen otherwise, on Linux. */
-const SEPARATE_BY_DEFAULT = new Set(["app-store", "image-viewer", "system-monitor", "terminal", "texts"]);
+const SEPARATE_BY_DEFAULT = new Set(["app-store", "images", "system", "terminal", "texts"]);
 
 export const RUN_SEPARATELY_ACTION = "shell:run-separately";
 

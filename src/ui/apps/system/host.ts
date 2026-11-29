@@ -1,4 +1,4 @@
-/** What System Monitor needs from whoever runs it: the shell, or its own process. */
+/** What System needs from whoever runs it: the shell, or its own process. */
 import type { ShellHost } from "@/core/ports/shell-host";
 import type { SystemSample } from "@/core/system/system-stats";
 import { defineSettings } from "@/core/state/settings";
@@ -9,7 +9,7 @@ export interface MonitorAppInfo {
   iconUrl?: string;
 }
 
-export interface SystemMonitorHost {
+export interface SystemHost {
   shell: ShellHost;
   /** CPU, memory and processes from `/proc`; `null` if it could not be read. */
   readSample(): Promise<SystemSample | null>;
@@ -21,14 +21,14 @@ export interface SystemMonitorHost {
   simulatedProcesses: boolean;
 }
 
-/** Widget places and the apps list sort (`~/.config/piloti/apps/system-monitor.ini`). */
-export const monitorSettings = defineSettings("org.piloti.system-monitor", {
+/** Widget places and the apps list sort (`~/.config/piloti/apps/system.ini`). */
+export const monitorSettings = defineSettings("org.piloti.system", {
   "widget-cells": "",
   sort: "",
 });
 
-/** Where they were kept before (`~/.config/piloti/piloti-system-monitor.ini`). */
-export const FORMER_SETTINGS = ".config/piloti/piloti-system-monitor.ini";
+/** Where they were kept before (`~/.config/piloti/piloti-system.ini`). */
+export const FORMER_SETTINGS = ".config/piloti/piloti-system.ini";
 
 /** Takes the former file's values once, when the new ones were never set. */
 export function carryOverSettings(former: string | null): void {

@@ -87,7 +87,7 @@ export function writeTextsSettings(section: string, values: Record<string, strin
  *   [Windows]
  *   confirm-unsaved-on-close=false
  *
- * Spatial apps (Texts, Image Viewer) persist unsaved state across
+ * Spatial apps (Texts, Images) persist unsaved state across
  * close/reopen, so the Save / Discard / Cancel prompt is off by default.
  */
 export function shouldConfirmUnsavedOnClose(): boolean {

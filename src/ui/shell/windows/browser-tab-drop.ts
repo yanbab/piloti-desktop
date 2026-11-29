@@ -1,10 +1,10 @@
 /**
- * Where a carried tab lands: the tab bar of another Web Browser window, or
+ * Where a carried tab lands: the tab bar of another Browser window, or
  * its toolbar when it shows a single page (no bar yet). While the tab hovers
  * one, an accent line marks the slot it will take and the zone is tinted.
  */
 
-/** A Web Browser window that takes tabs (set on its tabs container). */
+/** A Browser window that takes tabs (set on its tabs container). */
 export const TAB_DROP_ATTR = "data-tab-drop";
 
 export interface TabDropTarget {

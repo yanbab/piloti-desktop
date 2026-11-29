@@ -1,0 +1,4 @@
+#!/bin/sh
+# piloti-images — Open Piloti Images
+set -eu
+exec /usr/bin/piloti open images "$@"

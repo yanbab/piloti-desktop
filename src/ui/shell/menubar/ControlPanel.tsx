@@ -173,8 +173,8 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             type="button"
             title={
               !systemServices
-                ? _("Desktop Settings")
-                : _("Open System Settings (Shift+Click) or Desktop Settings")
+                ? _("Settings")
+                : _("Open System Settings (Shift+Click) or Settings")
             }
             onClick={(e) => {
               console.info(

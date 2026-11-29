@@ -1,6 +1,6 @@
 import { webSearchHome } from "@/core/util/web-search";
 
-/** Start page of a new Web Browser window or tab: the web search home. */
+/** Start page of a new Browser window or tab: the web search home. */
 export const BROWSER_HOME_URL = webSearchHome();
 /** Web demo start page: pages are shown in an iframe, which most search
  *  engines refuse; the demo searches Wikipedia, which allows it. */

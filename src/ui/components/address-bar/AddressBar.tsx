@@ -41,7 +41,7 @@ export function AddressBar({
   ghostClassName?: string;
   children: React.ReactNode;
   /**
-   * A box at rest too, filling the room (Web Browser, Folders): `children` is
+   * A box at rest too, filling the room (Browser, Folders): `children` is
    * the text a click edits, `leading` and `trailing` stay in the box.
    */
   boxed?: boolean;

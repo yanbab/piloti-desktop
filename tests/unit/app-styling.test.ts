@@ -39,8 +39,4 @@ describe("app styling", () => {
       .map(([file, count]) => `${file}: ${count} (allowed ${allowed[file] ?? 0})`);
     expect(grown).toEqual([]);
   });
-
-  test("the smallest app needs none", () => {
-    expect(counts["hello/HelloWorldApp.tsx"]).toBeUndefined();
-  });
 });

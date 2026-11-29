@@ -401,7 +401,7 @@ export function WebViewSurface({
     startDownloadsBridge(piloti, {
       onFinished: (d) =>
         pushNotification({
-          appName: _("Web Browser"),
+          appName: _("Browser"),
           summary: d.state === DownloadState.Complete ? _("Download Complete") : _("Download Failed"),
           body: downloadFileName(d.path),
           ...(d.state === DownloadState.Failed ? { urgency: "critical" as const } : {}),
