@@ -13,12 +13,6 @@
  * navigation and opening are behaviour (base-ui in React).
  */
 
-@keyframes ui-menu-in {
-  from {
-    opacity: 0;
-  }
-}
-
 @layer components {
   .ui-menu {
     z-index: 50;
@@ -32,12 +26,16 @@
     box-shadow: var(--ui-shadow-menu);
     outline: none;
   }
-  .ui-menu[data-open] {
-    animation: ui-menu-in var(--fx-duration-fade) var(--fx-ease-fade);
+  /* Opens at once; only closing fades. */
+  .ui-menu {
+    transition: opacity var(--fx-duration-fade) var(--fx-ease-fade);
+  }
+  .ui-menu[data-ending-style] {
+    opacity: 0;
   }
   @media (prefers-reduced-motion: reduce) {
-    .ui-menu[data-open] {
-      animation: none;
+    .ui-menu {
+      transition: none;
     }
   }
 
