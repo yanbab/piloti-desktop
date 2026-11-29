@@ -230,8 +230,18 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
       console.warn("[piloti] could not reach the shell", error);
     }
   };
-  // One at a time, so an older state cannot arrive after a newer one.
-  const send = () => (tail = tail.then(() => run(stateWords(id, state))));
+  // One at a time, so an older state cannot arrive after a newer one. Each send
+  // costs a program launch, so changes made while one waits share it: it
+  // carries the state as it is when it runs.
+  let stateQueued = false;
+  const send = () => {
+    if (stateQueued) return tail;
+    stateQueued = true;
+    return (tail = tail.then(() => {
+      stateQueued = false;
+      return run(stateWords(id, state));
+    }));
+  };
 
   const calls = createCallClient((call) => void request({ do: "call", ...call }));
   const receive = (body: unknown) => {

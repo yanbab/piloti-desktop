@@ -53,6 +53,20 @@ describe("module channel", () => {
     });
   });
 
+  test("changes made while a send waits share it", async () => {
+    const { host, ran } = fakeHost();
+    const channel = createModuleChannel(host, "a-1");
+    void channel.publish({ ready: true });
+    void channel.publish({ size: { width: 1, height: 2 } });
+    await channel.publish({ menu: { "x:y": { checked: true } } });
+    expect(ran).toHaveLength(1);
+    expect(parseStateWords(ran[0]!.slice(2))?.state).toEqual({
+      ready: true,
+      size: { width: 1, height: 2 },
+      menu: { "x:y": { checked: true } },
+    });
+  });
+
   test("hears its own actions only, and resends when asked", async () => {
     const { host, ran, signal } = fakeHost();
     const channel = createModuleChannel(host, "a-1");

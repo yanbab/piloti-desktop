@@ -281,3 +281,6 @@ File operations are not in the Folders undo history. Code:
   keep one process open and send the calls as lines on its input, as Domicile's
   own Settings does with `domicile-app-host` (`processes.spawn` with `stdin`).
   The contract does not change; only the carrier in `core/apps/module-channel.ts`.
+  Measured 2026-11-29: `piloti send` ~95 ms a call, a direct socket from one
+  process ~4 ms, but that protocol is not documented by Domicile. Meanwhile
+  window-state changes made while a send waits share it.

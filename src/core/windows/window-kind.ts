@@ -3,6 +3,8 @@
  * iframe, as a Domicile app module or web page, or as a native client
  * (Wayland, or X11 through xwayland-satellite).
  */
+import { moduleInstance } from "@/core/data/app-modules";
+import type { PilotiWindowKind } from "@/core/ports/shell-api";
 import { _ } from "@/core/util/i18n";
 import type { DesktopWindowInstance } from "@/core/windows/types";
 
@@ -68,3 +70,16 @@ export const windowKindHint = (kind: WindowKind): string =>
     x11: _("An X11 client, through xwayland-satellite"),
     simulated: _("A native client simulated by the browser demo"),
   })[kind];
+
+/**
+ * What the public API calls a window (`piloti.desktop.windows`): a Wayland or
+ * X11 client (`native`), an app module (its own process, or the demo's
+ * iframe), a web page, or a built-in app of the shell.
+ */
+export function publicWindowKind(
+  w: Pick<DesktopWindowInstance, "pid" | "waylandAppId" | "isolated" | "browserUrl">,
+): PilotiWindowKind {
+  if (w.pid || w.waylandAppId) return "native";
+  if (w.isolated || moduleInstance(w.browserUrl)) return "module";
+  return w.browserUrl ? "web" : "shell";
+}

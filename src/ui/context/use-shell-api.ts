@@ -6,7 +6,7 @@ import {
   useWindowActions,
 } from "@/ui/context/DesktopStateContext";
 import { WindowManagerStoreContext } from "@/ui/context/windows/window-manager-store";
-import { moduleInstance } from "@/core/data/app-modules";
+import { publicWindowKind } from "@/core/windows/window-kind";
 import { createInstalledApps } from "@/core/apps/installed-apps";
 import { getEngine } from "@/core/ports/engine";
 import { getAppSetting, setAppSetting } from "@/core/config/app-settings";
@@ -22,7 +22,7 @@ import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 export const toPilotiWindow = (w: DesktopWindowInstance): PilotiWindow => ({
   id: w.id,
   appId: w.appId,
-  kind: w.pid || w.waylandAppId ? "native" : w.isolated || moduleInstance(w.browserUrl) ? "module" : w.browserUrl ? "web" : "shell",
+  kind: publicWindowKind(w),
   title: w.title,
   workspace: w.workspace,
   position: { x: w.position.x, y: w.position.y },

@@ -361,7 +361,7 @@ export function useSettingsValue(options?: {
 
   const allowLocalWallpaper = !deferLocalWallpaper || wallpaperFallbackReady;
 
-  const [settings, setSettings] = React.useState<DesktopSettings>(() => withEngineLevels((() => {
+  const [settings, setSettingsState] = React.useState<DesktopSettings>(() => withEngineLevels((() => {
     if (typeof window === "undefined") return DEFAULT_SETTINGS;
     try {
       // The settings backend (settings.ini, or dconf on Linux), then older places.
@@ -401,8 +401,18 @@ export function useSettingsValue(options?: {
     }
   })()));
 
+  // The settings as they are now, updated at once by every change below, so a
+  // change reads the one before it (React's state only catches up at render) and
+  // its effects (files, hardware) run once, outside React's updater.
   const settingsRef = React.useRef(settings);
-  settingsRef.current = settings;
+  const setSettings = React.useCallback((update: (prev: DesktopSettings) => DesktopSettings) => {
+    const next = update(settingsRef.current);
+    if (next === settingsRef.current) return;
+    settingsRef.current = next;
+    setSettingsState(next);
+  }, []);
+  /** What the last write to settings.ini said: its echo from the file watch is not news. */
+  const lastWrittenIniRef = React.useRef<string | null>(null);
   const sliderTimersRef = React.useRef<{
     audio?: ReturnType<typeof setTimeout>;
     brightness?: ReturnType<typeof setTimeout>;
@@ -424,6 +434,7 @@ export function useSettingsValue(options?: {
     const pending = pendingSettingsIniRef.current;
     if (!pending) return;
     pendingSettingsIniRef.current = null;
+    lastWrittenIniRef.current = serializeDesktopSettingsIni(pending.next);
     try {
       // Only the keys that changed; keys the shell doesn't know stay.
       writeDesktopSettings(settingsBackend(), pending.next, pending.previous);
@@ -535,9 +546,11 @@ export function useSettingsValue(options?: {
           savedWindowBounds: prev.savedWindowBounds,
           desktopIconPositions: prev.desktopIconPositions,
         };
-        if (currentSerialized === serializeDesktopSettingsIni(mergedNext)) {
-          return prev;
-        }
+        const incoming = serializeDesktopSettingsIni(mergedNext);
+        if (currentSerialized === incoming) return prev;
+        // The echo of our own write, or a file older than a change still being
+        // written: it would pull a slider back while it is dragged.
+        if (pendingSettingsIniRef.current || incoming === lastWrittenIniRef.current) return prev;
         const changed = diffDesktopSettings(prev, mergedNext);
         // A wallpaper chosen outside Piloti (GNOME Settings, gsettings) is shown.
         if (changed.gnomeBackground && changed.wallpaperId === undefined) {
@@ -590,9 +603,9 @@ export function useSettingsValue(options?: {
       unsubBounds();
       unsubIcons();
     };
-  }, [simulatedHardware]);
+  }, [simulatedHardware, setSettings]);
 
-  const persist = (
+  const persist = React.useCallback((
     previous: DesktopSettings,
     next: DesktopSettings,
     patch?: Partial<DesktopSettings>
@@ -650,7 +663,7 @@ export function useSettingsValue(options?: {
     } catch {
       // ignore storage errors
     }
-  };
+  }, [flushSettingsIni]);
 
   const applySettingsState = React.useCallback((patch: Partial<DesktopSettings>) => {
     setSettings((prev) => {
@@ -658,7 +671,7 @@ export function useSettingsValue(options?: {
       persist(prev, next, patch);
       return next;
     });
-  }, []);
+  }, [persist, setSettings]);
 
   // Load & sync installed web apps from FreeDesktop .desktop files in ~/.local/share/applications
   React.useEffect(() => {
@@ -714,7 +727,7 @@ export function useSettingsValue(options?: {
       window.removeEventListener(XDG_WEBAPPS_CHANGED_EVENT, onXdgChanged);
       unsubVfs?.();
     };
-  }, [piloti, realFilesystem]);
+  }, [piloti, realFilesystem, setSettings]);
 
   const updateSettings = React.useCallback(
     (patch: Partial<DesktopSettings>) => {
@@ -735,7 +748,7 @@ export function useSettingsValue(options?: {
         return next;
       });
     },
-    [applySystemSettings]
+    [applySystemSettings, persist, setSettings]
   );
 
   // Sync portal-requested background wallpaper path into GNOME background spec
