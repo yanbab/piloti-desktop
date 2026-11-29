@@ -60,6 +60,13 @@ import {
   type RemoteGlobalMenu,
   type RemoteMenuEntry,
 } from "@/core/xdg/xdg-app-menu";
+import {
+  findShortcutMenus,
+  genericEditItems,
+  toKeyChord,
+  type ShortcutItem,
+} from "@/core/windows/shortcut-menus";
+import { typeKeyChord } from "@/platform/shared/system-commands";
 import { cn } from "@/core/util/utils";
 import { collectMenuShortcuts, formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 import { installSelectAll } from "@/core/windows/select-all";
@@ -320,7 +327,7 @@ export const MenuBar = React.memo(function MenuBar() {
     }),
     [publishedMenuState, runsSeparately, canRunSeparately],
   );
-  const [remoteMenu, setRemoteMenu] = React.useState<RemoteGlobalMenu | null>(
+  const [exportedMenu, setRemoteMenu] = React.useState<RemoteGlobalMenu | null>(
     null
   );
 
@@ -385,6 +392,73 @@ export const MenuBar = React.memo(function MenuBar() {
     compositor,
     launchXdgEntry,
   ]);
+
+  // Types a shortcut into the native window, once the closing menu has let go of
+  // the keyboard.
+  const nativeAppId = compositor ? focusedWindow?.waylandAppId : undefined;
+  const sendShortcut = React.useCallback(
+    (shortcut: string) => {
+      if (!nativeAppId) return;
+      window.setTimeout(() => {
+        piloti.windows.focus(nativeAppId);
+        window.setTimeout(() => void typeKeyChord(piloti, toKeyChord(shortcut)), 50);
+      }, 100);
+    },
+    [nativeAppId, piloti],
+  );
+  const shortcutEntries = React.useCallback(
+    (items: readonly ShortcutItem[], prefix: string): RemoteMenuEntry[] =>
+      items.map((item, i) =>
+        item
+          ? { kind: "item", id: `${prefix}-${i}`, label: item[0], enabled: true, shortcut: item[1], activate: () => sendShortcut(item[1]) }
+          : { kind: "separator", id: `${prefix}-${i}` },
+      ),
+    [sendShortcut],
+  );
+
+  // The app's own menus; without any, menus made of its keyboard shortcuts.
+  const remoteMenu = React.useMemo((): RemoteGlobalMenu | null => {
+    if (exportedMenu && exportedMenu.sections.length > 0) return exportedMenu;
+    const known =
+      nativeAppId && findShortcutMenus([focusedWaylandClient?.desktopId, focusedWindow?.appId]);
+    if (!known) return exportedMenu;
+    return {
+      source: "shortcuts",
+      sections: known.map((section) => ({
+        title: section.title,
+        items: shortcutEntries(section.items, `key-${section.title}`),
+      })),
+      appActions: exportedMenu?.appActions ?? [],
+      cleanup: () => {},
+    };
+  }, [exportedMenu, nativeAppId, focusedWaylandClient?.desktopId, focusedWindow?.appId, shortcutEntries]);
+
+  // Edit, Window and Help come once: the app's own replaces or joins the shell's.
+  const isTitle = (title: string, names: string[]) => names.includes(cleanMenuLabel(title).toLowerCase());
+  const editNames = ["edit", "édition", "éditer", "editer", "editar", _("Edit").toLowerCase()];
+  const helpNames = ["help", "aide", "ayuda", _("Help").toLowerCase()];
+  const windowNames = ["window", "fenêtre", "ventana", _("Window").toLowerCase()];
+  const appHasEdit = Boolean(remoteMenu?.sections.some((s) => isTitle(s.title, editNames)));
+  const appHelpItems = remoteMenu?.sections.find((s) => isTitle(s.title, helpNames))?.items;
+  const appWindowItems = remoteMenu?.sections.find((s) => isTitle(s.title, windowNames))?.items;
+  const barSections =
+    remoteMenu?.sections.filter((s) => !isTitle(s.title, helpNames) && !isTitle(s.title, windowNames)) ?? [];
+
+  // The shell's Edit menu on a native window types the keys; on its own pages
+  // it uses the document.
+  const editCommand = React.useCallback(
+    (command: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll") => {
+      if (nativeAppId) {
+        const index = { undo: 0, redo: 1, cut: 3, copy: 4, paste: 5, selectAll: 7 }[command];
+        sendShortcut(genericEditItems()[index]![1]);
+      } else if (command === "selectAll") {
+        handleMenuAction("edit:select-all");
+      } else {
+        document.execCommand?.(command);
+      }
+    },
+    [nativeAppId, sendShortcut, handleMenuAction],
+  );
 
   const localeTag = getLocale() === "fr" ? "fr-FR" : "en-US";
 
@@ -528,13 +602,16 @@ export const MenuBar = React.memo(function MenuBar() {
     }
 
     const edit = _("Edit");
-    add([edit], _("Undo"), () => document.execCommand?.("undo"), { shortcut: "Ctrl+Z" });
-    add([edit], _("Redo"), () => document.execCommand?.("redo"), { shortcut: "Ctrl+Shift+Z" });
-    add([edit], _("Cut"), () => document.execCommand?.("cut"), { shortcut: "Ctrl+X" });
-    add([edit], _("Copy"), () => document.execCommand?.("copy"), { shortcut: "Ctrl+C" });
-    add([edit], _("Paste"), () => document.execCommand?.("paste"), { shortcut: "Ctrl+V" });
+    // The app's own Edit entries are already listed.
+    if (!appHasEdit) {
+    add([edit], _("Undo"), () => editCommand("undo"), { shortcut: "Ctrl+Z" });
+    add([edit], _("Redo"), () => editCommand("redo"), { shortcut: "Ctrl+Shift+Z" });
+    add([edit], _("Cut"), () => editCommand("cut"), { shortcut: "Ctrl+X" });
+    add([edit], _("Copy"), () => editCommand("copy"), { shortcut: "Ctrl+C" });
+    add([edit], _("Paste"), () => editCommand("paste"), { shortcut: "Ctrl+V" });
     if (hasRemoteSections || !activeAppDef.menus.some((m) => m.title === "Edit")) {
-      add([edit], _("Select All"), () => handleMenuAction("edit:select-all"), { shortcut: "Ctrl+A" });
+      add([edit], _("Select All"), () => editCommand("selectAll"), { shortcut: "Ctrl+A" });
+    }
     }
 
     if (focusedWindowId) {
@@ -580,6 +657,8 @@ export const MenuBar = React.memo(function MenuBar() {
     windowMenuState,
     activeAppDef,
     openAppAbout,
+    appHasEdit,
+    editCommand,
   ]);
 
   const focusedWindowIdRef = React.useRef(focusedWindowId);
@@ -789,11 +868,11 @@ export const MenuBar = React.memo(function MenuBar() {
 
           {/* Contextual App Menus (live XDG/D-Bus menus when exported, else catalog fallback) */}
           {remoteMenu && remoteMenu.sections.length > 0
-            ? remoteMenu.sections.map((section, idx) => (
+            ? barSections.map((section) => (
               <MenubarMenu
-                key={`remote-${idx}-${section.title}`}
+                key={`remote-${remoteMenu.sections.indexOf(section)}-${section.title}`}
                 onOpenChange={(open) => {
-                  if (open) remoteMenu.aboutToShowSection?.(idx);
+                  if (open) remoteMenu.aboutToShowSection?.(remoteMenu.sections.indexOf(section));
                 }}
               >
                 <MenubarTrigger>{section.title}</MenubarTrigger>
@@ -861,18 +940,18 @@ export const MenuBar = React.memo(function MenuBar() {
             )}
 
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
-          {(hasRemoteSections || !activeAppDef.menus.some((m) => m.title === "Edit")) && (
+          {(hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
           <MenubarMenu>
             <MenubarTrigger>{_("Edit")}</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => document.execCommand?.("undo")}>
+              <MenubarItem onClick={() => editCommand("undo")}>
                 {_("Undo")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+Z"
                   model={settings.computerModel}
                 />
               </MenubarItem>
-              <MenubarItem onClick={() => document.execCommand?.("redo")}>
+              <MenubarItem onClick={() => editCommand("redo")}>
                 {_("Redo")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+Shift+Z"
@@ -880,21 +959,21 @@ export const MenuBar = React.memo(function MenuBar() {
                 />
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => document.execCommand?.("cut")}>
+              <MenubarItem onClick={() => editCommand("cut")}>
                 {_("Cut")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+X"
                   model={settings.computerModel}
                 />
               </MenubarItem>
-              <MenubarItem onClick={() => document.execCommand?.("copy")}>
+              <MenubarItem onClick={() => editCommand("copy")}>
                 {_("Copy")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+C"
                   model={settings.computerModel}
                 />
               </MenubarItem>
-              <MenubarItem onClick={() => document.execCommand?.("paste")}>
+              <MenubarItem onClick={() => editCommand("paste")}>
                 {_("Paste")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+V"
@@ -902,7 +981,7 @@ export const MenuBar = React.memo(function MenuBar() {
                 />
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem onClick={() => handleMenuAction("edit:select-all")}>
+              <MenubarItem onClick={() => editCommand("selectAll")}>
                 {_("Select All")}
                 <MenuShortcutLabel
                   shortcut="Ctrl+A"
@@ -1038,6 +1117,12 @@ export const MenuBar = React.memo(function MenuBar() {
                     </>
                   );
                 })()}
+                {appWindowItems && (
+                  <>
+                    <MenubarSeparator />
+                    {renderRemoteMenuItems(appWindowItems, settings.computerModel)}
+                  </>
+                )}
               </MenubarContent>
             </MenubarMenu>
           )}
@@ -1077,6 +1162,12 @@ export const MenuBar = React.memo(function MenuBar() {
               >
                 {_("Report issue…")}
               </MenubarItem>
+              {appHelpItems && (
+                <>
+                  <MenubarSeparator />
+                  {renderRemoteMenuItems(appHelpItems, settings.computerModel)}
+                </>
+              )}
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
