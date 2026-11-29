@@ -4,6 +4,7 @@ import { SunMoonIcon } from "lucide-react";
 import { MoonIcon, SunIcon } from "@/ui/components/ui/symbols";
 import {
   GroupedForm,
+  GroupedFormAccordion,
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
@@ -379,7 +380,7 @@ function ThemeRow({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [names, value]);
   const items = [
-    ...(allowDefault ? [{ value: SYSTEM_DEFAULT, label: _("System Default") }] : []),
+    ...(allowDefault ? [{ value: SYSTEM_DEFAULT, label: _("Default") }] : []),
     ...all.map((name) => ({ value: name, label: name })),
   ];
   return (
@@ -399,7 +400,7 @@ function ThemeRow({
           <SelectContent>
             {allowDefault && (
               <>
-                <SelectItem value={SYSTEM_DEFAULT}>{_("System Default")}</SelectItem>
+                <SelectItem value={SYSTEM_DEFAULT}>{_("Default")}</SelectItem>
                 {all.length > 0 && <SelectSeparator />}
               </>
             )}
@@ -420,6 +421,7 @@ function AdvancedSection() {
   const { systemServices } = useCapabilities();
   const settings = useDesktopSettings(["alternateListRows", "cursorTheme", "gtkTheme", "iconTheme", "qtStyle"]);
   const updateSettings = useUpdateSettings();
+  const [open, setOpen] = React.useState(false);
   const [installed, setInstalled] = React.useState<InstalledThemes>();
 
   React.useEffect(() => {
@@ -435,46 +437,52 @@ function AdvancedSection() {
 
   return (
     <GroupedFormSection>
-      <GroupedFormSectionTitle>{_("Advanced")}</GroupedFormSectionTitle>
       <GroupedFormGroup>
-        <GroupedFormRow>
-          <GroupedFormRowLabel>
-            <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
-            <GroupedFormRowDescription>{_("Shade every other row in lists")}</GroupedFormRowDescription>
-          </GroupedFormRowLabel>
-          <GroupedFormRowControl>
-            <Switch
-              checked={settings.alternateListRows}
-              onCheckedChange={(checked) => updateSettings({ alternateListRows: Boolean(checked) })}
-            />
-          </GroupedFormRowControl>
-        </GroupedFormRow>
+        <GroupedFormAccordion
+          title={_("Advanced")}
+          description={_("List rows, GTK, Qt, icon and cursor themes")}
+          open={open}
+          onOpenChange={setOpen}
+        >
+            <GroupedFormRow>
+              <GroupedFormRowLabel>
+                <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
+                <GroupedFormRowDescription>{_("Shade every other row in lists")}</GroupedFormRowDescription>
+              </GroupedFormRowLabel>
+              <GroupedFormRowControl>
+                <Switch
+                  checked={settings.alternateListRows}
+                  onCheckedChange={(checked) => updateSettings({ alternateListRows: Boolean(checked) })}
+                />
+              </GroupedFormRowControl>
+            </GroupedFormRow>
 
-        <ThemeRow
-          title={_("GTK Theme")}
-          value={settings.gtkTheme}
-          names={[...BUILTIN_GTK_THEMES, ...(installed?.gtk ?? [])]}
-          onChange={(gtkTheme) => updateSettings({ gtkTheme })}
-        />
-        <ThemeRow
-          title={_("Qt Style")}
-          value={settings.qtStyle}
-          names={[...BUILTIN_QT_STYLES, ...(installed?.qt ?? [])]}
-          onChange={(qtStyle) => updateSettings({ qtStyle })}
-        />
-        <ThemeRow
-          title={_("Icon Theme")}
-          value={settings.iconTheme}
-          names={[...BUILTIN_ICON_THEMES, ...(installed?.icons ?? [])]}
-          allowDefault={false}
-          onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
-        />
-        <ThemeRow
-          title={_("Cursor Theme")}
-          value={settings.cursorTheme}
-          names={installed?.cursors ?? []}
-          onChange={(cursorTheme) => updateSettings({ cursorTheme })}
-        />
+            <ThemeRow
+              title={_("GTK Theme")}
+              value={settings.gtkTheme}
+              names={[...BUILTIN_GTK_THEMES, ...(installed?.gtk ?? [])]}
+              onChange={(gtkTheme) => updateSettings({ gtkTheme })}
+            />
+            <ThemeRow
+              title={_("Qt Style")}
+              value={settings.qtStyle}
+              names={[...BUILTIN_QT_STYLES, ...(installed?.qt ?? [])]}
+              onChange={(qtStyle) => updateSettings({ qtStyle })}
+            />
+            <ThemeRow
+              title={_("Icon Theme")}
+              value={settings.iconTheme}
+              names={[...BUILTIN_ICON_THEMES, ...(installed?.icons ?? [])]}
+              allowDefault={false}
+              onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
+            />
+            <ThemeRow
+              title={_("Cursor Theme")}
+              value={settings.cursorTheme}
+              names={installed?.cursors ?? []}
+              onChange={(cursorTheme) => updateSettings({ cursorTheme })}
+            />
+        </GroupedFormAccordion>
       </GroupedFormGroup>
     </GroupedFormSection>
   );
