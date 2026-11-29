@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Desktop Settings
+Name=Settings
 Comment=Configure appearance, fonts, dock, and wallpaper
 Exec=piloti-settings
 Icon=preferences-desktop
@@ -8,7 +8,7 @@ Categories=Settings;DesktopSettings;
 OnlyShowIn=Piloti;
 X-Piloti-AppId=settings
 X-Piloti-Component=settings
-X-Piloti-ShortName=Desktop Settings
+X-Piloti-ShortName=Settings
 X-Piloti-Category=System
 X-Piloti-Order=10
 X-Piloti-Pinned=true

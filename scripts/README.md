@@ -26,10 +26,11 @@ sh scripts/try.sh --clean                # remove the web worktrees
   Use `deb` when apps or `.desktop` files changed: `vm` only reloads the shell.
   After `deb`, log out and back in.
 
-| Variable | Default | |
-|---|---|---|
-| `PILOTI_VM` | `debian@192.168.162.236` | ssh target |
-| `PILOTI_VM_DIR` | `.cache/piloti-try` | the VM's clone, under its `$HOME`; on the VM's disk, not a link or `/mnt/hgfs` (refused) |
+The settings (ssh target, the VM's folder, the git repository, the worktree
+folder, and the shared, local and build folders used inside the VM) are in `scripts/try.conf`. To change them for yourself, put the lines in
+`scripts/try.local.conf` (ignored by git); an environment variable of the same
+name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`, `PILOTI_SHARED`, `PILOTI_LOCAL`, `PILOTI_BUILD`) wins over both.
+The VM's folder is on its disk, not a link or `/mnt/hgfs` (refused).
 
 An ssh key saves typing the password each time:
 `ssh-copy-id debian@192.168.162.236`. `deb` still asks for the sudo password.

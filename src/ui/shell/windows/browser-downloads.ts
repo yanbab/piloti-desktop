@@ -1,6 +1,6 @@
 /**
- * Web Browser downloads on the desktop: the Dock shows their progress on the
- * Web Browser and on the docked folder they land in, and a finished download
+ * Browser downloads on the desktop: the Dock shows their progress on the
+ * Browser and on the docked folder they land in, and a finished download
  * marks that folder and sends a notification. Pages save without asking, to
  * the download folder, under a name that is free.
  */

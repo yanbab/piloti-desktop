@@ -148,7 +148,7 @@ export function combineWindows({
     const isAppModule = Boolean(mod || (bw.isApp && bw.url.startsWith("domicile://app-")));
     const appId = webViewAppId(bw, webAppMatch?.id);
     return {
-      // Plain pages belong to the Web Browser (one Dock icon); app-mode
+      // Plain pages belong to the Browser (one Dock icon); app-mode
       // windows of sites that are not installed keep a tile of their own.
       appId,
       isModule: Boolean(mod),
@@ -198,7 +198,7 @@ export function combineWindows({
     });
     return [{
       id: `browser:${group}`,
-      // A Web Browser window stays one while an app module is its active tab.
+      // A Browser window stays one while an app module is its active tab.
       appId:
         meta.browserApp && (!described.isModule || (browserTabs?.length ?? 0) > 1)
           ? "browser"

@@ -56,7 +56,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   } = useWindowActions();
 
   const shell = useShellHost();
-  /** The frame watches the desktop's windows (System Monitor). */
+  /** The frame watches the desktop's windows (System). */
   const [watchingWindows, setWatchingWindows] = React.useState(false);
   /** The frame watches the desktop settings (Terminal). */
   const [watchingSettings, setWatchingSettings] = React.useState(false);

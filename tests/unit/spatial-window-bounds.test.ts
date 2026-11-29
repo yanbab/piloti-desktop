@@ -30,10 +30,10 @@ describe("spatial-window-bounds", () => {
 
     expect(
       resolveSpatialBoundsKey({
-        appId: "image-viewer",
+        appId: "images",
         payload: "/home/user/Pictures/photo.png",
       }),
-    ).toBe("image-viewer:/home/user/Pictures/photo.png");
+    ).toBe("images:/home/user/Pictures/photo.png");
 
     expect(
       resolveSpatialBoundsKey({

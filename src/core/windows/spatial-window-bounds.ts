@@ -11,7 +11,7 @@ export interface SavedWindowBounds {
 export const DOCUMENT_SCOPED_APP_IDS = new Set([
   "nautilus",
   "texts",
-  "image-viewer",
+  "images",
   "terminal",
 ]);
 

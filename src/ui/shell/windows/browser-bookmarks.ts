@@ -1,5 +1,5 @@
 /**
- * Web Browser bookmarks: a flat list (no folders) in
+ * Browser bookmarks: a flat list (no folders) in
  * `~/.config/piloti/browser/bookmarks.json`, newest last.
  */
 import * as React from "react";

@@ -1,4 +1,4 @@
-/** System Monitor in a shell window, or in the demo's iframe. */
+/** System in a shell window, or in the demo's iframe. */
 import * as React from "react";
 import type { ShellHost } from "@/core/ports/shell-host";
 import { getEngine } from "@/core/ports/engine";
@@ -18,19 +18,19 @@ import {
   carryOverSettings,
   FORMER_SETTINGS,
   type MonitorAppInfo,
-  type SystemMonitorHost,
-} from "@/ui/apps/system-monitor/host";
-import { SystemMonitorApp } from "@/ui/apps/system-monitor/SystemMonitorApp";
+  type SystemHost,
+} from "@/ui/apps/system/host";
+import { SystemApp } from "@/ui/apps/system/SystemApp";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { useShellHost } from "@/ui/hooks/use-shell-host";
 
-type Describe = SystemMonitorHost["describeApps"];
+type Describe = SystemHost["describeApps"];
 
 function createHost(
   piloti: Piloti,
   shell: ShellHost,
-  apps: Pick<SystemMonitorHost, "describeApps" | "onAppsChanged">,
-): SystemMonitorHost {
+  apps: Pick<SystemHost, "describeApps" | "onAppsChanged">,
+): SystemHost {
   carryOverSettings(readVfsStateText(`${VFS_HOME}/${FORMER_SETTINGS}`));
   return {
     shell,
@@ -41,7 +41,7 @@ function createHost(
 }
 
 /** In the shell: its window manager, and the icons it already has. */
-export const ShellSystemMonitorApp = () => {
+export const ShellSystemApp = () => {
   const piloti = usePiloti();
   const shell = useShellHost();
   const apps = useOptionalApps();
@@ -72,7 +72,7 @@ export const ShellSystemMonitorApp = () => {
       }),
     [piloti, shell, describeApps],
   );
-  return <SystemMonitorApp host={host} />;
+  return <SystemApp host={host} />;
 };
 
 /** The look the demo's desktop has, for its icons. */
@@ -82,7 +82,7 @@ const readDesktopLook = () => {
 };
 
 /** In the demo's iframe: the page around it holds the windows. */
-export const FrameSystemMonitorApp = ({ windowId }: { windowId: string }) => {
+export const FrameSystemApp = ({ windowId }: { windowId: string }) => {
   const piloti = usePiloti();
   // Says it is ready, takes the desktop's theme, and focuses its window on a click.
   useIsolatedAppBridge(windowId, false);
@@ -93,5 +93,5 @@ export const FrameSystemMonitorApp = ({ windowId }: { windowId: string }) => {
       describeApps: createAppDescriber({ files }, apps, appIconThemes(readDesktopLook())),
     });
   }, [piloti, windowId]);
-  return <SystemMonitorApp host={host} />;
+  return <SystemApp host={host} />;
 };

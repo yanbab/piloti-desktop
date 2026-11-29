@@ -10,11 +10,11 @@ text/plain=texts.desktop
 text/markdown=texts.desktop
 text/html=browser.desktop
 application/json=texts.desktop
-image/png=image-viewer.desktop
-image/jpeg=image-viewer.desktop
-image/webp=image-viewer.desktop
-image/gif=image-viewer.desktop
-image/svg+xml=image-viewer.desktop
+image/png=images.desktop
+image/jpeg=images.desktop
+image/webp=images.desktop
+image/gif=images.desktop
+image/svg+xml=images.desktop
 
 [Added Associations]
 inode/directory=nautilus.desktop;terminal.desktop;
@@ -23,7 +23,7 @@ text/markdown=texts.desktop;browser.desktop;
 text/html=browser.desktop;texts.desktop;
 text/*=texts.desktop;terminal.desktop;
 application/json=texts.desktop;console.desktop;
-image/*=image-viewer.desktop;browser.desktop;
+image/*=images.desktop;browser.desktop;
 `;
 export const MIMEAPPS_PATH = `${WEB_VFS_HOME}/.config/mimeapps.list`;
 
@@ -55,10 +55,10 @@ const KNOWN_MIME_APPS: Record<string, { appId: string; label: string }> = {
   "piloti-camera.desktop": { appId: "selfies", label: "Selfies" },
   "terminal.desktop": { appId: "terminal", label: "Terminal" },
   "piloti-shell.desktop": { appId: "terminal", label: "Terminal" },
-  "image-viewer.desktop": { appId: "image-viewer", label: "Image Viewer" },
-  "piloti-image-viewer.desktop": { appId: "image-viewer", label: "Image Viewer" },
-  "browser.desktop": { appId: "browser", label: "Web Browser" },
-  "piloti-browser.desktop": { appId: "browser", label: "Web Browser" },
+  "images.desktop": { appId: "images", label: "Images" },
+  "piloti-images.desktop": { appId: "images", label: "Images" },
+  "browser.desktop": { appId: "browser", label: "Browser" },
+  "piloti-browser.desktop": { appId: "browser", label: "Browser" },
   "console.desktop": { appId: "console", label: "Piloti Devtools" },
   "piloti-console.desktop": { appId: "console", label: "Piloti Devtools" },
   "app-store.desktop": { appId: "app-store", label: "App Store" },
@@ -66,8 +66,7 @@ const KNOWN_MIME_APPS: Record<string, { appId: string; label: string }> = {
   "piloti-calculator.desktop": { appId: "calculator", label: "Calculator" },
   "piloti-selfies.desktop": { appId: "selfies", label: "Selfies" },
   "piloti-demo.desktop": { appId: "piloti-demo", label: "Piloti demo" },
-  "piloti-hello-world.desktop": { appId: "hello-world", label: "Hello World" },
-  "piloti-system-monitor.desktop": { appId: "system-monitor", label: "System Monitor" },
+  "piloti-system.desktop": { appId: "system", label: "System" },
 };
 
 /**
@@ -76,7 +75,7 @@ const KNOWN_MIME_APPS: Record<string, { appId: string; label: string }> = {
  */
 const BUILTIN_MIME_DEFAULTS: ReadonlyArray<readonly [pattern: string, desktopIds: readonly string[]]> = [
   ["inode/directory", ["nautilus.desktop"]],
-  ["image/*", ["image-viewer.desktop", "browser.desktop"]],
+  ["image/*", ["images.desktop", "browser.desktop"]],
   ["text/html", ["browser.desktop", "texts.desktop"]],
   ["application/pdf", ["browser.desktop"]],
   ["audio/*", ["browser.desktop"]],

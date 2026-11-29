@@ -146,7 +146,7 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
       pointer,
       (position) => geometryRef.current(newId, { position }),
       grabX,
-      // Dropped on a Web Browser window's tabs (this one's too): it joins them.
+      // Dropped on a Browser window's tabs (this one's too): it joins them.
       win.appId === "browser"
         ? ({ windowId, index }) => moveRef.current(newId, tabId, windowId, index)
         : undefined

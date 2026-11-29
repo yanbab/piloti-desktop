@@ -1,5 +1,5 @@
 /**
- * The address bar shared by the Web Browser, Folders and the Launcher: what
+ * The address bar shared by the Browser, Folders and the Launcher: what
  * it suggests and where an entry leads. Plain data, so a suggestion list can
  * be drawn by any app, in the shell or in an app module.
  */

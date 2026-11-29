@@ -36,9 +36,12 @@ export function onDragsChange(listener: () => void): () => void {
  * Registers a drag; `end` is called once if it must stop early. Returns what
  * the drag calls when it ends by itself.
  */
-export function trackDrag(end: Ender): () => void {
+export function trackDrag(end: Ender, options: { pressed?: boolean } = {}): () => void {
   active.add(end);
   install();
+  // A drag started by a press of ours: the button is known to be down, so a
+  // move without it is a missed release even if no move ever showed it.
+  if (options.pressed) sawButton = true;
   notify();
   return () => {
     if (!active.delete(end)) return;

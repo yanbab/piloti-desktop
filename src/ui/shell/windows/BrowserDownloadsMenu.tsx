@@ -78,7 +78,7 @@ function ProgressRing({ progress }: { progress: number | null }) {
 }
 
 /**
- * The Web Browser's downloads: a toolbar button, shown once there is one, with
+ * The Browser's downloads: a toolbar button, shown once there is one, with
  * the overall progress around it; the menu opens, shows or cancels each.
  */
 export function BrowserDownloadsMenu() {

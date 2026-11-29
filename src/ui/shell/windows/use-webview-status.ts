@@ -13,7 +13,7 @@ import {
   type WebViewSecurity,
 } from "@domicile-desktop/sdk/webview-element";
 
-/** What the Web Browser's toolbar and overlays show of a `<webview>`. */
+/** What the Browser's toolbar and overlays show of a `<webview>`. */
 export interface WebViewStatus {
   canGoForward: boolean;
   /** 0.1 to 1 while loading. */

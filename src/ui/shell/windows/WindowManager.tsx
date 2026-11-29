@@ -302,7 +302,7 @@ export function WindowManager() {
     const preload = () => {
       void import("@/ui/apps/files/FilesApp");
       void import("@/ui/apps/texts/TextsApp");
-      void import("@/ui/apps/image-viewer/ImageViewerApp");
+      void import("@/ui/apps/images/ImagesApp");
       void import("@/ui/apps/terminal/XtermTerminalApp");
       void import("@/ui/apps/settings/SettingsApp");
     };

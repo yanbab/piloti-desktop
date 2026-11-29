@@ -7,6 +7,7 @@
 #   dev   build the shell and reload the running session (no .deb)
 #   deb   build the .deb and install it
 #
+# PILOTI_REPO: the git repository to fetch from (try.conf).
 # PILOTI_DIR: the VM's clone, relative to $HOME (default .cache/piloti-try).
 # It is a scratch copy: local changes there are overwritten. It must be on the
 # VM's own disk, not a link or a shared folder (/mnt/hgfs): npm ci is very slow
@@ -15,7 +16,7 @@ set -eu
 
 MODE="${1:?dev or deb}"
 REF="${2:?branch or --local}"
-REPO="${PILOTI_REPO:-https://github.com/yanbab/piloti-desktop.git}"
+REPO="${PILOTI_REPO:?PILOTI_REPO (set by try.sh from scripts/try.conf)}"
 cd "$HOME"
 DIR="${PILOTI_DIR:-.cache/piloti-try}"
 

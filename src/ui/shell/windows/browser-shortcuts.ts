@@ -1,5 +1,5 @@
 /**
- * Keyboard shortcuts of the Web Browser, as GNOME Web and Chrome bind them.
+ * Keyboard shortcuts of the Browser, as GNOME Web and Chrome bind them.
  * The page's own chords reach the shell as `domicile-guest-keydown`, so the
  * same table serves both.
  */

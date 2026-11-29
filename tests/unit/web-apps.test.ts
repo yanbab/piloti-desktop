@@ -19,8 +19,8 @@ import {
 } from "@/ui/context/SettingsContext";
 
 describe("DEFAULT_BROWSER_WEB_APPS", () => {
-  it("contains 50 unique, valid https entries (including Games) excluding iframe-blocked origins", () => {
-    expect(DEFAULT_BROWSER_WEB_APPS).toHaveLength(50);
+  it("contains 43 unique, valid https entries (including Games) excluding iframe-blocked origins", () => {
+    expect(DEFAULT_BROWSER_WEB_APPS).toHaveLength(43);
     expect(
       DEFAULT_BROWSER_WEB_APPS.filter((a) => a.category === "Games").length
     ).toBeGreaterThanOrEqual(9);
@@ -50,8 +50,8 @@ describe("DEFAULT_BROWSER_WEB_APPS", () => {
   });
 
   it("builds favicon URLs for public web apps and ignores local/non-http origins", () => {
-    expect(getWebAppFaviconUrl("https://excalidraw.com/")).toBe(
-      "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fexcalidraw.com%2F&sz=128"
+    expect(getWebAppFaviconUrl("https://tldraw.com/")).toBe(
+      "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Ftldraw.com%2F&sz=128"
     );
     expect(getWebAppFaviconUrl("http://localhost:5173/")).toBeUndefined();
     expect(getWebAppFaviconUrl("about:blank")).toBeUndefined();
@@ -84,8 +84,8 @@ describe("resolveInitialSettings web defaults and seeding", () => {
     expect(nativeSaved.webDefaultsVersion).toBeUndefined();
   });
 
-  it("pins our apps (not Console or Image Viewer) and populates 11 launcher web apps on fresh web startup", () => {
-    expect(DEFAULT_LAUNCHER_WEB_APPS).toHaveLength(11);
+  it("pins our apps (not Console or Images) and populates 5 launcher web apps on fresh web startup", () => {
+    expect(DEFAULT_LAUNCHER_WEB_APPS).toHaveLength(5);
     const webFresh = resolveInitialSettings(null, true);
     expect(webFresh.pinnedAppIds).toEqual([
       "nautilus",
@@ -184,8 +184,8 @@ describe("resolveInitialSettings web defaults and seeding", () => {
 
 describe("HTML page title helpers for web apps", () => {
   it("canonicalizes http(s) URLs and ignores non-http schemes", () => {
-    expect(canonicalizeWebUrl("https://excalidraw.com")).toBe(
-      "https://excalidraw.com/"
+    expect(canonicalizeWebUrl("https://tldraw.com")).toBe(
+      "https://tldraw.com/"
     );
     expect(canonicalizeWebUrl("https://notse.github.io/Calculator/")).toBe(
       "https://notse.github.io/Calculator/"
@@ -197,9 +197,9 @@ describe("HTML page title helpers for web apps", () => {
   it("parses HTML titles, collapses whitespace, and decodes entities", () => {
     expect(
       parseHtmlTitle(
-        "<!doctype html><html><head><title>\n  Excalidraw &amp; Friends &#x2014; Canvas\n</title></head></html>"
+        "<!doctype html><html><head><title>\n  tldraw &amp; Friends &#x2014; Canvas\n</title></head></html>"
       )
-    ).toBe("Excalidraw & Friends — Canvas");
+    ).toBe("tldraw & Friends — Canvas");
     expect(parseHtmlTitle("<html><head><title>   </title></head></html>")).toBeNull();
     expect(parseHtmlTitle("<html><body>No title</body></html>")).toBeNull();
   });
@@ -207,9 +207,9 @@ describe("HTML page title helpers for web apps", () => {
   it("prioritizes live HTML titles over compositor, curated defaults, and hostnames", () => {
     const legacyHostnameApps = [
       {
-        id: "web:https://excalidraw.com/",
-        title: "excalidraw.com",
-        url: "https://excalidraw.com",
+        id: "web:https://tldraw.com/",
+        title: "tldraw.com",
+        url: "https://tldraw.com",
       },
       {
         id: "web:https://notse.github.io/Calculator/",
@@ -220,10 +220,10 @@ describe("HTML page title helpers for web apps", () => {
 
     expect(
       resolveWebAppTitle({
-        rawUrl: "https://excalidraw.com",
+        rawUrl: "https://tldraw.com",
         installedApps: legacyHostnameApps,
       })
-    ).toBe("Excalidraw");
+    ).toBe("tldraw");
 
     expect(
       resolveWebAppTitle({

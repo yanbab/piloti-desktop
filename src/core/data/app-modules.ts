@@ -35,7 +35,7 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     drag: { left: 96, right: 200, height: 36 },
     size: { width: 860, height: 560 },
   },
-  { id: "image-viewer", dir: `${APPS_ROOT}/image-viewer`, csd: false, size: { width: 640, height: 480 } },
+  { id: "images", dir: `${APPS_ROOT}/images`, csd: false, size: { width: 640, height: 480 } },
   { id: "selfies", dir: `${APPS_ROOT}/selfies`, csd: false, size: { width: 520, height: 420 } },
   // Folders' windows are the app `nautilus` (`files` is its component).
   {
@@ -47,8 +47,8 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     size: { width: 860, height: 540 },
   },
   {
-    id: "system-monitor",
-    dir: `${APPS_ROOT}/system-monitor`,
+    id: "system",
+    dir: `${APPS_ROOT}/system`,
     csd: false,
     size: { width: 560, height: 520 },
   },
@@ -119,7 +119,7 @@ export interface ModuleMove {
 
 /**
  * The app a web view window belongs to. Our modules are known by their URL:
- * Domicile may list one as a plain page, which would make it the Web Browser's.
+ * Domicile may list one as a plain page, which would make it the Browser's.
  */
 export function webViewAppId(
   view: { id: string | number; url: string; appId?: string; isApp?: boolean },

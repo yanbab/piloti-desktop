@@ -14,15 +14,19 @@
 #   scripts/try.sh --list     branches on GitHub, newest first
 #   scripts/try.sh --clean    remove the web worktrees
 #
-# The VM is reached over ssh: PILOTI_VM (default debian@192.168.162.236).
-# It keeps its own clone with Linux node_modules in PILOTI_VM_DIR
-# (default ~/.cache/piloti-try), made on first use. Not a shared folder.
+# The VM is reached over ssh. Its address, its folder and the git repository
+# are in scripts/try.conf (override in scripts/try.local.conf or with
+# PILOTI_VM, PILOTI_VM_DIR, PILOTI_REPO, PILOTI_TREES). The VM keeps its own
+# clone with Linux node_modules, made on first use. Not a shared folder.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VM="${PILOTI_VM:-debian@192.168.162.236}"
-VM_DIR="${PILOTI_VM_DIR:-.cache/piloti-try}"
-TREES="$ROOT/.claude/worktrees"
+. "$ROOT/scripts/try.conf"
+[ ! -f "$ROOT/scripts/try.local.conf" ] || . "$ROOT/scripts/try.local.conf"
+VM="${PILOTI_VM:-$PILOTI_VM_DEFAULT}"
+VM_DIR="${PILOTI_VM_DIR:-$PILOTI_VM_DIR_DEFAULT}"
+REPO="${PILOTI_REPO:-$PILOTI_REPO_DEFAULT}"
+TREES="$ROOT/${PILOTI_TREES:-$PILOTI_TREES_DEFAULT}"
 
 die() { echo "try: $*" >&2; exit 1; }
 
@@ -123,7 +127,7 @@ run_vm() {
   fi
   scp -q "$ROOT/scripts/vm-try.sh" "$VM:/tmp/piloti-vm-try.sh"
   # -t: sudo may ask for the password (deb).
-  ssh -t "$VM" "PILOTI_DIR='$VM_DIR' sh /tmp/piloti-vm-try.sh $vm_mode $ref"
+  ssh -t "$VM" "PILOTI_DIR='$VM_DIR' PILOTI_REPO='$REPO' sh /tmp/piloti-vm-try.sh $vm_mode $ref"
 }
 
 case "$MODE" in

@@ -329,7 +329,7 @@ export function AdvancedPane() {
                 disabled={!settings.notificationsEnabled}
                 onClick={() =>
                   pushNotification({
-                    appName: "System Monitor",
+                    appName: "System",
                     summary: "Critical Battery / Alert Preview",
                     body: "Urgent notifications stay pinned until you dismiss them.",
                     urgency: "critical",

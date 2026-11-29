@@ -321,7 +321,7 @@ export function FilesApp({
           setSelectedIds([]);
         });
       } else if (input.kind === "url") {
-        // An address opens in the Web Browser.
+        // An address opens in the Browser.
         openWebUrl(input.url);
       } else if (input.kind === "text") {
         setSearchOpen(true);

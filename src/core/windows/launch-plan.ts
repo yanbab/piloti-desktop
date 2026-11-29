@@ -26,7 +26,7 @@ export interface LaunchContext {
   runIn(appId: string): RunIn;
   /** App modules and programs can run. */
   systemServices: boolean;
-  /** The address a Web Browser launch goes to. */
+  /** The address a Browser launch goes to. */
   browserUrl: string;
 }
 
@@ -35,7 +35,7 @@ export type LaunchPlan =
   | { kind: "instead"; appId: string; options: LaunchRequest }
   /** Go to a window, after giving it what the request brings. */
   | { kind: "focus"; windowId: string; patch?: { payload?: string; clientFrame?: boolean }; openTab?: string }
-  /** A new Web Browser window. */
+  /** A new Browser window. */
   | { kind: "browser"; url: string }
   /** The app's module, in its own process. */
   | { kind: "module"; builtin: BuiltinAppId }
@@ -51,7 +51,7 @@ function builtinOf(appId: string, definition?: AppDefinition): BuiltinAppId | un
 }
 
 /** One window per document: two editors of a file would save over each other. */
-const ONE_PER_DOCUMENT = new Set(["texts", "image-viewer"]);
+const ONE_PER_DOCUMENT = new Set(["texts", "images"]);
 
 /** The window already open that answers the request, if any. */
 function openWindow(appId: string, request: LaunchRequest, windows: readonly DesktopWindowInstance[]) {
