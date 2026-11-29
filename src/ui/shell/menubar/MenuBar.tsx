@@ -22,6 +22,7 @@ import {
   WindowTitlebar,
 } from "@/ui/components/ui/window";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
+import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { findMatchingWebApp } from "@/core/data/web-apps";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
 import {
@@ -57,6 +58,7 @@ import { canRunIsolated, getRunIn, RUN_SEPARATELY_ACTION } from "@/core/windows/
 import { useAltKey } from "@/ui/hooks/use-alt-key";
 import {
   discoverRemoteGlobalMenu,
+  splitHelpActions,
   type RemoteGlobalMenu,
   type RemoteMenuEntry,
 } from "@/core/xdg/xdg-app-menu";
@@ -68,9 +70,7 @@ import {
 } from "@/core/windows/shortcut-menus";
 import { typeKeyChord } from "@/platform/shared/system-commands";
 import { cn } from "@/core/util/utils";
-import { collectMenuShortcuts, formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 import { installSelectAll } from "@/core/windows/select-all";
-import { ShortcutsDialog } from "./ShortcutsDialog";
 import type { WindowsContextValue } from "@/ui/context/WindowsContext";
 import { selectionEqual } from "@/ui/context/windows/window-manager-store";
 import { HelpMenuSearch } from "./HelpMenuSearch";
@@ -79,7 +79,7 @@ import {
   collectRemoteMenuCommands,
   type MenuCommand,
 } from "@/ui/shell/menubar/menu-commands";
-import { buildAppHelpLinks } from "@/ui/shell/menubar/app-help-links";
+import { buildIssueUrl } from "@/ui/shell/menubar/app-help-links";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { ControlPanel, FloatingNotifications } from "./ControlPanel";
 import { batteryTone } from "@/ui/components/common/power-saver";
@@ -239,7 +239,7 @@ export const MenuBar = React.memo(function MenuBar() {
   const captureActivity = useCaptureActivity();
   const { statusItems } = usePlugins();
   const { compositor } = useCapabilities();
-  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "clock24Hour", "clockShowDate", "clockShowDay", "clockShowSeconds", "computerModel", "connectedWifi", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "volume", "wifiEnabled", "workspaceCount"]);
+  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "clock24Hour", "clockShowDate", "clockShowDay", "clockShowSeconds", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "volume", "wifiEnabled", "workspaceCount"]);
   const updateSettings = useUpdateSettings();
   // The compositor starts on its first keymap: put back the chosen one.
   React.useEffect(() => {
@@ -433,16 +433,49 @@ export const MenuBar = React.memo(function MenuBar() {
     };
   }, [exportedMenu, nativeAppId, focusedWaylandClient?.desktopId, focusedWindow?.appId, shortcutEntries]);
 
+  // With debug on, the app menu says what kind of window this is and where its
+  // menus come from.
+  const debugLine = settings.debugMode
+    ? [
+        !focusedWindow
+          ? "Desktop"
+          : focusedWindow.waylandAppId
+            ? "Wayland"
+            : resolveAppModuleByUrl(focusedWindow.browserUrl)
+              ? "App module"
+              : focusedWindow.browserUrl
+                ? "Web view"
+                : "Shell",
+        remoteMenu
+          ? `${remoteMenu.source}${remoteMenu.busName ? ` (${remoteMenu.busName})` : ""}`
+          : nativeAppId
+            ? "generic"
+            : "piloti",
+      ].join(" · ")
+    : null;
+
   // Edit, Window and Help come once: the app's own replaces or joins the shell's.
   const isTitle = (title: string, names: string[]) => names.includes(cleanMenuLabel(title).toLowerCase());
   const editNames = ["edit", "édition", "éditer", "editer", "editar", _("Edit").toLowerCase()];
   const helpNames = ["help", "aide", "ayuda", _("Help").toLowerCase()];
   const windowNames = ["window", "fenêtre", "ventana", _("Window").toLowerCase()];
   const appHasEdit = Boolean(remoteMenu?.sections.some((s) => isTitle(s.title, editNames)));
-  const appHelpItems = remoteMenu?.sections.find((s) => isTitle(s.title, helpNames))?.items;
+  const helpSection = remoteMenu?.sections.find((s) => isTitle(s.title, helpNames));
+  const { app: appMenuActions, help: appHelpActions } = splitHelpActions(remoteMenu?.appActions ?? []);
+  // The app's help joins the shell's Help menu: its Help menu, or its actions.
+  const appHelpItems = [...(helpSection?.items ?? []), ...appHelpActions];
   const appWindowItems = remoteMenu?.sections.find((s) => isTitle(s.title, windowNames))?.items;
+  // A menu discovered over D-Bus is shown as the app exports it: the shell adds
+  // none of its own entries or menus to it, nor moves any.
+  const discovered = Boolean(exportedMenu && exportedMenu.sections.length > 0);
   const barSections =
-    remoteMenu?.sections.filter((s) => !isTitle(s.title, helpNames) && !isTitle(s.title, windowNames)) ?? [];
+    remoteMenu?.sections.filter(
+      (s) => discovered || (!isTitle(s.title, helpNames) && !isTitle(s.title, windowNames)),
+    ) ?? [];
+  // Its loose entries, without the separators that would start or end the menu.
+  const discoveredActions = (discovered ? exportedMenu!.appActions : []).filter(
+    (entry, i, all) => entry.kind !== "separator" || (i > 0 && i < all.length - 1),
+  );
 
   // The shell's Edit menu on a native window types the keys; on its own pages
   // it uses the document.
@@ -536,32 +569,7 @@ export const MenuBar = React.memo(function MenuBar() {
   const openAppAbout = React.useCallback((app: AppDefinition) => {
     setAboutApps((prev) => (prev.some((a) => a.id === app.id) ? prev : [...prev, app]));
   }, []);
-  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
-  const appDisplayName = _(activeAppDef.name);
-  const helpLinks = React.useMemo(
-    () => buildAppHelpLinks(activeAppDef.id === "desktop" ? "Piloti Desktop" : activeAppDef.name),
-    [activeAppDef.id, activeAppDef.name],
-  );
-  const shortcutGroups = React.useMemo(
-    () =>
-      collectMenuShortcuts({
-        menus: activeAppDef.menus,
-        remoteSections: remoteMenu?.sections,
-        remoteAppActions: remoteMenu?.appActions,
-        extraGroups: [
-          {
-            title: "Window",
-            entries: [
-              { label: "Minimize", shortcut: "Alt+M" },
-              { label: "Maximize", shortcut: "Alt+F" },
-              { label: "Left Side", shortcut: "Alt+[" },
-              { label: "Right Side", shortcut: "Alt+]" },
-            ],
-          },
-        ],
-      }),
-    [activeAppDef.menus, remoteMenu],
-  );
+  const issueUrl = buildIssueUrl(activeAppDef.id === "desktop" ? "Piloti Desktop" : activeAppDef.name);
   const [helpMenuOpen, setHelpMenuOpen] = React.useState(false);
   const helpSearchInputRef = React.useRef<HTMLInputElement | null>(null);
   const hasRemoteSections = Boolean(remoteMenu && remoteMenu.sections.length > 0);
@@ -593,17 +601,11 @@ export const MenuBar = React.memo(function MenuBar() {
           });
         }
       }
-      if (focusedWindowId) {
-        add([_("File")], _("Print…"), () => {
-          emitShellEvent("piloti:print-focused");
-          handleMenuAction("file:print");
-        }, { shortcut: "Ctrl+P" });
-      }
     }
 
     const edit = _("Edit");
     // The app's own Edit entries are already listed.
-    if (!appHasEdit) {
+    if (!discovered && !appHasEdit) {
     add([edit], _("Undo"), () => editCommand("undo"), { shortcut: "Ctrl+Z" });
     add([edit], _("Redo"), () => editCommand("redo"), { shortcut: "Ctrl+Shift+Z" });
     add([edit], _("Cut"), () => editCommand("cut"), { shortcut: "Ctrl+X" });
@@ -631,13 +633,12 @@ export const MenuBar = React.memo(function MenuBar() {
     add([shellMenu], _("Desktop Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
     add([shellMenu], _("App Store"), () => launchApp("app-store"));
     add([shellMenu], _("Restart Piloti Desktop"), () => window.location.reload());
-    add([shellMenu], _("Lock Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
+    add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
     add([shellMenu], _("Restart…"), () => requestPowerAction("restart"));
     add([shellMenu], _("Turn Off…"), () => requestPowerAction("poweroff"));
     add([shellMenu], _("Log Out…"), () => requestPowerAction("logout"));
 
     const help = _("Help");
-    add([help], _("Shortcuts…"), () => setShortcutsOpen(true));
     add([help], _("About %s", _(activeAppDef.name)), () => openAppAbout(activeAppDef));
     return out;
   }, [
@@ -658,6 +659,7 @@ export const MenuBar = React.memo(function MenuBar() {
     activeAppDef,
     openAppAbout,
     appHasEdit,
+    discovered,
     editCommand,
   ]);
 
@@ -714,7 +716,6 @@ export const MenuBar = React.memo(function MenuBar() {
     const onDismissPopups = () => {
       setLauncherOpen(false);
       setControlPanelOpen(false);
-      setShortcutsOpen(false);
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
       );
@@ -801,7 +802,7 @@ export const MenuBar = React.memo(function MenuBar() {
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={() => lockSession()}>
-                {_("Lock Screen")}
+                {_("Lock the Screen")}
                 <MenuShortcutLabel
                   shortcut="⌃⌘Q"
                   model={settings.computerModel}
@@ -821,46 +822,59 @@ export const MenuBar = React.memo(function MenuBar() {
               </span>
             </MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onClick={() => openAppAbout(activeAppDef)}>
-                {_("About %s", _(activeAppDef.name))}
-              </MenubarItem>
-              {remoteMenu && remoteMenu.appActions.length > 0 && (
+              {discovered ? (
                 <>
-                  <MenubarSeparator />
-                  {renderRemoteMenuItems(remoteMenu.appActions, settings.computerModel)}
+                  {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
+                  {renderRemoteMenuItems(discoveredActions, settings.computerModel)}
+                  {!debugLine && discoveredActions.length === 0 && (
+                    <MenubarItem disabled>{_(activeAppDef.name)}</MenubarItem>
+                  )}
                 </>
-              )}
-              {!focusedWindowId && (
+              ) : (
                 <>
-                  <MenubarSeparator />
-                  <MenubarItem
-                    onClick={(e) => {
-                      captureLaunchOriginFromElement(e.currentTarget);
-                      launchApp("settings");
-                    }}
-                  >
-                    {_("Desktop Settings")}
-                    <MenuShortcutLabel
-                      shortcut="Alt+,"
-                      model={settings.computerModel}
-                    />
+                  <MenubarItem onClick={() => openAppAbout(activeAppDef)}>
+                    {_("About %s", _(activeAppDef.name))}
                   </MenubarItem>
-                </>
-              )}
-              {focusedWindowId && (
-                <>
-                  <MenubarSeparator />
-                  <MenubarItem
-                    onClick={() =>
-                      emitShellEvent("piloti:request-animated-close", { windowId: focusedWindowId })
-                    }
-                  >
-                    {_("Quit %s", _(activeAppDef.shortName))}
-                    <MenuShortcutLabel
-                      shortcut="Alt+W"
-                      model={settings.computerModel}
-                    />
-                  </MenubarItem>
+                  {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
+                  {appMenuActions.length > 0 && (
+                    <>
+                      <MenubarSeparator />
+                      {renderRemoteMenuItems(appMenuActions, settings.computerModel)}
+                    </>
+                  )}
+                  {!focusedWindowId && (
+                    <>
+                      <MenubarSeparator />
+                      <MenubarItem
+                        onClick={(e) => {
+                          captureLaunchOriginFromElement(e.currentTarget);
+                          launchApp("settings");
+                        }}
+                      >
+                        {_("Desktop Settings")}
+                        <MenuShortcutLabel
+                          shortcut="Alt+,"
+                          model={settings.computerModel}
+                        />
+                      </MenubarItem>
+                    </>
+                  )}
+                  {focusedWindowId && (
+                    <>
+                      <MenubarSeparator />
+                      <MenubarItem
+                        onClick={() =>
+                          emitShellEvent("piloti:request-animated-close", { windowId: focusedWindowId })
+                        }
+                      >
+                        {_("Quit %s", _(activeAppDef.shortName))}
+                        <MenuShortcutLabel
+                          shortcut="Alt+W"
+                          model={settings.computerModel}
+                        />
+                      </MenubarItem>
+                    </>
+                  )}
                 </>
               )}
             </MenubarContent>
@@ -894,53 +908,13 @@ export const MenuBar = React.memo(function MenuBar() {
                         onAction={handleMenuAction}
                         computerModel={settings.computerModel}
                       />
-                      {section.title === "File" &&
-                        !section.items.some((i) => i.actionId === "file:print") && (
-                          <>
-                            <MenubarSeparator />
-                            <MenubarItem
-                              onClick={() => {
-                                emitShellEvent("piloti:print-focused");
-                                handleMenuAction("file:print");
-                              }}
-                            >
-                              {_("Print…")}
-                              <MenuShortcutLabel
-                                shortcut="Ctrl+P"
-                                model={settings.computerModel}
-                              />
-                            </MenubarItem>
-                          </>
-                        )}
                     </MenubarContent>
                   </MenubarMenu>
                 );
               })}
 
-          {!(remoteMenu && remoteMenu.sections.length > 0) &&
-            focusedWindowId &&
-            !activeAppDef.menus.some((section) => section.title === "File") && (
-              <MenubarMenu>
-                <MenubarTrigger>{_("File")}</MenubarTrigger>
-                <MenubarContent>
-                  <MenubarItem
-                    onClick={() => {
-                      emitShellEvent("piloti:print-focused");
-                      handleMenuAction("file:print");
-                    }}
-                  >
-                    {_("Print…")}
-                    <MenuShortcutLabel
-                      shortcut="Ctrl+P"
-                      model={settings.computerModel}
-                    />
-                  </MenubarItem>
-                </MenubarContent>
-              </MenubarMenu>
-            )}
-
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
-          {(hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
+          {!discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
           <MenubarMenu>
             <MenubarTrigger>{_("Edit")}</MenubarTrigger>
             <MenubarContent>
@@ -1016,7 +990,7 @@ export const MenuBar = React.memo(function MenuBar() {
               })}
 
           {/* Universal Window Menu (matches top-left WindowMenuButton + active app window list) */}
-          {activeAppDef.id !== "desktop" && (
+          {!discovered && activeAppDef.id !== "desktop" && (
             <MenubarMenu>
               <MenubarTrigger>{_("Window")}</MenubarTrigger>
               <MenubarContent>
@@ -1127,57 +1101,49 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarMenu>
           )}
 
-          {/* Help Menu */}
-          <MenubarMenu open={helpMenuOpen} onOpenChange={setHelpMenuOpen}>
-            <MenubarTrigger>{_("Help")}</MenubarTrigger>
-            <MenubarContent className="w-[22rem]" initialFocus={helpSearchInputRef}>
-              <HelpMenuSearch
-                commands={menuCommands}
-                model={settings.computerModel}
-                inputRef={helpSearchInputRef}
-                onRun={(command) => {
-                  setHelpMenuOpen(false);
-                  // Let the menu close (and focus return) before running the command.
-                  requestAnimationFrame(() => command.run());
-                }}
-              />
-              <MenubarItem onClick={() => setShortcutsOpen(true)}>
-                {_("Shortcuts…")}
-              </MenubarItem>
-              <MenubarItem
-                onClick={() => {
-                  openWebUrl(helpLinks.websiteUrl, { title: appDisplayName });
-                }}
-              >
-                {_("%s website", appDisplayName)}
-              </MenubarItem>
-              <MenubarItem
-                onClick={() => {
-                  if (!compositor) {
-                    window.open(helpLinks.issueUrl, "_blank", "noopener,noreferrer");
-                  } else {
-                    openWebUrl(helpLinks.issueUrl, { title: _("Report Issue") });
-                  }
-                }}
-              >
-                {_("Report issue…")}
-              </MenubarItem>
-              {appHelpItems && (
-                <>
-                  <MenubarSeparator />
-                  {renderRemoteMenuItems(appHelpItems, settings.computerModel)}
-                </>
-              )}
-            </MenubarContent>
-          </MenubarMenu>
+          {/* Help Menu. On a discovered menu it only shows for the command search. */}
+          {(!discovered || helpMenuOpen) && (
+            <MenubarMenu
+              open={helpMenuOpen}
+              onOpenChange={(open) => {
+                setHelpMenuOpen(open);
+                if (open && helpSection) remoteMenu?.aboutToShowSection?.(remoteMenu.sections.indexOf(helpSection));
+              }}
+            >
+              <MenubarTrigger>{_("Help")}</MenubarTrigger>
+              <MenubarContent className="w-[22rem]" initialFocus={helpSearchInputRef}>
+                <HelpMenuSearch
+                  commands={menuCommands}
+                  model={settings.computerModel}
+                  inputRef={helpSearchInputRef}
+                  onRun={(command) => {
+                    setHelpMenuOpen(false);
+                    // Let the menu close (and focus return) before running the command.
+                    requestAnimationFrame(() => command.run());
+                  }}
+                />
+                {appHelpItems.length > 0 && (
+                  <>
+                    <MenubarSeparator />
+                    {renderRemoteMenuItems(appHelpItems, settings.computerModel)}
+                  </>
+                )}
+                <MenubarSeparator />
+                <MenubarItem
+                  onClick={() => {
+                    if (!compositor) {
+                      window.open(issueUrl, "_blank", "noopener,noreferrer");
+                    } else {
+                      openWebUrl(issueUrl, { title: _("Report Issue") });
+                    }
+                  }}
+                >
+                  {_("Report issue…")}
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+          )}
         </Menubar>
-        <ShortcutsDialog
-          open={shortcutsOpen}
-          onOpenChange={setShortcutsOpen}
-          appName={appDisplayName}
-          groups={shortcutGroups}
-          model={settings.computerModel}
-        />
       </div>
 
       {/* Center: Workspace Indicators or Touch Window Switcher */}

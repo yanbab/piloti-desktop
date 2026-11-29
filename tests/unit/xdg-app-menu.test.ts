@@ -4,6 +4,7 @@ import {
   formatActionTitle,
   formatGtkAccel,
   groupGtkMenus,
+  splitHelpActions,
   parseDbusIntrospectXml,
   parseGtkActionsDescribeAll,
   parseGtkMenusStartResponse,
@@ -151,5 +152,14 @@ describe("xdg-app-menu object paths", () => {
       actions: ["/org/libreoffice/window/7", "/org/libreoffice/window/9"],
     });
     expect(group!.paths).toEqual({ win: "/org/libreoffice/window/9" });
+  });
+});
+
+describe("xdg-app-menu help actions", () => {
+  test("moves an app's help actions out of its application menu", () => {
+    const entry = (id: string) => ({ kind: "item" as const, id, label: id, enabled: true });
+    const split = splitHelpActions([entry("gact:app.about"), entry("gact:app.new-window"), entry("gact:app.help")]);
+    expect(split.help.map((e) => e.id)).toEqual(["gact:app.about", "gact:app.help"]);
+    expect(split.app.map((e) => e.id)).toEqual(["gact:app.new-window"]);
   });
 });

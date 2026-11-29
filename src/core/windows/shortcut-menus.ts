@@ -124,8 +124,39 @@ function geanyMenus(): ShortcutSection[] {
       ],
     },
     { title: _("View"), items: zoom() },
+    { title: _("Help"), items: [[_("Geany Help"), "F1"]] },
   ];
 }
+
+function qpdfviewMenus(): ShortcutSection[] {
+  return [
+    {
+      title: _("File"),
+      items: [
+        [_("Open…"), "Ctrl+O"],
+        [_("Reload"), "F5"],
+        [_("Print…"), "Ctrl+P"],
+        null,
+        [_("Close Tab"), "Ctrl+W"],
+        [_("Close All"), "Ctrl+Shift+W"],
+      ],
+    },
+    { title: _("Edit"), items: [[_("Find…"), "Ctrl+F"], [_("Copy"), "Ctrl+C"]] },
+    {
+      title: _("View"),
+      items: [
+        [_("Zoom In"), "Ctrl+Up"],
+        [_("Zoom Out"), "Ctrl+Down"],
+        [_("Actual Size"), "Ctrl+0"],
+        null,
+        [_("Full Screen"), "F11"],
+        [_("Presentation"), "F12"],
+      ],
+    },
+  ];
+}
+
+const chromiumHelp = (): ShortcutSection => ({ title: _("Help"), items: [[_("Help Center"), "F1"]] });
 
 const APPS: Array<{ ids: string[]; menus: () => ShortcutSection[] }> = [
   {
@@ -134,9 +165,10 @@ const APPS: Array<{ ids: string[]; menus: () => ShortcutSection[] }> = [
   },
   {
     ids: ["chromium", "chromium-browser", "org.chromium.chromium", "google-chrome", "com.google.chrome"],
-    menus: () => browserMenus({ privateWindow: [_("New Incognito Window"), "Ctrl+Shift+N"], downloads: "Ctrl+J" }),
+    menus: () => [...browserMenus({ privateWindow: [_("New Incognito Window"), "Ctrl+Shift+N"], downloads: "Ctrl+J" }), chromiumHelp()],
   },
   { ids: ["geany", "org.geany.geany"], menus: geanyMenus },
+  { ids: ["qpdfview", "qpdfview.local.qpdfview", "net.launchpad.qpdfview"], menus: qpdfviewMenus },
 ];
 
 /** The shortcut menus of the first of these ids (desktop id, app id) that has some. */

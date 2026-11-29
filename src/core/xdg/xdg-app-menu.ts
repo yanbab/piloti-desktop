@@ -387,6 +387,18 @@ export function buildSectionsFromGtkMenus(
   };
 }
 
+// The GApplication actions that belong in a Help menu.
+const HELP_ACTION_ID = /^gact:app\.(help|about|shortcuts|show-help-overlay)$/;
+
+/** Splits an app's loose actions into those of its application menu and of Help. */
+export function splitHelpActions(entries: readonly RemoteMenuEntry[]): {
+  app: RemoteMenuEntry[];
+  help: RemoteMenuEntry[];
+} {
+  const isHelp = (entry: RemoteMenuEntry) => HELP_ACTION_ID.test(entry.id);
+  return { app: entries.filter((e) => !isHelp(e)), help: entries.filter(isHelp) };
+}
+
 export function formatActionTitle(actionName: string): string {
   const clean = actionName.replace(/^(app|win)\./, "");
   return clean
