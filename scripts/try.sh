@@ -85,6 +85,13 @@ web_tree() {
     else
       (cd "$tree" && npm ci --no-audit --no-fund >&2)
     fi
+    # A clone of node_modules that does not match the lock file (installed on
+    # another OS or an older version): start again with a clean install.
+    if ! (cd "$tree" && npm ls --depth=0 >/dev/null 2>&1); then
+      echo "node_modules does not match package-lock.json: npm ci" >&2
+      rm -rf "$tree/node_modules"
+      (cd "$tree" && npm ci --no-audit --no-fund >&2)
+    fi
     cp "$tree/package-lock.json" "$tree/node_modules/.piloti-lock"
   fi
   echo "$tree"
