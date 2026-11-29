@@ -50,6 +50,7 @@ import {
 import { cn } from "@/core/util/utils";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { showsBrowserTabs, WindowBody } from "@/ui/shell/windows/WindowBody";
+import { createTabDock } from "@/ui/shell/windows/browser-tab-drop";
 import { BrowserTabContent, browserTabSurfaceId, browserTabsOf } from "@/ui/shell/windows/BrowserTabsSurface";
 import { SurfacePortal, SurfaceSlot } from "@/ui/shell/windows/surface-host";
 import { dismissOpenPopups } from "@/ui/shell/windows/dismiss-popups";
@@ -88,7 +89,24 @@ export function WindowManager() {
     updateWindowGeometry,
     getDockRef,
     subscribeClientWindowRequest,
+    moveBrowserTab,
   } = useWindowManager();
+  // A window with a single tab docks into another's tabs when carried onto its tab bar.
+  const moveTabRef = React.useRef(moveBrowserTab);
+  moveTabRef.current = moveBrowserTab;
+  const docksRef = React.useRef(new Map<string, ReturnType<typeof createTabDock>>());
+  const dockOf = (win: DesktopWindowInstance) => {
+    if (!win.id.startsWith("browser:") || browserTabsOf(win).length !== 1) return undefined;
+    let dock = docksRef.current.get(win.id);
+    if (!dock) {
+      dock = createTabDock(win.id, ({ windowId, index }) => {
+        const tabId = win.browserWindowId;
+        if (tabId) moveTabRef.current(win.id, tabId, windowId, index);
+      });
+      docksRef.current.set(win.id, dock);
+    }
+    return dock;
+  };
 
   const lastPointerRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const windowHandlesRef = React.useRef<Map<string, WindowHandle>>(new Map());
@@ -857,6 +875,8 @@ export function WindowManager() {
                 bottom: bottomDockClearance,
                 left: leftDockClearance,
               }}
+              onDragPointer={dockOf(win)?.pointer}
+              onDragDrop={dockOf(win)?.drop}
               onSnapPreviewChange={
                 !canResize(win.appId) ? undefined : setSnapPreview
               }

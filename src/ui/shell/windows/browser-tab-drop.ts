@@ -118,3 +118,29 @@ export function createTabDropIndicator() {
     },
   };
 }
+
+/**
+ * A window carried by its (only) tab: over another window's tab bar it shows
+ * where it would land, and dropped there it joins that window's tabs.
+ */
+export function createTabDock(windowId: string, onJoin: (target: { windowId: string; index: number }) => void) {
+  let indicator: ReturnType<typeof createTabDropIndicator> | null = null;
+  return {
+    pointer(at: { x: number; y: number } | null) {
+      if (!at) {
+        indicator?.remove();
+        indicator = null;
+        return;
+      }
+      indicator ??= createTabDropIndicator();
+      indicator.show(findTabDropTarget(at.x, at.y, windowId));
+    },
+    /** True when the window joined another's tabs. */
+    drop(at: { x: number; y: number }): boolean {
+      const target = findTabDropTarget(at.x, at.y, windowId);
+      if (!target) return false;
+      onJoin({ windowId: target.windowId, index: target.index });
+      return true;
+    },
+  };
+}

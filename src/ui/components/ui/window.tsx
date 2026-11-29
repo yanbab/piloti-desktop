@@ -274,6 +274,8 @@ function Window({
   buttonLayout = ":close",
   onSnapPreviewChange,
   onSnapCommit,
+  onDragPointer,
+  onDragDrop,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -305,6 +307,10 @@ function Window({
   buttonLayout?: string
   onSnapPreviewChange?: (zone: "left" | "right" | "full" | null) => void
   onSnapCommit?: (zone: "left" | "right" | "full") => void
+  /** The pointer while the window is carried; null when the drag ends. */
+  onDragPointer?: (pointer: { x: number; y: number } | null) => void
+  /** Dropped at `pointer`: true when something took the window (it then stays put). */
+  onDragDrop?: (pointer: { x: number; y: number }) => boolean
   windowRef?: React.Ref<WindowHandle>
   /** Told what the window gives its content (controls, state), for content portalled in. */
   onContextValue?: (value: WindowContextValue) => void
@@ -479,6 +485,8 @@ function Window({
     snapZone: "left" | "right" | "full" | null
     parentRect: DOMRect | null
   } | null>(null)
+
+  const lastDragPointer = React.useRef<{ x: number; y: number } | null>(null)
 
   const resize = React.useRef<{
     edge: ResizeEdge
@@ -853,6 +861,8 @@ function Window({
       y: Math.round(Math.min(state.max.y, Math.max(state.min.y, rawY))),
     }
     state.latest = next
+    lastDragPointer.current = { x: clientX, y: clientY }
+    onDragPointer?.(lastDragPointer.current)
 
     // Write directly to the DOM node's CSS `translate` property during the drag
     // so zero React state/context re-renders happen on pointermove (120-240Hz).
@@ -930,6 +940,9 @@ function Window({
     if (!event && node && pointerId !== undefined && node.hasPointerCapture(pointerId)) {
       node.releasePointerCapture(pointerId)
     }
+    const droppedAt = lastDragPointer.current
+    lastDragPointer.current = null
+    if (finishedDrag) onDragPointer?.(null)
     if (revert) {
       // Escape: back where it was, at the size it was.
       onSnapPreviewChange?.(null)
@@ -940,6 +953,17 @@ function Window({
           node.style.height = `${finishedResize.start.height}px`
         }
       }
+      return
+    }
+    if (
+      !revert &&
+      finishedDrag &&
+      droppedAt &&
+      (finishedDrag.latest.x !== finishedDrag.start.x || finishedDrag.latest.y !== finishedDrag.start.y) &&
+      onDragDrop?.(droppedAt)
+    ) {
+      onSnapPreviewChange?.(null)
+      if (node) node.style.translate = current.x || current.y ? `${current.x}px ${current.y}px` : ""
       return
     }
     if (finishedDrag?.snapZone) {
