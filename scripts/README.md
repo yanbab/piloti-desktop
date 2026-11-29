@@ -34,6 +34,19 @@ sh scripts/try.sh --clean                # remove the web worktrees
 An ssh key saves typing the password each time:
 `ssh-copy-id debian@192.168.162.236`. `deb` still asks for the sudo password.
 
+**`deb` needs a real terminal for sudo.** Run from something without one (a
+Remote Control session of a cloud thread), the build succeeds but the install
+stops with `sudo: a terminal is required to read the password`. The `.deb` is
+then in `~/.cache/piloti-try/dist/`: install it from a Mac terminal with
+
+```sh
+ssh -t debian@192.168.162.236 'sudo apt-get install -y --reinstall ~/.cache/piloti-try/dist/piloti-desktop_*.deb'
+```
+
+then log out and back in (session variables such as `QT_QPA_PLATFORMTHEME` are
+read at login). The VM disk is nearly full: `--clean` only removes the Mac's
+web worktrees, not the VM's.
+
 ## Inside the VM
 
 These run in the VM, from a folder shared with the Mac or from its own clone.
