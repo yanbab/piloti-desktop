@@ -235,13 +235,13 @@ export function BrowserTabBar({
   // The bar's edges at drag start: a dragged tab stays between them.
   const barRectRef = React.useRef<DOMRect | null>(null);
   const keepInBar = React.useCallback<Modifier>(({ transform, activeNodeRect }) => {
-    // Pulled up or down, the tab gives a little, then tears off.
-    const pull = Math.sign(transform.y) * Math.min(Math.abs(transform.y) * 0.45, DETACH_DISTANCE * 0.45);
+    // Sideways only: the tab never follows the pointer up or down. Past
+    // DETACH_DISTANCE vertically it tears off (see `trackPointer`).
     const bar = barRectRef.current;
-    if (!bar || !activeNodeRect) return { ...transform, y: pull };
+    if (!bar || !activeNodeRect) return { ...transform, y: 0 };
     const minX = bar.left + 2 - activeNodeRect.left;
     const maxX = bar.right - 2 - activeNodeRect.right;
-    return { ...transform, x: Math.min(maxX, Math.max(minX, transform.x)), y: pull };
+    return { ...transform, x: Math.min(maxX, Math.max(minX, transform.x)), y: 0 };
   }, []);
   const ids = tabs.map((t) => t.id);
   const overlayTab = overlay ? tabs.find((t) => t.id === overlay.id) : undefined;
