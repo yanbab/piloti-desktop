@@ -27,7 +27,8 @@ import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { listInstalledThemes } from "@/platform/shared/system-commands";
+import { listInstalledThemes, type InstalledThemes } from "@/core/xdg/xdg-themes";
+import { hostFiles } from "@/core/files/host-files";
 import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
@@ -355,6 +356,7 @@ export function AppearancePane() {
 
 const SYSTEM_DEFAULT = "__system__";
 const BUILTIN_ICON_THEMES = ["Piloti", "Adwaita"];
+const BUILTIN_GTK_THEMES = ["Adwaita", "Adwaita-dark"];
 const BUILTIN_QT_STYLES = ["Fusion", "Windows"];
 
 /** A theme picker: "System default" (empty value), the installed ones, then the current one if unknown. */
@@ -418,12 +420,12 @@ function AdvancedSection() {
   const { systemServices } = useCapabilities();
   const settings = useDesktopSettings(["alternateListRows", "cursorTheme", "gtkTheme", "iconTheme", "qtStyle"]);
   const updateSettings = useUpdateSettings();
-  const [installed, setInstalled] = React.useState<Awaited<ReturnType<typeof listInstalledThemes>>>();
+  const [installed, setInstalled] = React.useState<InstalledThemes>();
 
   React.useEffect(() => {
     if (!systemServices) return;
     let cancelled = false;
-    void listInstalledThemes(piloti).then((themes) => {
+    void listInstalledThemes(hostFiles(piloti)).then((themes) => {
       if (!cancelled) setInstalled(themes);
     });
     return () => {
@@ -451,7 +453,7 @@ function AdvancedSection() {
         <ThemeRow
           title={_("GTK Theme")}
           value={settings.gtkTheme}
-          names={installed?.gtk ?? []}
+          names={[...BUILTIN_GTK_THEMES, ...(installed?.gtk ?? [])]}
           onChange={(gtkTheme) => updateSettings({ gtkTheme })}
         />
         <ThemeRow
