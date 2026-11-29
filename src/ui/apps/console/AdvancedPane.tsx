@@ -250,7 +250,7 @@ export function AdvancedPane() {
               <GroupedFormRowTitle>{_("Full GNOME Settings")}</GroupedFormRowTitle>
               <GroupedFormRowDescription>
                 {_(
-                  "Show all GNOME Control Center panels instead of hiding panels already managed by Piloti Settings."
+                  "Show all GNOME Control Center panels instead of hiding panels already managed by Settings."
                 )}
               </GroupedFormRowDescription>
             </GroupedFormRowLabel>

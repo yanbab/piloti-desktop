@@ -131,7 +131,6 @@ const PANES: {
 
 const PANE_TO_GNOME: Partial<Record<SettingsPaneId, GnomeSettingsPanel>> = {
   appearance: "appearance",
-  wallpaper: "background",
 };
 
 // Each pane is a chunk of its own: only the one shown is loaded.
@@ -289,7 +288,7 @@ export function SettingsApp({
                   onClick={() => openGnomeSettings(matchingGnomePanel)}
                   className="h-6 text-ui-small"
                 >
-                  {_("System Settings…")}
+                  {_("GNOME Settings…")}
                 </Button>
               )}
           </HeaderBar.End>

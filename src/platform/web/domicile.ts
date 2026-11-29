@@ -480,7 +480,7 @@ export function createBrowserDomicile(hostFallbackFiles?: Domicile["files"]): Do
           const id = `wayland-${cmd}-${spawnCounter++}`;
           fake.appear(id, {
             title: isGnomeCsd
-              ? `${cmd === "nautilus" ? "Folders" : cmd === "gnome-control-center" ? "System Settings" : cmd} — GNOME (CSD / Libadwaita)`
+              ? `${cmd === "nautilus" ? "Folders" : cmd === "gnome-control-center" ? "GNOME Settings" : cmd} — GNOME (CSD / Libadwaita)`
               : `${cmd} — Wayland Client (${effectiveArgs.join(" ")})`,
             desktopId: cmd,
             width: 760,

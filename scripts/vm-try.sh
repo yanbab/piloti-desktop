@@ -47,6 +47,7 @@ else
   # Leftovers from a "." run; ignored files (node_modules) stay.
   git clean --quiet -fd
   echo "vm: $(git log -1 --format='%h %s')"
+  export PILOTI_BRANCH="$REF"
 fi
 
 # Reinstall only when the lock file changed.

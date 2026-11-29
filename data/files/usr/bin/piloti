@@ -47,7 +47,7 @@ Usage:
   piloti reload [shell.js]                    Hot-reload shell into running session
   piloti which-shell                          Print active Domicile shell path
   piloti open [--app] <app|url|file> [arg]    Open built-in app, URL, or file
-  piloti settings [pane]                      Open Desktop Settings (optional pane)
+  piloti settings [pane]                      Open Settings (optional pane)
   piloti theme dark|light|system|toggle       Change the color scheme
   piloti launcher | overview                  Toggle Launcher or Overview
   piloti screenshot [file]                    Take screenshot

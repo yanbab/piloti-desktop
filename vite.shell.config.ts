@@ -1,13 +1,16 @@
 import path from "node:path";
 // @ts-expect-error -- a plain script
-import { buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "./scripts/version.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { cssInTheModule, darkFirstPaint, homeNotReadEarly } from "./vite.plugins";
 
 export default defineConfig({
-  define: { __PILOTI_VERSION__: JSON.stringify(buildVersion()) },
+  define: {
+    __PILOTI_VERSION__: JSON.stringify(buildVersion()),
+    __PILOTI_BUILD__: JSON.stringify(buildInfo()),
+  },
   base: "./",
   plugins: [react(), tailwindcss(), cssInTheModule(), darkFirstPaint(), homeNotReadEarly()],
   resolve: {

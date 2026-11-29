@@ -314,7 +314,6 @@
   "Subpixel (LCD)": "Sous-pixel (LCD)",
   "Syntax Highlighting": "Coloration syntaxique",
   "System Settings": "Paramètres système",
-  "System Settings…": "Paramètres système…",
   "Take Screenshot (Print)": "Prendre une capture d’écran (Impr. écran)",
   "Teal": "Sarcelle",
   "Web Terminal": "Terminal Web",
@@ -498,7 +497,6 @@
   "Startup services": "Services au démarrage",
   "Testing": "Tests",
   "Full GNOME Settings": "Paramètres GNOME complets",
-  "Show all GNOME Control Center panels instead of hiding panels already managed by Piloti Settings.": "Afficher tous les panneaux du Centre de contrôle GNOME au lieu de masquer ceux déjà gérés par les paramètres Piloti.",
   "Language, extensions, plugins & testing": "Langue, extensions, greffons et tests",
   "Chrome Web Store": "Chrome Web Store",
   "Browse and install Chrome extensions directly from the store.": "Parcourir et installer des extensions Chrome directement depuis le store.",
@@ -1120,7 +1118,6 @@
   "Cursor Theme": "Thème du curseur",
   "System Default": "Défaut du système",
   "Images": "Images",
-  "Open System Settings (Shift+Click) or Settings": "Ouvrir les paramètres système (Maj+Clic) ou les paramètres",
   "Actual Size": "Taille réelle",
   "Open File…": "Ouvrir un fichier…",
   "Save Page As…": "Enregistrer la page sous…",
@@ -1139,5 +1136,11 @@
   "Find in Files…": "Rechercher dans les fichiers…",
   "Go to Line…": "Aller à la ligne…",
   "New Private Window": "Nouvelle fenêtre privée",
-  "New Incognito Window": "Nouvelle fenêtre de navigation privée"
+  "New Incognito Window": "Nouvelle fenêtre de navigation privée",
+  "Build": "Build",
+  "Built": "Compilé le",
+  "detached": "détaché",
+  "Show all GNOME Control Center panels instead of hiding panels already managed by Settings.": "Afficher tous les panneaux du Centre de contrôle GNOME au lieu de masquer ceux déjà gérés par les Paramètres.",
+  "GNOME Settings…": "Paramètres GNOME…",
+  "Open GNOME Settings (Shift+Click) or Settings": "Ouvrir les paramètres GNOME (Maj+Clic) ou les paramètres"
 }

@@ -174,7 +174,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             title={
               !systemServices
                 ? _("Settings")
-                : _("Open System Settings (Shift+Click) or Settings")
+                : _("Open GNOME Settings (Shift+Click) or Settings")
             }
             onClick={(e) => {
               console.info(

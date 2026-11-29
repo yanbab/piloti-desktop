@@ -328,7 +328,6 @@
   "Subpixel (LCD)": "Subpíxel (LCD)",
   "Syntax Highlighting": "Resaltado de sintaxis",
   "System Settings": "Configuración del sistema",
-  "System Settings…": "Configuración del sistema…",
   "Take Screenshot (Print)": "Tomar captura de pantalla (Impr Pant)",
   "Teal": "Verde azulado",
   "The session will log out automatically in %d %s.": "La sesión se cerrará automáticamente en %d %s.",
@@ -498,7 +497,6 @@
   "Startup services": "Servicios de inicio",
   "Testing": "Pruebas",
   "Full GNOME Settings": "Configuración completa de GNOME",
-  "Show all GNOME Control Center panels instead of hiding panels already managed by Piloti Settings.": "Mostrar todos los paneles del Centro de control de GNOME en lugar de ocultar los ya gestionados por la configuración de Piloti.",
   "Language, extensions, plugins & testing": "Idioma, extensiones, complementos y pruebas",
   "Chrome Web Store": "Chrome Web Store",
   "Browse and install Chrome extensions directly from the store.": "Explora e instala extensiones de Chrome directamente desde la tienda.",
@@ -1120,7 +1118,6 @@
   "Cursor Theme": "Tema del cursor",
   "System Default": "Predeterminado del sistema",
   "Images": "Imágenes",
-  "Open System Settings (Shift+Click) or Settings": "Abrir Configuración del sistema (Mayús+Clic) o Configuración",
   "Actual Size": "Tamaño real",
   "Open File…": "Abrir archivo…",
   "Save Page As…": "Guardar página como…",
@@ -1139,5 +1136,11 @@
   "Find in Files…": "Buscar en archivos…",
   "Go to Line…": "Ir a la línea…",
   "New Private Window": "Nueva ventana privada",
-  "New Incognito Window": "Nueva ventana de incógnito"
+  "New Incognito Window": "Nueva ventana de incógnito",
+  "Build": "Compilación",
+  "Built": "Compilado el",
+  "detached": "separada",
+  "Show all GNOME Control Center panels instead of hiding panels already managed by Settings.": "Mostrar todos los paneles del Centro de control de GNOME en lugar de ocultar los ya gestionados por la configuración de Piloti.",
+  "GNOME Settings…": "Ajustes de GNOME…",
+  "Open GNOME Settings (Shift+Click) or Settings": "Abrir los ajustes de GNOME (Mayús+clic) o los ajustes"
 }
