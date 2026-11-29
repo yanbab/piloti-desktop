@@ -81,6 +81,15 @@ export function installWindowControlsOverlay(initial: OverlayGeometry) {
 
 const toRect = (r: DOMRect): Rect => ({ x: r.left, y: r.top, width: r.width, height: r.height });
 
+/**
+ * A region taller than this is a column (a sidebar), not a bar. Its controls
+ * would cut their whole columns out of its full height, leaving nothing to
+ * grab; only its top, where its header sits, drags the window.
+ */
+const TALL_REGION = 120;
+const TALL_REGION_GRAB = 48;
+const asBar = (r: Rect): Rect => (r.height > TALL_REGION ? { ...r, height: TALL_REGION_GRAB } : r);
+
 /** The drag regions now, in the page's coordinates. */
 export function readDragRegions(root: ParentNode = document): Rect[] {
   const drag = Array.from(root.querySelectorAll<HTMLElement>(DRAG)).filter((el) => !el.parentElement?.closest(DRAG));
@@ -90,7 +99,7 @@ export function readDragRegions(root: ParentNode = document): Rect[] {
     )
   );
   return dragRegions(
-    drag.map((el) => toRect(el.getBoundingClientRect())),
+    drag.map((el) => asBar(toRect(el.getBoundingClientRect()))),
     holes.map((el) => toRect(el.getBoundingClientRect()))
   );
 }

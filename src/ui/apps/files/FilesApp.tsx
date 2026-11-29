@@ -1912,6 +1912,9 @@ export function FilesApp({
                 <span className="font-medium text-ui-label">{_(currentTitle)}</span>
               </AddressBar>
             )}
+            {/* Room to take the window by: the address bar is a button over the
+                whole header, so in its own process nothing else would drag it. */}
+            <span aria-hidden className="w-6 shrink-0 self-stretch" />
           </HeaderBar.Start>
           <HeaderBar.End>
             <HeaderSearch
