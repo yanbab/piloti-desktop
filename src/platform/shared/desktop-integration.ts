@@ -2,6 +2,9 @@
 export {
   readGnomeBackgroundBlob,
   syncGtkIconTheme,
+  syncGtkTheme,
+  syncGtkCursorTheme,
+  syncQtStyle,
   DEFAULT_HIDDEN_GNOME_PANELS,
   DEFAULT_GNOME_PANELS,
   discoverGnomeControlCenterPanels,

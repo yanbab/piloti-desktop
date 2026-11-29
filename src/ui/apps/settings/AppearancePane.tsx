@@ -13,10 +13,21 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { Segmented } from "@/ui/components/ui/segmented";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { usePiloti } from "@/platform/shared/piloti";
+import { useCapabilities } from "@/ui/hooks/use-capabilities";
+import { listInstalledThemes } from "@/platform/shared/system-commands";
 import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
@@ -336,7 +347,134 @@ export function AppearancePane() {
           />
         </GroupedFormGroup>
       </GroupedFormSection>
+
+      <AdvancedSection />
     </GroupedForm>
+  );
+}
+
+const SYSTEM_DEFAULT = "__system__";
+const BUILTIN_ICON_THEMES = ["Piloti", "Adwaita"];
+const BUILTIN_QT_STYLES = ["Fusion", "Windows"];
+
+/** A theme picker: "System default" (empty value), the installed ones, then the current one if unknown. */
+function ThemeRow({
+  title,
+  value,
+  names,
+  allowDefault = true,
+  onChange,
+}: {
+  title: string;
+  value: string;
+  names: readonly string[];
+  allowDefault?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const all = React.useMemo(() => {
+    const set = new Set(names);
+    if (value) set.add(value);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [names, value]);
+  const items = [
+    ...(allowDefault ? [{ value: SYSTEM_DEFAULT, label: _("System Default") }] : []),
+    ...all.map((name) => ({ value: name, label: name })),
+  ];
+  return (
+    <GroupedFormRow>
+      <GroupedFormRowLabel>
+        <GroupedFormRowTitle>{title}</GroupedFormRowTitle>
+      </GroupedFormRowLabel>
+      <GroupedFormRowControl>
+        <Select
+          value={value || SYSTEM_DEFAULT}
+          items={items}
+          onValueChange={(next) => onChange(next === SYSTEM_DEFAULT || next == null ? "" : String(next))}
+        >
+          <SelectTrigger variant="borderless" aria-label={title}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {allowDefault && (
+              <>
+                <SelectItem value={SYSTEM_DEFAULT}>{_("System Default")}</SelectItem>
+                {all.length > 0 && <SelectSeparator />}
+              </>
+            )}
+            {all.map((name) => (
+              <SelectItem key={name} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </GroupedFormRowControl>
+    </GroupedFormRow>
+  );
+}
+
+function AdvancedSection() {
+  const piloti = usePiloti();
+  const { systemServices } = useCapabilities();
+  const settings = useDesktopSettings(["alternateListRows", "cursorTheme", "gtkTheme", "iconTheme", "qtStyle"]);
+  const updateSettings = useUpdateSettings();
+  const [installed, setInstalled] = React.useState<Awaited<ReturnType<typeof listInstalledThemes>>>();
+
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let cancelled = false;
+    void listInstalledThemes(piloti).then((themes) => {
+      if (!cancelled) setInstalled(themes);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [piloti, systemServices]);
+
+  return (
+    <GroupedFormSection>
+      <GroupedFormSectionTitle>{_("Advanced")}</GroupedFormSectionTitle>
+      <GroupedFormGroup>
+        <GroupedFormRow>
+          <GroupedFormRowLabel>
+            <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
+            <GroupedFormRowDescription>{_("Shade every other row in lists")}</GroupedFormRowDescription>
+          </GroupedFormRowLabel>
+          <GroupedFormRowControl>
+            <Switch
+              checked={settings.alternateListRows}
+              onCheckedChange={(checked) => updateSettings({ alternateListRows: Boolean(checked) })}
+            />
+          </GroupedFormRowControl>
+        </GroupedFormRow>
+
+        <ThemeRow
+          title={_("GTK Theme")}
+          value={settings.gtkTheme}
+          names={installed?.gtk ?? []}
+          onChange={(gtkTheme) => updateSettings({ gtkTheme })}
+        />
+        <ThemeRow
+          title={_("Qt Style")}
+          value={settings.qtStyle}
+          names={[...BUILTIN_QT_STYLES, ...(installed?.qt ?? [])]}
+          onChange={(qtStyle) => updateSettings({ qtStyle })}
+        />
+        <ThemeRow
+          title={_("Icon Theme")}
+          value={settings.iconTheme}
+          names={[...BUILTIN_ICON_THEMES, ...(installed?.icons ?? [])]}
+          allowDefault={false}
+          onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
+        />
+        <ThemeRow
+          title={_("Cursor Theme")}
+          value={settings.cursorTheme}
+          names={installed?.cursors ?? []}
+          onChange={(cursorTheme) => updateSettings({ cursorTheme })}
+        />
+      </GroupedFormGroup>
+    </GroupedFormSection>
   );
 }
 

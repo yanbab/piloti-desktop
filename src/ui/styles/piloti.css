@@ -70,3 +70,8 @@ body:has([data-dnd-kit-overlay]) [data-slot="tooltip-content"] {
 :root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark [data-slot="monitor-widget"] {
   background-color: rgb(255 255 255 / 0.08);
 }
+
+/* Settings › Appearance › Advanced: shade every other list row. */
+:root[data-alternate-rows="true"] [data-slot="list-view"] tbody > [data-slot="list-view-row"]:nth-child(even):not([data-selected]) {
+  background-color: var(--ui-content-alternate);
+}

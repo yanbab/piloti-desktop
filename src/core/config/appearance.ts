@@ -9,6 +9,7 @@ export function applyInterface(root: HTMLElement, settings: DesktopSettings, red
   root.dataset.interfaceTheme = settings.interfaceTheme || "piloti";
   root.dataset.reducedMotion = reducedMotion ? "true" : "false";
   root.dataset.moreTransparency = settings.moreTransparency ? "true" : "false";
+  root.dataset.alternateRows = settings.alternateListRows ? "true" : "false";
 }
 
 const SANS_FALLBACK =

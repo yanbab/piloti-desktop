@@ -9,7 +9,7 @@ export { launchDesktopCommand, runText } from "@/platform/native/exec";
 import { commandExists } from "@/platform/native/exec";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
-export { listInstalledFontFamilies } from "@/platform/native/gsettings";
+export { listInstalledFontFamilies, listInstalledThemes } from "@/platform/native/gsettings";
 
 type Host = Pick<Piloti, "processes">;
 /** What running a program needs: the shell's `piloti`, or an app module's host. */
