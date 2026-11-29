@@ -3,6 +3,7 @@ import {
   buildSectionsFromGtkMenus,
   formatActionTitle,
   formatGtkAccel,
+  groupGtkMenus,
   parseDbusIntrospectXml,
   parseGtkActionsDescribeAll,
   parseGtkMenusStartResponse,
@@ -130,3 +131,25 @@ describe("xdg-app-menu D-Bus parsers", () => {
   });
 });
 
+
+describe("xdg-app-menu object paths", () => {
+  test("pairs an application's menus with its actions, whatever its path", () => {
+    const [group] = groupGtkMenus({
+      menus: ["/ca/desrt/dconf_editor/menus/appmenu", "/ca/desrt/dconf_editor/menus/menubar"],
+      actions: ["/ca/desrt/dconf_editor", "/ca/desrt/dconf_editor/window/1"],
+    });
+    expect(group!.menuPaths[0]).toEndWith("/menubar");
+    expect(group!.paths).toEqual({
+      app: "/ca/desrt/dconf_editor",
+      win: "/ca/desrt/dconf_editor/window/1",
+    });
+  });
+
+  test("finds menus that hang under a window (LibreOffice)", () => {
+    const [group] = groupGtkMenus({
+      menus: ["/org/libreoffice/window/9/menus/menubar"],
+      actions: ["/org/libreoffice/window/7", "/org/libreoffice/window/9"],
+    });
+    expect(group!.paths).toEqual({ win: "/org/libreoffice/window/9" });
+  });
+});
