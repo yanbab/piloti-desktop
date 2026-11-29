@@ -1,4 +1,6 @@
+import { runShellCall } from "@/core/ports/shell-calls";
 import type { ShellStateKey } from "@/core/ports/shell-state";
+import { createShellContract } from "@/platform/shared/shell-contract";
 import { useShellStateValues } from "@/ui/context/windows/use-module-shell-state";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -212,7 +214,14 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
               frame.contentWindow?.postMessage(msg, "*");
             });
         } else if (request.do === "close-window") shell.closeWindow(request.windowId);
-        else shell.focusWindow(request.windowId);
+        else if (request.do === "focus-window") shell.focusWindow(request.windowId);
+        else if (request.do === "call") {
+          const { do: _do, ...call } = request;
+          void runShellCall(createShellContract(live.current.piloti), call).then((reply) => {
+            const msg: ShellToAppMessage = { type: "piloti:shell-reply", reply };
+            iframeRef.current?.contentWindow?.postMessage(msg, "*");
+          });
+        }
       }
     };
     window.addEventListener("message", onMessage);

@@ -13,6 +13,7 @@ import {
 } from "@/core/apps/module-channel";
 import { createModuleShell } from "@/core/apps/module-shell";
 import { createModuleShellState } from "@/core/apps/module-shell-state";
+import { createCallClient, createShellCalls, runShellCall } from "@/core/ports/shell-calls";
 import type { PluginsRuntime } from "@/core/ports/shell-state";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import { toShellWindows } from "@/core/windows/shell-windows";
@@ -261,5 +262,69 @@ describe("module shell state", () => {
     stopNotes();
     await new Promise((r) => setTimeout(r, 5));
     expect(parseStateWords(ran.at(-1)!.slice(2))?.state.watch).toEqual(["windows"]);
+  });
+});
+
+describe("app contract calls", () => {
+  test("a call goes to the shell and its reply comes back to the caller", async () => {
+    const { host, ran, signal } = fakeHost();
+    const channel = createModuleChannel(host, "a-1");
+    const calls = createShellCalls(channel.call) as { apps: { list(): Promise<unknown> } };
+    const answer = calls.apps.list();
+    await new Promise((r) => setTimeout(r, 5));
+    const sent = parseRequestWords(ran.at(-1)!.slice(2))!.request;
+    expect(sent).toMatchObject({ do: "call", path: "apps.list", args: [] });
+    const callId = (sent as { callId: string }).callId;
+    await signal({ to: "other", type: "reply", callId, ok: true, value: ["not mine"] });
+    await signal({ to: "a-1", type: "reply", callId, ok: true, value: ["texts"] });
+    expect(await answer).toEqual(["texts"]);
+  });
+
+  test("a refused or failing call rejects", async () => {
+    const { host, ran, signal } = fakeHost();
+    const channel = createModuleChannel(host, "a-1");
+    const answer = channel.call("apps.launch", ["x"]);
+    await new Promise((r) => setTimeout(r, 5));
+    const callId = (parseRequestWords(ran.at(-1)!.slice(2))!.request as { callId: string }).callId;
+    const failure = answer.then(
+      () => null,
+      (error: Error) => error.message,
+    );
+    await signal({ to: "a-1", type: "reply", callId, ok: false, error: "boom" });
+    expect(await failure).toBe("boom");
+  });
+
+  test("the shell runs only what the contract names", async () => {
+    const log: unknown[] = [];
+    const api = {
+      apps: { launch: (id: string) => void log.push(id), list: async () => ["a"] },
+      secret: () => "no",
+    };
+    expect(await runShellCall(api, { callId: "1", path: "apps.list", args: [] })).toEqual({
+      callId: "1",
+      ok: true,
+      value: ["a"],
+    });
+    await runShellCall(api, { callId: "2", path: "apps.launch", args: ["texts"] });
+    expect(log).toEqual(["texts"]);
+    const refused = await runShellCall(api, { callId: "3", path: "secret" as never, args: [] });
+    expect(refused).toMatchObject({ ok: false });
+    const missing = await runShellCall(api, { callId: "4", path: "notify", args: [] });
+    expect(missing).toMatchObject({ ok: false });
+    // A call comes only in the shape the contract names.
+    const words = (request: unknown) => ["piloti-ipc-do", "a-1", encodeURIComponent(JSON.stringify(request))];
+    expect(parseRequestWords(words({ do: "call", callId: "1", path: "secret" }))).toBeNull();
+    expect(parseRequestWords(words({ do: "call", path: "apps.list" }))).toBeNull();
+  });
+
+  test("a call the shell never answers gives up", async () => {
+    const sent: unknown[] = [];
+    const client = createCallClient((c) => void sent.push(c), { timeoutMs: 10 });
+    const failure = await client.call("notify", []).then(
+      () => null,
+      (error: Error) => error.message,
+    );
+    expect(failure).toContain("did not answer");
+    expect(sent).toHaveLength(1);
   });
 });

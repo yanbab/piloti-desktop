@@ -15,6 +15,7 @@ import type { Processes } from "@domicile-desktop/sdk/desktop/processes";
 import { Bus } from "@domicile-desktop/sdk/system";
 import type { Rect } from "@/core/apps/window-controls-overlay";
 import type { ShellWindow } from "@/core/ports/shell-host";
+import { createCallClient, isShellCallPath, parseShellReply, type ShellCall, type ShellReply } from "@/core/ports/shell-calls";
 import { parseShellState, type ShellStateKey, type ShellStateMap } from "@/core/ports/shell-state";
 
 /** What a module asks the shell to keep it told about. */
@@ -58,7 +59,9 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string };
+  | { do: "drag-items"; paths: string[]; icon?: string }
+  /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
+  | ({ do: "call" } & ShellCall);
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -108,6 +111,8 @@ export type ShellMessage =
   | { to: string; type: "windows"; windows: ShellWindow[] }
   /** A piece of the shell's state, for a module that watches it (`ShellStateHost`). */
   | { to: string; type: "state"; key: ShellStateKey; value: ShellStateMap[ShellStateKey] }
+  /** The answer to a `call` request. */
+  | ({ to: string; type: "reply" } & ShellReply)
   /** A drag the shell owns (`AppDragEvent`). */
   | ({ to: string; type: "drag" } & AppDragEvent);
 
@@ -201,6 +206,12 @@ export function parseRequestWords(
         const icon = text("icon");
         return { do: "drag-items", paths, ...(icon?.startsWith("data:image/") ? { icon } : null) };
       }
+      case "call": {
+        const callId = text("callId");
+        const path = request.path;
+        if (!callId || !isShellCallPath(path)) return null;
+        return { do: "call", callId, path, args: Array.isArray(request.args) ? request.args : [] };
+      }
       default:
         return null;
     }
@@ -240,6 +251,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   // One at a time, so an older state cannot arrive after a newer one.
   const send = () => (tail = tail.then(() => run(stateWords(id, state))));
 
+  const calls = createCallClient((call) => void request({ do: "call", ...call }));
   const receive = (body: unknown) => {
     let message: ShellMessage;
     try {
@@ -256,6 +268,9 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
       if (event) dragListeners.forEach((l) => l(event));
     } else if (message.type === "windows" && Array.isArray(message.windows)) {
       windowListeners.forEach((l) => l(message.windows));
+    } else if (message.type === "reply") {
+      const reply = parseShellReply(message);
+      if (reply) calls.receive(reply);
     } else if (message.type === "state") {
       const value = parseShellState(message.key, message.value);
       if (value !== undefined) stateListeners.forEach((l) => l(message.key, value));
@@ -277,6 +292,8 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
       },
     }),
   );
+
+  const request = (req: ModuleRequest) => (tail = tail.then(() => run(requestWords(id, req))));
 
   const publish = (patch: ModuleWindowState) => {
     const next = { ...state, ...patch };
@@ -315,8 +332,8 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
       return () => void dragListeners.delete(listener);
     },
     /** Asks the shell for something; after the states already sent. */
-    request(request: ModuleRequest) {
-      return (tail = tail.then(() => run(requestWords(id, request))));
-    },
+    request,
+    /** A call on the app contract: resolves with the shell's result. */
+    call: calls.call,
   };
 }

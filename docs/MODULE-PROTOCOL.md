@@ -60,3 +60,45 @@ window's `watch` list; the shell's `useModuleShellState` then sends a
 `piloti:shell-state` over postMessage) at once and on each change. Keys:
 `notifications`, `plugins` (`ShellStateMap` in `core/ports/shell-state.ts`).
 The wallpaper preview stays a shell component; Settings will ask for it later.
+
+## The app contract (calls built; flat types and `windows` kind still to do)
+
+Apps, app modules, the demo's iframes and plugins see one flat `piloti`, typed
+as `ShellApi` in `core/ports/shell-api.ts`. In the shell it is the real thing;
+in a module or an iframe it is a proxy that sends each call to the shell
+(`{call, path, args}` with a reply id) and gets the result back. Domicile's
+own members (`piloti.windows`, `piloti.notifications`, `files`, `processes`…)
+stay as they are for the shell's engine code and are not part of the contract.
+
+```
+piloti.apps       list()  launch(appId, {payload, forceNew})
+                  getSetting(appId, key)  setSetting(appId, key, value)
+piloti.windows    list  get(id)  focus(id)  close(id)  minimize(id)
+                  toggleMaximize(id)  workArea  on("change")
+                  each window: { id, appId, title, kind, pid?, path?,
+                  workspace, position, size, minimized, maximized }
+                  kind: "shell" | "module" | "linux" | "web"
+piloti.settings   get  set  reset  watch  schemas      (unchanged)
+piloti.plugins    list  on("change")                   (unchanged)
+piloti.openUrl(url, options)    piloti.notify(notification)
+```
+
+- `piloti.desktop` goes away, and so do the separate `Apps` port and
+  `ShellHost`: they become views of this contract.
+- Only what the contract names can be called from a module (an allowlist in
+  the shell). Arguments and results are JSON. Live lists are a property plus
+  `on("change")`, pushed by the shell as the state channel does today.
+- Needs: a call with reply id on the channel, `watch` keys for `windows` and
+  `plugins` (already there), and a mirror in `app-bridge` for the iframe.
+
+Open point: how the shell's own code reaches the unified `windows` without
+clashing with Domicile's (`piloti.windows` stays the compositor's there).
+
+Built: `core/ports/shell-calls.ts` holds the allowlist (`SHELL_CALLS`), the
+call/reply shapes, `runShellCall` (shell side) and `createCallClient` /
+`createShellCalls` (app side). A module calls `module.calls.apps.list()`
+(`{do:"call"}` request, `{type:"reply"}` message); an iframe uses
+`createFrameShellCalls(windowId)` (`piloti:shell-reply`). The shell runs them
+in `use-module-calls.ts` and `IsolatedAppFrame.tsx` against
+`platform/shared/shell-contract.ts`. A call that is not named, or that the
+shell does not answer within 15 s, is refused or rejects.

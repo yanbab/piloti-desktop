@@ -3,6 +3,7 @@ import { ACCENT_COLORS, type AccentColorId } from "@/core/data/catalog";
 import { subscribeLocale } from "@/core/util/i18n";
 import type { AppDragEvent, ModuleRequest } from "@/core/apps/module-channel";
 import type { ShellWindow } from "@/core/ports/shell-host";
+import type { ShellReply } from "@/core/ports/shell-calls";
 import type { ShellStateKey, ShellStateMap } from "@/core/ports/shell-state";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 
@@ -45,6 +46,8 @@ export type ShellToAppMessage =
       key: ShellStateKey;
       value: ShellStateMap[ShellStateKey];
     }
+  /** The answer to a `call` request of the frame. */
+  | { type: "piloti:shell-reply"; reply: ShellReply }
   /** What the shell did with the frame's drag (`drag-items`). */
   | ({ type: "piloti:drag" } & AppDragEvent)
 ;

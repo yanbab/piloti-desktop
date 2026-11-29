@@ -12,6 +12,7 @@ import {
   useWindowActions,
   useWindowManagerSelector,
 } from "@/ui/context/DesktopStateContext";
+import { useModuleCalls } from "@/ui/context/windows/use-module-calls";
 import { useModuleOpenRequests } from "@/ui/context/windows/use-module-open-requests";
 import { useModuleShellState } from "@/ui/context/windows/use-module-shell-state";
 import { useOpenPath } from "@/ui/hooks/use-open-path";
@@ -45,6 +46,7 @@ const SHELL_FILES_HOST: FilesHost = {
 export function ShellFilesHost({ children }: { children: React.ReactNode }) {
   // Folders in its own process opens files through the shell.
   useModuleOpenRequests();
+  useModuleCalls();
   // And the state a module watches: notifications, plugins.
   useModuleShellState();
   return <FilesHostProvider value={SHELL_FILES_HOST}>{children}</FilesHostProvider>;
