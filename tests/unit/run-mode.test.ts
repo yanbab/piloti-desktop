@@ -26,7 +26,7 @@ describe("run mode", () => {
     expect(APP_MODULES.find((m) => m.id === "files")?.appId).toBe("nautilus");
   });
 
-  it("runs the editor and the viewer on their own on Linux, unless chosen", () => {
+  it("runs the editor, the viewer and the App Store on their own on Linux, unless chosen", () => {
     const before = getEngine();
     try {
       setEngine(nativeEngine);
@@ -34,6 +34,7 @@ describe("run mode", () => {
       expect(getRunIn("image-viewer")).toBe("isolated");
       expect(getRunIn("calculator")).toBe("shell");
       expect(getRunIn("terminal")).toBe("isolated");
+      expect(getRunIn("app-store")).toBe("isolated");
       // Folders stays in the shell until dragging out of its own process works.
       expect(getRunIn("nautilus")).toBe("shell");
       setEngine(webEngine);
