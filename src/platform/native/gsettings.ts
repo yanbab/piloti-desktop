@@ -116,45 +116,6 @@ export async function syncQtStyle(piloti: Piloti, style: string): Promise<boolea
   return a && b;
 }
 
-export interface InstalledThemes {
-  gtk: string[];
-  icons: string[];
-  cursors: string[];
-  qt: string[];
-}
-
-/** What `listInstalledThemes` asks the shell: one `kind<TAB>name` line each. */
-const LIST_THEMES_SCRIPT = String.raw`
-for base in /usr/share/themes "$HOME/.themes" "$HOME/.local/share/themes"; do
-  for d in "$base"/*/; do [ -d "$d" ] && { [ -d "$d/gtk-3.0" ] || [ -d "$d/gtk-4.0" ]; } && printf 'gtk\t%s\n' "$(basename "$d")"; done
-done
-for base in /usr/share/icons "$HOME/.icons" "$HOME/.local/share/icons"; do
-  for d in "$base"/*/; do
-    [ -f "$d/index.theme" ] || continue
-    n=$(basename "$d")
-    [ -d "$d/cursors" ] && printf 'cursor\t%s\n' "$n"
-    [ "$n" = default ] && continue
-    ls "$d" 2>/dev/null | grep -qv '^\(cursors\|index.theme\|cursor.theme\|icon-theme.cache\)$' && printf 'icon\t%s\n' "$n"
-  done
-done
-for d in /usr/lib/*/qt5/plugins/styles /usr/lib/*/qt6/plugins/styles /usr/lib/qt5/plugins/styles /usr/lib/qt6/plugins/styles; do
-  for f in "$d"/*.so; do [ -f "$f" ] && basename "$f" .so | sed 's/^lib//; s/style$//; s/^/qt\t/'; done
-done
-`;
-
-/** The GTK, icon, cursor and Qt styles installed here, sorted without repeats. */
-export async function listInstalledThemes(piloti: Piloti): Promise<InstalledThemes> {
-  const out = await runText(piloti, ["sh", "-c", LIST_THEMES_SCRIPT]);
-  const sets = { gtk: new Set<string>(), icon: new Set<string>(), cursor: new Set<string>(), qt: new Set<string>() };
-  for (const line of (out ?? "").split(/\r?\n/)) {
-    const [kind, name] = line.split("\t");
-    if (!name?.trim() || !(kind in sets)) continue;
-    sets[kind as keyof typeof sets].add(name.trim());
-  }
-  const sorted = (set: Set<string>) => Array.from(set).sort((a, b) => a.localeCompare(b));
-  return { gtk: sorted(sets.gtk), icons: sorted(sets.icon), cursors: sorted(sets.cursor), qt: sorted(sets.qt) };
-}
-
 export async function listInstalledFontFamilies(
   piloti: Piloti
 ): Promise<string[]> {
