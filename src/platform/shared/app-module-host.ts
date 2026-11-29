@@ -183,7 +183,7 @@ export async function createAppModuleHost(
         signature: "susssasa{sv}i",
         body: ["Piloti", 0, "", summary, body, [], {}, -1],
       }),
-    apps: createModuleApps(domicile),
+    apps: createModuleApps(domicile, (appId, options) => channel.call("apps.launch", [appId, options])),
     readState: (key, isValid) => {
       const value = state.get(key);
       return isValid(value) ? value : null;

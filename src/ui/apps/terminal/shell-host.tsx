@@ -19,6 +19,7 @@ import {
 import { useOpenPath } from "@/ui/hooks/use-open-path";
 import { createShellAppHost } from "@/platform/shared/app-shell-host";
 import { createFrameShellHost } from "@/platform/shared/app-frame-shell";
+import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { frameDesktop } from "@/platform/shared/app-frame-desktop";
 import { type FrameRequest, postToShell, useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { watchDocumentFocus } from "@/ui/apps/document-focus";
@@ -93,13 +94,14 @@ export const FrameTerminalApp = ({ windowId }: { windowId: string }) => {
   // Says it is ready and takes the desktop's theme.
   useIsolatedAppBridge(windowId, true);
   const host = React.useMemo<TerminalHost>(() => {
+    const shellCalls = createFrameShellCalls(windowId);
     const request = (request: FrameRequest) => postToShell({ type: "piloti:shell-request", windowId, request });
     return {
       vfs: piloti.vfs,
       system: { files: hostFiles(piloti), processes: piloti.processes },
       shell: createFrameShellHost(windowId),
       apps: createShellAppHost(piloti).apps,
-      launch: (appId, payload) => request({ do: "launch", appId, payload }),
+      launch: (appId, payload) => void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       open: (path, kind) => request({ do: "open", path, kind }),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
       desktop: frameDesktop(windowId),

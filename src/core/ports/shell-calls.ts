@@ -3,6 +3,8 @@
  * The shell runs a call only if its path is here: the rest of its object is
  * not reachable from a module or an iframe. Arguments and results are JSON.
  */
+import type { PilotiShellApi } from "@/core/ports/shell-api";
+
 export const SHELL_CALLS = [
   "apps.list",
   "apps.launch",
@@ -15,6 +17,18 @@ export const SHELL_CALLS = [
   "openUrl",
   "notify",
 ] as const;
+
+type Async<F> = F extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never;
+
+/** The contract as an app outside the shell calls it: every method answers later. */
+export interface ShellCalls {
+  apps: { [K in "list" | "launch" | "getSetting" | "setSetting"]: Async<PilotiShellApi["apps"][K]> };
+  windows: {
+    [K in "focus" | "close" | "minimize" | "toggleMaximize"]: Async<PilotiShellApi["desktop"]["windows"][K]>;
+  };
+  openUrl: Async<PilotiShellApi["openUrl"]>;
+  notify: Async<PilotiShellApi["notify"]>;
+}
 
 export type ShellCallPath = (typeof SHELL_CALLS)[number];
 
@@ -99,7 +113,7 @@ export function createCallClient(
  * The calls as an object shaped like the contract (`proxy.apps.launch(…)`),
  * each returning a promise of the shell's result.
  */
-export function createShellCalls(call: (path: ShellCallPath, args: unknown[]) => Promise<unknown>) {
+export function createShellCalls(call: (path: ShellCallPath, args: unknown[]) => Promise<unknown>): ShellCalls {
   const root: Record<string, unknown> = {};
   for (const path of SHELL_CALLS) {
     const parts = path.split(".");
@@ -107,5 +121,5 @@ export function createShellCalls(call: (path: ShellCallPath, args: unknown[]) =>
     for (const part of parts.slice(0, -1)) node = (node[part] ??= {}) as Record<string, unknown>;
     node[parts.at(-1)!] = (...args: unknown[]) => call(path, args);
   }
-  return root;
+  return root as unknown as ShellCalls;
 }

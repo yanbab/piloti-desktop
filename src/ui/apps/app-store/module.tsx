@@ -39,7 +39,7 @@ export const start: AppMain = (root, domicile) =>
       iconFiles: files,
       pluginFiles: hostFiles(domicile),
       loadWebApps: () => loadWebAppsFromDesktopEntries(piloti as never),
-      launch: (appId, payload) => module.request({ do: "launch", appId, ...(payload ? { payload } : null) }),
+      launch: (appId, payload) => app.apps.launch(appId, payload ? { payload } : undefined),
       notify: app.notify,
     });
     return () => (

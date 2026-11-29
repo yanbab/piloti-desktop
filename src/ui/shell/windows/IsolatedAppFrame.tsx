@@ -200,7 +200,6 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
             return next;
           });
         else if (request.do === "update-settings") live.current.updateSettings(request.patch);
-        else if (request.do === "launch") launchApp(request.appId, { payload: request.payload });
         else if (request.do === "open")
           void live.current.openPath(request.path, { kind: request.kind, preferApp: request.preferApp });
         else if (request.do === "drop-items") {

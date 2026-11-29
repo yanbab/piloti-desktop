@@ -8,6 +8,7 @@ import {
   type ShellToAppMessage,
   useIsolatedAppBridge,
 } from "@/platform/shared/app-bridge";
+import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { frameDesktop } from "@/platform/shared/app-frame-desktop";
 import { createFrameShellHost } from "@/platform/shared/app-frame-shell";
 import { createShellAppHost } from "@/platform/shared/app-shell-host";
@@ -33,6 +34,7 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
     }
   });
   const [host] = React.useState(() => {
+    const shellCalls = createFrameShellCalls(windowId);
     const request = (request: FrameRequest) => postToShell({ type: "piloti:shell-request", windowId, request });
     return createStandaloneFilesHost({
       windowId,
@@ -40,7 +42,7 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
       apps: createShellAppHost(piloti).apps,
       files: hostFiles(piloti),
       shell: createFrameShellHost(windowId),
-      launch: (appId, payload) => request({ do: "launch", appId, ...(payload ? { payload } : null) }),
+      launch: (appId, payload) => void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       open: (path, options) => request({ do: "open", path, ...options }),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
       dropOut: (paths, point) => request({ do: "drop-items", paths: [...paths], ...point }),

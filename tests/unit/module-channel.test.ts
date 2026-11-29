@@ -108,15 +108,11 @@ describe("module channel", () => {
     expect(parseStateWords(words)).toBeNull();
   });
 
-  test("a module asks the shell to launch and open", () => {
+  test("a module asks the shell to open", () => {
     const read = (request: unknown) =>
       parseRequestWords(["piloti-ipc-do", "a-1", encodeURIComponent(JSON.stringify(request))])?.request ?? null;
-    expect(read({ do: "launch", appId: "texts", payload: "/home/u/a.txt" })).toEqual({
-      do: "launch",
-      appId: "texts",
-      payload: "/home/u/a.txt",
-    });
-    expect(read({ do: "launch" })).toBeNull();
+    // Launching is a call on the contract now.
+    expect(read({ do: "launch", appId: "texts" })).toBeNull();
     const app = { appId: "texts", desktopId: "piloti-texts.desktop", label: "Texts" };
     expect(read({ do: "open", path: "/home/u/a.txt", kind: "file", preferApp: app, extra: 1 })).toEqual({
       do: "open",

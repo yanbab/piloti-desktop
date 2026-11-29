@@ -48,8 +48,6 @@ export interface ModuleWindowState {
 export type ModuleRequest =
   | { do: "close-window"; windowId: string }
   | { do: "focus-window"; windowId: string }
-  /** Opens an app as the shell would: a built-in one, a `.desktop` id, a program. */
-  | { do: "launch"; appId: string; payload?: string }
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
   | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
   /** Items dragged out of the window, released at `x`, `y` (the window's coordinates). */
@@ -168,11 +166,6 @@ export function parseRequestWords(
       case "focus-window": {
         const windowId = text("windowId");
         return windowId === undefined ? null : { do: request.do, windowId };
-      }
-      case "launch": {
-        const appId = text("appId");
-        const payload = text("payload");
-        return appId ? { do: "launch", appId, ...(payload ? { payload } : null) } : null;
       }
       case "open": {
         const path = text("path");

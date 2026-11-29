@@ -43,12 +43,15 @@ describe("apps", () => {
 
   it("lists apps from outside the shell", async () => {
     const { host } = fakeHost();
-    expect((await createModuleApps(host).list()).map((a) => a.name)).toEqual(["Edit"]);
+    expect((await createModuleApps(host, async () => undefined).list()).map((a) => a.name)).toEqual(["Edit"]);
   });
 
   it("asks the shell to open an app", async () => {
     const { host, ran } = fakeHost();
-    createModuleApps(host).launch("texts", { payload: "/a b.txt" });
-    expect(ran).toEqual([["piloti", "open", "texts", "/a b.txt"]]);
+    const asked: unknown[][] = [];
+    createModuleApps(host, async (...args) => void asked.push(args)).launch("texts", { payload: "/a b.txt" });
+    expect(asked).toEqual([["texts", { payload: "/a b.txt" }]]);
+    // Not a program of its own.
+    expect(ran).toEqual([]);
   });
 });

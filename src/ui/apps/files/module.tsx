@@ -41,7 +41,7 @@ export const start: AppMain = (root, domicile) =>
       apps: app.apps,
       files,
       shell,
-      launch: (appId, payload) => module.request({ do: "launch", appId, ...(payload ? { payload } : null) }),
+      launch: (appId, payload) => app.apps.launch(appId, payload ? { payload } : undefined),
       open: (target, options) => module.request({ do: "open", path: target, ...options }),
       notify: app.notify,
       dropOut: (paths, point) => module.request({ do: "drop-items", paths: [...paths], ...point }),
