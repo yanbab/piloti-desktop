@@ -390,10 +390,13 @@ export function BrowserTabBar({
                 }}
                 className={cn(
                   tabClass(overlayTab.id === activeId, overlayTab.pinned),
-                  "max-w-none min-w-0 flex-none cursor-grabbing shadow-none transition-none"
+                  // Same look as in the bar: its left hairline (the ghost is a first
+                  // child, `not-first:` does not apply) and its bottom line stay.
+                  ids.indexOf(overlayTab.id) > 0 && "border-l",
+                  "max-w-none min-w-0 flex-none cursor-grabbing transition-none"
                 )}
               >
-                <TabContents tab={overlayTab} active={overlayTab.id === activeId} moving />
+                <TabContents tab={overlayTab} active={overlayTab.id === activeId} />
               </div>
             ) : null}
           </DragOverlay>
