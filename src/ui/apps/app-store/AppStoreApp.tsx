@@ -1,3 +1,4 @@
+import { appIdKey, parseStoreLink } from "@/core/apps/app-link";
 import { listInstalledFontFamilies } from "@/platform/shared/system-commands";
 import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
@@ -1523,6 +1524,28 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
     }
   }, [beginOp, piloti, endOp, systemServices, packageRequest, pushNotification, refreshUpdates, refreshXdgApps]);
 
+  // An `appstream://<id>` link shows that app: selected, alone in the list. Its item
+  // may only exist once the installed apps are read.
+  const [linkedId, setLinkedId] = React.useState<string | null>(() => parseStoreLink(initialPayload));
+  React.useEffect(() => {
+    const next = parseStoreLink(initialPayload);
+    if (next) setLinkedId(next);
+  }, [initialPayload]);
+  React.useEffect(() => {
+    if (!linkedId) return;
+    const wanted = appIdKey(linkedId);
+    const item = items.find((candidate) =>
+      [candidate.id, candidate.appDef?.id, candidate.flatpak?.appId, candidate.webApp?.id].some(
+        (id) => id !== undefined && appIdKey(id) === wanted,
+      ),
+    );
+    if (!item) return;
+    setCategory("all");
+    setQuery(item.title);
+    setSelectedId(item.id);
+    setLinkedId(null);
+  }, [items, linkedId]);
+
   // View menu (sort order, refresh) lives in the menu bar, not the toolbar.
   React.useEffect(() => {
     if (!windowId) return;
@@ -1541,6 +1564,12 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
       const detail = (e as CustomEvent<{ windowId?: string; actionId?: string }>).detail;
       if (!detail?.actionId) return;
       if (detail.windowId && detail.windowId !== windowId) return;
+      // A link opened while the Store is already running.
+      if (detail.actionId.startsWith("piloti:open-path:")) {
+        const link = parseStoreLink(detail.actionId.slice("piloti:open-path:".length));
+        if (link) setLinkedId(link);
+        return;
+      }
       switch (detail.actionId) {
         case "app-store:sort-default":
           setSortMode("default");

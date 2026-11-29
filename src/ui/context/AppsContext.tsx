@@ -9,6 +9,7 @@ import {
   type AppDefinition,
 } from "@/core/data/catalog";
 import { entryCommand } from "@/core/apps/entry-command";
+import { watchLauncherEntries } from "@/platform/shared/launcher-entries";
 import { createInstalledApps } from "@/core/apps/installed-apps";
 import { launchDesktopCommand } from "@/platform/shared/system-commands";
 import { getEngine } from "@/core/ports/engine";
@@ -348,6 +349,11 @@ export function useAppsValue(
   const { settings } = settingsCtx;
   const { systemServices, realFilesystem } = useCapabilities();
   const { gnomeIconThemeOverride } = backendsCtx;
+  // Counts, progress and quicklists apps put on their Dock icon.
+  React.useEffect(
+    () => (systemServices ? watchLauncherEntries(piloti) : undefined),
+    [piloti, systemServices],
+  );
   const onEssentialIconsReadyRef = React.useRef(onEssentialIconsReady);
   onEssentialIconsReadyRef.current = onEssentialIconsReady;
 

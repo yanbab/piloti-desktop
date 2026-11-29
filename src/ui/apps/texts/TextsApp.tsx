@@ -1,3 +1,4 @@
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
 import {
@@ -482,6 +483,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   }, [editingTitle]);
 
 
+  useWindowTitle(filePath ? getBaseName(filePath) : null);
+
   /** Points the open document at `path` without reading it again. */
   const keepAt = React.useCallback(
     (path: string) => {
@@ -489,9 +492,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       restoredFilePathRef.current = path;
       filePathRef.current = path;
       setFilePath(path);
-      bridge.setTitle(getBaseName(path));
     },
-    [bridge],
+    [],
   );
 
   /** The file or a folder above it was renamed or moved. */
@@ -769,7 +771,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         savedContentRef.current = next;
         setContent(restoredText);
         contentRef.current = restoredText;
-        bridge.setTitle(getBaseName(filePath));
         if (persisted?.viewMode) {
           setViewMode(persisted.viewMode);
         }

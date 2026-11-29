@@ -8,6 +8,7 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { WaylandAppSurface } from "@/ui/shell/windows/WaylandAppSurface";
 import { BrowserTabsSurface } from "@/ui/shell/windows/BrowserTabsSurface";
 
+import { WindowIdContext } from "@/ui/hooks/use-window-title";
 const CalculatorApp = React.lazy(() =>
   import("@/ui/apps/calculator/ShellCalculatorApp").then((m) => ({
     default: m.ShellCalculatorApp,
@@ -172,7 +173,7 @@ export const WindowBody = React.memo(
       return (
         <React.Suspense fallback={null}>
           <WindowDomReadySignal windowId={win.id} onReady={onDomReady} />
-          {renderBuiltin(win)}
+          <WindowIdContext.Provider value={win.id}>{renderBuiltin(win)}</WindowIdContext.Provider>
         </React.Suspense>
       );
     }

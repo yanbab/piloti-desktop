@@ -25,7 +25,7 @@ describe("apps dropped on the Dock", () => {
   });
 
   test("entries of the Applications view", () => {
-    const app = (id: string) => ({ id, path: "piloti://apps/x", kind: "desktop-entry" as const });
+    const app = (id: string) => ({ id, path: "apps://x", kind: "desktop-entry" as const });
     expect(dockPinIdFor(app("app:builtin:calculator"), catalog)).toBe("calculator");
     expect(dockPinIdFor(app("app:xdg:org.gimp.GIMP.desktop"), catalog)).toBe("org.gimp.GIMP");
   });

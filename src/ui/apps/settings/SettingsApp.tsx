@@ -1,3 +1,4 @@
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -232,6 +233,7 @@ export function SettingsApp({
 
   const matchingGnomePanel = PANE_TO_GNOME[activePane];
   const currentPaneMeta = PANES.find((p) => p.id === activePane);
+  useWindowTitle(currentPaneMeta ? _(currentPaneMeta.label) : null);
   const sidebarNavRef = React.useRef<HTMLElement | null>(null);
   const detailContentRef = React.useRef<HTMLDivElement | null>(null);
   const {

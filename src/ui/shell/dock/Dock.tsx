@@ -60,6 +60,9 @@ import {
   useSettingsSelector,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
+import { useQuicklist } from "@/ui/hooks/use-quicklist";
+import { storeLink } from "@/core/apps/app-link";
 import { APP_CATALOG, type AppDefinition } from "@/core/data/catalog";
 import {
   getHostnameFallbackTitle,
@@ -102,6 +105,7 @@ export const Dock = React.memo(function Dock() {
     appGridIsSymbolic,
     dockIconsReady,
     xdgUserDirs,
+    launchXdgEntry,
   } = useApps();
   // Only what the Dock draws: moving/resizing a window must not re-render it.
   const { windows, focusedWindowId, launchingApps, registerDockRef } =
@@ -113,6 +117,8 @@ export const Dock = React.memo(function Dock() {
         minimized: w.minimized,
         ready: w.ready,
         zIndex: w.zIndex,
+        workspace: w.workspace,
+        pinned: w.pinned,
         browserWindowId: w.browserWindowId,
         iconName: w.iconName,
         iconUrl: w.iconUrl,
@@ -543,21 +549,14 @@ export const Dock = React.memo(function Dock() {
       }
       return;
     }
-    const orderedWins = [...appWins].sort((a, b) => a.zIndex - b.zIndex);
-    const visibleWins = orderedWins.filter((w) => !w.minimized);
-    if (visibleWins.length === 0) {
-      for (const win of orderedWins) {
-        focusWindow(win.id);
-      }
-    } else if (visibleWins.some((w) => w.id === focusedWindowId)) {
-      for (const win of visibleWins) {
-        toggleMinimizeWindow(win.id);
-      }
-    } else {
-      for (const win of orderedWins) {
-        focusWindow(win.id);
-      }
-    }
+    // Every window of the app comes to the front, never minimising: the minimised
+    // ones first, so the one last used stays on top.
+    const ordered = [...appWins].sort(
+      (a, b) => Number(b.minimized) - Number(a.minimized) || a.zIndex - b.zIndex,
+    );
+    for (const win of ordered) focusWindow(win.id);
+    const top = ordered[ordered.length - 1]!;
+    if (!top.pinned) updateSettings({ activeWorkspace: top.workspace });
   };
 
   const togglePinApp = (appId: string) => {
@@ -593,6 +592,28 @@ export const Dock = React.memo(function Dock() {
     ? windows.filter((w) => w.appId === contextApp.id)
     : [];
   const contextAppRunning = contextAppWins.length > 0;
+  // The app's own entries: its quicklist, and the actions of its `.desktop`.
+  // Piloti's apps declare none, whatever shares their name on the system.
+  const contextEntry =
+    contextApp && !APP_CATALOG.some((a) => a.id === contextApp.id && a.builtinComponent)
+      ? matchXdgEntryForWaylandWindow(installedXdgApps, contextApp.id)
+      : undefined;
+  const desktopActions = contextEntry?.actions ?? [];
+  const quicklist = useQuicklist(
+    contextApp ? [contextApp.id, contextEntry?.desktopId ?? contextApp.id] : undefined,
+  );
+  // The id the App Store knows this app by, when it lists it: built-in apps,
+  // installed web apps and Flatpaks (not the system's packages).
+  const storeId = !contextApp
+    ? undefined
+    : APP_CATALOG.some((a) => a.id === contextApp.id && a.builtinComponent)
+      ? contextApp.id === "app-store"
+        ? undefined
+        : contextApp.id
+      : (settings.installedWebApps.find((w) => w.id === contextApp.id)?.id ??
+        contextEntry?.rawGroups?.["Desktop Entry"]?.["X-Flatpak"]);
+  // "New Window" once: the app's own takes the place of the shell's.
+  const hasOwnNewWindow = desktopActions.some((a) => /^new[-_]?window$/i.test(a.id));
   const contextAppPinned = contextApp
     ? settings.pinnedAppIds.includes(contextApp.id)
     : false;
@@ -935,30 +956,80 @@ export const Dock = React.memo(function Dock() {
             </>
           ) : contextApp ? (
             <>
+              {contextAppRunning && (
+                <>
+                  {contextAppWins.map((w) => (
+                    <ContextMenuCheckboxItem
+                      key={w.id}
+                      checked={w.id === focusedWindowId}
+                      onClick={() => focusWindow(w.id)}
+                    >
+                      <span className="max-w-60 truncate">{w.title}</span>
+                    </ContextMenuCheckboxItem>
+                  ))}
+                  <ContextMenuSeparator />
+                </>
+              )}
+              {(quicklist.length > 0 || desktopActions.length > 0) && (
+                <>
+                  {quicklist.map((item) =>
+                    item.checked === undefined ? (
+                      <ContextMenuItem key={`quick-${item.id}`} disabled={!item.enabled} onClick={item.activate}>
+                        {item.label}
+                      </ContextMenuItem>
+                    ) : (
+                      <ContextMenuCheckboxItem
+                        key={`quick-${item.id}`}
+                        disabled={!item.enabled}
+                        checked={item.checked}
+                        onClick={item.activate}
+                      >
+                        {item.label}
+                      </ContextMenuCheckboxItem>
+                    ),
+                  )}
+                  {desktopActions.map((action) => (
+                    <ContextMenuItem
+                      key={`desktop-${action.id}`}
+                      onClick={() => launchXdgEntry(contextEntry!, action.id)}
+                    >
+                      {action.name}
+                    </ContextMenuItem>
+                  ))}
+                  <ContextMenuSeparator />
+                </>
+              )}
               <ContextMenuItem onClick={() => handleDockAppClick(contextApp.id)}>
                 {contextAppRunning
                   ? _("Show %s", _(contextApp.shortName))
                   : _("Open %s", _(contextApp.shortName))}
               </ContextMenuItem>
-              <ContextMenuItem
-                onClick={() => {
-                  if (contextApp.id.startsWith("webview:")) {
-                    setLauncherOpen(true);
-                    return;
-                  }
-                  const xdgEntry = installedXdgApps.find(
-                    (e) =>
-                      e.appId === contextApp.id || e.desktopId === contextApp.id
-                  );
-                  if (xdgEntry) {
-                    launchXdgApp(xdgEntry);
-                  } else {
-                    launchApp(contextApp.id, { forceNew: true });
-                  }
-                }}
-              >
-                {_("New Window")}
-              </ContextMenuItem>
+              {!hasOwnNewWindow && (
+                <ContextMenuItem
+                  onClick={() => {
+                    if (contextApp.id.startsWith("webview:")) {
+                      setLauncherOpen(true);
+                      return;
+                    }
+                    const xdgEntry = installedXdgApps.find(
+                      (e) =>
+                        e.appId === contextApp.id || e.desktopId === contextApp.id
+                    );
+                    if (xdgEntry) {
+                      launchXdgApp(xdgEntry);
+                    } else {
+                      launchApp(contextApp.id, { forceNew: true });
+                    }
+                  }}
+                >
+                  {_("New Window")}
+                </ContextMenuItem>
+              )}
+              {storeId && (
+                <ContextMenuItem onClick={() => launchApp("app-store", { payload: storeLink(storeId) })}>
+                  {_("Information")}
+                </ContextMenuItem>
+              )}
               {!contextApp.id.startsWith("webview:") && (
                 <>
                   <ContextMenuSeparator />

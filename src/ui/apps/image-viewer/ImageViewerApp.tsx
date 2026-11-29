@@ -1,3 +1,4 @@
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
 import { CropIcon } from "lucide-react";
@@ -80,6 +81,7 @@ export const ImageViewerApp: React.FC<ImageViewerAppProps> = ({
     () => (host.bridge ? { ...baseBridge, ...host.bridge } : baseBridge),
     [baseBridge, host],
   );
+  useWindowTitle(activePath.split("/").filter(Boolean).pop() ?? null);
   React.useEffect(() => {
     host.opened?.(activePath || null);
   }, [activePath, host]);
@@ -437,8 +439,6 @@ export const ImageViewerApp: React.FC<ImageViewerAppProps> = ({
           host.writeState(STATE_KEY, map);
         }
         setActivePath(to);
-        const nextName = to.split("/").filter(Boolean).pop();
-        if (nextName) bridge.setTitle(nextName);
       }
     });
   }, [activePath, bridge, host, isRenameableVfsFile]);
@@ -451,9 +451,8 @@ export const ImageViewerApp: React.FC<ImageViewerAppProps> = ({
     void host.rename(activePath, nextName).then((renamed) => {
       if (!renamed) return;
       setActivePath(renamed);
-      bridge.setTitle(nextName);
     });
-  }, [activePath, bridge, draftTitle, fileName, host, isRenameableVfsFile]);
+  }, [activePath, draftTitle, fileName, host, isRenameableVfsFile]);
 
   React.useEffect(() => {
     if (!editingTitle) return;

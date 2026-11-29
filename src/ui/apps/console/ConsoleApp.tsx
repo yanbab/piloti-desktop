@@ -1,3 +1,4 @@
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { AdvancedPane } from "@/ui/apps/console/AdvancedPane";
 import { AppsModule } from "@/ui/apps/console/AppsModule";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
@@ -1731,6 +1732,7 @@ export function ConsoleApp({
     },
     ...(vfsInspector() ? [{ id: "storage" as const, label: "Storage" }] : []),
   ];
+  useWindowTitle(modules.find((m) => m.id === activeModule)?.label ?? null);
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-ui-window text-ui-label">

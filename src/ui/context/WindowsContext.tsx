@@ -1,3 +1,4 @@
+import { parseStoreLink } from "@/core/apps/app-link";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
 import * as React from "react";
@@ -80,6 +81,7 @@ import { patchExternalMeta, upsertBrowserRecord, pruneBrowserRecord } from "./wi
 import { computeCenteredOrCascadedPosition } from "@/core/windows/cascade-position";
 import { resolvePopupWindows, resolveSyncedParentFrames } from "@/core/windows/popups";
 import { combineWindows } from "./windows/combine-windows";
+import { getWindowTitle, getWindowTitlesVersion, subscribeWindowTitles } from "@/core/windows/window-titles";
 import { useWindowReadiness } from "./windows/use-window-readiness";
 import { useStartupNotifications } from "./windows/use-startup-notifications";
 import { useDockRefs } from "./windows/use-dock-refs";
@@ -808,7 +810,7 @@ export function useWindowsValue(
     [waylandWindows],
   );
 
-  const combinedWindows = React.useMemo(
+  const untitledWindows = React.useMemo(
     () =>
       combineWindows({
         shellWindows,
@@ -850,6 +852,22 @@ export function useWindowsValue(
       settings.installedWebApps,
       settings.windowDecorationMode,
     ],
+  );
+  // Shell windows go by what their app says it shows (`useWindowTitle`).
+  const titlesVersion = React.useSyncExternalStore(
+    subscribeWindowTitles,
+    getWindowTitlesVersion,
+    getWindowTitlesVersion,
+  );
+  const combinedWindows = React.useMemo(
+    () =>
+      untitledWindows.map((win) => {
+        const title = win.builtinComponent ? getWindowTitle(win.id) : undefined;
+        return title && title !== win.title ? { ...win, title } : win;
+      }),
+    // The version stands for the titles' content.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [untitledWindows, titlesVersion],
   );
 
   const waylandPopups = React.useMemo(
@@ -1405,6 +1423,14 @@ export function useWindowsValue(
           }
           if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
           focusWindow(plan.windowId);
+          // A running App Store hears of the link; its payload is only read at start.
+          if (appId === "app-store" && parseStoreLink(options?.payload)) {
+            window.dispatchEvent(
+              new CustomEvent("piloti:app-action", {
+                detail: { windowId: plan.windowId, actionId: `piloti:open-path:${options!.payload}` },
+              }),
+            );
+          }
           return;
         }
         case "browser":

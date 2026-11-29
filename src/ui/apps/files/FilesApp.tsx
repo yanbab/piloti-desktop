@@ -1,3 +1,5 @@
+import { APPS_ROOT, appIdKey, parseAppsLocation } from "@/core/apps/app-link";
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { hostFiles } from "@/core/files/host-files";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
@@ -136,7 +138,7 @@ interface XdgPlaceItem {
   icon: React.ReactNode;
 }
 
-const WEB_VFS_APPS_URI = "piloti://apps";
+const WEB_VFS_APPS_URI = APPS_ROOT;
 
 function buildXdgPlaces(
   dirPath: (key: "DESKTOP" | "DOCUMENTS" | "DOWNLOAD" | "MUSIC" | "PICTURES" | "VIDEOS") => string
@@ -284,9 +286,12 @@ export function FilesApp({
   const mainViewRef = React.useRef<HTMLDivElement | null>(null);
   const openFolderPaths = useOpenFolderPaths();
 
-  const [currentPath, setCurrentPath] = React.useState<string>(() =>
-    initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME,
-  );
+  const [currentPath, setCurrentPath] = React.useState<string>(() => {
+    if (parseAppsLocation(initialPath)) return WEB_VFS_APPS_URI;
+    return initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME;
+  });
+  // The app an `apps://<id>` location asks to have selected, until it is listed.
+  const [wantedApp, setWantedApp] = React.useState<string | null>(() => parseAppsLocation(initialPath)?.id ?? null);
 
   React.useEffect(() => {
     return registerOpenFolderPath(currentPath);
@@ -308,8 +313,10 @@ export function FilesApp({
         setSelectedIds([]);
         return;
       }
-      if (raw === WEB_VFS_APPS_URI) {
+      const appsLocation = parseAppsLocation(raw);
+      if (appsLocation) {
         setCurrentPath(WEB_VFS_APPS_URI);
+        setWantedApp(appsLocation.id);
         setSelectedIds([]);
         return;
       }
@@ -750,6 +757,12 @@ export function FilesApp({
   // path that isn't there.
   React.useEffect(() => {
     if (!initialPath) return;
+    const appsLocation = parseAppsLocation(initialPath);
+    if (appsLocation) {
+      setCurrentPath(WEB_VFS_APPS_URI);
+      setWantedApp(appsLocation.id);
+      return;
+    }
     const normalized = normalizeVfsPath(initialPath);
     let current = true;
     setCurrentPath(normalized);
@@ -799,7 +812,7 @@ export function FilesApp({
           id: `app:builtin:${app.id}`,
           name: _(app.name),
           kind: "desktop-entry",
-          path: `${WEB_VFS_APPS_URI}/${app.id}`,
+          path: `${WEB_VFS_APPS_URI}${app.id}`,
           iconName: (app.iconName === "file-text"
             ? "notes"
             : app.iconName) as AppSymbolName,
@@ -829,7 +842,7 @@ export function FilesApp({
           id: `app:xdg:${entry.desktopId}`,
           name: entry.name,
           kind: "desktop-entry",
-          path: `${WEB_VFS_APPS_URI}/${entry.desktopId}`,
+          path: `${WEB_VFS_APPS_URI}${entry.desktopId}`,
           iconName: "sparkles",
           iconUrl:
             entry.iconUrl ??
@@ -891,6 +904,23 @@ export function FilesApp({
     { getAppIconUrl, ensureWaylandIcons, installedXdgApps },
     isDesktopView,
   );
+
+  React.useEffect(() => {
+    if (!wantedApp || !isAppsView) return;
+    const wanted = appIdKey(wantedApp);
+    const item = items.find(
+      (candidate) => appIdKey(candidate.path.slice(WEB_VFS_APPS_URI.length)) === wanted,
+    );
+    if (!item) return;
+    setSelectedIds([item.id]);
+    setWantedApp(null);
+    // Once the selection is drawn.
+    window.setTimeout(() => {
+      mainViewRef.current
+        ?.querySelector('[role="gridcell"][aria-selected="true"], [role="row"][aria-selected="true"]')
+        ?.scrollIntoView({ block: "center" });
+    }, 100);
+  }, [wantedApp, isAppsView, items]);
 
   const treeChildren = React.useCallback(
     (entries: readonly WebVfsEntry[]) => toItems(entries),
@@ -1003,6 +1033,7 @@ export function FilesApp({
   const currentTitle =
     activePlace?.label ??
     (currentPath.split("/").filter(Boolean).pop() || _("Folders"));
+  useWindowTitle(_(currentTitle));
 
   const canGoUp =
     !isTrashView &&

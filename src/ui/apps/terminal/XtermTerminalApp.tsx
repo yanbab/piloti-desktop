@@ -1,3 +1,4 @@
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { runShellLine, setExecutable } from "@/platform/shared/system-commands";
 import * as React from "react";
 import { Terminal } from "@xterm/xterm";
@@ -124,6 +125,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       ].sort((a, b) => a.label.localeCompare(b.label)),
     [shells],
   );
+
+  // Where the session is: Piloti Shell's folder, or the title a program sets.
+  const [location, setLocation] = React.useState<string | null>(null);
+  useWindowTitle(location);
 
   const hostRef = React.useRef<HTMLDivElement>(null);
   const termRef = React.useRef<Terminal | null>(null);
@@ -301,6 +306,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     const term = termRef.current;
     if (!term || !mode) return;
     term.reset();
+    setLocation(null);
+    const titles = term.onTitleChange((title) => setLocation(title || null));
     term.options.theme = terminalTheme();
     let cancelled = false;
     let input: { dispose(): void } | null = null;
@@ -310,6 +317,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         write: (t) => term.write(t),
         scope: () => scopeRef.current(),
         prompt: () => {
+          setLocation(shellCommands.shortCwd() || "~");
           const rgb = [1, 3, 5].map((i) => parseInt(accentRef.current.slice(i, i + 2), 16)).join(";");
           return `\x1b[38;2;${rgb}m${shellCommands.shortCwd().replace(/[\x00-\x1f\x7f-\x9f]/g, "?")}>\x1b[0m `;
         },
@@ -398,6 +406,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     term.focus();
     return () => {
       cancelled = true;
+      titles.dispose();
       replRef.current?.dispose();
       replRef.current = null;
       input?.dispose();

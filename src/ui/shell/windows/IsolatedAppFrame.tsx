@@ -1,3 +1,4 @@
+import { setWindowTitle } from "@/core/windows/window-titles";
 import { runShellCall } from "@/core/ports/shell-calls";
 import { createShellContract } from "@/platform/shared/shell-contract";
 import * as React from "react";
@@ -174,6 +175,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
           emitShellEvent("piloti:request-animated-close", { windowId: windowId });
         } else if (data.action === "minimize") minimizeWindow(windowId);
         else if (data.action === "maximize") toggleMaximizeWindow(windowId);
+      } else if (data.type === "piloti:set-title") {
+        setWindowTitle(windowId, data.title);
       } else if (data.type === "piloti:resize-window") {
         updateWindowGeometry(windowId, {
           size: { width: data.width, height: data.height },

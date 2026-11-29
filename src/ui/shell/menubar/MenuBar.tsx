@@ -1082,11 +1082,14 @@ export const MenuBar = React.memo(function MenuBar() {
                     <>
                       <MenubarSeparator />
                       {appWindows.map((win) => (
-                        <MenubarItem key={win.id} onClick={() => focusWindow(win.id)}>
+                        <MenubarCheckboxItem
+                          key={win.id}
+                          checked={win.id === focusedWindowId}
+                          onClick={() => focusWindow(win.id)}
+                        >
                           <span className="max-w-[180px] truncate">{win.title}</span>
-                          {win.id === focusedWindowId && <MenubarBadge>{_("Active")}</MenubarBadge>}
                           {win.minimized && <MenubarBadge>{_("Min")}</MenubarBadge>}
-                        </MenubarItem>
+                        </MenubarCheckboxItem>
                       ))}
                     </>
                   );
