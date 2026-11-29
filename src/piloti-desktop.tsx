@@ -6,6 +6,7 @@ import { profileStartup } from "./core/util/startup-profile";
 import { startBootPhase } from "./core/util/perf-log";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 import "./ui/styles/globals.css";
+import { hideForBoot, revealAfterFirstFrame } from "./ui/fx/boot-fade";
 import { nativeEngine, setEngine } from "./core/ports/engine";
 import type { Vfs } from "./core/ports/vfs";
 
@@ -105,6 +106,7 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
   finishImport();
   const finishRender = startBootPhase("first render");
   app.Shell(root, withVfs(piloti, nativeVfs ?? createNativeVfs(piloti)));
+  revealAfterFirstFrame(root);
   finishRender();
 }
 
@@ -118,5 +120,6 @@ export const Shell: ShellModule = (root, piloti) => {
   // Log from the first line, so a start that hangs still leaves its trace.
   installConsoleCapture();
   attachConsoleDiskSink(createShellLogWriter(piloti));
+  hideForBoot(root);
   void boot(root, profileStartup(piloti));
 };

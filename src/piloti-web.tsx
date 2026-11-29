@@ -22,6 +22,7 @@ import { installDynamicFavicon } from "./platform/web/dynamic-favicon";
 import { createWebVfs } from "./platform/web/vfs";
 import { withVfs } from "./platform/shared/with-vfs";
 import { ensureLocale } from "./core/util/i18n";
+import { hideForBoot, revealAfterFirstFrame } from "./ui/fx/boot-fade";
 
 setEngine(webEngine);
 setDemoCapture(useWebCapture);
@@ -125,7 +126,9 @@ async function start(root: HTMLElement) {
       const { Shell } = await import("./piloti-desktop-app");
       finishImport();
       const finishRender = startBootPhase("first render");
+      hideForBoot(root);
       Shell(root, piloti);
+      revealAfterFirstFrame(root);
       finishRender();
     });
   }

@@ -94,6 +94,7 @@ import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { listFsTemplates } from "@/platform/shared/fs-bridge";
 import { useVfsQuery } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
+import { fadeRoot } from "@/ui/fx/boot-fade";
 
 const NO_TEMPLATES: WebVfsEntry[] = [];
 
@@ -126,6 +127,9 @@ function DesktopSurface() {
     webPowerPhase,
     powerOnSimulatedMachine,
   } = useSystemBackends();
+  React.useEffect(() => {
+    fadeRoot(!sessionExiting);
+  }, [sessionExiting]);
   const { aboutOpen, overviewOpen } = useWindowManagerSelector((wm) => ({
     aboutOpen: wm.aboutOpen,
     overviewOpen: wm.overviewOpen,
@@ -332,15 +336,8 @@ function DesktopSurface() {
       <NotificationToasts />
       <DomicileShellCommandBridge />
       <ShellFocusAndContextGuard />
-      {/* Fast fade-to-black curtain when quitting/restarting/powering off the Shell */}
-      <div
-        aria-hidden="true"
-        className={`fixed inset-0 z-[9999] bg-black transition-opacity duration-150 ease-out ${
-          sessionExiting
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
-        }`}
-      />
+      {/* Quitting/restarting/powering off: the desktop fades out (`fadeRoot`); this only blocks input meanwhile. */}
+      {sessionExiting && <div aria-hidden="true" className="fixed inset-0 z-[9999]" />}
       {webPowerPhase !== "active" && (
         <div className="fixed inset-0 z-[9998] flex flex-col items-center justify-center gap-4 bg-black text-white select-none">
           {webPowerPhase === "restarting" ? (
