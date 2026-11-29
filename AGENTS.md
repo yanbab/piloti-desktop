@@ -107,7 +107,7 @@ Paths without a root are under `src/`.
 - From the Mac, `scripts/try.sh <branch> [web|vm|deb|all]` tries a GitHub branch
   (or `.` for the working folder): `web` runs the demo in its own worktree, `vm`
   rebuilds the shell on the VM and reloads it, `deb` builds and installs the
-  `.deb` there. Over ssh (`PILOTI_VM`); the VM keeps its own clone. `--list`
+  `.deb` there. Over ssh; address, folder and repo are in `scripts/try.conf`; the VM keeps its own clone. `--list`
   shows recent branches, `--clean` removes the worktrees.
 - All scripts: [scripts/README.md](./scripts/README.md).
 - Inside the VM: `scripts/vm-build.sh` (the shared `node_modules` are macOS
