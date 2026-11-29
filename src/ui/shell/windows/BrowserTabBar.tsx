@@ -137,11 +137,14 @@ function TabContents({
 function SortableTab({
   tab,
   active,
+  single,
   onSelect,
   onClose,
 }: {
   tab: BrowserTab;
   active: boolean;
+  /** The only tab: it is the window's titlebar, a press on it moves the window. */
+  single: boolean;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
 }) {
@@ -153,9 +156,9 @@ function SortableTab({
     <div
       ref={sortable.setNodeRef}
       {...sortable.attributes}
-      {...listeners}
+      {...(single ? undefined : listeners)}
       role="tab"
-      data-window-no-drag
+      data-window-no-drag={single ? undefined : ""}
       aria-selected={active}
       data-slot="browser-tab"
       data-tab-id={tab.id}
@@ -164,6 +167,7 @@ function SortableTab({
       title={tab.title}
       onPointerDown={(e) => {
         if (e.button === 0) onSelect(tab.id);
+        if (single) return;
         listeners?.onPointerDown?.(e);
         // The bar is the window's titlebar: a tab drags itself, not the window.
         e.stopPropagation();
@@ -331,6 +335,7 @@ export function BrowserTabBar({
                 key={tab.id}
                 tab={tab}
                 active={tab.id === activeId}
+                single={tabs.length === 1}
                 onSelect={onSelect}
                 onClose={onClose}
               />

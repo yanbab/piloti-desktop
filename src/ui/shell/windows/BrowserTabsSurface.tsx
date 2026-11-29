@@ -1,3 +1,4 @@
+import { showsTabBarFor } from "@/core/windows/tab-bar";
 import * as React from "react";
 import { WindowMenuButton } from "@/ui/components/common/WindowMenuButton";
 import { useBrowserTabMenu } from "@/ui/shell/windows/browser-tab-page";
@@ -106,8 +107,8 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
     openBrowserTab,
   } = useWindowManager();
   const tabs = browserTabsOf(win);
-  const showTabBar = tabs.length > 1;
-  // From two tabs on, the tab bar is the window's titlebar (Chrome): window
+  const showTabBar = showsTabBarFor(tabs.length);
+  // The tab bar is the window's titlebar (Chrome): window
   // controls and drag strip stay put whatever the tab; each tab keeps its own
   // header below, without window controls.
   const client = useAppChrome().decorations === "client";

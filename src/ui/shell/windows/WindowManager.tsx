@@ -1,4 +1,5 @@
 /// <reference types="@domicile-desktop/react/elements" />
+import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import { canResize } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/ui/shell/windows/WorkspaceTransition";
@@ -1005,7 +1006,7 @@ export function WindowManager() {
                 <BrowserTabContent
                   win={win}
                   tab={tab}
-                  tabbed={(win.browserTabs?.length ?? 0) > 1}
+                  tabbed={showsTabBarFor(win.browserTabs?.length ?? 0)}
                   darkReaderEnabled={Boolean(
                     darkReaderByWindowId[win.id] ?? settings.darkReaderWebEnabled
                   )}
