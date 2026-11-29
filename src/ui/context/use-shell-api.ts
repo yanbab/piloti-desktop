@@ -22,7 +22,7 @@ import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 export const toPilotiWindow = (w: DesktopWindowInstance): PilotiWindow => ({
   id: w.id,
   appId: w.appId,
-  kind: w.pid ? "native" : moduleInstance(w.browserUrl) ? "module" : w.browserUrl ? "web" : "shell",
+  kind: w.pid || w.waylandAppId ? "native" : w.isolated || moduleInstance(w.browserUrl) ? "module" : w.browserUrl ? "web" : "shell",
   title: w.title,
   workspace: w.workspace,
   position: { x: w.position.x, y: w.position.y },

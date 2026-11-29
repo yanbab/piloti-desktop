@@ -60,6 +60,8 @@ describe("window kinds", () => {
     expect(kind({ pid: 42 })).toBe("native");
     expect(kind({ browserUrl: "https://example.org" })).toBe("web");
     expect(kind({ browserUrl: "x://m#app&i=files-1" })).toBe("module");
+    expect(kind({ isolated: true })).toBe("module");
+    expect(kind({ waylandAppId: "org.gnome.Nautilus" })).toBe("native");
     expect(kind({})).toBe("shell");
   });
 });
