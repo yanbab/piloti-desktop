@@ -55,6 +55,7 @@ single spinner glyph (GTK draws it).
 | ChevronLeft | `go-previous` |  |
 | ChevronRight | `pan-end` (menus, disclosure) / `go-next` |  |
 | ChevronUp | `pan-up` |  |
+| ChevronsRight | `view-more-horizontal` | the menu bar's overflow button |
 | ChevronsUpDown | — | GTK drop-downs use pan-down |
 | Circle | — | menu radio dot, drawn by the toolkit (media-record is the nearest) |
 | Clock | `document-open-recent` |  |
