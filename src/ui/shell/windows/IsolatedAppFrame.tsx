@@ -1,3 +1,5 @@
+import type { ShellStateKey } from "@/core/ports/shell-state";
+import { useShellStateValues } from "@/ui/context/windows/use-module-shell-state";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
@@ -58,6 +60,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   const [watchingWindows, setWatchingWindows] = React.useState(false);
   /** The frame watches the desktop settings (Terminal). */
   const [watchingSettings, setWatchingSettings] = React.useState(false);
+  const [watchingState, setWatchingState] = React.useState<ReadonlySet<ShellStateKey>>(new Set());
+  const shellState = useShellStateValues();
   const desktopSettings = useSettingsSelector((v) => v.settings);
   const updateSettings = useUpdateSettings();
   const { openPath } = useOpenPath();
@@ -186,6 +190,13 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
         const { request } = data;
         if (request.do === "watch-windows") setWatchingWindows(request.on);
         else if (request.do === "watch-settings") setWatchingSettings(request.on);
+        else if (request.do === "watch-state")
+          setWatchingState((prev) => {
+            const next = new Set(prev);
+            if (request.on) next.add(request.key);
+            else next.delete(request.key);
+            return next;
+          });
         else if (request.do === "update-settings") live.current.updateSettings(request.patch);
         else if (request.do === "launch") launchApp(request.appId, { payload: request.payload });
         else if (request.do === "open")
@@ -231,6 +242,16 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
       ),
     );
   }, [shell, watchingWindows]);
+
+  // The state the frame watches, each time it changes.
+  React.useEffect(() => {
+    for (const key of watchingState) {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "piloti:shell-state", key, value: shellState[key] } satisfies ShellToAppMessage,
+        "*",
+      );
+    }
+  }, [shellState, watchingState]);
 
   React.useEffect(() => {
     if (!watchingSettings) return;

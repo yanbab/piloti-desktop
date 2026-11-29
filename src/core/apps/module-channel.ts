@@ -15,6 +15,10 @@ import type { Processes } from "@domicile-desktop/sdk/desktop/processes";
 import { Bus } from "@domicile-desktop/sdk/system";
 import type { Rect } from "@/core/apps/window-controls-overlay";
 import type { ShellWindow } from "@/core/ports/shell-host";
+import { parseShellState, type ShellStateKey, type ShellStateMap } from "@/core/ports/shell-state";
+
+/** What a module asks the shell to keep it told about. */
+export type WatchKey = "windows" | ShellStateKey;
 
 export const IPC_COMMAND = "piloti-ipc";
 /** A request to the shell, answered once: close or focus a window. */
@@ -37,7 +41,7 @@ export interface ModuleWindowState {
   /** Its titlebar's height: the shell centres its window controls in it. */
   titlebarHeight?: number;
   /** What the shell should keep the module told about. */
-  watch?: readonly "windows"[];
+  watch?: readonly WatchKey[];
 }
 
 export type ModuleRequest =
@@ -102,6 +106,8 @@ export type ShellMessage =
   | { to: string; type: "overlay"; visible: boolean }
   /** The desktop's windows, for a module that watches them. */
   | { to: string; type: "windows"; windows: ShellWindow[] }
+  /** A piece of the shell's state, for a module that watches it (`ShellStateHost`). */
+  | { to: string; type: "state"; key: ShellStateKey; value: ShellStateMap[ShellStateKey] }
   /** A drag the shell owns (`AppDragEvent`). */
   | ({ to: string; type: "drag" } & AppDragEvent);
 
@@ -215,6 +221,8 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const overlayListeners = new Set<(visible: boolean) => void>();
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
   const dragListeners = new Set<(event: AppDragEvent) => void>();
+  const stateListeners = new Set<(key: ShellStateKey, value: ShellStateMap[ShellStateKey]) => void>();
+  const watching = new Set<WatchKey>();
 
   const run = async (words: string[]) => {
     try {
@@ -248,6 +256,9 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
       if (event) dragListeners.forEach((l) => l(event));
     } else if (message.type === "windows" && Array.isArray(message.windows)) {
       windowListeners.forEach((l) => l(message.windows));
+    } else if (message.type === "state") {
+      const value = parseShellState(message.key, message.value);
+      if (value !== undefined) stateListeners.forEach((l) => l(message.key, value));
     }
   };
 
@@ -267,13 +278,15 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     }),
   );
 
+  const publish = (patch: ModuleWindowState) => {
+    const next = { ...state, ...patch };
+    if (JSON.stringify(next) === JSON.stringify(state)) return tail;
+    state = next;
+    return send();
+  };
+
   return {
-    publish(patch: ModuleWindowState) {
-      const next = { ...state, ...patch };
-      if (JSON.stringify(next) === JSON.stringify(state)) return tail;
-      state = next;
-      return send();
-    },
+    publish,
     onAction(listener: (actionId: string) => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -285,6 +298,17 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onWindows(listener: (windows: ShellWindow[]) => void) {
       windowListeners.add(listener);
       return () => void windowListeners.delete(listener);
+    },
+    onState(listener: (key: ShellStateKey, value: ShellStateMap[ShellStateKey]) => void) {
+      stateListeners.add(listener);
+      return () => void stateListeners.delete(listener);
+    },
+    /** Starts or stops asking the shell to keep this module told of `key`. */
+    watch(key: WatchKey, on: boolean) {
+      if (on === watching.has(key)) return tail;
+      if (on) watching.add(key);
+      else watching.delete(key);
+      return publish({ watch: [...watching] });
     },
     onDrag(listener: (event: AppDragEvent) => void) {
       dragListeners.add(listener);

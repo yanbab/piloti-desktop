@@ -5,7 +5,7 @@
 import type { createModuleChannel } from "@/core/apps/module-channel";
 import type { ShellHost, ShellWindow } from "@/core/ports/shell-host";
 
-type Channel = Pick<ReturnType<typeof createModuleChannel>, "publish" | "onWindows" | "request">;
+type Channel = Pick<ReturnType<typeof createModuleChannel>, "watch" | "onWindows" | "request">;
 
 export function createModuleShell(channel: Channel): ShellHost {
   const listeners = new Set<(windows: readonly ShellWindow[]) => void>();
@@ -19,13 +19,13 @@ export function createModuleShell(channel: Channel): ShellHost {
     watchWindows(listener) {
       listeners.add(listener);
       // The first watcher asks; the shell answers with the windows at once.
-      if (listeners.size === 1) void channel.publish({ watch: ["windows"] });
+      if (listeners.size === 1) void channel.watch("windows", true);
       else if (known) listener(known);
       return () => {
         listeners.delete(listener);
         if (listeners.size > 0) return;
         known = null;
-        void channel.publish({ watch: [] });
+        void channel.watch("windows", false);
       };
     },
     closeWindow: (windowId) => void channel.request({ do: "close-window", windowId }),
