@@ -66,6 +66,9 @@ import { clampHistoryLimit } from "@/core/system/notifications";
 import {
   readGnomeBackgroundBlob,
   syncGtkIconTheme,
+  syncGtkTheme,
+  syncGtkCursorTheme,
+  syncQtStyle,
   DEFAULT_HIDDEN_GNOME_PANELS,
 } from "@/platform/shared/desktop-integration";
 import { hardware } from "@/platform/shared/hardware";
@@ -269,13 +272,11 @@ export function resolveInitialSettings(
         const interfaceTheme =
           parsed.interfaceTheme || DEFAULT_SETTINGS.interfaceTheme;
         const iconTheme =
-          interfaceTheme === "adwaita"
-            ? "Adwaita"
-            : !parsed.iconTheme ||
-                parsed.iconTheme === "Papirus" ||
-                interfaceTheme === "piloti"
-              ? "Piloti"
-              : parsed.iconTheme;
+          !parsed.iconTheme || parsed.iconTheme === "Papirus"
+            ? interfaceTheme === "adwaita"
+              ? "Adwaita"
+              : "Piloti"
+            : parsed.iconTheme;
 
         const wallpaperColorMode: WallpaperColorMode =
           parsed.wallpaperColorMode === "linear" ||
@@ -462,6 +463,15 @@ export function useSettingsValue(options?: {
         // GNOME keys follow through the settings links; GTK 3/4 files don't.
         if (next.syncGnomeSettings && changed.iconTheme !== undefined) {
           void syncGtkIconTheme(piloti, next.iconTheme);
+        }
+        if (next.syncGnomeSettings && changed.gtkTheme !== undefined) {
+          void syncGtkTheme(piloti, next.gtkTheme);
+        }
+        if (next.syncGnomeSettings && changed.cursorTheme !== undefined) {
+          void syncGtkCursorTheme(piloti, next.cursorTheme);
+        }
+        if (changed.qtStyle !== undefined) {
+          void syncQtStyle(piloti, next.qtStyle);
         }
 
         if (changed.nightLight !== undefined) {

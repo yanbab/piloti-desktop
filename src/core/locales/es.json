@@ -1118,5 +1118,11 @@
   "Fast": "Rápida",
   "kB": "kB",
   "TB": "TB",
-  "Run": "Ejecutar"
+  "Run": "Ejecutar",
+  "Alternating List Rows": "Filas de lista alternas",
+  "Shade every other row in lists": "Sombrear una de cada dos filas en las listas",
+  "GTK Theme": "Tema GTK",
+  "Qt Style": "Estilo Qt",
+  "Cursor Theme": "Tema del cursor",
+  "System Default": "Predeterminado del sistema"
 }
