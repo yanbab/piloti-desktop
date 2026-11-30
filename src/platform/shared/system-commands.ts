@@ -39,15 +39,21 @@ export function showKeyboardLayout(piloti: Piloti, layout: string, variant = "")
   ]);
 }
 
+/**
+ * Stops the desktop through the session script (`run-session.sh`), so the
+ * display manager sees a session that ended. `loginctl terminate-session` leaves
+ * SDDM with no greeter; it is only the fallback outside that script.
+ */
+export const LOG_OUT = [
+  'if [ -n "$PILOTI_SESSION_PID" ] && kill -TERM "$PILOTI_SESSION_PID" 2>/dev/null; then exit 0; fi',
+  'if [ -n "$XDG_SESSION_ID" ]; then loginctl terminate-session "$XDG_SESSION_ID"; else loginctl terminate-user "$USER"; fi',
+].join("; ");
+
 /** Ends the session, restarts or powers off. */
 export function runPowerAction(piloti: Host, action: "logout" | "restart" | "poweroff") {
   return piloti.processes.run(
     action === "logout"
-      ? [
-          "sh",
-          "-c",
-          'if [ -n "$XDG_SESSION_ID" ]; then loginctl terminate-session "$XDG_SESSION_ID"; else loginctl terminate-user "$USER"; fi',
-        ]
+      ? ["sh", "-c", LOG_OUT]
       : ["systemctl", action === "restart" ? "reboot" : "poweroff"],
   );
 }

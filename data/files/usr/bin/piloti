@@ -170,13 +170,11 @@ start_session() {
     python3 -I "${PILOTI_SHARE_DIR}/check-keyboard.py" "${piloti_config}" "${PILOTI_DEFAULT_CONFIG}" || true
   fi
 
-  if [ "$#" -gt 0 ]; then
-    exec domicile "${PILOTI_SHELL_BUNDLE}" "$@"
-  elif [ -f "${piloti_config}" ]; then
-    exec domicile "${PILOTI_SHELL_BUNDLE}" --config "${piloti_config}"
-  else
-    exec domicile "${PILOTI_SHELL_BUNDLE}"
+  if [ "$#" -eq 0 ] && [ -f "${piloti_config}" ]; then
+    set -- --config "${piloti_config}"
   fi
+  # Not exec domicile: SDDM needs the exit status run-session.sh gives.
+  exec sh "${PILOTI_SHARE_DIR}/run-session.sh" domicile "${PILOTI_SHELL_BUNDLE}" "$@"
 }
 
 sub="${1:-session}"
