@@ -33,6 +33,9 @@ trash(path)  restore(trashPath)     restore returns the path
 remove(path)  emptyTrash()          for good
 metadata(path, keys)  setMetadata(path, patch)
 thumbnail(path)                     data URL or undefined
+fileInfo(path)                      mode, owner, group, opened/modified/created dates, or null
+entryDates(dir)                     opened and created dates of a folder's entries, by name
+chmod(path, mode, { recursive })    permission bits; recursive keeps plain files non-executable
 ```
 
 - `watch` calls once when in place (load there), then on changes. Not recursive.

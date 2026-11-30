@@ -1149,5 +1149,16 @@
   "GNOME Settings…": "Paramètres GNOME…",
   "Open GNOME Settings (Shift+Click) or Settings": "Ouvrir les paramètres GNOME (Maj+Clic) ou les paramètres",
   "More menus": "Autres menus",
-  "List rows, GTK, Qt, icon and cursor themes": "Lignes de liste, thèmes GTK, Qt, icônes et curseur"
+  "List rows, GTK, Qt, icon and cursor themes": "Lignes de liste, thèmes GTK, Qt, icônes et curseur",
+  "Opened": "Ouvert",
+  "Created": "Créé",
+  "Owner: %s (you)": "Propriétaire : %s (vous)",
+  "Owner: %s": "Propriétaire : %s",
+  "Group: %s": "Groupe : %s",
+  "Others": "Autres",
+  "Permissions for": "Permissions pour",
+  "Read": "Lecture",
+  "Write": "Écriture",
+  "Execute": "Exécution",
+  "Change Permissions for Enclosed Files": "Changer les permissions des fichiers inclus"
 }

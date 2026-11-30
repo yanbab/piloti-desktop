@@ -58,6 +58,8 @@ import { cn } from "@/core/util/utils";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { Segmented } from "@/ui/components/ui/segmented";
+import { HeaderSearch } from "@/ui/components/ui/header-search";
+import { findExtension, setFindQuery as findQueryEffect, stepFind } from "@/ui/apps/texts/find-extension";
 
 export interface TextsAppProps {
   initialPath?: string;
@@ -1003,6 +1005,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       bracketMatching(),
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
       adwEditorTheme,
+      findExtension,
       compartments.gutter.of(prefExts.gutter),
       compartments.activeLine.of(prefExts.activeLine),
       compartments.wrap.of(prefExts.wrap),
@@ -1089,6 +1092,11 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     wordWrap,
   ]);
 
+  // The matches are marked in the document while the search field is open.
+  React.useEffect(() => {
+    viewRef.current?.dispatch({ effects: findQueryEffect.of(findOpen ? findQuery : "") });
+  }, [findOpen, findQuery]);
+
   const findMatchCount = React.useMemo(() => {
     const q = findQuery.trim().toLowerCase();
     if (!q) return 0;
@@ -1159,12 +1167,11 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
       e.preventDefault();
       e.stopPropagation();
-      setFindOpen((prev) => {
-        const next = !prev;
-        if (next) {
-          requestAnimationFrame(() => findInputRef.current?.focus());
-        }
-        return next;
+      setFindOpen(true);
+      // Already open: put the cursor back in the field and select what it holds.
+      requestAnimationFrame(() => {
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
       });
     } else if (e.key === "Escape" && findOpen) {
       e.preventDefault();
@@ -1186,7 +1193,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     >
       {/* Headerbar */}
       <HeaderBar onClose={requestClose}>
-        <HeaderBar.Title interactive={Boolean(filePath) || isDirty}>
+        <HeaderBar.Start>
+          <HeaderButton
+            icon={SaveIcon}
+            label={_("Save")}
+            disabled={!isDirty && !fileGone}
+            className={cn((isDirty || fileGone) && "text-ui-accent")}
+            onClick={() => void handleSave()}
+          />
           {editingTitle && filePath ? (
             <input
               ref={titleInputRef}
@@ -1224,25 +1238,28 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                   "hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
               )}
             >
-              {isDirty && (
-                <span
-                  aria-label={_("Unsaved changes")}
-                  title={_("Unsaved changes")}
-                  className="mr-1.5 inline-block size-1.5 shrink-0 rounded-full bg-ui-label"
-                />
-              )}
               <span className="truncate">
                 {filePath ? getBaseName(filePath) : _("Untitled")}
               </span>
             </button>
           )}
-        </HeaderBar.Title>
+        </HeaderBar.Start>
         <HeaderBar.End>
-          <HeaderButton
-            icon={SaveIcon}
-            label={_("Save")}
-            disabled={!isDirty && !fileGone}
-            onClick={() => void handleSave()}
+          <HeaderSearch
+            open={findOpen}
+            onOpenChange={(open) => {
+              setFindOpen(open);
+              if (!open) viewRef.current?.focus();
+            }}
+            query={findQuery}
+            onQueryChange={setFindQuery}
+            placeholder={_("Find")}
+            inputRef={findInputRef}
+            onSubmit={(backwards) => {
+              const view = viewRef.current;
+              if (view) stepFind(view, findQuery, !backwards);
+            }}
+            status={findQuery.trim() ? _("%d found", findMatchCount) : undefined}
           />
           {availableModes.length > 0 && (
             <Segmented value={viewMode} onChange={setViewMode} options={availableModes} iconOnly />
@@ -1291,35 +1308,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
       {/* Editor Body */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {findOpen && (
-          <div
-            data-testid="texts-find-bar"
-            className="absolute top-2 right-3 z-20 flex items-center gap-1.5 rounded-ui-control border border-ui-border bg-ui-group/95 px-2 py-1 shadow-md backdrop-blur-md"
-          >
-            <input
-              ref={findInputRef}
-              type="search"
-              value={findQuery}
-              onChange={(e) => setFindQuery(e.target.value)}
-              className="w-36 bg-transparent text-ui-body text-ui-label outline-none"
-            />
-            <span className="font-mono text-ui-caption text-ui-dim tabular-nums">
-              {findQuery.trim() ? _("%d found", findMatchCount) : ""}
-            </span>
-            <button
-              type="button"
-              aria-label={_("Close Find")}
-              onClick={() => {
-                setFindOpen(false);
-                viewRef.current?.focus();
-              }}
-              className="rounded px-1 text-ui-small text-ui-dim hover-fill:bg-ui-hover hover-fill:text-ui-label"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
         {viewMode === "design" && isHtmlFile ? (
           <iframe
             ref={designIframeRef}

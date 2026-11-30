@@ -80,6 +80,14 @@ function renameTo(entry: WebVfsEntry | null, to: string): void {
   }
 }
 
+const MODE_KEY = "piloti::mode";
+
+/** The demo keeps no real modes: folders and programs are 755, the rest 644, until changed. */
+function demoMode(entry: WebVfsEntry): number {
+  const stored = Number(entry.metadata?.[MODE_KEY]);
+  return Number.isFinite(stored) && entry.metadata?.[MODE_KEY] !== undefined ? stored : entry.kind === "directory" ? 0o755 : 0o644;
+}
+
 export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
   const { files } = domicile;
   const queue = createPathQueue();
@@ -244,6 +252,34 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       queue([path], async () => {
         required(path);
         setVfsEntryMetadata(path, patch);
+      }),
+    async fileInfo(path) {
+      const entry = inBrowserVfs(path) ? resolve(path) : undefined;
+      if (!entry) return null;
+      return {
+        mode: demoMode(entry),
+        owner: "user",
+        group: "user",
+        ownedByUser: true,
+        modifiedMs: entry.updatedAt || undefined,
+      };
+    },
+    // The demo keeps only the modified date.
+    entryDates: async () => ({}),
+    chmod: (path, mode, options) =>
+      queue([path], async () => {
+        const apply = (target: WebVfsEntry) => {
+          // As on Linux, a recursive change keeps plain files from gaining the execute bit.
+          const next =
+            target.path === path || target.kind === "directory" || (demoMode(target) & 0o111) !== 0
+              ? mode
+              : mode & ~0o111;
+          setVfsEntryMetadata(target.path, { [MODE_KEY]: next });
+          if (options?.recursive && target.kind === "directory") {
+            for (const child of listVfsDir(target.path, { includeHidden: true })) apply(child);
+          }
+        };
+        apply(required(path));
       }),
     async thumbnail(path) {
       const entry = resolve(path);

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { PanelRightIcon } from "lucide-react";
+import { ChevronDownIcon } from "@/ui/components/ui/symbols"
 
 import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"
@@ -149,18 +150,43 @@ export function InfoPaneHeader({
   )
 }
 
-/** A titled group under the header, such as Tags. */
+/**
+ * A card under the header: a title with an arrow on the right that folds it,
+ * then its content in a rounded group. The first card (Infos) has no title:
+ * use `InfoPaneRows` for it.
+ */
 export function InfoPaneSection({
   title,
+  defaultOpen = true,
   children,
 }: {
   title: React.ReactNode
+  defaultOpen?: boolean
   children: React.ReactNode
 }) {
+  const [open, setOpen] = React.useState(defaultOpen)
+  const bodyId = React.useId()
   return (
     <section data-slot="info-pane-section" className="flex flex-col gap-1.5">
-      <h3 className="px-1 text-ui-small font-semibold text-ui-label-secondary">{title}</h3>
-      {children}
+      <h3 className="text-ui-small font-semibold text-ui-label-secondary">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((v) => !v)}
+          className="flex w-full items-center justify-between rounded-ui-control px-1 py-0.5 text-left hover-fill:bg-black/5 dark:hover-fill:bg-white/8"
+        >
+          {title}
+          <ChevronDownIcon
+            className={cn("size-3.5 transition-transform duration-150", !open && "-rotate-90")}
+          />
+        </button>
+      </h3>
+      {open && (
+        <div id={bodyId} data-slot="info-pane-card" className="ui-form-group py-2">
+          {children}
+        </div>
+      )}
     </section>
   )
 }

@@ -22,6 +22,25 @@ export interface VfsStat extends VfsEntry {
   realPath: string;
 }
 
+/** What `ls -l` and `stat` tell beyond `VfsStat`. Dates are absent where the file system has none. */
+export interface VfsFileInfo {
+  /** The permission bits only (0o755 …). */
+  mode: number;
+  owner: string;
+  group: string;
+  /** The signed-in user owns the file. */
+  ownedByUser: boolean;
+  accessedMs?: number;
+  modifiedMs?: number;
+  /** When the file was created (birth time). */
+  createdMs?: number;
+}
+
+export interface VfsEntryDates {
+  accessedMs?: number;
+  createdMs?: number;
+}
+
 export interface Vfs {
   /** `null` if there is no such file. */
   readText(path: string): Promise<string | null>;
@@ -56,6 +75,15 @@ export interface Vfs {
   setMetadata(path: string, patch: Record<string, string | number>): Promise<void>;
   /** A thumbnail data URL, if there is one. */
   thumbnail(path: string): Promise<string | undefined>;
+  /** Owner, permissions and dates, or `null` if there is no such file. */
+  fileInfo(path: string): Promise<VfsFileInfo | null>;
+  /** The opened and created dates of a folder's entries, by name, in one call. */
+  entryDates(dir: string): Promise<Record<string, VfsEntryDates>>;
+  /**
+   * Sets the permission bits. With `recursive`, a folder's content gets the
+   * same read and write bits; a file keeps its execute bits unless it had some.
+   */
+  chmod(path: string, mode: number, options?: { recursive?: boolean }): Promise<void>;
 }
 
 export type VfsErrorCode = "not-found" | "exists" | "failed";
@@ -74,14 +102,14 @@ export const parentPath = (path: string): string => path.slice(0, path.lastIndex
 export const baseName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 export const joinPath = (dir: string, name: string): string => `${dir === "/" ? "" : dir}/${name}`;
 
-/** `stem.ext`, or the first `stem (n).ext` not in `existing` (lower case). */
+/** `stem.ext`, or the first `stem (n).ext` (n from 2) not in `existing` (lower case). */
 export function numberedName(existing: ReadonlySet<string>, stem: string, ext = ""): string {
   let name = `${stem}${ext}`;
-  for (let n = 1; existing.has(name.toLowerCase()); n += 1) name = `${stem} (${n})${ext}`;
+  for (let n = 2; existing.has(name.toLowerCase()); n += 1) name = `${stem} (${n})${ext}`;
   return name;
 }
 
-/** First name in `existing` (lower case) not used yet: "Name.ext" -> "Name (1).ext". */
+/** First name in `existing` (lower case) not used yet: "Name.ext" -> "Name (2).ext". */
 export function uniqueName(existing: ReadonlySet<string>, name: string): string {
   if (!existing.has(name.toLowerCase())) return name;
   const ext = /(?<=.)(\.tar)?\.[^.]*$/.exec(name)?.[0] ?? "";

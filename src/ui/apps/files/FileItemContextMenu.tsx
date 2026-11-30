@@ -1,4 +1,5 @@
 import { isExtractableArchive } from "@/platform/shared/fs-bridge";
+import { isExecutableFile } from "@/platform/shared/system-commands";
 import * as React from "react";
 import { ChevronRightIcon } from "@/ui/components/ui/symbols";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -117,6 +118,7 @@ export function FileItemContextMenu({
   onRestore,
   onRestoreItems,
   onOpenInTerminal,
+  onRun,
   onCut,
   onCutItems,
   onCopy,
@@ -150,6 +152,8 @@ export function FileItemContextMenu({
   onRestore?: (item: IconGridItem) => void;
   onRestoreItems?: (items: IconGridItem[]) => void;
   onOpenInTerminal?: (item: IconGridItem) => void;
+  /** Runs a file that has its execute bit (offered only then). */
+  onRun?: (item: IconGridItem) => void;
   onEditText?: (item: IconGridItem) => void;
   onCut?: (item: IconGridItem) => void;
   onCutItems?: (items: IconGridItem[]) => void;
@@ -173,7 +177,22 @@ export function FileItemContextMenu({
   const { realFilesystem } = useCapabilities();
   const { getAppIconUrl, installedXdgApps } = useFilesHost().useApps();
   const [mimeConfig, setMimeConfig] = React.useState<MimeAppsConfig | null>(null);
+  const [runnablePath, setRunnablePath] = React.useState<string | null>(null);
   usePopupSurface(Boolean(menu), onClose);
+
+  // "Run" only for a file with an execute bit (a real file system only).
+  const runCandidate = menu && onRun && realFilesystem && menu.item.kind === "file" ? menu.item.path : null;
+  React.useEffect(() => {
+    setRunnablePath(null);
+    if (!runCandidate) return;
+    let cancelled = false;
+    void isExecutableFile(piloti, runCandidate).then((ok) => {
+      if (!cancelled && ok) setRunnablePath(runCandidate);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [piloti, runCandidate]);
 
   React.useEffect(() => {
     if (!menu) return;
@@ -329,6 +348,20 @@ export function FileItemContextMenu({
                 className={itemBtnClass}
               >
                 {_("Open in New Window")}
+              </button>
+            )}
+            {isSingle && onRun && runnablePath !== null && runnablePath === menu.item.path && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = menu.item;
+                  onClose();
+                  onRun(target);
+                }}
+                className={itemBtnClass}
+              >
+                {_("Run")}
               </button>
             )}
             {isSingle && isVirtualView && onOpenContainingFolder && (
