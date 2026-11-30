@@ -17,7 +17,14 @@ export interface Keymap {
 export const CONFIG_LAYOUTS = [
   { id: "fr", short: "fr", label: "French" },
   { id: "us", short: "en", label: "English (US)" },
+  { id: "fr-mac", short: "fr", label: "French (Mac)" },
+  { id: "us-mac", short: "en", label: "English (US, Mac)" },
 ] as const;
+
+/** The label of a keymap: the shipped name when known, else its description or name. */
+export function keymapLabel(km: Keymap): string {
+  return CONFIG_LAYOUTS.find((l) => l.id === km.name)?.label ?? (km.description || km.name.toUpperCase());
+}
 
 export interface KeymapState {
   active: string;
