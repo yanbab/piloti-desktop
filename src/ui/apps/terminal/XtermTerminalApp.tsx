@@ -88,22 +88,24 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   // The demo has no programs: Piloti Shell only.
   const bashAvailable = !host.simulatedProcesses;
   const [shells, setShells] = React.useState<LoginShell[]>([]);
-  // `run:<file>` runs a file (a `.psh` script in Piloti Shell), else a folder to start in.
+  // `run:<file>` runs a file (a `.psh` script in Piloti Shell), `exec:<command>`
+  // a command line (the Launcher's "Open in Terminal"), else a folder to start in.
   const initial = React.useMemo(() => {
     const path = host.initialPath ?? "";
+    const exec = path.startsWith("exec:") && bashAvailable ? path.slice(5) : "";
     const run = path.startsWith("run:") ? path.slice(4) : "";
-    const dir = run ? run.slice(0, run.lastIndexOf("/")) || "/" : path;
-    return { run, dir, script: /\.psh$/i.test(run) || (!!run && !bashAvailable) };
+    const dir = run ? run.slice(0, run.lastIndexOf("/")) || "/" : exec || path.startsWith("exec:") ? "" : path;
+    return { run, exec, dir, script: /\.psh$/i.test(run) || (!!run && !bashAvailable) };
   }, [host, bashAvailable]);
   const [mode, setMode] = React.useState<string>(
-    initial.run ? (initial.script ? PILOTI : RUN) : bashAvailable ? "" : PILOTI,
+    initial.exec || (initial.run && !initial.script) ? RUN : initial.run ? PILOTI : bashAvailable ? "" : PILOTI,
   );
   React.useEffect(() => {
     let cancelled = false;
     void readLoginShells(system).then((list) => {
       if (cancelled) return;
       setShells(list);
-      if (initial.run || !bashAvailable) return; // the web demo has no shells: they are listed, disabled
+      if (initial.run || initial.exec || !bashAvailable) return; // the web demo has no shells: they are listed, disabled
       const preferred = list.find((s) => s.available && s.path.endsWith("/bash")) ?? list.find((s) => s.available);
       setMode(preferred?.path ?? PILOTI);
     });
@@ -377,11 +379,11 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     } else if (mode === RUN) {
       void startShell(
         system,
-        [initial.run],
+        initial.exec ? ["sh", "-c", initial.exec] : [initial.run],
         { cols: term.cols, rows: term.rows },
         (bytes) => term.write(bytes),
         (reason, code) => term.write(`\r\n\x1b[2m[${code === undefined ? reason : `exit ${code}`}]\x1b[0m\r\n`),
-        { cwd: initial.dir },
+        { cwd: initial.dir || undefined },
       ).then((session) => {
         if (!session) return;
         if (cancelled) return session.stop();

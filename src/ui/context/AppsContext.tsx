@@ -204,8 +204,13 @@ export interface AppsContextValue {
   ensureWaylandIcons: (ids: readonly string[]) => void;
   /** The app's `<icon>-symbolic` icon from the icon theme, if there is one. */
   loadSymbolicAppIcon: (appId: string) => Promise<string | undefined>;
-  /** Runs the entry's command, with `files` as arguments. No launch feedback: see `WindowsContext`. */
-  launchXdgEntry: (entry: XdgDesktopEntry, actionId?: string, files?: readonly string[]) => void;
+  /** Runs the entry's command, with `files` as arguments. `onFailed` is called if it does not start or ends with an error. */
+  launchXdgEntry: (
+    entry: XdgDesktopEntry,
+    actionId?: string,
+    files?: readonly string[],
+    onFailed?: () => void
+  ) => void;
   openXdgFolder: (folder: XdgUserDir) => void;
   refreshXdgApps: () => void;
 }
@@ -913,11 +918,17 @@ export function useAppsValue(
   );
 
   const launchXdgEntry = React.useCallback(
-    (entry: XdgDesktopEntry, actionId?: string, files: readonly string[] = []) => {
+    (
+      entry: XdgDesktopEntry,
+      actionId?: string,
+      files: readonly string[] = [],
+      onFailed?: () => void
+    ) => {
       const command = entryCommand(entry, actionId, files);
       if (!command) return;
       launchDesktopCommand(piloti, command.argv, {
         cwd: !systemServices ? undefined : command.cwd,
+        onFailed,
       });
     },
     [piloti, systemServices]

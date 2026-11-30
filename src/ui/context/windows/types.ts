@@ -78,6 +78,7 @@ export interface WindowsContextValue {
   aboutOpen: boolean;
   setAboutOpen: React.Dispatch<React.SetStateAction<boolean>>;
   altTabOpen: boolean;
+  altTabVisible: boolean;
   altTabIndex: number;
   setAltTabIndex: React.Dispatch<React.SetStateAction<number>>;
   openAltTab: () => void;

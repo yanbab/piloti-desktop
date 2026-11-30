@@ -6,6 +6,7 @@ import { formatRelativeNotificationTime } from "@/core/system/notifications";
 import { NotificationBodyText } from "@/ui/components/common/NicePathLabel";
 import { AuthPasswordCard } from "./AuthPasswordCard";
 import { DesktopBackgroundLayers } from "@/ui/shell/desktop/DesktopBackgroundLayers";
+import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 
 export function LockScreen() {
   const settings = useDesktopSettings(["clock24Hour", "notificationShowOnLockScreen", "notificationShowPreviews", "notificationsEnabled"]);
@@ -14,6 +15,18 @@ export function LockScreen() {
   const [passphrase, setPassphrase] = React.useState("");
   const [now, setNow] = React.useState(() => new Date());
   const [retrySeconds, setRetrySeconds] = React.useState(0);
+  // After unlocking, the screen stays a moment to fade away.
+  const [leaving, setLeaving] = React.useState(false);
+  const [wasLocked, setWasLocked] = React.useState(locked);
+  if (wasLocked !== locked) {
+    setWasLocked(locked);
+    setLeaving(!locked);
+  }
+  React.useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(false), FX_DURATION.overview);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
 
   React.useEffect(() => {
     if (!locked) {
@@ -41,7 +54,7 @@ export function LockScreen() {
     return () => window.clearInterval(timer);
   }, [locked, unlockRefusal]);
 
-  if (!locked) return null;
+  if (!locked && !leaving) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +66,16 @@ export function LockScreen() {
     getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US";
 
   return (
-    <div className="fixed inset-0 z-[900] flex flex-col items-center justify-center text-white animate-in fade-in-0">
+    <div
+      aria-hidden={leaving || undefined}
+      className="fixed inset-0 z-[900] flex flex-col items-center justify-center text-white animate-in fade-in-0"
+      style={{
+        opacity: leaving ? 0 : 1,
+        transform: leaving ? "scale(1.04)" : undefined,
+        pointerEvents: leaving ? "none" : undefined,
+        transition: fxTransition(FX_DURATION.overview, "settle", "opacity", "transform"),
+      }}
+    >
       <DesktopBackgroundLayers />
       <div className="absolute inset-0 bg-black/55 backdrop-blur-2xl" />
 
