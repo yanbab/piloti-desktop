@@ -95,3 +95,33 @@ describe("text find", () => {
     expect(stepMatch([], { from: 0, to: 0 }, true)).toBeUndefined();
   });
 });
+
+import { clampWidth, detectLineBreak, documentTypeName, textStats } from "@/core/text/text-info";
+
+describe("text info", () => {
+  it("detects the line ending", () => {
+    expect(detectLineBreak("a\nb")).toBe("lf");
+    expect(detectLineBreak("a\r\nb\r\n")).toBe("crlf");
+    expect(detectLineBreak("a\rb")).toBe("cr");
+    expect(detectLineBreak("a\r\nb\n")).toBe("mixed");
+    expect(detectLineBreak("none")).toBe("lf");
+  });
+
+  it("counts lines, words and characters", () => {
+    expect(textStats("")).toEqual({ lines: 1, words: 0, characters: 0 });
+    expect(textStats("one two\nthree  four\r\nx")).toEqual({ lines: 3, words: 5, characters: 22 });
+    expect(textStats("é😀")).toMatchObject({ characters: 2 });
+  });
+
+  it("names the document type", () => {
+    expect(documentTypeName("/a/BUGS.md")).toBe("Markdown");
+    expect(documentTypeName("/a/.bashrc")).toBe("Plain Text");
+    expect(documentTypeName(null)).toBe("Plain Text");
+  });
+
+  it("keeps widths between 1 and 8", () => {
+    expect(clampWidth(0, 4)).toBe(1);
+    expect(clampWidth(20, 4)).toBe(8);
+    expect(clampWidth(Number.NaN, 4)).toBe(4);
+  });
+});

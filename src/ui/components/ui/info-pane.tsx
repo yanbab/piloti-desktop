@@ -1,5 +1,8 @@
 import * as React from "react"
-import { PanelRightIcon } from "lucide-react";
+import { MinusIcon, PanelRightIcon, PlusIcon } from "lucide-react";
+import { Button } from "@/ui/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/components/ui/select"
+import { Switch } from "@/ui/components/ui/switch"
 import { ChevronDownIcon } from "@/ui/components/ui/symbols"
 
 import { _ } from "@/core/util/i18n"
@@ -221,5 +224,105 @@ export function InfoPaneRow({
         {value}
       </dd>
     </div>
+  )
+}
+
+/** A row with a control on the right: `children` is the switch, menu or stepper. */
+export function InfoPaneControlRow({
+  label,
+  children,
+}: {
+  label: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div data-slot="info-pane-row" className="ui-form-row min-w-0">
+      <span className="min-w-0 shrink text-ui-body text-ui-label">{label}</span>
+      <div className="flex shrink-0 items-center gap-1">{children}</div>
+    </div>
+  )
+}
+
+export function InfoPaneSwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <InfoPaneControlRow label={label}>
+      <Switch size="sm" aria-label={label} checked={checked} onCheckedChange={onChange} />
+    </InfoPaneControlRow>
+  )
+}
+
+export function InfoPaneSelectRow<V extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: V
+  options: readonly { value: V; label: string }[]
+  onChange: (value: V) => void
+}) {
+  return (
+    <InfoPaneControlRow label={label}>
+      <Select items={options} value={value} onValueChange={(next) => onChange(next as V)}>
+        <SelectTrigger size="sm" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </InfoPaneControlRow>
+  )
+}
+
+/** A number with − and + buttons. */
+export function InfoPaneStepperRow({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <InfoPaneControlRow label={label}>
+      <span className="min-w-4 text-right text-ui-body text-ui-label tabular-nums">{value}</span>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={_("Decrease")}
+        disabled={value <= min}
+        onClick={() => onChange(value - 1)}
+      >
+        <MinusIcon className="size-3.5" />
+      </Button>
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={_("Increase")}
+        disabled={value >= max}
+        onClick={() => onChange(value + 1)}
+      >
+        <PlusIcon className="size-3.5" />
+      </Button>
+    </InfoPaneControlRow>
   )
 }

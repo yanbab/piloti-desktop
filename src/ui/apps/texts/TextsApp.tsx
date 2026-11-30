@@ -6,6 +6,7 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  insertNewline,
 } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
@@ -18,10 +19,11 @@ import {
   foldGutter,
   foldKeymap,
   HighlightStyle,
+  indentUnit,
   StreamLanguage,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { Compartment, EditorState, Transaction, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -58,6 +60,9 @@ import { cn } from "@/core/util/utils";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { Segmented } from "@/ui/components/ui/segmented";
+import { TextsInfoPane, type IndentPrefs } from "@/ui/apps/texts/TextsInfoPane";
+import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import { clampWidth } from "@/core/text/text-info";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { findExtension, setFindQuery as findQueryEffect, stepFind } from "@/ui/apps/texts/find-extension";
 
@@ -418,6 +423,24 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const [showCursorPos, setShowCursorPos] = React.useState(
     () => initialEditorPrefs.cursorPosition !== "false"
   );
+  const [indent, setIndent] = React.useState<IndentPrefs>(() => ({
+    autoIndent: initialEditorPrefs.autoIndent !== "false",
+    indentChar: initialEditorPrefs.indentChar === "tab" ? "tab" : "space",
+    tabWidth: clampWidth(Number(initialEditorPrefs.tabWidth), 4),
+    indentWidth: clampWidth(Number(initialEditorPrefs.indentWidth), 2),
+  }));
+  const infoPane = useInfoPane("texts-info", {
+    read: () => ({
+      open: initialEditorPrefs.infoPane === "true",
+      width: Number(initialEditorPrefs.infoPaneWidth) || 240,
+    }),
+    write: (patch) => {
+      host.writeEditorPrefs({
+        ...(patch.open !== undefined ? { infoPane: patch.open } : {}),
+        ...(patch.width !== undefined ? { infoPaneWidth: patch.width } : {}),
+      });
+    },
+  });
   // No UI: fold markers sit next to line numbers unless `codeFolding=false`.
   const showCodeFolding = initialEditorPrefs.codeFolding !== "false";
 
@@ -429,8 +452,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       activeLine: highlightLine,
       cursorPosition: showCursorPos,
       codeFolding: showCodeFolding,
+      ...indent,
     });
   }, [
+    indent,
     showLineNumbers,
     enableHighlight,
     wordWrap,
@@ -940,6 +965,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     activeLine: Compartment;
     wrap: Compartment;
     highlight: Compartment;
+    indent: Compartment;
   } | null>(null);
   if (!compartmentsRef.current) {
     compartmentsRef.current = {
@@ -947,6 +973,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       activeLine: new Compartment(),
       wrap: new Compartment(),
       highlight: new Compartment(),
+      indent: new Compartment(),
     };
   }
   const editorPrefs = {
@@ -957,6 +984,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     enableHighlight,
     isDark,
     filePath,
+    indent,
   };
   const editorPrefsRef = React.useRef(editorPrefs);
   editorPrefsRef.current = editorPrefs;
@@ -972,7 +1000,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         );
       }
     }
+    const { autoIndent, indentChar, tabWidth, indentWidth } = prefs.indent;
     return {
+      indent: [
+        EditorState.tabSize.of(tabWidth),
+        indentUnit.of(indentChar === "tab" ? "\t" : " ".repeat(indentWidth)),
+        // Without auto indent Enter starts the next line at column 0.
+        autoIndent ? [] : Prec.high(keymap.of([{ key: "Enter", run: insertNewline }])),
+      ],
       gutter,
       activeLine: prefs.highlightLine ? [highlightActiveLine()] : [],
       wrap: prefs.wordWrap ? [EditorView.lineWrapping] : [],
@@ -1006,6 +1041,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
       adwEditorTheme,
       findExtension,
+      compartments.indent.of(prefExts.indent),
       compartments.gutter.of(prefExts.gutter),
       compartments.activeLine.of(prefExts.activeLine),
       compartments.wrap.of(prefExts.wrap),
@@ -1076,6 +1112,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     const prefExts = buildPrefExtensions(editorPrefsRef.current);
     view.dispatch({
       effects: [
+        compartments.indent.reconfigure(prefExts.indent),
         compartments.gutter.reconfigure(prefExts.gutter),
         compartments.activeLine.reconfigure(prefExts.activeLine),
         compartments.wrap.reconfigure(prefExts.wrap),
@@ -1086,6 +1123,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     buildPrefExtensions,
     enableHighlight,
     highlightLine,
+    indent,
     isDark,
     showCodeFolding,
     showLineNumbers,
@@ -1264,6 +1302,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           {availableModes.length > 0 && (
             <Segmented value={viewMode} onChange={setViewMode} options={availableModes} iconOnly />
           )}
+          <InfoPaneToggle pane={infoPane} />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<HeaderButton icon={SlidersHorizontalIcon} label={_("Editor Preferences")} />}
@@ -1306,8 +1345,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
       {fileGone && <Banner>{_("This file was trashed or deleted. Saving creates it again.")}</Banner>}
 
+      <div className="flex min-h-0 flex-1">
       {/* Editor Body */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {viewMode === "design" && isHtmlFile ? (
           <iframe
             ref={designIframeRef}
@@ -1459,6 +1499,15 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      </div>
+      <TextsInfoPane
+        pane={infoPane}
+        filePath={filePath}
+        content={content}
+        indent={indent}
+        onIndentChange={(patch) => setIndent((prev) => ({ ...prev, ...patch }))}
+        onOpenFolder={(folder) => host.apps.launch("nautilus", { payload: folder })}
+      />
       </div>
     </div>
   );
