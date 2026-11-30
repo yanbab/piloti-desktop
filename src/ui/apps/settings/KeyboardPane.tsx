@@ -18,12 +18,15 @@ import {
 } from "@/ui/components/ui/select";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
-import { CONFIG_LAYOUTS as LAYOUTS, useKeymaps } from "@/ui/hooks/keyboard";
+import { CONFIG_LAYOUTS, keymapLabel, useKeymaps } from "@/ui/hooks/keyboard";
 
 export function KeyboardPane() {
   const settings = useDesktopSettings(["computerModel", "keyboardLayout"]);
   const updateSettings = useUpdateSettings();
-  const { active } = useKeymaps();
+  const { active, keymaps } = useKeymaps();
+  const LAYOUTS = keymaps.length > 0
+    ? keymaps.map((km) => ({ id: km.name, label: keymapLabel(km) }))
+    : CONFIG_LAYOUTS;
   const layout = settings.keyboardLayout || active || "us";
 
   return (

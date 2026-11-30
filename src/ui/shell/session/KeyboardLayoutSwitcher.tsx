@@ -14,7 +14,7 @@ import {
 import { useSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { selectKeymap, useKeymaps } from "@/ui/hooks/keyboard";
+import { keymapLabel, selectKeymap, useKeymaps } from "@/ui/hooks/keyboard";
 
 export interface KeyboardLayoutOption {
   id: string;
@@ -66,7 +66,7 @@ export function KeyboardLayoutSwitcher({
       live.keymaps.map((km) => ({
         id: km.name,
         short: formatShortLayoutCode(km.name, km.description),
-        label: km.description || km.name.toUpperCase(),
+        label: _(keymapLabel(km)),
       })),
     [live],
   );
