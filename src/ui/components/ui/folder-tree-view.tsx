@@ -27,6 +27,14 @@ import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import type { ListViewSort } from "@/ui/components/ui/list-view";
 import { DynamicFileIcon, useOpenFolderPaths } from "@/ui/components/folder-icons";
+import {
+  fitListColumns,
+  LIST_COLUMN_IDS,
+  LIST_COLUMN_WIDTH_PX,
+  moveListColumn,
+  type ListColumnId,
+} from "@/core/files/list-columns";
+import type { VfsEntryDates } from "@/core/ports/vfs";
 import type { FolderTree } from "@/ui/hooks/use-folder-tree";
 import { VFS_EMBLEM_META, type VfsEmblemId } from "@/core/files/emblems";
 import { _, getLocale } from "@/core/util/i18n";
@@ -39,6 +47,7 @@ import {
   DRAG_THRESHOLD,
   dragFlyBackAnimation,
 } from "@/ui/fx/drag-feedback";
+import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import { buildDragGhost } from "@/ui/dnd/drag-ghost";
 import { topmostItems, type FolderTreeNode } from "@/core/files/folder-tree";
 import {
@@ -56,16 +65,15 @@ const features = tableFeatures({
   expandedRowModel: createExpandedRowModel(),
 });
 
-type ColumnId = "name" | "kind" | "size" | "modified";
+type ColumnId = ListColumnId;
 export type TreeSortColumn = "name" | "kind" | "size" | "modified";
+/** Opened and Created have no sort: the listing does not carry them. */
+const SORTABLE: readonly ColumnId[] = ["name", "kind", "size", "modified"];
+const DATE_COLUMNS: readonly ColumnId[] = ["opened", "modified", "created"];
 
-const COLUMN_WIDTHS: Record<ColumnId, string> = {
-  name: "minmax(0, 1fr)",
-  kind: "88px",
-  size: "88px",
-  modified: "104px",
-};
-const columns = (Object.keys(COLUMN_WIDTHS) as ColumnId[]).map((id) => ({ id }));
+const columnWidth = (id: ColumnId): string =>
+  id === "name" ? "minmax(0, 1fr)" : `${LIST_COLUMN_WIDTH_PX[id]}px`;
+const columns = LIST_COLUMN_IDS.map((id) => ({ id }));
 
 const columnLabel = (id: ColumnId): string =>
   id === "name"
@@ -76,7 +84,9 @@ const columnLabel = (id: ColumnId): string =>
         ? _("Size")
         : id === "modified"
           ? _("Modified")
-          : "";
+          : id === "opened"
+            ? _("Opened")
+            : _("Created");
 
 const kindLabel = (item: IconGridItem): string =>
   item.kind === "desktop-entry"
@@ -94,9 +104,9 @@ const sizeLabel = (item: IconGridItem): string =>
         ? "—"
         : `${item.size} B`;
 
-const modifiedLabel = (item: IconGridItem): string =>
-  item.modifiedMs
-    ? new Date(item.modifiedMs).toLocaleDateString(
+const dateLabel = (ms: number | undefined): string =>
+  ms
+    ? new Date(ms).toLocaleDateString(
         getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
       )
     : "—";
@@ -121,6 +131,14 @@ export interface FolderTreeViewProps {
   /** Unset where nothing can be dropped (Trash, virtual views). */
   onDropItems?: (items: IconGridItem[], destPath: string, opts?: { copy?: boolean }) => void;
   ariaLabel?: string;
+  /** The columns shown, in order (Name first). */
+  columns: readonly ListColumnId[];
+  /** The user dragged a column to a new place. */
+  onColumnsChange: (columns: ListColumnId[]) => void;
+  /** Right-click on the header: offer to show or hide columns. */
+  onHeaderContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
+  /** Opened and created dates, by file name; unset where there are none. */
+  datesOf?: (item: IconGridItem) => VfsEntryDates | undefined;
 }
 
 /**
@@ -146,6 +164,10 @@ export function FolderTreeView({
   onContextMenuItem,
   onDropItems,
   ariaLabel,
+  columns: shownColumns,
+  onColumnsChange,
+  onHeaderContextMenu,
+  datesOf,
 }: FolderTreeViewProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const openFolderPaths = useOpenFolderPaths();
@@ -173,11 +195,51 @@ export function FolderTreeView({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const visibleColumns = table
-    .getAllLeafColumns()
-    .map((column) => column.id as ColumnId)
-    .filter((id) => (id === "modified" ? width >= 520 : id === "kind" ? width >= 400 : true));
-  const gridTemplateColumns = visibleColumns.map((id) => COLUMN_WIDTHS[id]).join(" ");
+  const visibleColumns = React.useMemo(
+    () => fitListColumns(shownColumns, width - 16),
+    [shownColumns, width],
+  );
+  const gridTemplateColumns = visibleColumns.map(columnWidth).join(" ");
+
+  // ── Moving a column by its header ──
+  const headerRef = React.useRef<HTMLDivElement>(null);
+  const suppressSortRef = React.useRef(false);
+  const [movingColumn, setMovingColumn] = React.useState<{ id: ColumnId; to: number } | null>(null);
+  const startColumnDrag = (id: ColumnId, e: React.PointerEvent) => {
+    if (id === "name" || e.button !== 0) return;
+    const cells = () =>
+      [...(headerRef.current?.querySelectorAll<HTMLElement>('[role="columnheader"]') ?? [])];
+    // Where the pointer is among the columns: the index the column would take.
+    const indexAt = (x: number) => {
+      const rects = cells().map((cell) => cell.getBoundingClientRect());
+      let at = 1;
+      rects.forEach((rect, i) => {
+        if (i >= 1 && x > rect.left + rect.width / 2) at = i + 1;
+      });
+      return Math.min(at, rects.length);
+    };
+    let to = visibleColumns.indexOf(id);
+    startPointerDrag(e, {
+      onStart: () => {
+        suppressSortRef.current = true;
+        setMovingColumn({ id, to });
+      },
+      onMove: (ev) => {
+        to = indexAt(ev.clientX);
+        setMovingColumn({ id, to });
+      },
+      onEnd: (_ev, end) => {
+        setMovingColumn(null);
+        // The click that follows the release must not sort.
+        window.setTimeout(() => (suppressSortRef.current = false), 0);
+        if (!end.moved || end.cancelled) return;
+        // `to` is a place among the visible columns; ones hidden by a narrow window keep their order after.
+        const from = visibleColumns.indexOf(id);
+        const order = moveListColumn(visibleColumns, id, to > from ? to - 1 : to);
+        onColumnsChange([...order, ...shownColumns.filter((c) => !order.includes(c))]);
+      },
+    });
+  };
 
   // ── Keyboard cursor and Shift ranges ──
   const [cursorId, setCursorId] = React.useState<string | null>(null);
@@ -410,10 +472,21 @@ export function FolderTreeView({
         </span>
       );
     }
-    if (column === "size" || column === "modified") {
+    if (column === "size" || DATE_COLUMNS.includes(column)) {
+      const dates = datesOf?.(item);
+      const text =
+        column === "size"
+          ? sizeLabel(item)
+          : dateLabel(
+              column === "modified"
+                ? item.modifiedMs
+                : column === "opened"
+                  ? dates?.accessedMs
+                  : dates?.createdMs,
+            );
       return (
         <span className="truncate px-3 text-right font-mono text-ui-small text-ui-label-secondary">
-          {column === "size" ? sizeLabel(item) : modifiedLabel(item)}
+          {text}
         </span>
       );
     }
@@ -560,34 +633,45 @@ export function FolderTreeView({
         className="group/tree h-full select-none overflow-auto text-ui-body outline-none"
       >
         <div
+          ref={headerRef}
           role="row"
           data-slot="list-view-header"
+          onContextMenu={onHeaderContextMenu}
           style={{ gridTemplateColumns, height: HEADER_PX }}
           className="sticky top-0 z-10 grid items-stretch border-b border-ui-separator bg-ui-window px-2 text-ui-small font-semibold text-ui-label-secondary"
         >
-          {visibleColumns.map((id) => {
+          {visibleColumns.map((id, index) => {
             const active = sort?.by === id;
-            const right = id === "size" || id === "modified";
+            const right = id === "size" || DATE_COLUMNS.includes(id);
+            const moving = movingColumn?.id === id;
+            const dropBefore = movingColumn !== null && movingColumn.to === index && !moving && index > 0;
             const Arrow = sort?.dir === "desc" ? ChevronDownIcon : ChevronUpIcon;
             return (
               <span
                 key={id}
                 role="columnheader"
                 aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-                className="flex min-w-0"
+                className={cn(
+                  "relative flex min-w-0",
+                  moving && "opacity-50",
+                  dropBefore && "before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded before:bg-ui-accent",
+                )}
               >
                 <button
                   type="button"
                   tabIndex={-1}
                   data-slot="list-view-sort"
                   data-active={active || undefined}
+                  // Name's label starts where the rows' icons do: the arrow slot (4 + 20 + 4).
+                  style={id === "name" ? { paddingLeft: 4 + 20 + 4 } : undefined}
+                  onPointerDown={(e) => startColumnDrag(id, e)}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSort(id);
+                    if (suppressSortRef.current || !SORTABLE.includes(id)) return;
+                    onSort(id as TreeSortColumn);
                   }}
                   className={cn(
                     "flex w-full min-w-0 items-center gap-1 px-3 outline-none data-[active]:text-ui-label",
-                    id === "name" && "pl-7",
                     right && "flex-row-reverse",
                   )}
                 >

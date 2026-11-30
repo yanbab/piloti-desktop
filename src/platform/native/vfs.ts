@@ -4,6 +4,7 @@
  */
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { parseGioMetadataInfo } from "@/platform/native/gio";
+import { parseEntryDates, parseStatLine, recursiveChmodSpec } from "@/core/files/permissions";
 import { createWatchHub, type WatchHubOptions } from "@/platform/native/vfs-watch";
 import {
   baseName,
@@ -115,6 +116,8 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
     await run(["mv", "-T", ...(overwrite ? [] : ["-n"]), "--", from, to]);
   };
 
+  let userId: number | undefined;
+
   const hub = createWatchHub(
     {
       stat: (path) => stat(path).catch(() => null),
@@ -206,6 +209,24 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
         for (const [key, value] of Object.entries(patch)) {
           await run(["gio", "set", "-t", "string", "--", path, key, String(value)]);
         }
+      }),
+    async fileInfo(path) {
+      if (!(await taken(path))) return null;
+      userId ??= Number((await run(["id", "-u"])).trim());
+      const line = await run(["stat", "-L", "-c", "%f|%u|%g|%U|%G|%X|%Y|%W", "--", path]);
+      return parseStatLine(line, userId);
+    },
+    async entryDates(dir) {
+      if (!(await taken(dir))) return {};
+      return parseEntryDates(
+        await run(["find", "-P", dir, "-mindepth", "1", "-maxdepth", "1", "-printf", "%A@|%B@|%f\\n"]),
+      );
+    },
+    chmod: (path, mode, options) =>
+      queue([path], async () => {
+        await requireSource(path);
+        await run(["chmod", mode.toString(8).padStart(4, "0"), "--", path]);
+        if (options?.recursive) await run(["chmod", "-R", recursiveChmodSpec(mode), "--", path]);
       }),
     async thumbnail(path) {
       const realPath = (await stat(path))?.realPath;

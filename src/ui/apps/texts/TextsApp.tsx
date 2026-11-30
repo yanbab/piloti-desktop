@@ -6,6 +6,7 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  insertNewline,
 } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
@@ -18,10 +19,11 @@ import {
   foldGutter,
   foldKeymap,
   HighlightStyle,
+  indentUnit,
   StreamLanguage,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { Compartment, EditorState, Transaction, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -58,6 +60,11 @@ import { cn } from "@/core/util/utils";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { Segmented } from "@/ui/components/ui/segmented";
+import { TextsInfoPane, type IndentPrefs } from "@/ui/apps/texts/TextsInfoPane";
+import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import { clampWidth } from "@/core/text/text-info";
+import { HeaderSearch } from "@/ui/components/ui/header-search";
+import { findExtension, setFindQuery as findQueryEffect, stepFind } from "@/ui/apps/texts/find-extension";
 
 export interface TextsAppProps {
   initialPath?: string;
@@ -416,6 +423,24 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const [showCursorPos, setShowCursorPos] = React.useState(
     () => initialEditorPrefs.cursorPosition !== "false"
   );
+  const [indent, setIndent] = React.useState<IndentPrefs>(() => ({
+    autoIndent: initialEditorPrefs.autoIndent !== "false",
+    indentChar: initialEditorPrefs.indentChar === "tab" ? "tab" : "space",
+    tabWidth: clampWidth(Number(initialEditorPrefs.tabWidth), 4),
+    indentWidth: clampWidth(Number(initialEditorPrefs.indentWidth), 2),
+  }));
+  const infoPane = useInfoPane("texts-info", {
+    read: () => ({
+      open: initialEditorPrefs.infoPane === "true",
+      width: Number(initialEditorPrefs.infoPaneWidth) || 240,
+    }),
+    write: (patch) => {
+      host.writeEditorPrefs({
+        ...(patch.open !== undefined ? { infoPane: patch.open } : {}),
+        ...(patch.width !== undefined ? { infoPaneWidth: patch.width } : {}),
+      });
+    },
+  });
   // No UI: fold markers sit next to line numbers unless `codeFolding=false`.
   const showCodeFolding = initialEditorPrefs.codeFolding !== "false";
 
@@ -427,8 +452,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       activeLine: highlightLine,
       cursorPosition: showCursorPos,
       codeFolding: showCodeFolding,
+      ...indent,
     });
   }, [
+    indent,
     showLineNumbers,
     enableHighlight,
     wordWrap,
@@ -938,6 +965,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     activeLine: Compartment;
     wrap: Compartment;
     highlight: Compartment;
+    indent: Compartment;
   } | null>(null);
   if (!compartmentsRef.current) {
     compartmentsRef.current = {
@@ -945,6 +973,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       activeLine: new Compartment(),
       wrap: new Compartment(),
       highlight: new Compartment(),
+      indent: new Compartment(),
     };
   }
   const editorPrefs = {
@@ -955,6 +984,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     enableHighlight,
     isDark,
     filePath,
+    indent,
   };
   const editorPrefsRef = React.useRef(editorPrefs);
   editorPrefsRef.current = editorPrefs;
@@ -970,7 +1000,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         );
       }
     }
+    const { autoIndent, indentChar, tabWidth, indentWidth } = prefs.indent;
     return {
+      indent: [
+        EditorState.tabSize.of(tabWidth),
+        indentUnit.of(indentChar === "tab" ? "\t" : " ".repeat(indentWidth)),
+        // Without auto indent Enter starts the next line at column 0.
+        autoIndent ? [] : Prec.high(keymap.of([{ key: "Enter", run: insertNewline }])),
+      ],
       gutter,
       activeLine: prefs.highlightLine ? [highlightActiveLine()] : [],
       wrap: prefs.wordWrap ? [EditorView.lineWrapping] : [],
@@ -1003,6 +1040,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       bracketMatching(),
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
       adwEditorTheme,
+      findExtension,
+      compartments.indent.of(prefExts.indent),
       compartments.gutter.of(prefExts.gutter),
       compartments.activeLine.of(prefExts.activeLine),
       compartments.wrap.of(prefExts.wrap),
@@ -1073,6 +1112,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     const prefExts = buildPrefExtensions(editorPrefsRef.current);
     view.dispatch({
       effects: [
+        compartments.indent.reconfigure(prefExts.indent),
         compartments.gutter.reconfigure(prefExts.gutter),
         compartments.activeLine.reconfigure(prefExts.activeLine),
         compartments.wrap.reconfigure(prefExts.wrap),
@@ -1083,11 +1123,17 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     buildPrefExtensions,
     enableHighlight,
     highlightLine,
+    indent,
     isDark,
     showCodeFolding,
     showLineNumbers,
     wordWrap,
   ]);
+
+  // The matches are marked in the document while the search field is open.
+  React.useEffect(() => {
+    viewRef.current?.dispatch({ effects: findQueryEffect.of(findOpen ? findQuery : "") });
+  }, [findOpen, findQuery]);
 
   const findMatchCount = React.useMemo(() => {
     const q = findQuery.trim().toLowerCase();
@@ -1159,12 +1205,11 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
       e.preventDefault();
       e.stopPropagation();
-      setFindOpen((prev) => {
-        const next = !prev;
-        if (next) {
-          requestAnimationFrame(() => findInputRef.current?.focus());
-        }
-        return next;
+      setFindOpen(true);
+      // Already open: put the cursor back in the field and select what it holds.
+      requestAnimationFrame(() => {
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
       });
     } else if (e.key === "Escape" && findOpen) {
       e.preventDefault();
@@ -1186,7 +1231,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     >
       {/* Headerbar */}
       <HeaderBar onClose={requestClose}>
-        <HeaderBar.Title interactive={Boolean(filePath) || isDirty}>
+        <HeaderBar.Start>
+          <HeaderButton
+            icon={SaveIcon}
+            label={_("Save")}
+            disabled={!isDirty && !fileGone}
+            className={cn((isDirty || fileGone) && "text-ui-accent")}
+            onClick={() => void handleSave()}
+          />
           {editingTitle && filePath ? (
             <input
               ref={titleInputRef}
@@ -1224,29 +1276,33 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                   "hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
               )}
             >
-              {isDirty && (
-                <span
-                  aria-label={_("Unsaved changes")}
-                  title={_("Unsaved changes")}
-                  className="mr-1.5 inline-block size-1.5 shrink-0 rounded-full bg-ui-label"
-                />
-              )}
               <span className="truncate">
                 {filePath ? getBaseName(filePath) : _("Untitled")}
               </span>
             </button>
           )}
-        </HeaderBar.Title>
+        </HeaderBar.Start>
         <HeaderBar.End>
-          <HeaderButton
-            icon={SaveIcon}
-            label={_("Save")}
-            disabled={!isDirty && !fileGone}
-            onClick={() => void handleSave()}
+          <HeaderSearch
+            open={findOpen}
+            onOpenChange={(open) => {
+              setFindOpen(open);
+              if (!open) viewRef.current?.focus();
+            }}
+            query={findQuery}
+            onQueryChange={setFindQuery}
+            placeholder={_("Find")}
+            inputRef={findInputRef}
+            onSubmit={(backwards) => {
+              const view = viewRef.current;
+              if (view) stepFind(view, findQuery, !backwards);
+            }}
+            status={findQuery.trim() ? _("%d found", findMatchCount) : undefined}
           />
           {availableModes.length > 0 && (
             <Segmented value={viewMode} onChange={setViewMode} options={availableModes} iconOnly />
           )}
+          <InfoPaneToggle pane={infoPane} />
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<HeaderButton icon={SlidersHorizontalIcon} label={_("Editor Preferences")} />}
@@ -1289,37 +1345,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
       {fileGone && <Banner>{_("This file was trashed or deleted. Saving creates it again.")}</Banner>}
 
+      <div className="flex min-h-0 flex-1">
       {/* Editor Body */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
-        {findOpen && (
-          <div
-            data-testid="texts-find-bar"
-            className="absolute top-2 right-3 z-20 flex items-center gap-1.5 rounded-ui-control border border-ui-border bg-ui-group/95 px-2 py-1 shadow-md backdrop-blur-md"
-          >
-            <input
-              ref={findInputRef}
-              type="search"
-              value={findQuery}
-              onChange={(e) => setFindQuery(e.target.value)}
-              className="w-36 bg-transparent text-ui-body text-ui-label outline-none"
-            />
-            <span className="font-mono text-ui-caption text-ui-dim tabular-nums">
-              {findQuery.trim() ? _("%d found", findMatchCount) : ""}
-            </span>
-            <button
-              type="button"
-              aria-label={_("Close Find")}
-              onClick={() => {
-                setFindOpen(false);
-                viewRef.current?.focus();
-              }}
-              className="rounded px-1 text-ui-small text-ui-dim hover-fill:bg-ui-hover hover-fill:text-ui-label"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {viewMode === "design" && isHtmlFile ? (
           <iframe
             ref={designIframeRef}
@@ -1471,6 +1499,15 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      </div>
+      <TextsInfoPane
+        pane={infoPane}
+        filePath={filePath}
+        content={content}
+        indent={indent}
+        onIndentChange={(patch) => setIndent((prev) => ({ ...prev, ...patch }))}
+        onOpenFolder={(folder) => host.apps.launch("nautilus", { payload: folder })}
+      />
       </div>
     </div>
   );

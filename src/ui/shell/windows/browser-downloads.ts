@@ -37,6 +37,7 @@ export async function freeDownloadPath(
   const base = (suggested.replace(/[/\0]/g, "_").trim() || "download").slice(0, 200);
   const dir = folder.replace(/\/+$/, "");
   for (let n = 0; n < 1000; n++) {
+    if (n === 1) continue; // numbering starts at "(2)"
     const path = `${dir}/${numberedFileName(base, n)}`;
     if (!claimed.has(path) && !(await exists(path))) return path;
   }

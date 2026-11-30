@@ -11,7 +11,7 @@ import { useFolderTree } from "@/ui/hooks/use-folder-tree";
 import { topmostItems } from "@/core/files/folder-tree";
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useVfsList, useVfsQuery, useVfsRefresh, useVfsStat, useVfsText, useVfsWatch } from "@/ui/hooks/use-vfs";
+import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsFileInfo, useVfsStat, useVfsText, useVfsWatch } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePopupSurface } from "@/ui/hooks/popup-layer";
@@ -36,6 +36,13 @@ import {
   InfoPaneToggle,
   useInfoPane,
 } from "@/ui/components/ui/info-pane";
+import {
+  formatListColumns,
+  LIST_COLUMN_IDS,
+  parseListColumns,
+  toggleListColumn,
+} from "@/core/files/list-columns";
+import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { formatFileSize } from "@/core/files/file-size";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
@@ -363,10 +370,11 @@ export function FilesApp({
     gridZoom: gridZoomIndex,
     listZoom: listZoomIndex,
     showHidden,
+    listColumns: listColumnsRaw,
     set: setFolderView,
   } = useFolderView(initialPath && !isVirtualListing ? currentPath : null);
   type Update<K extends keyof FolderView> = React.SetStateAction<FolderView[K]>;
-  const { setViewMode, setSortBy, setSortDir, setGridZoomIndex, setListZoomIndex, setShowHidden } =
+  const { setViewMode, setSortBy, setSortDir, setGridZoomIndex, setListZoomIndex, setShowHidden, setListColumns } =
     React.useMemo(
       () => ({
         setViewMode: (v: Update<"view">) => setFolderView("view", v),
@@ -375,11 +383,17 @@ export function FilesApp({
         setGridZoomIndex: (v: Update<"gridZoom">) => setFolderView("gridZoom", v),
         setListZoomIndex: (v: Update<"listZoom">) => setFolderView("listZoom", v),
         setShowHidden: (v: Update<"showHidden">) => setFolderView("showHidden", v),
+        setListColumns: (v: Update<"listColumns">) => setFolderView("listColumns", v),
       }),
       [setFolderView],
     );
+  const listColumns = React.useMemo(() => parseListColumns(listColumnsRaw), [listColumnsRaw]);
   const [virtualEntries, setVirtualEntries] = React.useState<WebVfsEntry[]>([]);
   const folderListing = useVfsList(isVirtualListing ? null : currentPath).data;
+  // Opened and created dates cost a process: read them only while a column shows them.
+  const wantsDates =
+    viewMode === "list" && (listColumns.includes("opened") || listColumns.includes("created"));
+  const entryDates = useVfsEntryDates(wantsDates && !isVirtualListing ? currentPath : null).data;
   const vfsEntries = isVirtualListing ? virtualEntries : (folderListing ?? NO_ENTRIES);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
@@ -389,6 +403,8 @@ export function FilesApp({
     null
   );
   const [bgNewSubOpen, setBgNewSubOpen] = React.useState(false);
+  const [columnsMenu, setColumnsMenu] = React.useState<{ x: number; y: number } | null>(null);
+  usePopupSurface(Boolean(columnsMenu), () => setColumnsMenu(null));
   usePopupSurface(Boolean(bgMenu), () => setBgMenu(null));
   const templatesDir = useTemplatesDirPath(xdgUserDirs);
   const templates =
@@ -1692,6 +1708,7 @@ export function FilesApp({
       ? null
       : currentPath;
   const inspectedStat = useVfsStat(infoPaneOpen ? statPath : null).data;
+  const inspectedInfo = useVfsFileInfo(infoPaneOpen ? statPath : null).data;
   const inspectedChildren = useVfsList(
     inspectedItem?.kind === "directory" ? (inspectedItem.path ?? null) : null,
   ).data;
@@ -1723,12 +1740,16 @@ export function FilesApp({
             : inspectedStat?.size !== undefined
               ? formatFileSize(inspectedStat.size)
               : "—";
-        const modifiedLabel = inspectedStat?.modifiedMs
-          ? new Date(inspectedStat.modifiedMs).toLocaleString(
-              getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
-              { dateStyle: "medium", timeStyle: "short" },
-            )
-          : "—";
+        const dateLabel = (ms: number | undefined) =>
+          ms
+            ? new Date(ms).toLocaleString(
+                getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+                { dateStyle: "medium", timeStyle: "short" },
+              )
+            : "—";
+        const modifiedLabel = dateLabel(inspectedInfo?.modifiedMs ?? inspectedStat?.modifiedMs);
+        const openedLabel = dateLabel(inspectedInfo?.accessedMs);
+        const createdLabel = dateLabel(inspectedInfo?.createdMs);
         const emblemOrder: readonly EmblemId[] = [
           "favorite",
           "important",
@@ -1759,7 +1780,9 @@ export function FilesApp({
             />
             <InfoPaneRows>
               <InfoPaneRow label={_("Size")} value={displaySize} />
+              <InfoPaneRow label={_("Opened")} value={openedLabel} />
               <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
+              <InfoPaneRow label={_("Created")} value={createdLabel} />
               <InfoPaneRow
                 label={_("Where")}
                 value={<NicePathLabel path={inspectedItem?.path ?? currentPath} />}
@@ -1773,7 +1796,7 @@ export function FilesApp({
             </InfoPaneRows>
             {inspectedPath && !isTrashView && (
               <InfoPaneSection title={_("Tags")}>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1 px-2.5">
                   {emblemOrder.map((emblem) => {
                     const meta = EMBLEM_META[emblem];
                     const active = inspectedEmblems.includes(emblem);
@@ -1814,6 +1837,12 @@ export function FilesApp({
                   })}
                 </div>
               </InfoPaneSection>
+            )}
+            {inspectedPath && !isTrashView && !isVirtualView && (
+              <InfoPanePermissions
+                path={inspectedPath}
+                isFolder={!inspectedItem || inspectedItem.kind === "directory"}
+              />
             )}
           </InfoPane>
         );
@@ -2058,6 +2087,16 @@ export function FilesApp({
               setSortBy(next.by as typeof sortBy);
               setSortDir(next.dir);
             }}
+            columns={listColumns}
+            onColumnsChange={(next) => setListColumns(formatListColumns(next))}
+            onHeaderContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setItemMenu(null);
+              setBgMenu(null);
+              setColumnsMenu({ x: e.clientX, y: e.clientY });
+            }}
+            datesOf={(item) => entryDates?.[item.name]}
             iconSize={listIconSize}
             accentColor={settings.accentColor}
             selectedIds={selectedIds}
@@ -2183,6 +2222,9 @@ export function FilesApp({
         onOpenInTerminal={(target) =>
           launchApp("terminal", { payload: target.path, forceNew: true })
         }
+        onRun={(target) =>
+          launchApp("terminal", { payload: `run:${target.path}`, forceNew: true })
+        }
         onCutItems={(list) =>
           setVfsClipboard({ mode: "cut", paths: topmostItems(list).map((i) => i.path) })
         }
@@ -2203,6 +2245,53 @@ export function FilesApp({
         onTrash={handleTrashItem}
         onTrashItems={handleTrashItems}
       />
+
+      {columnsMenu && (
+        <div
+          data-popup-backdrop=""
+          className="fixed inset-0 z-[500]"
+          onClick={() => setColumnsMenu(null)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setColumnsMenu(null);
+          }}
+        >
+          <div
+            role="menu"
+            style={{
+              left: `${Math.min(window.innerWidth - 196, columnsMenu.x)}px`,
+              top: `${Math.min(window.innerHeight - 200, columnsMenu.y)}px`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className={cn(MENU_POPUP_CLASS, "fixed min-w-44 overflow-visible")}
+          >
+            {LIST_COLUMN_IDS.filter((id) => id !== "name").map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={listColumns.includes(id)}
+                onClick={() => setListColumns(formatListColumns(toggleListColumn(listColumns, id)))}
+                className={cn(MENU_ITEM_CLASS, "w-full text-left hover:bg-ui-menu-highlight")}
+              >
+                <span className="w-4 shrink-0">{listColumns.includes(id) ? "✓" : ""}</span>
+                {_(
+                  id === "kind"
+                    ? "Kind"
+                    : id === "size"
+                      ? "Size"
+                      : id === "opened"
+                        ? "Opened"
+                        : id === "modified"
+                          ? "Modified"
+                          : "Created",
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Empty Space Context Menu */}
       {bgMenuPortal &&

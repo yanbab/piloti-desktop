@@ -10,6 +10,10 @@ export const vfsKeys = {
   list: (dir: string) => ["vfs", "list", normalizeVfsPath(dir)] as const,
   text: (path: string) => ["vfs", "text", normalizeVfsPath(path)] as const,
   stat: (path: string) => ["vfs", "stat", normalizeVfsPath(path)] as const,
+  /** Opened and created dates of a folder's entries. */
+  dates: (dir: string) => ["vfs", "dates", normalizeVfsPath(dir)] as const,
+  /** Owner, permissions and dates (`vfs.fileInfo`). */
+  info: (path: string) => ["vfs", "info", normalizeVfsPath(path)] as const,
   /** "New document" templates (`~/Templates`). */
   templates: (dir: string) => ["vfs", "templates", normalizeVfsPath(dir)] as const,
   /** Whether the Trash is empty (the dock's icon). */
