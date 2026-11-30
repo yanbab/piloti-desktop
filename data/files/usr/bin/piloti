@@ -162,6 +162,9 @@ start_session() {
     fi
   fi
 
+  # A profile lock from before a host rename keeps the engine from starting.
+  sh "${PILOTI_SHARE_DIR}/clear-stale-lock.sh" || true
+
   # A keymap xkb cannot compile ends the session at startup: repair it first.
   if [ -f "${piloti_config}" ] && command -v python3 >/dev/null 2>&1; then
     python3 -I "${PILOTI_SHARE_DIR}/check-keyboard.py" "${piloti_config}" "${PILOTI_DEFAULT_CONFIG}" || true

@@ -66,6 +66,7 @@ describe("Debian packaging (data/files -> .deb)", () => {
       expect(rels.has("usr/share/applications/piloti-settings.desktop")).toBe(true);
       expect(rels.has("usr/share/piloti-desktop/domicile.json")).toBe(true);
       expect(rels.has("usr/share/piloti-desktop/check-keyboard.py")).toBe(true);
+      expect(rels.has("usr/share/piloti-desktop/clear-stale-lock.sh")).toBe(true);
       expect(rels.has("usr/share/piloti-desktop/greeter-domicile.json")).toBe(true);
       expect(rels.has("usr/share/piloti-desktop/greetd.toml")).toBe(true);
       expect(rels.has("usr/share/piloti-desktop/shell.js")).toBe(true);
