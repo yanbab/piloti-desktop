@@ -98,6 +98,8 @@ with open(out_path, "w", encoding="utf-8") as f:
 PY
   then
     PILOTI_GREETER_CONFIG="${RUNTIME_GREETER_CONFIG}"
+    # /etc/default/keyboard may name a keyboard xkb cannot compile.
+    python3 -I "${PILOTI_SHARE_DIR}/check-keyboard.py" "${RUNTIME_GREETER_CONFIG}" "${RUNTIME_GREETER_CONFIG}" || true
   fi
 fi
 

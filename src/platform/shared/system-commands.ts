@@ -32,8 +32,11 @@ async function launchFirst(piloti: Piloti, commands: readonly string[][]): Promi
 }
 
 /** The viewer GNOME Settings uses, or its older one. */
-export function showKeyboardLayout(piloti: Piloti, layout: string): Promise<boolean> {
-  return launchFirst(piloti, [["tecla", layout], ["gkbd-keyboard-display", "-l", layout]]);
+export function showKeyboardLayout(piloti: Piloti, layout: string, variant = ""): Promise<boolean> {
+  return launchFirst(piloti, [
+    ["tecla", variant ? `${layout}+${variant}` : layout],
+    ["gkbd-keyboard-display", "-l", variant ? `${layout}\t${variant}` : layout],
+  ]);
 }
 
 /** Ends the session, restarts or powers off. */

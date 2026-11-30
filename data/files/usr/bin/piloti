@@ -162,6 +162,11 @@ start_session() {
     fi
   fi
 
+  # A keymap xkb cannot compile ends the session at startup: repair it first.
+  if [ -f "${piloti_config}" ] && command -v python3 >/dev/null 2>&1; then
+    python3 -I "${PILOTI_SHARE_DIR}/check-keyboard.py" "${piloti_config}" "${PILOTI_DEFAULT_CONFIG}" || true
+  fi
+
   if [ "$#" -gt 0 ]; then
     exec domicile "${PILOTI_SHELL_BUNDLE}" "$@"
   elif [ -f "${piloti_config}" ]; then
