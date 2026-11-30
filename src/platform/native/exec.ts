@@ -51,7 +51,12 @@ export function hashPathKey(input: string): string {
 export function launchDesktopCommand(
   piloti: Piloti,
   argv: readonly string[],
-  options?: { cwd?: string; extraEnv?: Record<string, string> }
+  options?: {
+    cwd?: string;
+    extraEnv?: Record<string, string>;
+    /** Called if the program does not start or ends with an error. */
+    onFailed?: () => void;
+  }
 ): void {
   if (argv.length === 0) return;
 
@@ -63,7 +68,11 @@ export function launchDesktopCommand(
         ? { ...resolvedEnv, ...options?.extraEnv }
         : undefined;
 
-    if (options?.cwd || (mergedEnv && Object.keys(mergedEnv).length > 0)) {
+    if (
+      options?.cwd ||
+      options?.onFailed ||
+      (mergedEnv && Object.keys(mergedEnv).length > 0)
+    ) {
       piloti.processes
         .spawn(argv, {
           cwd: options?.cwd,
@@ -74,9 +83,23 @@ export function launchDesktopCommand(
             Ok: (sub) => {
               void sub.stdout.cancel().catch(() => {});
               void sub.stderr.cancel().catch(() => {});
+              const onFailed = options?.onFailed;
+              if (onFailed) {
+                void sub.exited
+                  .then((done) =>
+                    done.match({
+                      Ok: (exit) => {
+                        if (exit.code !== 0) onFailed();
+                      },
+                      Err: onFailed,
+                    })
+                  )
+                  .catch(() => {});
+              }
             },
             Err: () => {
-              piloti.processes.launch(argv);
+              if (options?.onFailed) options.onFailed();
+              else piloti.processes.launch(argv);
             },
           });
         })

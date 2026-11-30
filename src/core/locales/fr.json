@@ -227,6 +227,8 @@
   "Open in New Window": "Ouvrir dans une nouvelle fenêtre",
   "Open in System Settings…": "Ouvrir dans les paramètres système…",
   "Open in Terminal": "Ouvrir dans le terminal",
+  "Open in %s": "Ouvrir dans %s",
+  "Run Command": "Exécuter une commande",
   "Operating System": "Système d’exploitation",
   "Orange": "Orange",
   "Output Device": "Périphérique de sortie",

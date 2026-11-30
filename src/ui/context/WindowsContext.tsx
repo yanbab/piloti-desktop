@@ -88,6 +88,9 @@ import { useDockRefs } from "./windows/use-dock-refs";
 import { nextZ } from "./windows/z-order";
 
 // One array while there is nothing, so memos and effects keep still.
+/** Alt+Tab shows its switcher only if Alt is still held after this delay. */
+const ALT_TAB_SHOW_DELAY_MS = 150;
+
 const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["windows"]> = [];
 
 export const WindowsContext = React.createContext<WindowsContextValue | null>(null);
@@ -156,19 +159,36 @@ export function useWindowsValue(
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [overviewOpen, setOverviewOpen] = React.useState(false);
+  // `open`: an Alt+Tab press is under way; `visible`: the switcher is drawn.
+  // A quick tap switches at once and never shows it (ALT_TAB_SHOW_DELAY_MS).
   const [altTabState, setAltTabState] = React.useState<{
     open: boolean;
+    visible: boolean;
     index: number;
-  }>({ open: false, index: 0 });
+  }>({ open: false, visible: false, index: 0 });
   const altTabOpen = altTabState.open;
+  const altTabVisible = altTabState.visible;
   const altTabIndex = altTabState.index;
+  const altTabTimerRef = React.useRef<number | null>(null);
+  const altTabOpenRef = React.useRef(false);
+  altTabOpenRef.current = altTabOpen;
+  const clearAltTabTimer = React.useCallback(() => {
+    if (altTabTimerRef.current !== null) {
+      window.clearTimeout(altTabTimerRef.current);
+      altTabTimerRef.current = null;
+    }
+  }, []);
+  React.useEffect(() => clearAltTabTimer, [clearAltTabTimer]);
 
   const clearLaunchOverlays = React.useCallback(() => {
+    clearAltTabTimer();
     setOverviewOpen(false);
     setLauncherOpen(false);
     setControlPanelOpen(false);
-    setAltTabState((prev) => (prev.open ? { ...prev, open: false } : prev));
-  }, []);
+    setAltTabState((prev) =>
+      prev.open ? { ...prev, open: false, visible: false } : prev
+    );
+  }, [clearAltTabTimer]);
 
   // Restore built-in shell windows from xdg-session-management-v1 (or default Browser Dev Mode window on first run)
   const [shellWindows, setShellWindows] = React.useState<
@@ -1663,10 +1683,14 @@ export function useWindowsValue(
         return;
       }
       beginStartupNotification(entry.appId);
-      launchXdgEntry(entry, actionId);
+      // An app that fails to start must not keep bouncing in the dock.
+      launchXdgEntry(entry, actionId, undefined, () =>
+        endStartupNotification(entry.appId)
+      );
     },
     [
       beginStartupNotification,
+      endStartupNotification,
       clearLaunchOverlays,
       piloti,
       systemServices,
@@ -1682,19 +1706,24 @@ export function useWindowsValue(
       clearLaunchOverlays();
       logAppLaunch(entry.desktopId);
       beginStartupNotification(entry.appId);
-      launchXdgEntry(entry, undefined, [path]);
+      launchXdgEntry(entry, undefined, [path], () =>
+        endStartupNotification(entry.appId)
+      );
     },
-    [beginStartupNotification, clearLaunchOverlays, launchXdgEntry]
+    [beginStartupNotification, clearLaunchOverlays, endStartupNotification, launchXdgEntry]
   );
 
   const toggleOverview = React.useCallback(() => {
-    setAltTabState((prev) => (prev.open ? { ...prev, open: false } : prev));
+    clearAltTabTimer();
+    setAltTabState((prev) =>
+      prev.open ? { ...prev, open: false, visible: false } : prev
+    );
     setOverviewOpen((prev) => {
       const next = !prev;
       if (next) piloti.windows.focusShell();
       return next;
     });
-  }, [piloti.windows]);
+  }, [clearAltTabTimer, piloti.windows]);
 
   const moveWindowToWorkspace = React.useCallback(
     (windowId: string, targetWorkspace: number) => {
@@ -1765,44 +1794,65 @@ export function useWindowsValue(
     return ordered;
   }, [combinedWindows, mruIds]);
 
+  const showAltTab = React.useCallback(() => {
+    clearAltTabTimer();
+    piloti.windows.focusShell();
+    setAltTabState((prev) =>
+      prev.open && !prev.visible ? { ...prev, visible: true } : prev
+    );
+  }, [clearAltTabTimer, piloti.windows]);
+
+  // Menu / button entry: show the switcher right away.
   const openAltTab = React.useCallback(() => {
     if (mruWindows.length === 0) return;
     piloti.windows.focusShell();
+    clearAltTabTimer();
     setAltTabState({
       open: true,
+      visible: true,
       index: mruWindows.length > 1 ? 1 : 0,
     });
-  }, [piloti.windows, mruWindows.length]);
+  }, [clearAltTabTimer, piloti.windows, mruWindows.length]);
 
+  // Keyboard entry: the first press only arms a short timer.
   const cycleAltTab = React.useCallback(
     (delta: number) => {
       if (mruWindows.length === 0) return;
-      piloti.windows.focusShell();
-      setAltTabState((prev) => {
-        if (!prev.open) {
-          return {
-            open: true,
-            index: mruWindows.length > 1 ? 1 : 0,
-          };
-        }
-        return {
+      if (!altTabOpenRef.current) {
+        altTabOpenRef.current = true;
+        altTabTimerRef.current = window.setTimeout(
+          showAltTab,
+          ALT_TAB_SHOW_DELAY_MS
+        );
+        setAltTabState({
           open: true,
-          index: (prev.index + delta + mruWindows.length) % mruWindows.length,
-        };
-      });
+          visible: false,
+          index: mruWindows.length > 1 ? 1 : 0,
+        });
+        return;
+      }
+      // A second press means the user is browsing: show it now.
+      showAltTab();
+      setAltTabState((prev) => ({
+        ...prev,
+        index: (prev.index + delta + mruWindows.length) % mruWindows.length,
+      }));
     },
-    [piloti.windows, mruWindows.length]
+    [mruWindows.length, showAltTab]
   );
 
   const commitAltTab = React.useCallback(
     (explicitWindowId?: string) => {
       const targetId = explicitWindowId ?? mruWindows[altTabIndex]?.id;
-      setAltTabState((prev) => (prev.open ? { ...prev, open: false } : prev));
+      clearAltTabTimer();
+      setAltTabState((prev) =>
+      prev.open ? { ...prev, open: false, visible: false } : prev
+    );
       if (targetId) {
         focusWindow(targetId);
       }
     },
-    [altTabIndex, focusWindow, mruWindows]
+    [altTabIndex, clearAltTabTimer, focusWindow, mruWindows]
   );
 
   // Focus follows a workspace switch: its top window, or none when it is empty.
@@ -1826,8 +1876,11 @@ export function useWindowsValue(
   ]);
 
   const closeAltTab = React.useCallback(() => {
-    setAltTabState((prev) => (prev.open ? { ...prev, open: false } : prev));
-  }, []);
+    clearAltTabTimer();
+    setAltTabState((prev) =>
+      prev.open ? { ...prev, open: false, visible: false } : prev
+    );
+  }, [clearAltTabTimer]);
 
   const switchWorkspace = React.useCallback(
     (delta: -1 | 1) => {
@@ -2000,6 +2053,7 @@ export function useWindowsValue(
       aboutOpen,
       setAboutOpen,
       altTabOpen,
+      altTabVisible,
       altTabIndex,
       setAltTabIndex,
       openAltTab,
@@ -2020,6 +2074,7 @@ export function useWindowsValue(
       activeAppDef,
       altTabIndex,
       altTabOpen,
+      altTabVisible,
       closeAltTab,
       closeWindow,
       clearFocusedWindow,

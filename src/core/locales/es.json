@@ -240,6 +240,8 @@
   "Open in New Window": "Abrir en una ventana nueva",
   "Open in System Settings…": "Abrir en Configuración del sistema…",
   "Open in Terminal": "Abrir en la terminal",
+  "Open in %s": "Abrir en %s",
+  "Run Command": "Ejecutar un comando",
   "Operating System": "Sistema operativo",
   "Orange": "Naranja",
   "Output Device": "Dispositivo de salida",
