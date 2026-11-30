@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Source of docs/index.html, built from README.md by scripts/build-site.mjs (syntax described there). Edit this file, not index.html. -->
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -203,6 +204,21 @@
     .mix li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 9px; }
     .plus { display: grid; place-items: center; font-size: 28px; font-weight: 800; color: var(--accent); }
 
+    /* Features and shortcuts (generated from README.md) */
+    .intro .sub { margin: 0 0 12px; max-width: 70ch; }
+    .feat { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 24px; }
+    @media (min-width: 860px) { .feat { grid-template-columns: repeat(2, 1fr); } }
+    .feat .card { padding: 24px; }
+    .feat ul { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font-size: 15px; }
+    .feat li::marker { color: var(--accent); }
+    code { font-family: var(--mono); font-size: .88em; background: var(--bg-alt); padding: 1px 6px; border-radius: 6px; }
+    .keys { padding: 8px 20px; margin-top: 16px; overflow-x: auto; }
+    .keys table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .keys th, .keys td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .keys th { color: var(--fg-dim); font-weight: 600; }
+    .keys tr:last-child td { border-bottom: 0; }
+    .keys td:first-child { white-space: nowrap; }
+
     /* Standards */
     .std { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
     .std .card { padding: 16px; display: flex; gap: 12px; align-items: center; }
@@ -239,6 +255,7 @@
     <div class="wrap bar">
       <a class="brand" href="#"><img src="./assets/piloti-icon.svg" alt="" />Piloti<span class="alpha-mini">Alpha</span></a>
       <nav class="nav">
+        <a class="opt" href="#features">Features</a>
         <a class="opt" href="#design">Design</a>
         <a class="opt" href="#tech">Tech</a>
         <a class="opt" href="#standards">Standards</a>
@@ -276,6 +293,37 @@
       <span class="pill">Flatpak</span>
       <span class="pill">Powered by Domicile</span>
     </div>
+
+    <!-- FEATURES (from README.md) -->
+    <section id="features">
+      <div class="wrap">
+        <p class="eyebrow">Features</p>
+        <h2>What is in the box.</h2>
+        <div class="intro"><p class="sub">An hybrid Web/Linux desktop shell built on <a class="link" href="https://domicile-desktop.com/" target="_blank" rel="noopener">Domicile</a>, a Chromium based Wayland compositor.</p><p class="sub">It allows nice experiments when boundaries between web and native apps are not so important anymore.</p></div>
+        <div class="feat">
+          
+          <div class="card">
+            <h3>Shell</h3>
+            <ul><li>Wayland window management (SSD/CSD, snapping, Overview, workspaces, Alt+Tab)</li><li>Unified menu bar, system tray, movable Launcher &amp; Control Panel</li><li>Magnifying Dock, Desktop Icons spatial grid &amp; Lock Screen</li><li>Piloti &amp; Adwaita light/dark/high-contrast themes, Papirus mini-theme, plugins &amp; Chrome extensions</li><li>FreeDesktop standards specs: Recents (XBEL), Trash, MimeApps &amp; Globs2, Desktop Entries, Icon Themes, Autostart, Desktop Portals, Notifications, BaseDirs, UserDirs</li></ul>
+          </div>
+          
+          <div class="card">
+            <h3>Apps</h3>
+            <ul><li>Files (Grid/List views, Sort &amp; Emblem filtering, bottom zoom slider, GIO/GVfs metadata)</li><li>Web Terminal (pipes, redirects, <code>Ctrl+R</code> history, <code>piloti</code> CLI) &amp; DevTools (REPL, Logs, Infos, VFS &amp; Events, Storage)</li><li>Texts (Markdown &amp; JSON preview), Calculator (Standard &amp; Scientific), Images, App Store, Settings</li></ul>
+          </div>
+          
+        </div>
+        
+        <h3 class="xp-title">Keyboard shortcuts</h3>
+        <div class="card keys">
+          <table>
+            <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+            <tbody><tr><td><code>Alt + Space</code> / <code>Meta + K</code></td><td>Toggle Launcher (Search apps, windows, actions, URLs)</td></tr><tr><td><code>Alt + Tab</code> / <code>Alt + Shift + Tab</code></td><td>Cycle open windows with live thumbnails</td></tr><tr><td><code>Meta + ↑</code> / <code>F3</code></td><td>Toggle Overview</td></tr><tr><td><code>Print</code></td><td>Take interactive screenshot</td></tr><tr><td><code>Meta + Return</code></td><td>Launch terminal (<code>kitty</code>)</td></tr><tr><td><code>Alt + ,</code></td><td>Open System Settings</td></tr><tr><td><code>Alt + N</code></td><td>Toggle Control panel &amp; Notifications</td></tr><tr><td><code>Alt + [</code> / <code>Alt + ]</code></td><td>Tile focused window left / right</td></tr><tr><td><code>Alt + F</code></td><td>Maximize / restore focused window</td></tr><tr><td><code>Alt + M</code></td><td>Minimize focused window</td></tr><tr><td><code>Alt + W</code></td><td>Close focused window</td></tr></tbody>
+          </table>
+        </div>
+        
+      </div>
+    </section>
 
     <!-- DESIGN -->
     <section id="design">
@@ -494,7 +542,7 @@ sudo apt install ./dist/piloti-desktop_*_all.deb</pre>
 
   <footer>
     <div class="wrap">
-      <span>Piloti Desktop 0.10 · Alpha · Built with Domicile</span>
+      <span>Piloti Desktop 0.11 · Alpha · Built with Domicile</span>
       <span><a href="https://github.com/yanbab/piloti-desktop" target="_blank" rel="noopener">GitHub</a></span>
     </div>
   </footer>
