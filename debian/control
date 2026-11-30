@@ -18,6 +18,7 @@ Depends:
  libglib2.0-bin,
  ${misc:Depends}
 Recommends:
+ python3,
  xwayland-satellite,
  qt5ct,
  qt6ct,

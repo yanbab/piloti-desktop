@@ -58,6 +58,7 @@ Batches in progress (one PR per batch):
 - Branding + website: [PR 6](https://github.com/yanbab/piloti-desktop/pull/6)
 - Shell UI (Alt-Tab, Launcher, Menubar, Startup notification, Lock Screen): [PR 7](https://github.com/yanbab/piloti-desktop/pull/7)
 - Folders/Desktop + Texts: [PR 8](https://github.com/yanbab/piloti-desktop/pull/8)
+- Keyboard: [PR 10](https://github.com/yanbab/piloti-desktop/pull/10)
 
 ### Folders/Desktop
 
@@ -82,6 +83,24 @@ Batches in progress (one PR per batch):
   - [ ] table header
     - [ ] reorderable rows (except name) by drag/drop
       - [ ] Add all three date type
+
+### Keyboard
+
+**Suggestions:** Searchable "Add Input Source" list with a layout preview (like GNOME); translated layout names from xkeyboard-config's catalogs; a shortcut to switch layouts (Super+Space) with a small on-screen indicator; per-window layout memory.
+
+**VM tests:**
+
+- [ ] 💡 Settings ▸ Keyboard: add a German keyboard, type in the test field (y and z are swapped), then remove it: the menu bar follows each time.
+- [ ] 💡 Switch between "French" and "French (Macintosh)" from the menu bar: @ # < > match the labels of the physical keys with one of the two.
+- [ ] 💡 With SDDM autologin: Log Out shows the SDDM greeter with `Relogin=false`, and logs in again with `Relogin=true`. With GDM, Log Out returns to GDM.
+- [ ] 💡 After installing the .deb: log out, rename the computer (`hostnamectl set-hostname`), reboot and log in: the session starts, even if a profile lock was left behind.
+- [ ] 💡 After installing the .deb: set `"xkb_variant": "fr-mac"` in domicile.json, log out and in: the session starts and a `domicile.json.invalid-*` copy exists.
+
+- [x] FIXED: an invalid keymap in domicile.json ends the session at startup
+- [x] FIXED: with SDDM, Log Out leaves an empty screen (no greeter, no autologin)
+- [x] FIXED: a keymap without `xkb_layout` (es) types US
+- [x] FIXED: after renaming the computer, a leftover browser profile lock sends every login back to the greeter
+- [x] Keyboard selection panel with the system's layouts, variants and models
 
 ### Startup notification
 

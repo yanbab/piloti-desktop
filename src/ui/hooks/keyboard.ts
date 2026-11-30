@@ -21,9 +21,9 @@ export const CONFIG_LAYOUTS = [
   { id: "us-mac", short: "en", label: "English (US, Mac)" },
 ] as const;
 
-/** The label of a keymap: the shipped name when known, else its description or name. */
+/** The label of a keymap: xkb's name for what it types, as Settings shows it. */
 export function keymapLabel(km: Keymap): string {
-  return CONFIG_LAYOUTS.find((l) => l.id === km.name)?.label ?? (km.description || km.name.toUpperCase());
+  return km.description || (CONFIG_LAYOUTS.find((l) => l.id === km.name)?.label ?? km.name.toUpperCase());
 }
 
 export interface KeymapState {
