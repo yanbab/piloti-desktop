@@ -2,6 +2,45 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.2 — 2026-12-01
+
+Test release built from the `vm` branch (not yet in `main`): shell and file manager polish, a real Keyboard panel, and fixes for logging in and out.
+
+### Keyboard panel and session fixes (#10)
+
+- Settings ▸ Keyboard lists every layout, variant and model of the machine; input sources can be added, picked, edited, removed and tried in a test field.
+- An invalid keymap in the user config is repaired at login, after a backup, instead of ending the session.
+- A browser profile lock left under another host name (after renaming the computer) no longer sends every login back to the greeter.
+- Log Out brings back SDDM's greeter.
+- The menu bar keyboard menu shows xkb's names.
+
+### Mac keyboard layouts (#9)
+
+- French (Mac) and English (US, Mac) layouts, listed in the menu bar switcher and in Settings.
+
+### Folders, Desktop and Texts (#8)
+
+- Duplicates are numbered from `(2)`; Run on right click for executable files.
+- Info pane: opened, modified and created dates, collapsible cards, tags and permissions.
+- List view: columns can be reordered, shown and hidden; new Opened and Created columns.
+- Texts: Save button and file name on the left, search in the header bar with highlighted matches, info pane with file details, indentation settings and statistics.
+
+### Shell (#7)
+
+- A quick Alt+Tab switches at once, without showing the switcher.
+- Launcher: no longer closes on its first keyboard opening; opens file paths and runs commands in the Terminal.
+- No Desktop menu when no window is selected; a failed launch ends its startup notification; fade out on unlock.
+
+### Website (#6)
+
+- The website is built from `README.md` and a template.
+
+### Not verified at release time
+
+- A real SDDM Log Out with `Relogin` false and true.
+- The keymap repair during a real login.
+- `domicile log-out` and a plain Domicile session still have the SDDM log out problem.
+
 ## 0.11.1 — 2026-11-29
 
 Bugfixes, and the global menu and Dock brought up to real apps.
