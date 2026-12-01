@@ -202,7 +202,7 @@ Review positioning and resizing
 
 ### Monitor
 
-**Suggestions:** Expand the Desktop line into shell, app windows, compositor and helpers (like GNOME System Monitor's process tree); show background apps without a window in their own group, as GNOME's "Background Apps"; listen to dconf's D-Bus change signal in each window instead of two `dconf watch` processes; per-window figures once Domicile gives app windows a process id.
+**Suggestions:** Expand the Desktop line into shell, app windows, compositor and helpers (like GNOME System Monitor's process tree); show background apps without a window in their own group, as GNOME's "Background Apps"; a per-app history graph on selecting a line, as GNOME System Monitor does for the whole machine; per-window figures once Domicile gives app windows a process id.
 
 **VM tests:**
 
