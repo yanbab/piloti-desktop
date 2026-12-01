@@ -1,4 +1,4 @@
-/** System in a shell window, or in the demo's iframe. */
+/** Monitor in a shell window, or in the demo's iframe. */
 import * as React from "react";
 import type { ShellHost } from "@/core/ports/shell-host";
 import { getEngine } from "@/core/ports/engine";
@@ -7,31 +7,24 @@ import { hostFiles } from "@/core/files/host-files";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
 import { parseDesktopSettingsRaw } from "@/core/config/piloti-settings-ini";
 import { SHELL_SETTINGS_PATH } from "@/core/state/settings";
-import { VFS_HOME } from "@/core/state/vfs-home";
 import { readVfsStateText } from "@/core/state/vfs-state";
 import { createShellAppHost } from "@/platform/shared/app-shell-host";
 import { createFrameShellHost } from "@/platform/shared/app-frame-shell";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { usePiloti, type Piloti } from "@/platform/shared/piloti";
 import { readSystemSample } from "@/platform/shared/system-commands";
-import {
-  carryOverSettings,
-  FORMER_SETTINGS,
-  type MonitorAppInfo,
-  type SystemHost,
-} from "@/ui/apps/system/host";
-import { SystemApp } from "@/ui/apps/system/SystemApp";
+import { type MonitorAppInfo, type MonitorHost } from "@/ui/apps/monitor/host";
+import { MonitorApp } from "@/ui/apps/monitor/MonitorApp";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { useShellHost } from "@/ui/hooks/use-shell-host";
 
-type Describe = SystemHost["describeApps"];
+type Describe = MonitorHost["describeApps"];
 
 function createHost(
   piloti: Piloti,
   shell: ShellHost,
-  apps: Pick<SystemHost, "describeApps" | "onAppsChanged">,
-): SystemHost {
-  carryOverSettings(readVfsStateText(`${VFS_HOME}/${FORMER_SETTINGS}`));
+  apps: Pick<MonitorHost, "describeApps" | "onAppsChanged">,
+): MonitorHost {
   return {
     shell,
     readSample: (options) => readSystemSample(piloti, options),
@@ -41,7 +34,7 @@ function createHost(
 }
 
 /** In the shell: its window manager, and the icons it already has. */
-export const ShellSystemApp = () => {
+export const ShellMonitorApp = () => {
   const piloti = usePiloti();
   const shell = useShellHost();
   const apps = useOptionalApps();
@@ -52,6 +45,8 @@ export const ShellSystemApp = () => {
   React.useEffect(() => changed.current.forEach((l) => l()), [apps?.installedXdgApps, apps?.getAppIconUrl]);
   const describeApps = React.useCallback<Describe>(async (appIds) => {
     const current = appsRef.current;
+    // Also names that are no installed app (an icon theme's "computer").
+    current?.ensureWaylandIcons(appIds);
     const info: Record<string, MonitorAppInfo> = {};
     for (const appId of appIds) {
       info[appId] = {
@@ -72,7 +67,7 @@ export const ShellSystemApp = () => {
       }),
     [piloti, shell, describeApps],
   );
-  return <SystemApp host={host} />;
+  return <MonitorApp host={host} />;
 };
 
 /** The look the demo's desktop has, for its icons. */
@@ -82,7 +77,7 @@ const readDesktopLook = () => {
 };
 
 /** In the demo's iframe: the page around it holds the windows. */
-export const FrameSystemApp = ({ windowId }: { windowId: string }) => {
+export const FrameMonitorApp = ({ windowId }: { windowId: string }) => {
   const piloti = usePiloti();
   // Says it is ready, takes the desktop's theme, and focuses its window on a click.
   useIsolatedAppBridge(windowId, false);
@@ -93,5 +88,5 @@ export const FrameSystemApp = ({ windowId }: { windowId: string }) => {
       describeApps: createAppDescriber({ files }, apps, appIconThemes(readDesktopLook())),
     });
   }, [piloti, windowId]);
-  return <SystemApp host={host} />;
+  return <MonitorApp host={host} />;
 };

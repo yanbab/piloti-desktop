@@ -1,18 +1,18 @@
 [Desktop Entry]
 Type=Application
-Name=System
+Name=Monitor
 Comment=CPU, memory and running apps
-Exec=piloti-system
-Icon=piloti-system
+Exec=piloti-monitor
+Icon=piloti-monitor
 Categories=System;Monitor;
 OnlyShowIn=Piloti;
-X-Piloti-AppId=system
-X-Piloti-Component=system
-X-Piloti-ShortName=System
+X-Piloti-AppId=monitor
+X-Piloti-Component=monitor
+X-Piloti-ShortName=Monitor
 X-Piloti-Category=System
 X-Piloti-Order=100
 X-Piloti-Pinned=false
 X-Piloti-IconName=code
-X-Piloti-XdgIcons=piloti-system;utilities-system-monitor;
+X-Piloti-XdgIcons=piloti-monitor;utilities-system-monitor;
 X-Piloti-Size=560x520
 X-Piloti-MinSize=320x320

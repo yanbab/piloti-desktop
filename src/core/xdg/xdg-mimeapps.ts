@@ -66,7 +66,7 @@ const KNOWN_MIME_APPS: Record<string, { appId: string; label: string }> = {
   "piloti-calculator.desktop": { appId: "calculator", label: "Calculator" },
   "piloti-selfies.desktop": { appId: "selfies", label: "Selfies" },
   "piloti-demo.desktop": { appId: "piloti-demo", label: "Piloti demo" },
-  "piloti-system.desktop": { appId: "system", label: "System" },
+  "piloti-monitor.desktop": { appId: "monitor", label: "Monitor" },
 };
 
 /**

@@ -17,6 +17,8 @@ const raw = (user: number, idle: number, procs: string[]) =>
     `cpu  ${user} 0 0 ${idle} 0 0 0 0 0 0`,
     "MemTotal:        8000000 kB",
     "MemAvailable:    6000000 kB",
+    "SwapTotal:       2000000 kB",
+    "SwapFree:        1500000 kB",
     ...procs,
     "",
   ].join("\n");
@@ -32,6 +34,7 @@ describe("system stats", () => {
   it("parses totals and processes, whatever the command name", () => {
     expect(after.memTotalKb).toBe(8000000);
     expect(after.memAvailableKb).toBe(6000000);
+    expect(after.swapTotalKb - after.swapFreeKb).toBe(500000);
     expect(after.processes.get(11)).toEqual({ ppid: 10, name: "a (b) c", ticks: 25, rssKb: 1024 });
   });
 

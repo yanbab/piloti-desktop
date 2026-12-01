@@ -9,7 +9,7 @@ describe("run mode", () => {
     try {
       setEngine(nativeEngine);
       expect(canRunIsolated("settings")).toBe(false);
-      for (const id of ["texts", "calculator", "files", "images", "selfies", "system", "terminal"]) {
+      for (const id of ["texts", "calculator", "files", "images", "selfies", "monitor", "terminal"]) {
         expect(canRunIsolated(id)).toBe(true);
         expect(APP_MODULES.some((m) => m.id === id)).toBe(true);
       }

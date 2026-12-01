@@ -1,0 +1,4 @@
+#!/bin/sh
+# piloti-monitor — Open Piloti Monitor
+set -eu
+exec /usr/bin/piloti open monitor "$@"

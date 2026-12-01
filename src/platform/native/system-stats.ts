@@ -11,7 +11,7 @@ const SAMPLE_SCRIPT = [
   "echo \"self $$\"",
   "getconf PAGESIZE",
   "head -n 1 /proc/stat",
-  "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
+  "grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo",
   // Processes come and go while `cat` runs: missing ones are not an error.
   "cat /proc/[0-9]*/stat 2>/dev/null",
   "grep -sH '^0::' /proc/[0-9]*/cgroup",

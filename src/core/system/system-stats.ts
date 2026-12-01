@@ -21,6 +21,9 @@ export interface SystemSample {
   cpuIdle: number;
   memTotalKb: number;
   memAvailableKb: number;
+  /** Zero without swap space. */
+  swapTotalKb: number;
+  swapFreeKb: number;
   processes: Map<number, ProcessSample>;
   /** The process that read the sample: a descendant of the desktop it runs in. */
   selfPid?: number;
@@ -38,6 +41,8 @@ export function parseSystemSample(raw: string): SystemSample | null {
   let cpuIdle = 0;
   let memTotalKb = 0;
   let memAvailableKb = 0;
+  let swapTotalKb = 0;
+  let swapFreeKb = 0;
   const processes = new Map<number, ProcessSample>();
   const stats: string[] = [];
   const cgroups: [number, string][] = [];
@@ -56,6 +61,10 @@ export function parseSystemSample(raw: string): SystemSample | null {
       memTotalKb = Number(line.split(/\s+/)[1]);
     } else if (line.startsWith("MemAvailable:")) {
       memAvailableKb = Number(line.split(/\s+/)[1]);
+    } else if (line.startsWith("SwapTotal:")) {
+      swapTotalKb = Number(line.split(/\s+/)[1]);
+    } else if (line.startsWith("SwapFree:")) {
+      swapFreeKb = Number(line.split(/\s+/)[1]);
     } else if (/^\d+ \(/.test(line)) {
       stats.push(line);
     } else if (line.startsWith("self ")) {
@@ -91,7 +100,16 @@ export function parseSystemSample(raw: string): SystemSample | null {
   }
 
   return cpuTotal > 0 && memTotalKb > 0
-    ? { cpuTotal, cpuIdle, memTotalKb, memAvailableKb, processes, ...(selfPid ? { selfPid } : {}) }
+    ? {
+        cpuTotal,
+        cpuIdle,
+        memTotalKb,
+        memAvailableKb,
+        swapTotalKb,
+        swapFreeKb,
+        processes,
+        ...(selfPid ? { selfPid } : {}),
+      }
     : null;
 }
 

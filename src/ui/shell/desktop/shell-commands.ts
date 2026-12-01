@@ -30,7 +30,7 @@ const APP_ID_ALIASES: Record<string, string> = {
   "piloti-calculator": "calculator",
   "piloti-selfies": "selfies",
   "piloti-demo": "piloti-demo",
-  "piloti-system": "system",
+  "piloti-monitor": "monitor",
   "piloti-browser": "browser",
   "piloti-console": "console",
   "piloti-desktop": "console",
