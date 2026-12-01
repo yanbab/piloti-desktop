@@ -15,18 +15,27 @@ export interface GvfsCredentials {
 /** What `gio mount` asked for. */
 export type GioPrompt = "user" | "domain" | "password" | "anonymous";
 
+/** Schemes gvfs is known for: typed loosely (`smb:`, `smb:nas`, `smb:/nas`) they still mean `smb://…`. */
+const KNOWN_SCHEMES = ["smb", "sftp", "ssh", "ftp", "ftps", "dav", "davs", "nfs", "afp", "mtp", "gphoto2"];
+
 /**
  * The location to mount for typed text such as `smb://nas/share` or
- * `sftp://me@host/`, `null` for anything else. `ssh://` is `sftp://`.
+ * `sftp://me@host/`, `null` for anything else. `ssh://` is `sftp://`, and a
+ * known scheme typed loosely is completed: `smb:` is `smb://`, `smb:nas` is `smb://nas`.
  */
 export function mountableLocation(raw: string): string | null {
-  const match = /^([a-z][a-z0-9+.-]*):\/\/(\S+)$/i.exec(raw.trim());
+  const text = raw.trim();
+  const strict = /^([a-z][a-z0-9+.-]*):\/\/(\S*)$/i.exec(text);
+  const loose = strict ? null : /^([a-z][a-z0-9+.-]*):\/?(\S*)$/i.exec(text);
+  const match = strict ?? loose;
   if (!match) return null;
   const scheme = match[1]!.toLowerCase();
-  // Another scheme is tried too: gvfs knows more than this list (`mtp`, `afp`, `gphoto2`…),
+  // Another scheme is tried too: gvfs knows more than this list (`afp`, `burn`…),
   // and a failure is reported. Web addresses open in the Browser.
   if (WEB_SCHEMES.includes(scheme)) return null;
-  return `${scheme === "ssh" ? "sftp" : scheme}://${match[2]}`;
+  if (loose && !KNOWN_SCHEMES.includes(scheme)) return null;
+  const rest = match[2]!;
+  return `${scheme === "ssh" ? "sftp" : scheme}://${rest}`;
 }
 
 /** The pseudo locations Folders lists itself. */

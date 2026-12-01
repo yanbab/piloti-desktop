@@ -361,6 +361,12 @@ export function FilesApp({
       }
       const remote = mountableLocation(raw);
       if (remote) {
+        // No server named (`smb://`): what is around, in Network.
+        if (/^[^:]+:\/\/$/.test(remote) && /^(smb|sftp|ftp|dav|nfs|afp)/.test(remote)) {
+          setCurrentPath(WEB_VFS_NETWORK_URI);
+          setSelectedIds([]);
+          return;
+        }
         mountLocation(remote, remote);
         return;
       }
