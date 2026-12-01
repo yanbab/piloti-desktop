@@ -2,6 +2,26 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.3 — 2026-12-01
+
+Changes since v0.11.2.
+
+### Monitor (#11)
+
+- The System app is renamed Monitor (`piloti-monitor`).
+- Two totals under the apps: Desktop (compositor, browser engine, shell, app windows and helpers) and System (the rest of the machine's use).
+- A swap box under memory, hidden without swap. Memory of apps and totals is measured as PSS.
+- No migration: widget places and sort order start from the defaults, and a Dock pin of the old app has to be added again.
+- Piloti app windows still have no figures of their own.
+
+### Settings (#12)
+
+- The shell and app windows no longer run `dconf watch` processes; they hear dconf's changes on D-Bus.
+
+### Session (#14)
+
+- `run-session.sh` keeps its standard input under dash.
+
 ## 0.11.2 — 2026-12-01
 
 Test release built from the `vm` branch (not yet in `main`): shell and file manager polish, a real Keyboard panel, and fixes for logging in and out.

@@ -1,3 +1,12 @@
+piloti-desktop (0.11.3-1) unstable; urgency=medium
+
+  * Release v0.11.3:
+    - System app renamed Monitor, with Desktop and System totals and swap.
+    - Settings: no more dconf watch processes.
+    - Session: run-session.sh keeps its standard input under dash.
+
+ -- yanbab <yanbab@gmail.com>  Tue, 01 Dec 2026 03:30:00 +0100
+
 piloti-desktop (0.11.2-1) unstable; urgency=medium
 
   * Release v0.11.2 (test release):
