@@ -632,13 +632,6 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
             {(Object.keys(DEFAULT_LAYOUT) as WidgetId[]).map(renderWidget)}
           </div>
         </DndContext>
-        <p className="mt-1 shrink-0 text-center text-ui-caption text-ui-label-tertiary">
-          {host.simulatedProcesses
-            ? _("Simulated values in the demo.")
-            : stats.desktop
-              ? _("Apps without figures are counted in Desktop.")
-              : _("Apps without figures run inside the desktop or share its browser.")}
-        </p>
       </div>
     </div>
   );
