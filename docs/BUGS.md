@@ -59,6 +59,7 @@ Batches in progress (one PR per batch):
 - Shell UI (Alt-Tab, Launcher, Menubar, Startup notification, Lock Screen): [PR 7](https://github.com/yanbab/piloti-desktop/pull/7)
 - Folders/Desktop + Texts: [PR 8](https://github.com/yanbab/piloti-desktop/pull/8)
 - Keyboard: [PR 10](https://github.com/yanbab/piloti-desktop/pull/10)
+- System (Desktop and rest-of-system lines): [PR 11](https://github.com/yanbab/piloti-desktop/pull/11)
 
 ### Folders/Desktop
 
