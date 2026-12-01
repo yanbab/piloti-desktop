@@ -55,7 +55,7 @@ Ambiguous items to settle before starting the relevant thread:
 
 Batches in progress (one PR per batch):
 
-- dconf changes over D-Bus: [PR NN](https://github.com/yanbab/piloti-desktop/pull/NN)
+- dconf changes over D-Bus: [PR 12](https://github.com/yanbab/piloti-desktop/pull/12)
 - Branding + website: [PR 6](https://github.com/yanbab/piloti-desktop/pull/6)
 - Shell UI (Alt-Tab, Launcher, Menubar, Startup notification, Lock Screen): [PR 7](https://github.com/yanbab/piloti-desktop/pull/7)
 - Folders/Desktop + Texts: [PR 8](https://github.com/yanbab/piloti-desktop/pull/8)
