@@ -94,7 +94,7 @@ import {
 } from "@/ui/components/folder-icons";
 import { cn } from "@/core/util/utils";
 import { classifyAddressInput, tildePath } from "@/core/address/input";
-import { gvfsListing, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { gvfsListing, isRemoteLocation, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
 import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
@@ -321,7 +321,7 @@ export function FilesApp({
   // as it is typed; Tab completes. An address opens the browser; other text
   // filters the folder.
   // A remote location being mounted that asked for a login.
-  const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[] } | null>(null);
+  const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[]; rejected?: boolean } | null>(null);
   // The address a mounted location was opened with, shown instead of its gvfs-fuse folder.
   const [remoteShown, setRemoteShown] = React.useState<{ uri: string; path: string } | null>(null);
   const mountLocation = React.useCallback(
@@ -332,8 +332,14 @@ export function FilesApp({
           setRemoteShown({ uri, path: result.path });
           setCurrentPath(result.path);
           setSelectedIds([]);
+        } else if (result.status === "listing") {
+          // A server with shares and no folder: Folders lists them itself.
+          setLoginFor(null);
+          setRemoteShown(null);
+          setCurrentPath(uri);
+          setSelectedIds([]);
         } else if (result.status === "auth") {
-          setLoginFor({ uri, name, fields: result.fields });
+          setLoginFor({ uri, name, fields: result.fields, rejected: result.rejected });
         } else {
           setLoginFor(null);
           notify({ appName: _("Folders"), summary: _("Could not open %s", name), body: result.message });
@@ -344,7 +350,9 @@ export function FilesApp({
   );
 
   const locationField = useAddressField({
-    value: remoteShown?.path === currentPath ? remoteShown.uri : tildePath(currentPath, WEB_VFS_HOME),
+    value: remoteShown && (currentPath === remoteShown.path || currentPath.startsWith(`${remoteShown.path}/`))
+      ? remoteShown.uri.replace(/\/+$/, "") + currentPath.slice(remoteShown.path.length)
+      : tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
       untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
     // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
@@ -426,6 +434,7 @@ export function FilesApp({
     currentPath === WEB_VFS_RECENTS_URI ||
     currentPath === WEB_VFS_COMPUTER_URI ||
     currentPath === WEB_VFS_NETWORK_URI ||
+    isRemoteLocation(currentPath) ||
     currentPath === WEB_VFS_APPS_URI;
   // Opened on a folder: spatial, each folder keeps its view (see `folder-view.ts`).
   const {
@@ -496,7 +505,8 @@ export function FilesApp({
   const isRecentsView = currentPath === WEB_VFS_RECENTS_URI;
   const isAppsView = currentPath === WEB_VFS_APPS_URI;
   const isComputerView = currentPath === WEB_VFS_COMPUTER_URI;
-  const isNetworkView = currentPath === WEB_VFS_NETWORK_URI;
+  // Network, and what a remote server lists (an smb server's shares).
+  const isNetworkView = currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath);
   const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView || isNetworkView;
   React.useEffect(() => {
     if (!settings.debugMode && viewMode === "desktop") setViewMode("grid");
@@ -528,8 +538,8 @@ export function FilesApp({
       setVirtualEntries([]);
       return;
     }
-    if (currentPath === WEB_VFS_NETWORK_URI) {
-      void listFsNetworkEntries(piloti).then((entries) => setVirtualEntries(entries));
+    if (currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath)) {
+      void listFsNetworkEntries(piloti, currentPath).then((entries) => setVirtualEntries(entries));
       return;
     }
     if (currentPath === WEB_VFS_COMPUTER_URI) {
@@ -1302,7 +1312,7 @@ export function FilesApp({
       }
       return;
     }
-    if (item.kind === "directory" && isNetworkView) {
+    if (item.kind === "directory" && isRemoteLocation(item.path)) {
       // A location to mount: gvfs-fuse then shows it as an ordinary folder.
       mountLocation(item.path, item.name);
       return;
@@ -2401,6 +2411,7 @@ export function FilesApp({
           location={loginFor.uri}
           fields={loginFor.fields}
           allowAnonymous={/^smb:/i.test(loginFor.uri)}
+          message={loginFor.rejected ? _("Wrong user name or password") : undefined}
           onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
           onCancel={() => setLoginFor(null)}
         />

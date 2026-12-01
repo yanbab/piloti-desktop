@@ -246,6 +246,8 @@ Review positioning and resizing
   - [x] computer:// which lists mounts (Folders sidebar "Computer", `gio list computer://`; first step, no mounting yet)
     - Tests VM: open Computer in the sidebar: File System plus each mounted volume appear; double-click opens it; plug a USB stick and it shows up.
     - Tests VM: insert a CD: it is listed (not only mounted volumes); double-click mounts it (`gio mount computer:///<name>`) and opens its folder.
+    - Tests VM: a guest share (`[public] path=/srv/piloti-guest guest ok = yes` in smb.conf): `smb://localhost/` lists its shares, a share opens, the login prompt's Guest button connects; a wrong password asks again once, with a message.
+    - Tests VM: reopening an already mounted location works; an NVMe disk or the CD in Computer mounts (`gio mount -d`).
     - Tests VM: stop gvfs (`gio list computer://` fails): Computer still lists File System and Home.
   - [x] network:// (Folders sidebar "Network", `gio list network://`; opening an entry runs `gio mount` then browses its gvfs-fuse folder)
     - Tests VM: open Network in the sidebar: the servers and shares gvfs finds are listed (needs gvfs-backends and a reachable SMB/SFTP host).

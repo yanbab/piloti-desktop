@@ -11,6 +11,7 @@ export function CredentialsDialog({
   onSubmit,
   onCancel,
   allowAnonymous,
+  message,
 }: {
   location: string;
   fields: readonly Field[];
@@ -18,6 +19,8 @@ export function CredentialsDialog({
   onCancel: () => void;
   /** Offers to connect without a login. */
   allowAnonymous?: boolean;
+  /** Why it is asked again (a wrong password). */
+  message?: string;
 }) {
   const [values, setValues] = React.useState<GvfsCredentials>({});
   const labels: Record<Field, string> = { user: _("User name"), domain: _("Domain"), password: _("Password") };
@@ -30,6 +33,12 @@ export function CredentialsDialog({
     >
       <form
         className="w-full max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit(values);
@@ -39,6 +48,7 @@ export function CredentialsDialog({
           {_("Authentication Required")}
         </h2>
         <p className="mt-1 break-all text-ui-body text-ui-label-secondary">{location}</p>
+        {message && <p className="mt-2 text-ui-body text-red-500">{message}</p>}
         <div className="mt-3 flex flex-col gap-2">
           {fields.map((field, index) => (
             <label key={field} className="flex flex-col gap-1 text-ui-body text-ui-label">

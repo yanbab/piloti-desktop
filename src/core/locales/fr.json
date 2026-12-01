@@ -256,6 +256,7 @@
   "Recents": "Récents",
   "Computer": "Ordinateur",
   "Network": "Réseau",
+  "Wrong user name or password": "Nom d'utilisateur ou mot de passe incorrect",
   "Guest": "Invité",
   "Connect": "Se connecter",
   "Authentication Required": "Authentification requise",

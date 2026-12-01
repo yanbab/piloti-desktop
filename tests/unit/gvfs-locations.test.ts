@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { classifyGioPrompt, gvfsFusePath, gvfsListing, loginFields, mountableLocation } from "@/core/files/gvfs-locations";
+import { classifyGioPrompt, gvfsFusePath, isRemoteLocation, isServerRoot, gvfsListing, loginFields, mountableLocation } from "@/core/files/gvfs-locations";
 
 test("typed remote addresses", () => {
   expect(mountableLocation("smb://nas/share")).toBe("smb://nas/share");
@@ -43,4 +43,21 @@ test("finds a mounted location in the gvfs-fuse folder", () => {
   expect(gvfsFusePath(names, "smb://nas/docs/a/b", dir)).toBe(`${dir}/smb-share:server=Nas,share=docs/a/b`);
   expect(gvfsFusePath(names, "smb://nas/other", dir)).toBeNull();
   expect(gvfsFusePath(names, "ftp://nas/", dir)).toBeNull();
+});
+
+test("a dav folder starts at its prefix", () => {
+  const dir = "/run/user/1000/gvfs";
+  const names = ["dav:host=localhost,port=8765,ssl=false,prefix=%2Fshare"];
+  expect(gvfsFusePath(names, "dav://localhost:8765/share", dir)).toBe(`${dir}/${names[0]}`);
+  expect(gvfsFusePath(names, "dav://localhost:8765/share/sub", dir)).toBe(`${dir}/${names[0]}/sub`);
+});
+
+test("remote locations and server roots", () => {
+  expect(isRemoteLocation("smb://nas/share")).toBe(true);
+  expect(isRemoteLocation("apps://")).toBe(false);
+  expect(isRemoteLocation("computer:///x.drive")).toBe(false);
+  expect(isRemoteLocation("/home/me")).toBe(false);
+  expect(isServerRoot("smb://localhost/")).toBe(true);
+  expect(isServerRoot("smb://nas/docs")).toBe(false);
+  expect(isServerRoot("sftp://nas/")).toBe(false);
 });

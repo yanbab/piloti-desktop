@@ -61,7 +61,10 @@ fi
 
 case "$MODE" in
   dev | shell)
+    echo "vm: building the shell"
+    npm run build:shell 2>&1 | tail -5
     if [ "$MODE" = dev ]; then
+      # After the shell: its build empties dist/, apps included.
       echo "vm: building the app modules"
       npm run build:apps 2>&1 | tail -3
       # Modules are read from /usr/share: needs root (a terminal, or sudo without password).
@@ -74,8 +77,6 @@ case "$MODE" in
         echo "    ssh -t $(whoami)@<vm> 'sudo cp -R ~/$DIR/dist/apps/. /usr/share/piloti-desktop/apps/'"
       fi
     fi
-    echo "vm: building the shell"
-    npm run build:shell 2>&1 | tail -5
     if command -v piloti >/dev/null 2>&1; then
       piloti reload "$PWD/dist/shell.js"
     else

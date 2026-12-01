@@ -1,6 +1,6 @@
 /** What `gio` says about files' `metadata::*` attributes, emblems included. */
 import { Signal } from "@domicile-desktop/sdk/system";
-import { classifyGioPrompt, gvfsFusePath, loginFields, type GioPrompt, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { classifyGioPrompt, gvfsFusePath, isServerRoot, loginFields, type GioPrompt, type GvfsCredentials } from "@/core/files/gvfs-locations";
 import type { Piloti } from "@/platform/shared/piloti";
 
 /** Parses `gio info -a metadata::*` stdout lines into a key/value map. */
@@ -33,7 +33,10 @@ export function parseGioListEmblems(stdout: string): Record<string, string[]> {
   return out;
 }
 
-/** One entry of `computer://`: a volume, a mount or the root file system. */
+/** `gio` with its messages in English: its questions and `local path:` are read as text. */
+const GIO = ["env", "LC_ALL=C.UTF-8", "LANGUAGE=C", "gio"];
+
+/** One entry of `computer://`, or of a remote folder: a volume, a mount, a server, a share. */
 export interface GioComputerEntry {
   /** The entry's file name in the listing (`sr0.drive`), what `gio mount computer:///<id>` takes. */
   id: string;
@@ -42,21 +45,44 @@ export interface GioComputerEntry {
   path: string | null;
   /** Its `standard::target-uri`, whatever the scheme (`smb://server/`). */
   uri: string | null;
+  /** `/dev/sr0` for a disc or a disk, to mount it with `gio mount -d`. */
+  device: string | null;
 }
 
 /**
- * Parses `gio list -a standard::display-name,standard::target-uri computer://`
- * lines: `name<TAB>size<TAB>(type)<TAB>key=value<TAB>key=value`.
+ * The `key=value` attributes of a `gio list -a` line. They are separated by
+ * spaces (a value may hold some), so a key is told by its `ns::name=` shape.
+ */
+export function parseGioAttributes(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const keys = [...text.matchAll(/(?:^|\s)([A-Za-z][\w-]*::[\w.-]+)=/g)];
+  keys.forEach((match, index) => {
+    const start = match.index + match[0].length;
+    const end = keys[index + 1]?.index ?? text.length;
+    out[match[1]!] = text.slice(start, end).trim();
+  });
+  return out;
+}
+
+/**
+ * Parses `gio list -a standard::display-name,standard::target-uri,… <uri>` lines:
+ * `name<TAB>size<TAB>(type)<TAB>key=value key=value`.
  */
 export function parseGioComputerList(stdout: string): GioComputerEntry[] {
   const out: GioComputerEntry[] = [];
   for (const line of stdout.split("\n")) {
     const cols = line.split("\t");
     if (cols.length < 2 || !cols[0]) continue;
-    const attr = (key: string) => cols.find((c) => c.startsWith(`${key}=`))?.slice(key.length + 1);
-    const target = attr("standard::target-uri");
+    const attrs = parseGioAttributes(cols.slice(1).join(" "));
+    const target = attrs["standard::target-uri"];
     const path = target?.startsWith("file://") ? safeDecode(target.slice("file://".length)) : null;
-    out.push({ id: cols[0], name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path, uri: target ?? null });
+    out.push({
+      id: cols[0],
+      name: attrs["standard::display-name"] || cols[0].replace(/\.[a-z]+$/, ""),
+      path,
+      uri: target ?? null,
+      device: attrs["mountable::unix-device-file"] || null,
+    });
   }
   return out;
 }
@@ -71,7 +97,7 @@ const safeDecode = (s: string): string => {
 
 const listLocations = async (processes: Processes, uri: string) => {
   const out = await run(processes, [
-    "gio", "list", "-a", "standard::display-name,standard::target-uri", "--", uri,
+    ...GIO, "list", "-a", "standard::display-name,standard::target-uri,mountable::unix-device-file", "--", uri,
   ]);
   return out === null ? null : parseGioComputerList(out);
 };
@@ -82,13 +108,28 @@ export const listComputer = (processes: Processes) => listLocations(processes, "
 /** What `network://` lists (the servers and shares gvfs found), or `null` when gvfs isn't there. */
 export const listNetwork = (processes: Processes) => listLocations(processes, "network://");
 
-/** Mounts an entry of `computer://` (a disc, a disk) and returns its mount point, `null` if it can't be. */
+/**
+ * What a remote location lists (the shares of an smb server), each with the
+ * address that opens it; `null` when it can't be listed.
+ */
+export async function listGioLocation(processes: Processes, uri: string): Promise<GioComputerEntry[] | null> {
+  const listed = await listLocations(processes, uri);
+  const base = uri.replace(/\/*$/, "/");
+  return listed?.map((e) => ({ ...e, uri: e.uri ?? `${base}${encodeURIComponent(e.id)}` })) ?? null;
+}
+
+/**
+ * Mounts an entry of `computer://` (a disc, a disk) and returns its mount point,
+ * `null` if it can't be. A drive is mounted by its device: its `computer:///` address
+ * answers "already mounted" and mounts nothing.
+ */
 export async function mountGioComputerEntry(processes: Processes, id: string): Promise<string | null> {
-  const uri = `computer:///${id}`;
-  await run(processes, ["gio", "mount", "--", uri]);
-  const info = await run(processes, ["gio", "info", "-a", "standard::target-uri", "--", uri]);
-  const target = /standard::target-uri:\s*file:\/\/(\S+)/.exec(info ?? "")?.[1];
-  return target ? safeDecode(target) : null;
+  const entry = (await listComputer(processes))?.find((e) => e.id === id);
+  await run(processes, [...GIO, "mount", ...(entry?.device ? ["-d", entry.device] : ["--", `computer:///${id}`])]);
+  const again = (await listComputer(processes))?.find((e) =>
+    entry?.device ? e.device === entry.device && e.path : e.id === id && e.path,
+  );
+  return again?.path ?? null;
 }
 
 /** The `local path:` line of `gio info`: where gvfs-fuse shows a mounted location. */
@@ -98,21 +139,25 @@ export function parseGioLocalPath(stdout: string): string | null {
 
 export type GioMountResult =
   | { status: "mounted"; path: string }
-  /** The server wants a login: the fields to ask for. */
-  | { status: "auth"; fields: ("user" | "domain" | "password")[] }
+  /** A server without a folder of its own (an smb server lists its shares). */
+  | { status: "listing" }
+  /** The server wants a login: the fields to ask for; `rejected` when what was given did not do. */
+  | { status: "auth"; fields: ("user" | "domain" | "password")[]; rejected?: boolean }
   | { status: "failed"; message: string };
 
 /**
  * Mounts a location (`smb://server/`, `sftp://host/`) with `gio mount`, answering
  * its questions from `credentials`, and returns its folder under gvfs-fuse. A
- * question without an answer stops it with `auth`. No stdin on `run`, so this spawns.
+ * question without an answer stops it with `auth`, and so does one asked twice
+ * (a wrong password). No stdin on `run`, so this spawns.
  */
 export async function mountGioUri(
   processes: Pick<Piloti["processes"], "run" | "spawn">,
   uri: string,
   credentials: GvfsCredentials = {},
 ): Promise<GioMountResult> {
-  const spawned = await processes.spawn(["gio", "mount", "--", uri], { stdin: true }).catch(() => null);
+  const argv = [...GIO, "mount", ...(credentials.anonymous ? ["-a"] : []), "--", uri];
+  const spawned = await processes.spawn(argv, { stdin: true }).catch(() => null);
   const proc = spawned?.match({ Ok: (p) => p, Err: () => null }) ?? null;
   if (!proc) return { status: "failed", message: "gio is not available" };
 
@@ -121,8 +166,9 @@ export async function mountGioUri(
   let output = "";
   let seen = 0;
   let needs: GioMountResult | null = null;
+  const answered = new Set<GioPrompt>();
   const answer = (prompt: GioPrompt): string | undefined =>
-    prompt === "user" ? (credentials.user ?? "")
+    prompt === "user" ? credentials.user
       : prompt === "domain" ? (credentials.domain ?? "")
       : prompt === "anonymous" ? (credentials.anonymous ? "y" : "n")
       : credentials.password;
@@ -137,11 +183,13 @@ export async function mountGioUri(
       if (!prompt) continue;
       seen = output.length;
       const reply = answer(prompt);
-      if (reply === undefined) {
-        needs = { status: "auth", fields: loginFields(uri, prompt) };
+      const again = answered.has(prompt);
+      if (reply === undefined || again) {
+        needs = { status: "auth", fields: loginFields(uri, prompt), ...(again ? { rejected: true } : {}) };
         proc.kill(Signal.Term);
         return;
       }
+      answered.add(prompt);
       proc.write(encoder.encode(`${reply}\n`));
     }
   };
@@ -151,12 +199,9 @@ export async function mountGioUri(
   clearTimeout(timer);
   if (needs) return needs;
   const code = exited.match({ Ok: (e) => e.code ?? 1, Err: () => 1 });
-  // Mounted before: gio says so and exits with an error that is not one.
-  if (code !== 0 && !/already mounted/i.test(output)) {
-    const last = output.trim().split("\n").pop() ?? "";
-    return { status: "failed", message: last };
-  }
-  const infoRun = await processes.run(["gio", "info", "--", uri]).catch(() => null);
+  const failure = output.trim().split("\n").pop() ?? "";
+  // A non-zero exit may be "already mounted", which is fine: the mount decides, not the text.
+  const infoRun = await processes.run([...GIO, "info", "--", uri]).catch(() => null);
   const info = infoRun?.match({ Ok: (r) => r, Err: () => null }) ?? null;
   const fromInfo = info?.code === 0 ? parseGioLocalPath(info.stdout) : null;
   if (fromInfo) return { status: "mounted", path: fromInfo };
@@ -166,7 +211,9 @@ export async function mountGioUri(
   const listing = uid ? await run(processes, ["ls", "-1", "--", dir]) : null;
   const found = listing ? gvfsFusePath(listing.split("\n").filter(Boolean), uri, dir) : null;
   if (found) return { status: "mounted", path: found };
-  const why = (info?.stderr ?? "").trim().split("\n").pop() || (listing === null ? `${dir} is not readable` : "not in " + dir);
+  if (code === 0 && isServerRoot(uri)) return { status: "listing" };
+  if (code !== 0 && failure) return { status: "failed", message: failure };
+  const why = (info?.stderr ?? "").trim().split("\n").pop() || (listing === null ? `${dir} is not readable` : `not in ${dir}`);
   return { status: "failed", message: `Mounted, but no gvfs-fuse folder (${why})` };
 }
 

@@ -19,7 +19,7 @@ import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
 import { _ } from "@/core/util/i18n";
 import type { GvfsCredentials } from "@/core/files/gvfs-locations";
-import { listComputer, listEmblems, listNetwork, mountGioComputerEntry, mountGioUri, type GioMountResult } from "@/platform/native/gio";
+import { listComputer, listEmblems, listGioLocation, listNetwork, mountGioComputerEntry, mountGioUri, type GioMountResult } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -475,7 +475,8 @@ export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry
   const listed = await listComputer(piloti.processes).catch(() => null);
   if (!listed?.length) return fallback;
   // Not mounted (a disc, a disk): its `computer:///` address stands for the path until it is.
-  return listed.map((e) => entryFor(e.path ?? `computer:///${e.id}`, "directory", { name: e.name }));
+  // A mounted network location opens by its address, a disc or disk not mounted by its entry.
+  return listed.map((e) => entryFor(e.path ?? e.uri ?? `computer:///${e.id}`, "directory", { name: e.name }));
 }
 
 /** Mounts a `computer:///` entry and returns the folder to browse, `null` if it can't be. */
@@ -483,13 +484,17 @@ export async function mountFsComputerEntry(piloti: Piloti, address: string): Pro
   return mountGioComputerEntry(piloti.processes, address.slice("computer:///".length)).catch(() => null);
 }
 
-/** What GVfs finds in `network://`; each entry's `path` is its URI until `resolveFsNetworkEntry`. */
-export async function listFsNetworkEntries(piloti: Piloti): Promise<WebVfsEntry[]> {
+/**
+ * What GVfs finds in `network://`, or lists in a remote location (the shares of
+ * an smb server); each entry's `path` is its address, which `mountFsLocation` opens.
+ */
+export async function listFsNetworkEntries(piloti: Piloti, location = "network://"): Promise<WebVfsEntry[]> {
   if (!hasRealFilesystem()) return [];
-  const listed = (await listNetwork(piloti.processes).catch(() => null)) ?? [];
+  const listed =
+    (location === "network://" ? await listNetwork(piloti.processes) : await listGioLocation(piloti.processes, location).catch(() => null)) ?? [];
   return listed
     .filter((e): e is typeof e & { uri: string } => e.uri !== null)
-    .map((e) => ({ ...entryFor(e.uri, "directory", { name: e.name }), parentPath: "network://" }));
+    .map((e) => ({ ...entryFor(e.uri, "directory", { name: e.name }), parentPath: location }));
 }
 
 /** Mounts a network location (`smb://`, `sftp://`…); `auth` when the server asks for a login. */

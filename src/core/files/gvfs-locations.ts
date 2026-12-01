@@ -6,6 +6,20 @@
 /** Addresses that are not for gvfs: the Browser or a path takes them. */
 const WEB_SCHEMES = ["http", "https", "file", "about", "data", "javascript", "blob", "view-source", "piloti", "apps"];
 
+/** Schemes that are Piloti's own or the web's: not for gvfs. */
+const NOT_GVFS = ["apps", "piloti", "computer", "network", "file", "http", "https", "about", "data"];
+
+/** True for a gvfs address (`smb://nas/`), which Folders lists or mounts rather than opens as a path. */
+export function isRemoteLocation(path: string): boolean {
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\/\S/i.exec(path)?.[1]?.toLowerCase();
+  return scheme !== undefined && !NOT_GVFS.includes(scheme);
+}
+
+/** A server without a share (`smb://nas/`): it lists its shares, it has no folder of its own. */
+export function isServerRoot(uri: string): boolean {
+  return /^(smb|afp):\/\/[^/]+\/?$/i.test(uri);
+}
+
 export interface GvfsCredentials {
   user?: string;
   domain?: string;
@@ -92,5 +106,10 @@ export function gvfsFusePath(names: readonly string[], uri: string, dir: string)
     return `${dir}/${found}${share ? rest.slice(share.length + 1) : ""}`;
   }
   const found = names.find((n) => n.startsWith(`${scheme}:`) && (field(n, "host") ?? field(n, "server")) === host);
-  return found ? `${dir}/${found}${rest}` : null;
+  if (!found) return null;
+  // A dav folder starts at its `prefix` (`/share`): the rest is what follows it.
+  const prefixValue = /(?:^|[:,])prefix=([^,]*)/.exec(found)?.[1];
+  const prefix = prefixValue ? decodeURIComponent(prefixValue).replace(/\/+$/, "") : "";
+  const inside = prefix && rest.toLowerCase().startsWith(prefix.toLowerCase()) ? rest.slice(prefix.length) : rest;
+  return `${dir}/${found}${inside}`;
 }
