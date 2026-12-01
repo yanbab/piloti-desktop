@@ -387,6 +387,11 @@ export function FilesApp({
       }
     },
   });
+  // A filter typed in the address bar is for the folder it was typed in.
+  React.useEffect(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+  }, [currentPath]);
   const editingLocation = locationField.editing;
   const locationInput = locationField.input;
   const { open: openLocation, close: closeLocation } = locationField;

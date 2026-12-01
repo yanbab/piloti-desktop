@@ -5,7 +5,10 @@ test("typed remote addresses", () => {
   expect(mountableLocation("smb://nas/share")).toBe("smb://nas/share");
   expect(mountableLocation(" SFTP://me@host/ ")).toBe("sftp://me@host/");
   expect(mountableLocation("ssh://host")).toBe("sftp://host");
+  expect(mountableLocation("mtp://phone/")).toBe("mtp://phone/");
   expect(mountableLocation("https://example.com")).toBeNull();
+  expect(mountableLocation("file:///tmp")).toBeNull();
+  expect(mountableLocation("apps://settings")).toBeNull();
   expect(mountableLocation("/home/me")).toBeNull();
 });
 

@@ -3,8 +3,8 @@
  * asks for when a server wants a login.
  */
 
-/** Schemes `gio mount` handles that a person types in the address bar. */
-const MOUNTABLE_SCHEMES = ["smb", "sftp", "ssh", "ftp", "ftps", "dav", "davs", "nfs", "afp"] as const;
+/** Addresses that are not for gvfs: the Browser or a path takes them. */
+const WEB_SCHEMES = ["http", "https", "file", "about", "data", "javascript", "blob", "view-source", "piloti", "apps"];
 
 export interface GvfsCredentials {
   user?: string;
@@ -23,7 +23,9 @@ export function mountableLocation(raw: string): string | null {
   const match = /^([a-z][a-z0-9+.-]*):\/\/(\S+)$/i.exec(raw.trim());
   if (!match) return null;
   const scheme = match[1]!.toLowerCase();
-  if (!(MOUNTABLE_SCHEMES as readonly string[]).includes(scheme)) return null;
+  // Another scheme is tried too: gvfs knows more than this list (`mtp`, `afp`, `gphoto2`…),
+  // and a failure is reported. Web addresses open in the Browser.
+  if (WEB_SCHEMES.includes(scheme)) return null;
   return `${scheme === "ssh" ? "sftp" : scheme}://${match[2]}`;
 }
 
