@@ -16,6 +16,12 @@ describe("items dropped on an app on its own", () => {
     expect(parseDroppedPaths("piloti:drop-paths:{oops")).toBeNull();
     expect(parseDroppedPaths(droppedPathsAction(["relative"], false))).toBeNull();
     expect(parseDroppedPaths("files:copy")).toBeNull();
+    expect(parseDroppedPaths(droppedPathsAction(["x", "/a.desktop"], false, "/d", ["No", "App"]))).toEqual({
+      paths: ["/a.desktop"],
+      copy: false,
+      dest: "/d",
+      appNames: ["App"],
+    });
   });
 
   test("gives the items, then the first to open", () => {

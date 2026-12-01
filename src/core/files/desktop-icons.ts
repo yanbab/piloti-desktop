@@ -51,6 +51,8 @@ export interface IconGridItem {
   modifiedMs?: number;
   thumbnailUrl?: string;
   desktopEntry?: XdgDesktopEntry;
+  /** An app of the Applications view: its `.desktop` file, which a drop links to. */
+  appFile?: string;
 }
 
 export const DESKTOP_ICON_CELL_WIDTH = 96;

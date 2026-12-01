@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { allInFolder, dropTargetAmong, isVirtualAppItem } from "@/ui/dnd/item-drop";
+import { appLinkName } from "@/core/files/app-items";
+import { allInFolder, dragPayload, dropTargetAmong, isVirtualAppItem, pathItems } from "@/ui/dnd/item-drop";
 
 const el = (attrs: Record<string, string>) => ({
   hasAttribute: (name: string) => name in attrs,
@@ -32,5 +33,16 @@ describe("drop targets", () => {
     expect(allInFolder([{ path: "/h/a/b" }], "/h")).toBe(false);
     expect(isVirtualAppItem({ id: "app:builtin:calculator" })).toBe(true);
     expect(isVirtualAppItem({ id: "/h/a.desktop" })).toBe(false);
+  });
+
+  test("apps leave their window as their .desktop files, to link to", () => {
+    const [app] = pathItems(["/usr/share/applications/piloti-calculator.desktop"], ["Calculator"]);
+    expect(isVirtualAppItem(app!)).toBe(true);
+    expect(dragPayload([app!])).toEqual({
+      paths: ["/usr/share/applications/piloti-calculator.desktop"],
+      appNames: ["Calculator"],
+    });
+    expect(dragPayload(pathItems(["/h/a"]))).toEqual({ paths: ["/h/a"] });
+    expect(appLinkName("A/V: Player")).toBe("A-V: Player.desktop");
   });
 });

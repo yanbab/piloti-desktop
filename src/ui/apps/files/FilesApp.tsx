@@ -74,6 +74,7 @@ import {
 } from "@/ui/components/ui/menu-styles";
 import { useFilesHost } from "@/ui/components/files-host";
 import { parseDroppedPaths } from "@/core/files/dropped-paths";
+import { WEB_APPS_XDG_DIR, webAppDesktopFileName } from "@/core/xdg/xdg-web-apps";
 import { publishWindowMenuState, useWindowMenuState } from "@/platform/shared/app-bridge";
 import {
   type AppSymbolName,
@@ -262,6 +263,10 @@ const FILES_SETTINGS = [
   "muted",
   "volume",
 ] as const;
+
+/** A `.desktop` file's path; some are listed relative to the home folder. */
+const inHome = (path: string | undefined): string | undefined =>
+  path && (path.startsWith("/") ? path : `${WEB_VFS_HOME}/${path}`);
 
 export function FilesApp({
   initialPath,
@@ -529,7 +534,7 @@ export function FilesApp({
     trashSelected: () => void;
     ejectCurrentDrive: () => void;
     /** Files dropped on this window from elsewhere (it runs on its own). */
-    dropPaths: (paths: readonly string[], copy: boolean, dest?: string) => void;
+    dropPaths: (paths: readonly string[], copy: boolean, dest?: string, appNames?: readonly string[]) => void;
   }>({
     dropPaths: () => {},
     canGoUp: false,
@@ -821,6 +826,9 @@ export function FilesApp({
         seenKeys.add(app.name.toLowerCase());
         appItems.push({
           id: `app:builtin:${app.id}`,
+          appFile: inHome(
+            installedXdgApps.find((e) => e.rawGroups?.["Desktop Entry"]?.["X-Piloti-AppId"] === app.id)?.filePath,
+          ),
           name: _(app.name),
           kind: "desktop-entry",
           path: `${WEB_VFS_APPS_URI}${app.id}`,
@@ -851,6 +859,7 @@ export function FilesApp({
         seenKeys.add(nameKey);
         appItems.push({
           id: `app:xdg:${entry.desktopId}`,
+          appFile: inHome(entry.filePath),
           name: entry.name,
           kind: "desktop-entry",
           path: `${WEB_VFS_APPS_URI}${entry.desktopId}`,
@@ -880,6 +889,9 @@ export function FilesApp({
           getAppIconUrl("web-browser");
         appItems.push({
           id: `app:web:${webApp.id}`,
+          appFile:
+            inHome(installedXdgApps.find((e) => e.exec === `piloti-webapp ${webApp.url}`)?.filePath) ??
+            `${WEB_APPS_XDG_DIR}/${webAppDesktopFileName(webApp)}`,
           name: resolveWebAppTitle({
             rawUrl: webApp.url,
             hostTitle: webApp.title,
@@ -1279,10 +1291,11 @@ export function FilesApp({
     ejectCurrentDrive: () => {
       if (ejectableDrive) ejectDrive(ejectableDrive);
     },
-    dropPaths: (paths, copy, dest) => {
+    dropPaths: (paths, copy, dest, appNames) => {
       if (isVirtualView && !dest) return;
       ops.dropItems(
-        paths.map((path) => ({ id: path, path })),
+        // Apps dragged here from another window are linked to.
+        paths.map((path, i) => ({ id: path, path, ...(appNames ? { appFile: path, name: appNames[i] } : null) })),
         dest ?? currentPath,
         { copy },
       );
@@ -1411,7 +1424,7 @@ export function FilesApp({
       if (detail.windowId && detail.windowId !== windowId) return;
       const dropped = parseDroppedPaths(detail.actionId);
       if (dropped) {
-        latestActionsRef.current.dropPaths(dropped.paths, dropped.copy, dropped.dest);
+        latestActionsRef.current.dropPaths(dropped.paths, dropped.copy, dropped.dest, dropped.appNames);
         return;
       }
       switch (detail.actionId) {
@@ -2118,7 +2131,7 @@ export function FilesApp({
               setBgMenu(null);
               setItemMenu({ item, x: e.clientX, y: e.clientY });
             }}
-            onDropItems={isTrashView || isVirtualView ? undefined : ops.dropItems}
+            onDropItems={isTrashView || (isVirtualView && !isAppsView) ? undefined : ops.dropItems}
             ariaLabel={currentTitle}
           />
         ) : (

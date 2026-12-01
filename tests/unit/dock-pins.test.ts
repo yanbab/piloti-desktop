@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addDockPins, dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
+import { placeAt } from "@/ui/dnd/list-drop";
+import { dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
 
 const catalog = {
   builtins: [{ id: "nautilus", command: "piloti-files", builtinComponent: "files" }],
@@ -30,10 +31,23 @@ describe("apps dropped on the Dock", () => {
     expect(dockPinIdFor(app("app:xdg:org.gimp.GIMP.desktop"), catalog)).toBe("org.gimp.GIMP");
   });
 
-  test("only launchers count, and pins keep their place", () => {
+  test("a link named after the app pins it", () => {
+    const link = { ...file("/h/Desktop/GIMP.desktop"), symlinkTarget: "/usr/share/applications/org.gimp.GIMP.desktop" };
+    expect(dockPinIdFor(link, catalog)).toBe("org.gimp.GIMP");
+    expect(dockPinIdFor(file("/h/GIMP.desktop"), catalog, { desktopId: "GIMP.desktop", exec: "gimp %U" })).toBe("org.gimp.GIMP");
+  });
+
+  test("only launchers count", () => {
     expect(isAppLauncherItem(file("/h/a.desktop"))).toBe(true);
     expect(isAppLauncherItem(file("/h/a.txt"))).toBe(false);
-    expect(addDockPins(["a", "b"], ["c", "a"], "b")).toEqual(["a", "c", "b"]);
-    expect(addDockPins(["a"], ["c"])).toEqual(["a", "c"]);
+  });
+
+  test("a drop puts them where it is, pinned ones moving there", () => {
+    expect(placeAt(["a", "b"], ["c"], "b")).toEqual(["a", "c", "b"]);
+    expect(placeAt(["a"], ["c"])).toEqual(["a", "c"]);
+    expect(placeAt(["a", "b", "c"], ["c"], "a")).toEqual(["c", "a", "b"]);
+    expect(placeAt(["a", "b", "c"], ["a"])).toEqual(["b", "c", "a"]);
+    // Dropped just before itself: it stays.
+    expect(placeAt(["a", "b", "c"], ["b"], "b")).toEqual(["a", "b", "c"]);
   });
 });

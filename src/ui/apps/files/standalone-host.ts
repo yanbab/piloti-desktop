@@ -45,9 +45,9 @@ export interface StandaloneFilesPort {
   open(path: string, options: { kind?: "file" | "directory"; preferApp?: MimeAppOption }): void;
   notify(notification: { summary: string; body?: string }): void;
   /** Items released outside the window, at `point` in its coordinates. */
-  dropOut(paths: readonly string[], point: { x: number; y: number; copy: boolean }): void;
+  dropOut(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
   /** Tells the shell about a drag in this window (none: it ended here). */
-  dragItems(paths: readonly string[], icon?: string): void;
+  dragItems(paths: readonly string[], icon?: string, appNames?: string[]): void;
   /** What the shell did with that drag. Returns stop. */
   watchDrag(listener: (event: AppDragEvent) => void): () => void;
   /** Whether this window has the focus, at once and on each change. Returns stop. */
@@ -121,7 +121,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       endItemDragBroadcast();
       const target = resolveTopDropTarget(event.x, event.y, event.paths);
       const dest = target?.kind === "vfs" ? target.destPath : undefined;
-      const actionId = droppedPathsAction(event.paths, event.copy, dest);
+      const actionId = droppedPathsAction(event.paths, event.copy, dest, event.appNames);
       dispatchEvent(new CustomEvent("piloti:app-action", { detail: { windowId: port.windowId, actionId } }));
     }
   });
@@ -165,8 +165,8 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
         [installedXdgApps, xdgUserDirs, version],
       );
     },
-    dropOutside: (paths, point) => port.dropOut(paths, point),
-    appDrag: { report: (paths, icon) => port.dragItems(paths, icon), watch: (listener) => port.watchDrag(listener) },
+    dropOutside: (paths, point, appNames) => port.dropOut(paths, point, appNames),
+    appDrag: { report: (paths, icon, appNames) => port.dragItems(paths, icon, appNames), watch: (listener) => port.watchDrag(listener) },
     useActions: () => actions,
     useOpenPath: () => openPath,
     useWindows() {
