@@ -1682,15 +1682,10 @@ export function useWindowsValue(
         openGnomeControlCenter(piloti, undefined, settings.hiddenGnomePanels);
         return;
       }
-      beginStartupNotification(entry.appId);
-      // An app that fails to start must not keep bouncing in the dock.
-      launchXdgEntry(entry, actionId, undefined, () =>
-        endStartupNotification(entry.appId)
-      );
+      // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
+      launchXdgEntry(entry, actionId);
     },
     [
-      beginStartupNotification,
-      endStartupNotification,
       clearLaunchOverlays,
       piloti,
       systemServices,
@@ -1705,12 +1700,9 @@ export function useWindowsValue(
     (entry: XdgDesktopEntry, path: string) => {
       clearLaunchOverlays();
       logAppLaunch(entry.desktopId);
-      beginStartupNotification(entry.appId);
-      launchXdgEntry(entry, undefined, [path], () =>
-        endStartupNotification(entry.appId)
-      );
+      launchXdgEntry(entry, undefined, [path]);
     },
-    [beginStartupNotification, clearLaunchOverlays, endStartupNotification, launchXdgEntry]
+    [clearLaunchOverlays, launchXdgEntry]
   );
 
   const toggleOverview = React.useCallback(() => {

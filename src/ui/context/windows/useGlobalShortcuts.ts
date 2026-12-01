@@ -85,7 +85,7 @@ export function useGlobalShortcuts({
         piloti.windows.focusShell();
         cycleAltTab(-1);
       } else if (chord === "Meta+Return") {
-        launchDesktopCommand(piloti, ["kitty"]);
+        launchDesktopCommand(piloti, ["kitty"], { startup: "kitty" });
       } else if (chord === "Meta+Left") {
         switchWorkspace(-1);
       } else if (chord === "Meta+Right") {
