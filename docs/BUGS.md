@@ -59,6 +59,7 @@ Batches in progress (one PR per batch):
 - Shell UI (Alt-Tab, Launcher, Menubar, Startup notification, Lock Screen): [PR 7](https://github.com/yanbab/piloti-desktop/pull/7)
 - Folders/Desktop + Texts: [PR 8](https://github.com/yanbab/piloti-desktop/pull/8)
 - Keyboard: [PR 10](https://github.com/yanbab/piloti-desktop/pull/10)
+- Monitor (was System: Desktop and System lines, swap): [PR 11](https://github.com/yanbab/piloti-desktop/pull/11)
 
 ### Folders/Desktop
 
@@ -199,6 +200,20 @@ Review positioning and resizing
   - [ ] build content from readme.md
   - [ ] template is docs/index.template.html, it builds from readme.md with a simple (both syntax and feature) js like tpl language
 
+### Monitor
+
+**Suggestions:** Expand the Desktop line into shell, app windows, compositor and helpers (like GNOME System Monitor's process tree); show background apps without a window in their own group, as GNOME's "Background Apps"; a per-app history graph on selecting a line, as GNOME System Monitor does for the whole machine; per-window figures once Domicile gives app windows a process id.
+
+**VM tests:**
+
+- [ ] 💡 (needs the `.deb`) Open Monitor: "Desktop" (Piloti icon) and "System" (computer icon) sit under the apps, and their memory plus the apps' is close to the total used.
+- [ ] 💡 Open Console and run `yes > /dev/null`: its CPU shows on the Console line, not on Desktop.
+- [ ] 💡 Maximize Monitor: the list takes the extra height; the swap box matches `free -h`.
+
+- [x] Desktop and System lines under the apps
+- [x] App renamed to Monitor (`piloti-monitor`)
+- [x] Swap box; no title above the list, which takes the remaining height
+
 ---
 
 ## Todo
@@ -253,7 +268,7 @@ Review positioning and resizing
 - [ ] all apps that support our tabs in browser can also manage their own tabs. Only browser has the chevron menu that lets you choose the tab type next to the plus button.
 - [ ] session manage application restoring their tabs and URI, like we save windows position
 - [ ] No tabs (leave in shell mode too) :
-  - [ ] System
+  - [ ] Monitor
   - [ ] Calc
   - [ ] single window apps
 

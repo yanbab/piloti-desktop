@@ -27,9 +27,9 @@ const SelfiesApp = React.lazy(() =>
   }))
 );
 
-const SystemApp = React.lazy(() =>
-  import("@/ui/apps/system/shell-host").then((m) => ({
-    default: m.ShellSystemApp,
+const MonitorApp = React.lazy(() =>
+  import("@/ui/apps/monitor/shell-host").then((m) => ({
+    default: m.ShellMonitorApp,
   }))
 );
 
@@ -97,7 +97,7 @@ const BUILTIN_APPS: Partial<
   "piloti-demo": () => <PilotiDemoApp />,
   selfies: (win) => <SelfiesApp windowId={win.id} />,
   settings: (win) => <SettingsApp initialPane={win.payload} />,
-  "system": () => <SystemApp />,
+  "monitor": () => <MonitorApp />,
   terminal: (win) => <TerminalApp initialPath={win.payload} windowId={win.id} />,
   texts: (win) => <TextsApp initialPath={win.payload} windowId={win.id} />,
 };

@@ -8,6 +8,8 @@ const CPUS = 4;
 const TICKS_PER_SECOND = 100;
 const MEM_TOTAL_KB = 8 * 1024 * 1024;
 const PAGE_KB = 4;
+const SWAP_TOTAL_KB = 2 * 1024 * 1024;
+const SWAP_FREE_KB = SWAP_TOTAL_KB - 180 * 1024;
 
 interface DemoProcess {
   name: string;
@@ -85,7 +87,7 @@ export function createDemoProc(now: () => number = Date.now) {
       const processes = sync();
       if (path === "/proc/meminfo") {
         const used = [...processes.values()].reduce((sum, p) => sum + p.rssKb, 1_500_000);
-        return `MemTotal:       ${MEM_TOTAL_KB} kB\nMemAvailable:   ${Math.max(0, MEM_TOTAL_KB - used)} kB\n`;
+        return `MemTotal:       ${MEM_TOTAL_KB} kB\nMemAvailable:   ${Math.max(0, MEM_TOTAL_KB - used)} kB\nSwapTotal:      ${SWAP_TOTAL_KB} kB\nSwapFree:       ${SWAP_FREE_KB} kB\n`;
       }
       const pid = Number(/^\/proc\/(\d+)\/stat$/.exec(path)?.[1]);
       const p = processes.get(pid);

@@ -18,7 +18,7 @@
   "settings/SecurityPane.tsx": 50,
   "settings/SettingsApp.tsx": 3,
   "settings/WallpaperPane.tsx": 60,
-  "system/SystemApp.tsx": 29,
+  "monitor/MonitorApp.tsx": 29,
   "terminal/XtermTerminalApp.tsx": 9,
   "texts/TextsApp.tsx": 58
 }

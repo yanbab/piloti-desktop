@@ -233,7 +233,7 @@ export type BuiltinAppId =
   | "calculator"
   | "images"
   | "selfies"
-  | "system"
+  | "monitor"
   | "login-screen"
   | "piloti-demo";
 
@@ -398,7 +398,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
     },
   ],
-  "system": [
+  "monitor": [
     {
       title: "View",
       items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
