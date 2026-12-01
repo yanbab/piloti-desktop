@@ -10,11 +10,14 @@ export function CredentialsDialog({
   fields,
   onSubmit,
   onCancel,
+  allowAnonymous,
 }: {
   location: string;
   fields: readonly Field[];
   onSubmit: (credentials: GvfsCredentials) => void;
   onCancel: () => void;
+  /** Offers to connect without a login. */
+  allowAnonymous?: boolean;
 }) {
   const [values, setValues] = React.useState<GvfsCredentials>({});
   const labels: Record<Field, string> = { user: _("User name"), domain: _("Domain"), password: _("Password") };
@@ -59,6 +62,15 @@ export function CredentialsDialog({
           >
             {_("Cancel")}
           </button>
+          {allowAnonymous && (
+            <button
+              type="button"
+              onClick={() => onSubmit({ anonymous: true })}
+              className="rounded-ui-control bg-black/8 px-3 py-1.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/14 dark:bg-white/10 dark:hover-fill:bg-white/16"
+            >
+              {_("Guest")}
+            </button>
+          )}
           <button
             type="submit"
             className="rounded-ui-control bg-ui-accent px-3 py-1.5 text-ui-body font-medium text-white transition-opacity hover-fill:opacity-90"

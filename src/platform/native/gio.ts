@@ -124,7 +124,7 @@ export async function mountGioUri(
   const answer = (prompt: GioPrompt): string | undefined =>
     prompt === "user" ? (credentials.user ?? "")
       : prompt === "domain" ? (credentials.domain ?? "")
-      : prompt === "anonymous" ? "n"
+      : prompt === "anonymous" ? (credentials.anonymous ? "y" : "n")
       : credentials.password;
   const pump = async (stream: ReadableStream<Uint8Array>) => {
     const reader = stream.getReader();

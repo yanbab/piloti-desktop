@@ -10,6 +10,8 @@ export interface GvfsCredentials {
   user?: string;
   domain?: string;
   password?: string;
+  /** Connect without a login (a guest share). */
+  anonymous?: boolean;
 }
 
 /** What `gio mount` asked for. */

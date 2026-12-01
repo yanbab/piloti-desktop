@@ -2400,6 +2400,7 @@ export function FilesApp({
         <CredentialsDialog
           location={loginFor.uri}
           fields={loginFor.fields}
+          allowAnonymous={/^smb:/i.test(loginFor.uri)}
           onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
           onCancel={() => setLoginFor(null)}
         />
