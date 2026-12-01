@@ -249,8 +249,18 @@ Review positioning and resizing
 - [ ] virtual protocols : piloti://protocol becomes protocol://
 - [ ] add virtual protocols in a modular way :
   - [ ] apps:// if 2 or more apps have the same name add app command in parentheses, ex: Settings (qt6ct) or better Settings Qt6. We can add this info in /etc/skel/.local/share/applications/ desktop file to override similar names (Files, Settings) so they become Settings (GNOME) Settings (Domicile) etc
-  - [ ] computer:// which lists mounts ,
-  - [ ] network://
+  - [x] computer:// which lists mounts (Folders sidebar "Computer", `gio list computer://`; first step, no mounting yet)
+    - Tests VM: open Computer in the sidebar: File System plus each mounted volume appear; double-click opens it; plug a USB stick and it shows up.
+    - Tests VM: insert a CD: it is listed (not only mounted volumes); double-click mounts it (`gio mount computer:///<name>`) and opens its folder.
+    - Tests VM: a guest share (`[public] path=/srv/piloti-guest guest ok = yes` in smb.conf): `smb://localhost/` lists its shares, a share opens, the login prompt's Guest button connects; a wrong password asks again once, with a message.
+    - Tests VM: reopening an already mounted location works; an NVMe disk or the CD in Computer mounts (`gio mount -d`).
+    - Tests VM: stop gvfs (`gio list computer://` fails): Computer still lists File System and Home.
+  - [x] network:// (Folders sidebar "Network", `gio list network://`; opening an entry runs `gio mount` then browses its gvfs-fuse folder)
+    - Tests VM: open Network in the sidebar: the servers and shares gvfs finds are listed (needs gvfs-backends and a reachable SMB/SFTP host).
+    - Tests VM: type `smb://host/share` or `sftp://user@host/` in the Folders address bar: it mounts and opens (sftp with an ssh key needs no password).
+    - Tests VM: a server that wants a login shows an "Authentication Required" prompt (user, domain for smb, password); a wrong password asks again.
+    - Tests VM: `network://` and `computer://` typed in the address bar open those listings.
+    - Tests VM: double-click one: it mounts (a password may be needed, which is not asked yet: a failure is notified) and opens its folder under /run/user/1000/gvfs.
   - [ ] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
 - [ ] Tracker/Sparql support for emblems
 - [ ] files

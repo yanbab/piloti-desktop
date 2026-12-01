@@ -17,7 +17,10 @@ import {
 import { getEngine } from "@/core/ports/engine";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
-import { listEmblems } from "@/platform/native/gio";
+import { _ } from "@/core/util/i18n";
+import { LOCATION_ICONS_KEY, locationIcons, locationKind } from "@/core/files/location-icons";
+import type { GvfsCredentials } from "@/core/files/gvfs-locations";
+import { listComputer, listEmblems, listGioLocation, listNetwork, mountGioComputerEntry, mountGioUri, type GioMountResult } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -458,6 +461,68 @@ export async function listFsFavoriteEntries(
   );
   const found = await Promise.all(listFavoritePaths().map((path) => statEntry(piloti, path)));
   return found.filter((e): e is WebVfsEntry => e !== null);
+}
+
+/**
+ * What GVfs lists in `computer://`: the file system and the volumes that are
+ * mounted. Without gvfs (and in the demo) only the file system and Home.
+ */
+export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry[]> {
+  const withIcons = (kind: Parameters<typeof locationIcons>[0]) => ({ [LOCATION_ICONS_KEY]: locationIcons(kind) });
+  const fallback = [
+    entryFor("/", "directory", { name: _("File System"), metadata: withIcons("root") }),
+    entryFor(WEB_VFS_HOME, "directory", { name: _("Home"), metadata: withIcons("home") }),
+  ];
+  if (!hasRealFilesystem()) return fallback;
+  const listed = await listComputer(piloti.processes).catch(() => null);
+  if (!listed?.length) return fallback;
+  // Not mounted (a disc, a disk): its `computer:///` address stands for the path until it is.
+  // A mounted network location opens by its address, a disc or disk not mounted by its entry.
+  return listed.map((e) =>
+    entryFor(e.path ?? e.uri ?? `computer:///${e.id}`, "directory", { name: e.name, metadata: withIcons(locationKind(e)) }),
+  );
+}
+
+/** Mounts a `computer:///` entry and returns the folder to browse, or why it can't be. */
+export async function mountFsComputerEntry(
+  piloti: Piloti,
+  address: string,
+): Promise<{ path: string } | { error: string }> {
+  return mountGioComputerEntry(piloti.processes, address.slice("computer:///".length)).catch((error: unknown) => ({
+    error: error instanceof Error ? error.message : String(error),
+  }));
+}
+
+/**
+ * What GVfs finds in `network://`, or lists in a remote location (the shares of
+ * an smb server); each entry's `path` is its address, which `mountFsLocation` opens.
+ */
+export async function listFsNetworkEntries(piloti: Piloti, location = "network://"): Promise<WebVfsEntry[]> {
+  if (!hasRealFilesystem()) return [];
+  const listed =
+    (location === "network://" ? await listNetwork(piloti.processes) : await listGioLocation(piloti.processes, location).catch(() => null)) ?? [];
+  return listed
+    .filter((e): e is typeof e & { uri: string } => e.uri !== null)
+    .map((e) => ({
+      ...entryFor(e.uri, "directory", {
+        name: e.name,
+        metadata: { [LOCATION_ICONS_KEY]: locationIcons(locationKind(e)) },
+      }),
+      parentPath: location,
+    }));
+}
+
+/** Mounts a network location (`smb://`, `sftp://`…); `auth` when the server asks for a login. */
+export async function mountFsLocation(
+  piloti: Piloti,
+  uri: string,
+  credentials?: GvfsCredentials,
+): Promise<GioMountResult> {
+  if (!hasRealFilesystem()) return { status: "failed", message: _("Network locations need a Linux desktop") };
+  return mountGioUri(piloti.processes, uri, credentials).catch((error: unknown) => ({
+    status: "failed" as const,
+    message: error instanceof Error ? error.message : String(error),
+  }));
 }
 
 /** The files of `recently-used.xbel`, newest first; `[]` if it can't be read. */

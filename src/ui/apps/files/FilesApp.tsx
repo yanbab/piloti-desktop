@@ -18,7 +18,7 @@ import { usePopupSurface } from "@/ui/hooks/popup-layer";
 import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
 import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
@@ -95,6 +95,8 @@ import {
 } from "@/ui/components/folder-icons";
 import { cn } from "@/core/util/utils";
 import { classifyAddressInput, tildePath } from "@/core/address/input";
+import { gvfsListing, isRemoteLocation, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
 import { useAddressField } from "@/ui/components/address-bar/use-address-field";
@@ -102,12 +104,16 @@ import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId 
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
 import { isImageVfsFile, isZipVfsFile } from "@/core/files/vfs-media";
-import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI } from "@/core/files/vfs-paths";
+import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
 import {
   createFsFileFromTemplate,
   createFsFolder,
   createFsTextFile,
   emptyFsTrash,
+  listFsComputerEntries,
+  listFsNetworkEntries,
+  mountFsLocation,
+  mountFsComputerEntry,
   listFsFavoriteEntries,
   listFsRecentEntries,
   RECENTLY_USED_XBEL_PATH,
@@ -139,6 +145,12 @@ import {
   type GtkBookmark,
 } from "@/core/xdg/xdg-bookmarks";
 
+/** The address a folder under a mounted location is shown with (`smb://nas/share/dir`), if it is one. */
+function shownRemote(shown: { uri: string; path: string } | null, path: string): string | null {
+  if (!shown || (path !== shown.path && !path.startsWith(`${shown.path}/`))) return null;
+  return shown.uri.replace(/\/+$/, "") + path.slice(shown.path.length);
+}
+
 interface XdgPlaceItem {
   id: string;
   label: string;
@@ -163,6 +175,18 @@ function buildXdgPlaces(
     label: "Applications",
     path: WEB_VFS_APPS_URI,
     icon: <LayoutGridIcon className="size-4" />,
+  },
+  {
+    id: "computer",
+    label: "Computer",
+    path: WEB_VFS_COMPUTER_URI,
+    icon: <LaptopIcon className="size-4" />,
+  },
+  {
+    id: "network",
+    label: "Network",
+    path: WEB_VFS_NETWORK_URI,
+    icon: <GlobeIcon className="size-4" />,
   },
   {
     id: "recents",
@@ -307,8 +331,37 @@ export function FilesApp({
   // The location field: a path (`~` for home) with its subfolders suggested
   // as it is typed; Tab completes. An address opens the browser; other text
   // filters the folder.
+  // A remote location being mounted that asked for a login.
+  const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[]; rejected?: boolean } | null>(null);
+  // The address a mounted location was opened with, shown instead of its gvfs-fuse folder.
+  const [remoteShown, setRemoteShown] = React.useState<{ uri: string; path: string } | null>(null);
+  const mountLocation = React.useCallback(
+    (uri: string, name: string, credentials?: GvfsCredentials) => {
+      void mountFsLocation(piloti, uri, credentials).then((result) => {
+        if (result.status === "mounted") {
+          setLoginFor(null);
+          setRemoteShown({ uri, path: result.path });
+          setCurrentPath(result.path);
+          setSelectedIds([]);
+        } else if (result.status === "listing") {
+          // A server with shares and no folder: Folders lists them itself.
+          setLoginFor(null);
+          setRemoteShown(null);
+          setCurrentPath(uri);
+          setSelectedIds([]);
+        } else if (result.status === "auth") {
+          setLoginFor({ uri, name, fields: result.fields, rejected: result.rejected });
+        } else {
+          setLoginFor(null);
+          notify({ appName: _("Folders"), summary: _("Could not open %s", name), body: result.message });
+        }
+      });
+    },
+    [piloti, notify],
+  );
+
   const locationField = useAddressField({
-    value: tildePath(currentPath, WEB_VFS_HOME),
+    value: shownRemote(remoteShown, currentPath) ?? tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
       untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
     // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
@@ -318,6 +371,23 @@ export function FilesApp({
       if (suggestion?.target.kind === "path") {
         setCurrentPath(suggestion.target.path);
         setSelectedIds([]);
+        return;
+      }
+      const listing = gvfsListing(raw);
+      if (listing) {
+        setCurrentPath(listing === "network://" ? WEB_VFS_NETWORK_URI : WEB_VFS_COMPUTER_URI);
+        setSelectedIds([]);
+        return;
+      }
+      const remote = mountableLocation(raw);
+      if (remote) {
+        // No server named (`smb://`): what is around, in Network.
+        if (/^[^:]+:\/\/$/.test(remote) && /^(smb|sftp|ftp|dav|nfs|afp)/.test(remote)) {
+          setCurrentPath(WEB_VFS_NETWORK_URI);
+          setSelectedIds([]);
+          return;
+        }
+        mountLocation(remote, remote);
         return;
       }
       const appsLocation = parseAppsLocation(raw);
@@ -343,6 +413,11 @@ export function FilesApp({
       }
     },
   });
+  // A filter typed in the address bar is for the folder it was typed in.
+  React.useEffect(() => {
+    setSearchOpen(false);
+    setSearchQuery("");
+  }, [currentPath]);
   const editingLocation = locationField.editing;
   const locationInput = locationField.input;
   const { open: openLocation, close: closeLocation } = locationField;
@@ -366,6 +441,9 @@ export function FilesApp({
   const isVirtualListing =
     currentPath === WEB_VFS_FAVORITES_URI ||
     currentPath === WEB_VFS_RECENTS_URI ||
+    currentPath === WEB_VFS_COMPUTER_URI ||
+    currentPath === WEB_VFS_NETWORK_URI ||
+    isRemoteLocation(currentPath) ||
     currentPath === WEB_VFS_APPS_URI;
   // Opened on a folder: spatial, each folder keeps its view (see `folder-view.ts`).
   const {
@@ -435,7 +513,10 @@ export function FilesApp({
   const isFavoritesView = currentPath === WEB_VFS_FAVORITES_URI;
   const isRecentsView = currentPath === WEB_VFS_RECENTS_URI;
   const isAppsView = currentPath === WEB_VFS_APPS_URI;
-  const isVirtualView = isFavoritesView || isRecentsView || isAppsView;
+  const isComputerView = currentPath === WEB_VFS_COMPUTER_URI;
+  // Network, and what a remote server lists (an smb server's shares).
+  const isNetworkView = currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath);
+  const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView || isNetworkView;
   React.useEffect(() => {
     if (!settings.debugMode && viewMode === "desktop") setViewMode("grid");
   }, [settings.debugMode, viewMode, setViewMode]);
@@ -466,6 +547,14 @@ export function FilesApp({
       setVirtualEntries([]);
       return;
     }
+    if (currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath)) {
+      void listFsNetworkEntries(piloti, currentPath).then((entries) => setVirtualEntries(entries));
+      return;
+    }
+    if (currentPath === WEB_VFS_COMPUTER_URI) {
+      void listFsComputerEntries(piloti).then((entries) => setVirtualEntries(entries));
+      return;
+    }
     if (currentPath === WEB_VFS_FAVORITES_URI) {
       if (!realFilesystem) setVirtualEntries(demoFiles().favorites());
       void listFsFavoriteEntries(piloti).then((entries) => setVirtualEntries(entries));
@@ -482,6 +571,10 @@ export function FilesApp({
   }, [currentPath, piloti, realFilesystem, refreshVfs, templatesDir]);
   const archive = useArchiveActions(reloadDir, notify);
   // Recents also lists what other programs opened.
+  // A volume mounted or ejected changes what `computer://` lists.
+  React.useEffect(() => {
+    if (isComputerView) reloadDir();
+  }, [isComputerView, drives, reloadDir]);
   useVfsWatch(isRecentsView ? RECENTLY_USED_XBEL_PATH : null, reloadDir);
 
   React.useEffect(() => onFileUndoApplied(reloadDir), [reloadDir]);
@@ -1053,8 +1146,10 @@ export function FilesApp({
   const activePlace = placesList.find((p) => p.path === currentPath);
   // Only the folder itself lights up its sidebar row, not its subfolders.
   const activeSidebarPath = activePlace?.path ?? "";
+  const remoteAddress = shownRemote(remoteShown, currentPath);
   const currentTitle =
     activePlace?.label ??
+    (remoteAddress ? decodeURIComponent(remoteAddress.split("/").pop() ?? remoteAddress) : null) ??
     (currentPath.split("/").filter(Boolean).pop() || _("Folders"));
   useWindowTitle(_(currentTitle));
 
@@ -1094,6 +1189,8 @@ export function FilesApp({
           dropPath:
             place.path === WEB_VFS_FAVORITES_URI ||
             place.path === WEB_VFS_RECENTS_URI ||
+            place.path === WEB_VFS_COMPUTER_URI ||
+            place.path === WEB_VFS_NETWORK_URI ||
             (drive && !drive.mountPath)
               ? undefined
               : place.path,
@@ -1231,6 +1328,23 @@ export function FilesApp({
         openWebUrl(item.path);
         return;
       }
+      return;
+    }
+    if (item.kind === "directory" && isRemoteLocation(item.path)) {
+      // A location to mount: gvfs-fuse then shows it as an ordinary folder.
+      mountLocation(item.path, item.name);
+      return;
+    }
+    if (item.kind === "directory" && item.path.startsWith("computer:///")) {
+      // A disc or a disk that is not mounted yet.
+      void mountFsComputerEntry(piloti, item.path).then((result) => {
+        if ("path" in result) {
+          setCurrentPath(result.path);
+          setSelectedIds([]);
+        } else {
+          notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: result.error });
+        }
+      });
       return;
     }
     if (item.kind === "directory") {
@@ -2312,6 +2426,16 @@ export function FilesApp({
         (typeof document !== "undefined"
           ? createPortal(bgMenuPortal, document.body)
           : bgMenuPortal)}
+      {loginFor && (
+        <CredentialsDialog
+          location={loginFor.uri}
+          fields={loginFor.fields}
+          allowAnonymous={/^smb:/i.test(loginFor.uri)}
+          message={loginFor.rejected ? _("Wrong user name or password") : undefined}
+          onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
+          onCancel={() => setLoginFor(null)}
+        />
+      )}
     </AppSplitView>
   );
 }

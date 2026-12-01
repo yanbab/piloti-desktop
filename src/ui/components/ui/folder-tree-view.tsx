@@ -552,6 +552,8 @@ export function FolderTreeView({
                 squircle={item.id.startsWith("app:web:")}
                 className="size-full"
               />
+            ) : item.kind === "directory" && item.placeIcon && item.iconUrl ? (
+              <img src={item.iconUrl} alt="" draggable={false} className="size-full object-contain" />
             ) : item.kind === "directory" ? (
               <ThemeFolderIcon
                 accentColor={accentColor}

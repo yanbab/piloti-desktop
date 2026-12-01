@@ -39,6 +39,8 @@ export interface IconGridItem {
   iconName: AppSymbolName;
   iconCandidates?: readonly string[];
   iconUrl?: string;
+  /** A disk, a server… (Computer, Network): `iconUrl` replaces the folder icon. */
+  placeIcon?: boolean;
   isEmpty?: boolean;
   isHidden?: boolean;
   /** Symbolic link (shown with an arrow emblem). */

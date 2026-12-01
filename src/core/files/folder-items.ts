@@ -1,3 +1,4 @@
+import { LOCATION_ICONS_KEY } from "@/core/files/location-icons";
 import {
   type IconGridItem,
   inferFileVisual,
@@ -16,6 +17,11 @@ export function isVfsEntryEmpty(entry: WebVfsEntry): boolean {
 }
 
 export function entryVisual(entry: WebVfsEntry) {
+  // A disk, a server: places Folders lists in Computer and Network.
+  const place = entry.metadata?.[LOCATION_ICONS_KEY];
+  if (Array.isArray(place) && place.length > 0) {
+    return { iconName: "folder" as const, iconCandidates: place as readonly string[] };
+  }
   return inferFileVisual(entry.name, entry.kind, getVfsContentType(entry), {
     isEmpty: isVfsEntryEmpty(entry),
   });
@@ -51,6 +57,7 @@ export function vfsEntryToGridItem(
         ? getVfsImageThumbnailUrl(entry.name, entry.content, entry.metadata)
         : undefined,
     iconUrl: visual.iconCandidates.map((c) => getAppIconUrl(c)).find(Boolean),
+    placeIcon: Array.isArray(entry.metadata?.[LOCATION_ICONS_KEY]) || undefined,
   };
 }
 
