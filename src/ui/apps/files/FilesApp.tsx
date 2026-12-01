@@ -322,11 +322,14 @@ export function FilesApp({
   // filters the folder.
   // A remote location being mounted that asked for a login.
   const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[] } | null>(null);
+  // The address a mounted location was opened with, shown instead of its gvfs-fuse folder.
+  const [remoteShown, setRemoteShown] = React.useState<{ uri: string; path: string } | null>(null);
   const mountLocation = React.useCallback(
     (uri: string, name: string, credentials?: GvfsCredentials) => {
       void mountFsLocation(piloti, uri, credentials).then((result) => {
         if (result.status === "mounted") {
           setLoginFor(null);
+          setRemoteShown({ uri, path: result.path });
           setCurrentPath(result.path);
           setSelectedIds([]);
         } else if (result.status === "auth") {
@@ -341,7 +344,7 @@ export function FilesApp({
   );
 
   const locationField = useAddressField({
-    value: tildePath(currentPath, WEB_VFS_HOME),
+    value: remoteShown?.path === currentPath ? remoteShown.uri : tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
       untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
     // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
