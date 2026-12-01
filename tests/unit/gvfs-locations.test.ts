@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { classifyGioPrompt, gvfsListing, loginFields, mountableLocation } from "@/core/files/gvfs-locations";
+import { classifyGioPrompt, gvfsFusePath, gvfsListing, loginFields, mountableLocation } from "@/core/files/gvfs-locations";
 
 test("typed remote addresses", () => {
   expect(mountableLocation("smb://nas/share")).toBe("smb://nas/share");
@@ -34,4 +34,13 @@ test("gio mount prompts", () => {
 test("login fields", () => {
   expect(loginFields("smb://nas/", "user")).toEqual(["user", "domain", "password"]);
   expect(loginFields("sftp://me@host/", "password")).toEqual(["password"]);
+});
+
+test("finds a mounted location in the gvfs-fuse folder", () => {
+  const dir = "/run/user/1000/gvfs";
+  const names = ["sftp:host=nas,user=me", "smb-share:server=Nas,share=docs", "mtp:host=phone"];
+  expect(gvfsFusePath(names, "sftp://me@nas/home/me/", dir)).toBe(`${dir}/sftp:host=nas,user=me/home/me`);
+  expect(gvfsFusePath(names, "smb://nas/docs/a/b", dir)).toBe(`${dir}/smb-share:server=Nas,share=docs/a/b`);
+  expect(gvfsFusePath(names, "smb://nas/other", dir)).toBeNull();
+  expect(gvfsFusePath(names, "ftp://nas/", dir)).toBeNull();
 });

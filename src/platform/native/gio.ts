@@ -1,6 +1,6 @@
 /** What `gio` says about files' `metadata::*` attributes, emblems included. */
 import { Signal } from "@domicile-desktop/sdk/system";
-import { classifyGioPrompt, loginFields, type GioPrompt, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { classifyGioPrompt, gvfsFusePath, loginFields, type GioPrompt, type GvfsCredentials } from "@/core/files/gvfs-locations";
 import type { Piloti } from "@/platform/shared/piloti";
 
 /** Parses `gio info -a metadata::*` stdout lines into a key/value map. */
@@ -156,9 +156,18 @@ export async function mountGioUri(
     const last = output.trim().split("\n").pop() ?? "";
     return { status: "failed", message: last };
   }
-  const info = await run(processes, ["gio", "info", "--", uri]);
-  const path = info === null ? null : parseGioLocalPath(info);
-  return path ? { status: "mounted", path } : { status: "failed", message: "no gvfs-fuse folder" };
+  const infoRun = await processes.run(["gio", "info", "--", uri]).catch(() => null);
+  const info = infoRun?.match({ Ok: (r) => r, Err: () => null }) ?? null;
+  const fromInfo = info?.code === 0 ? parseGioLocalPath(info.stdout) : null;
+  if (fromInfo) return { status: "mounted", path: fromInfo };
+  // `gio info` shows no local path when gvfs-fuse is not mounted on the session yet: look in its folder.
+  const uid = ((await run(processes, ["id", "-u"])) ?? "").trim();
+  const dir = `/run/user/${uid}/gvfs`;
+  const listing = uid ? await run(processes, ["ls", "-1", "--", dir]) : null;
+  const found = listing ? gvfsFusePath(listing.split("\n").filter(Boolean), uri, dir) : null;
+  if (found) return { status: "mounted", path: found };
+  const why = (info?.stderr ?? "").trim().split("\n").pop() || (listing === null ? `${dir} is not readable` : "not in " + dir);
+  return { status: "failed", message: `Mounted, but no gvfs-fuse folder (${why})` };
 }
 
 /** Parses the `metadata::emblems: [a, b]` line of `gio info`. */

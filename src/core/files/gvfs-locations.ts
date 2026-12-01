@@ -67,3 +67,28 @@ export function loginFields(uri: string, first: GioPrompt): ("user" | "domain" |
   fields.push("password");
   return fields;
 }
+
+/**
+ * Where gvfs-fuse shows a mounted location, from the names in its folder
+ * (`sftp:host=nas,user=me`, `smb-share:server=nas,share=docs`); `null` if none fits.
+ * `dir` is `/run/user/<uid>/gvfs`.
+ */
+export function gvfsFusePath(names: readonly string[], uri: string, dir: string): string | null {
+  const match = /^([a-z][a-z0-9+.-]*):\/\/(?:[^@/]*@)?([^/:]+)(?::\d+)?(\/.*)?$/i.exec(uri);
+  if (!match) return null;
+  const scheme = match[1]!.toLowerCase();
+  const host = match[2]!.toLowerCase();
+  const rest = (match[3] ?? "").replace(/\/+$/, "");
+  const field = (name: string, key: string) =>
+    new RegExp(`(?:^|[:,])${key}=([^,]*)`).exec(name)?.[1]?.toLowerCase();
+  if (scheme === "smb") {
+    const share = rest.split("/")[1]?.toLowerCase();
+    const found = names.find(
+      (n) => n.startsWith("smb-share:") && field(n, "server") === host && (!share || field(n, "share") === share),
+    );
+    if (!found) return null;
+    return `${dir}/${found}${share ? rest.slice(share.length + 1) : ""}`;
+  }
+  const found = names.find((n) => n.startsWith(`${scheme}:`) && (field(n, "host") ?? field(n, "server")) === host);
+  return found ? `${dir}/${found}${rest}` : null;
+}
