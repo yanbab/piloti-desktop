@@ -926,8 +926,12 @@ export function useAppsValue(
     ) => {
       const command = entryCommand(entry, actionId, files);
       if (!command) return;
+      // The one place every `.desktop` launch goes through (Desktop, Dock, menu
+      // bar, Launcher, Folders): it starts the startup notification itself.
       launchDesktopCommand(piloti, command.argv, {
         cwd: !systemServices ? undefined : command.cwd,
+        // The demo starts no processes: nothing would end the notification.
+        startup: systemServices ? entry.appId : undefined,
         onFailed,
       });
     },

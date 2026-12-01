@@ -82,8 +82,10 @@ Batches in progress (one PR per batch):
 - [ ] 💡 Copy a file twice in the same folder: the copies are named "name (2)", "name (3)".
 - [ ] 💡 Right-click a script with the x permission: "Run" is offered, and absent without that permission.
 - [ ] 💡 Info pane: the Opened/Modified/Created dates are shown, the cards collapse, and changing the owner updates the permission toggles.
+- [ ] 💡 Info pane: the location (Home ▸ Documents) is under the name, not in a "Where" row, for a folder and for a file.
 - [ ] 💡 List view: the "Name" header is aligned with the icons, and reordering a column by drag and drop keeps the order.
 
+- [x] Folder info pane: the path is under the name (the "Where" row is gone)
 - [ ] duplicate handling: start at '(2)'
 - [ ] Can execute on right click if 'x' perm
 - [ ] infopane
@@ -117,14 +119,18 @@ Batches in progress (one PR per batch):
 
 ### Startup notification
 
-**Suggestions:** Spinner on the dock icon that matches the notification; timeout with a "Failed to start <app>" toast and a "Show log" action; cancel button on the notification.
+**Suggestions:** Spinner on the dock icon that matches the notification; timeout with a "Failed to start <app>" toast and a "Show log" action; cancel button on the notification; use the compositor's launch tokens (see `domicile-startup-notification.md`) so that terminal and `xdg-open` launches show it too.
 
 **VM tests:**
 
 - [ ] 💡 Launch an app that fails at startup (e.g. a broken qt5ct): the startup notification stops by itself.
 - [ ] 💡 Launch a normal app: the notification disappears as soon as its window appears.
+- [ ] 💡 Launch an app from a Desktop icon, from a Dock context-menu action (e.g. "New Window") and from the menu bar: each shows the bounce until its window is ready.
+- [ ] 💡 Press Super+Return (kitty): the dock bounces until the terminal shows.
 
+- [x] startup notification starts in `launchDesktopCommand` (every `.desktop` launch: Desktop, Dock, Launcher, menu bar, Folders, shortcuts), not per screen
 - [ ] if app fail (ex: qt5ct) it doesnt stop
+- [ ] launches the shell does not make (terminal, `xdg-open`, D-Bus activation) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`)
 
 ### Menubar
 

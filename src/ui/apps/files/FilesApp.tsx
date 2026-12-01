@@ -1789,18 +1789,19 @@ export function FilesApp({
                 )
               }
               title={displayName}
-              subtitle={`${displayKind} · ${displaySize}`}
+              subtitle={
+                <NicePathLabel
+                  path={inspectedItem?.path ?? currentPath}
+                  className="justify-center"
+                />
+              }
+              detail={`${displayKind} · ${displaySize}`}
             />
             <InfoPaneRows>
               <InfoPaneRow label={_("Size")} value={displaySize} />
               <InfoPaneRow label={_("Opened")} value={openedLabel} />
               <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
               <InfoPaneRow label={_("Created")} value={createdLabel} />
-              <InfoPaneRow
-                label={_("Where")}
-                value={<NicePathLabel path={inspectedItem?.path ?? currentPath} />}
-                title={inspectedItem?.path ?? currentPath}
-              />
               {inspectedItem?.kind === "file" &&
                 // Only the demo counts opens.
                 Boolean(inspectedItem.accessCount) && (
