@@ -277,12 +277,21 @@ Review positioning and resizing
 
 #### Tab manager
 
-- [ ] all apps that support our tabs in browser can also manage their own tabs. Only browser has the chevron menu that lets you choose the tab type next to the plus button.
+**Suggestions:** Ctrl+Shift+T in any tabbed app reopens the last closed tab; a long press on the + button opens the same list as the chevron; "Move Tab to…" in the tab menu, listing the other windows of the app; a Tab Overview (grid of every tab of the window) like GNOME Web.
+
+**VM tests:**
+
+- [ ] 💡 (needs the `.deb`) In a Texts, Folders or Terminal window, the tab bar has a + button and a chevron, both 24px, centred in the 36px bar.
+- [ ] 💡 The chevron lists Web Page, then Folders, Terminal, Texts and Images, each with its symbolic icon as in the window menu, and no greyed entries.
+- [ ] 💡 Calculator, App Store, Selfies and Monitor: no tab bar (the header has the window controls), no "New Window" in the Dock menu, and a second launch from the Launcher or the Dock focuses the open window.
+
+- [x] New Tab menu shows the symbolic app icon, like the window menu
+- [x] Single-window apps (Calculator, App Store, Selfies, Monitor): no tab bar, not in the New Tab menu, no "New Window" in the Dock menu, one instance. 💡 Images counts as a document app (tabs, several windows), like Texts.
+- [x] The + button (and chevron) now also show in the tab bar of the other tabbed apps, not only the Browser
+- [x] Disabled entries (Folders, Terminal) removed from the New Tab menu: they are listed once the modules are installed
+- [x] + and chevron are smaller (24px) in the tab bar
+- [ ] all apps that support our tabs in browser can also manage their own tabs.
 - [ ] session manage application restoring their tabs and URI, like we save windows position
-- [ ] No tabs (leave in shell mode too) :
-  - [ ] Monitor
-  - [ ] Calc
-  - [ ] single window apps
 
 ### Session manager
 

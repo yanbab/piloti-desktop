@@ -93,6 +93,7 @@ import {
 import { DockFolderStack } from "./DockFolderStack";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 
 export const Dock = React.memo(function Dock() {
   countRender("Dock");
@@ -696,8 +697,9 @@ export const Dock = React.memo(function Dock() {
         : contextApp.id
       : (settings.installedWebApps.find((w) => w.id === contextApp.id)?.id ??
         contextEntry?.rawGroups?.["Desktop Entry"]?.["X-Flatpak"]);
-  // "New Window" once: the app's own takes the place of the shell's.
-  const hasOwnNewWindow = desktopActions.some((a) => /^new[-_]?window$/i.test(a.id));
+  // "New Window" once: the app's own takes the place of the shell's; none for an app with a single window.
+  const hasOwnNewWindow =
+    isSingleWindowApp(contextApp?.id) || desktopActions.some((a) => /^new[-_]?window$/i.test(a.id));
   const contextAppPinned = contextApp
     ? settings.pinnedAppIds.includes(contextApp.id)
     : false;

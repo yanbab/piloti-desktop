@@ -101,6 +101,8 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   (`windows/frame-meta.ts`), what each frame holds is a layout tree of views
   (`core/windows/layout/`: tabs now, splits and the mosaic next). What a launch does is decided by
   `core/windows/launch-plan.ts` (tested); the context carries it out.
+- Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor) have no tab bar, no
+  "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
 - Windows keep their DOM order and are hidden with CSS, so iframes don't reload.
 - A window's view, and each web tab's, is rendered once in a flat list and
   shown in its window through a slot (`ui/shell/windows/surface-host.tsx`):
