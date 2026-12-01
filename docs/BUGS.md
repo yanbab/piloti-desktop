@@ -140,7 +140,7 @@ Duplicates to merge:
 **VM tests:**
 
 - [ ] 💡 Drag a GTK app from `apps://` to the desktop and to a folder: a link with the app's name appears, and the desktop one launches it.
-- [ ] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: a line marks the spot and the app is pinned there, never opened with the icon under it.
+- [ ] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: the icons part to make room and the app is pinned there, never opened with the icon under it.
 
 ### Shell: Window Switcher (Alt-Tab)
 
