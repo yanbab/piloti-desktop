@@ -44,3 +44,5 @@ _*
 scripts/try.local.conf
 docs/_site/
 docs/.jekyll-cache/
+!docs/_config.yml
+!docs/_layouts/
