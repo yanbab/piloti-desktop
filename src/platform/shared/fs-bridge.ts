@@ -18,7 +18,7 @@ import { getEngine } from "@/core/ports/engine";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
 import { _ } from "@/core/util/i18n";
-import { listComputer, listEmblems } from "@/platform/native/gio";
+import { listComputer, listEmblems, listNetwork, mountGioUri } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -475,6 +475,20 @@ export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry
   const mounted = (listed ?? []).filter((e): e is typeof e & { path: string } => e.path !== null);
   if (mounted.length === 0) return fallback;
   return mounted.map((e) => entryFor(e.path, "directory", { name: e.name }));
+}
+
+/** What GVfs finds in `network://`; each entry's `path` is its URI until `resolveFsNetworkEntry`. */
+export async function listFsNetworkEntries(piloti: Piloti): Promise<WebVfsEntry[]> {
+  if (!hasRealFilesystem()) return [];
+  const listed = (await listNetwork(piloti.processes).catch(() => null)) ?? [];
+  return listed
+    .filter((e): e is typeof e & { uri: string } => e.uri !== null)
+    .map((e) => ({ ...entryFor(e.uri, "directory", { name: e.name }), parentPath: "network://" }));
+}
+
+/** Mounts a network location and returns the folder to browse, `null` if it can't be. */
+export async function resolveFsNetworkEntry(piloti: Piloti, uri: string): Promise<string | null> {
+  return mountGioUri(piloti.processes, uri).catch(() => null);
 }
 
 /** The files of `recently-used.xbel`, newest first; `[]` if it can't be read. */

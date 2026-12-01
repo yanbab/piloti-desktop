@@ -31,6 +31,8 @@ export const WEB_VFS_FAVORITES_URI = "piloti://favorites";
 export const WEB_VFS_RECENTS_URI = "piloti://recents";
 /** GVfs's `computer://`: the volumes and the file system. */
 export const WEB_VFS_COMPUTER_URI = "computer://";
+/** GVfs's `network://`: the servers and shares around. */
+export const WEB_VFS_NETWORK_URI = "network://";
 export const WEB_VFS_TEMPLATES = `${VFS_HOME}/Templates`;
 export const WEB_VFS_TRASH = `${VFS_HOME}/.local/share/Trash/files`;
 

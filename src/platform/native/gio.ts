@@ -36,6 +36,8 @@ export interface GioComputerEntry {
   name: string;
   /** The folder it opens: its mount point, `null` while it is not mounted. */
   path: string | null;
+  /** Its `standard::target-uri`, whatever the scheme (`smb://server/`). */
+  uri: string | null;
 }
 
 /**
@@ -50,7 +52,7 @@ export function parseGioComputerList(stdout: string): GioComputerEntry[] {
     const attr = (key: string) => cols.find((c) => c.startsWith(`${key}=`))?.slice(key.length + 1);
     const target = attr("standard::target-uri");
     const path = target?.startsWith("file://") ? safeDecode(target.slice("file://".length)) : null;
-    out.push({ name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path });
+    out.push({ name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path, uri: target ?? null });
   }
   return out;
 }
@@ -63,12 +65,30 @@ const safeDecode = (s: string): string => {
   }
 };
 
-/** What `computer://` lists, or `null` when gvfs isn't there. */
-export async function listComputer(processes: Processes): Promise<GioComputerEntry[] | null> {
+const listLocations = async (processes: Processes, uri: string) => {
   const out = await run(processes, [
-    "gio", "list", "-a", "standard::display-name,standard::target-uri", "--", "computer://",
+    "gio", "list", "-a", "standard::display-name,standard::target-uri", "--", uri,
   ]);
   return out === null ? null : parseGioComputerList(out);
+};
+
+/** What `computer://` lists, or `null` when gvfs isn't there. */
+export const listComputer = (processes: Processes) => listLocations(processes, "computer://");
+
+/** What `network://` lists (the servers and shares gvfs found), or `null` when gvfs isn't there. */
+export const listNetwork = (processes: Processes) => listLocations(processes, "network://");
+
+/** The `local path:` line of `gio info`: where gvfs-fuse shows a mounted location. */
+export function parseGioLocalPath(stdout: string): string | null {
+  return /^local path:\s*(.+)$/m.exec(stdout)?.[1]?.trim() ?? null;
+}
+
+/** Mounts a location (`smb://server/`) if needed and returns its folder under gvfs-fuse, or `null`. */
+export async function mountGioUri(processes: Processes, uri: string): Promise<string | null> {
+  // Already mounted answers an error that is not one: the path decides.
+  await run(processes, ["gio", "mount", "--", uri]);
+  const info = await run(processes, ["gio", "info", "--", uri]);
+  return info === null ? null : parseGioLocalPath(info);
 }
 
 /** Parses the `metadata::emblems: [a, b]` line of `gio info`. */

@@ -18,7 +18,7 @@ import { usePopupSurface } from "@/ui/hooks/popup-layer";
 import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
 import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
@@ -101,13 +101,15 @@ import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId 
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
 import { isImageVfsFile, isZipVfsFile } from "@/core/files/vfs-media";
-import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI } from "@/core/files/vfs-paths";
+import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
 import {
   createFsFileFromTemplate,
   createFsFolder,
   createFsTextFile,
   emptyFsTrash,
   listFsComputerEntries,
+  listFsNetworkEntries,
+  resolveFsNetworkEntry,
   listFsFavoriteEntries,
   listFsRecentEntries,
   RECENTLY_USED_XBEL_PATH,
@@ -169,6 +171,12 @@ function buildXdgPlaces(
     label: "Computer",
     path: WEB_VFS_COMPUTER_URI,
     icon: <LaptopIcon className="size-4" />,
+  },
+  {
+    id: "network",
+    label: "Network",
+    path: WEB_VFS_NETWORK_URI,
+    icon: <GlobeIcon className="size-4" />,
   },
   {
     id: "recents",
@@ -369,6 +377,7 @@ export function FilesApp({
     currentPath === WEB_VFS_FAVORITES_URI ||
     currentPath === WEB_VFS_RECENTS_URI ||
     currentPath === WEB_VFS_COMPUTER_URI ||
+    currentPath === WEB_VFS_NETWORK_URI ||
     currentPath === WEB_VFS_APPS_URI;
   // Opened on a folder: spatial, each folder keeps its view (see `folder-view.ts`).
   const {
@@ -439,7 +448,8 @@ export function FilesApp({
   const isRecentsView = currentPath === WEB_VFS_RECENTS_URI;
   const isAppsView = currentPath === WEB_VFS_APPS_URI;
   const isComputerView = currentPath === WEB_VFS_COMPUTER_URI;
-  const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView;
+  const isNetworkView = currentPath === WEB_VFS_NETWORK_URI;
+  const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView || isNetworkView;
   React.useEffect(() => {
     if (!settings.debugMode && viewMode === "desktop") setViewMode("grid");
   }, [settings.debugMode, viewMode, setViewMode]);
@@ -468,6 +478,10 @@ export function FilesApp({
     refreshVfs(vfsKeys.templates(templatesDir));
     if (currentPath === WEB_VFS_APPS_URI) {
       setVirtualEntries([]);
+      return;
+    }
+    if (currentPath === WEB_VFS_NETWORK_URI) {
+      void listFsNetworkEntries(piloti).then((entries) => setVirtualEntries(entries));
       return;
     }
     if (currentPath === WEB_VFS_COMPUTER_URI) {
@@ -1100,6 +1114,7 @@ export function FilesApp({
             place.path === WEB_VFS_FAVORITES_URI ||
             place.path === WEB_VFS_RECENTS_URI ||
             place.path === WEB_VFS_COMPUTER_URI ||
+            place.path === WEB_VFS_NETWORK_URI ||
             (drive && !drive.mountPath)
               ? undefined
               : place.path,
@@ -1237,6 +1252,18 @@ export function FilesApp({
         openWebUrl(item.path);
         return;
       }
+      return;
+    }
+    if (item.kind === "directory" && isNetworkView) {
+      // A location to mount: gvfs-fuse then shows it as an ordinary folder.
+      void resolveFsNetworkEntry(piloti, item.path).then((folder) => {
+        if (folder) {
+          setCurrentPath(folder);
+          setSelectedIds([]);
+        } else {
+          notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: "" });
+        }
+      });
       return;
     }
     if (item.kind === "directory") {

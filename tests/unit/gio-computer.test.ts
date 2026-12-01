@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseGioComputerList } from "@/platform/native/gio";
+import { parseGioComputerList, parseGioLocalPath } from "@/platform/native/gio";
 
 test("lists mounted volumes with their mount point and unmounted ones without", () => {
   const out = [
@@ -9,12 +9,20 @@ test("lists mounted volumes with their mount point and unmounted ones without", 
     "",
   ].join("\n");
   expect(parseGioComputerList(out)).toEqual([
-    { name: "File System", path: "/" },
-    { name: "USB STICK", path: "/media/user/USB STICK" },
-    { name: "Data", path: null },
+    { name: "File System", path: "/", uri: "file:///" },
+    { name: "USB STICK", path: "/media/user/USB STICK", uri: "file:///media/user/USB%20STICK" },
+    { name: "Data", path: null, uri: null },
   ]);
 });
 
 test("ignores a line without columns", () => {
   expect(parseGioComputerList("nonsense\n")).toEqual([]);
+});
+
+test("lists network locations by uri and finds the gvfs-fuse folder", () => {
+  const out = "smb-server.desktop\t0\t(shortcut)\tstandard::display-name=NAS\tstandard::target-uri=smb://nas/\n";
+  expect(parseGioComputerList(out)).toEqual([{ name: "NAS", path: null, uri: "smb://nas/" }]);
+  const info = "display name: nas\nlocal path: /run/user/1000/gvfs/smb-share:server=nas\nuri: smb://nas/\n";
+  expect(parseGioLocalPath(info)).toBe("/run/user/1000/gvfs/smb-share:server=nas");
+  expect(parseGioLocalPath("uri: smb://nas/\n")).toBeNull();
 });
