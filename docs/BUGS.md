@@ -130,6 +130,14 @@ Duplicates to merge:
 
 ### Devtools
 
+- [x] 💡 DevTools out of the shell: new **Logs** app (module `logs`, iframe in the demo) reading the shell's trace over the app contract (`devlog.read`); the Console's header has a Logs button. The shell keeps only a 3000-line ring buffer.
+  - Tests VM: `piloti-logs` (or Console ▸ Logs) opens its own window; `domicile list-windows` shows a separate process; open and close a Folders window and the lines `launch`, `window created`, `ready`, `closed` appear under Windows.
+  - Tests VM: rename a file in Folders: a `write`/`move` line with its time appears under Files; turn on Verbose and open a folder: `list`/`stat` lines appear; closing Logs turns Verbose off again.
+  - Tests VM: open Monitor or Calculator from the launcher: Startup shows `begin`/`end` with the duration, API shows `apps.launch("…")`, Modules shows `<id> is ready`.
+- [ ] Move Infos, Storage and Apps of the Console into Logs' window too (they need window and storage inspection calls, `devtools.*`); then the Console app can go.
+- [ ] Log a module's own VFS operations (each module has its own `piloti.vfs`).
+**Suggestions:** Export the visible log to a file (`~/.local/state/piloti/logs/`) and "Copy as issue report" with version and build; a timeline view that groups one user action (click, API call, VFS writes, window events) by correlation id; per-window filter ("only what Folders did"); a slow-operation highlight (VFS or API call over 100 ms).
+
 - [ ] Advanced pane
   - [ ] remove Restart piloti (it's in the main menu)
   - [ ] GTK Inspector line, button that opens it

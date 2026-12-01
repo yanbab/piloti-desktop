@@ -2,6 +2,7 @@
  * The calls an app outside the shell may make (`core/ports/shell-calls.ts`),
  * as the shell runs them: shaped like the contract, from its own `piloti`.
  */
+import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { SHELL_API_VERSION } from "@/core/ports/shell-calls";
 import type { Piloti } from "@/platform/shared/piloti";
 
@@ -24,5 +25,9 @@ export function createShellContract(piloti: Piloti) {
     },
     openUrl,
     notify,
+    devlog: {
+      read: readDevlog,
+      setVerbose: setDevlogVerbose,
+    },
   };
 }

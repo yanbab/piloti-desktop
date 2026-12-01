@@ -1,0 +1,4 @@
+#!/bin/sh
+# piloti-logs — Open Piloti Logs (DevTools' trace of the shell)
+set -eu
+exec /usr/bin/piloti open logs "$@"

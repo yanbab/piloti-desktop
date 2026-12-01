@@ -27,6 +27,9 @@ const SelfiesApp = React.lazy(() =>
   }))
 );
 
+const LogsApp = React.lazy(() =>
+  import("@/ui/apps/logs/shell-host").then((m) => ({ default: m.ShellLogsApp })),
+);
 const MonitorApp = React.lazy(() =>
   import("@/ui/apps/monitor/shell-host").then((m) => ({
     default: m.ShellMonitorApp,
@@ -98,6 +101,7 @@ const BUILTIN_APPS: Partial<
   selfies: (win) => <SelfiesApp windowId={win.id} />,
   settings: (win) => <SettingsApp initialPane={win.payload} />,
   "monitor": () => <MonitorApp />,
+  logs: () => <LogsApp />,
   terminal: (win) => <TerminalApp initialPath={win.payload} windowId={win.id} />,
   texts: (win) => <TextsApp initialPath={win.payload} windowId={win.id} />,
 };

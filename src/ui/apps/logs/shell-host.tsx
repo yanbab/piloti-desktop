@@ -1,0 +1,32 @@
+/** Logs in a shell window (when chosen), or in the demo's iframe. */
+import * as React from "react";
+import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
+import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
+import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
+import type { LogsHost } from "@/ui/apps/logs/host";
+import { LogsApp } from "@/ui/apps/logs/LogsApp";
+
+/** In the shell: its own trace, read directly. */
+export const ShellLogsApp = () => {
+  const host = React.useMemo<LogsHost>(
+    () => ({
+      read: async (after, limit) => readDevlog(after, limit),
+      setVerbose: async (verbose) => setDevlogVerbose(verbose),
+    }),
+    [],
+  );
+  return <LogsApp host={host} />;
+};
+
+/** In the demo's iframe: the page around it holds the trace. */
+export const FrameLogsApp = ({ windowId }: { windowId: string }) => {
+  useIsolatedAppBridge(windowId, false);
+  const host = React.useMemo<LogsHost>(() => {
+    const calls = createFrameShellCalls(windowId);
+    return {
+      read: (after, limit) => calls.devlog.read(after, limit),
+      setVerbose: (verbose) => calls.devlog.setVerbose(verbose),
+    };
+  }, [windowId]);
+  return <LogsApp host={host} />;
+};

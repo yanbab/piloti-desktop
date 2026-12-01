@@ -52,6 +52,8 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     csd: false,
     size: { width: 560, height: 520 },
   },
+  // DevTools' trace of the shell: reads it over the app contract (`devlog.read`).
+  { id: "logs", dir: `${APPS_ROOT}/logs`, csd: false, size: { width: 760, height: 480 } },
   // Its title is the shell menu: until modules send their drag regions, only a
   // thin strip along the top moves the window.
   {

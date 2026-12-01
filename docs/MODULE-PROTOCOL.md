@@ -70,6 +70,7 @@ piloti.windows    list  get(id)  focus(id)  close(id)  minimize(id)
 piloti.settings   get  set  reset  watch  schemas      (unchanged)
 piloti.plugins    list  on("change")                   (unchanged)
 piloti.openUrl(url, options)    piloti.notify(notification)
+piloti.devlog     read(after?, limit?)  setVerbose(on)   (DevTools' trace, below)
 ```
 
 - In the shell `piloti.apps`, `.openUrl` and `.notify` are flat too; the
@@ -97,3 +98,26 @@ arguments`. `SHELL_API_VERSION` is 1; a module asks `calls.apiVersion()` at
 its start and warns if it differs. Closing and focusing windows, and launching
 apps, are calls; what stays a request is what needs the shell's UI (`open`,
 `drag-items`, `drop-items`).
+
+## DevTools' trace (`devlog`)
+
+DevTools lives outside the shell: the **Logs** app (`src/ui/apps/logs/`,
+app id `logs`, a module on Linux and an iframe in the demo, never drawn by the
+shell unless the user chooses "run in the shell"). The shell only keeps a
+bounded ring buffer (`core/devlog/devlog.ts`, 3000 lines) and answers two
+calls; the viewer polls `devlog.read(after)` once a second while it is open.
+
+| Category | What is written | Level |
+|---|---|---|
+| `vfs` | writes, moves, copies, trash, chmod… of `piloti.vfs` (with size and time); failures | `info`, `warn`; reads, listings, stat, watches are `debug` |
+| `api` | each call of the app contract, with arguments, time and failure | `info`, `warn` |
+| `window` | the shell's `[piloti:app]` lines: launch, window created, ready, closed | `info` |
+| `module` | a module's window became ready | `info` |
+| `startup` | startup notifications begin and end (with the time), the `[piloti:boot]` lines | `info` |
+| `ipc` | module ⇄ shell messages other than calls | `debug` |
+| `console` | everything the shell prints (`console.*`, uncaught errors) | as printed |
+
+`debug` lines are not recorded (nor built) until the viewer turns on
+**Verbose** (`devlog.setVerbose(true)`, off again when the window closes), so
+the shell pays for nothing nobody reads. Reading the trace is not traced.
+Operations done by a module in its own process (its own VFS) are not in it.

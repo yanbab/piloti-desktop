@@ -1209,5 +1209,13 @@
   "Could not read or write ~/.config/piloti/domicile.json.": "Impossible de lire ou d'écrire ~/.config/piloti/domicile.json.",
   "French (Macintosh)": "Français (Macintosh)",
   "English (Macintosh)": "Anglais (Macintosh)",
-  "German": "Allemand"
+  "German": "Allemand",
+  "Filter": "Filtrer",
+  "Verbose": "Détaillé",
+  "Pause": "Pause",
+  "API": "API",
+  "Modules": "Modules",
+  "Startup": "Démarrage",
+  "IPC": "IPC",
+  "Nothing logged yet.": "Rien dans le journal pour l’instant."
 }

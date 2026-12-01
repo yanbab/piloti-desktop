@@ -1,0 +1,77 @@
+/**
+ * `piloti.vfs` that tells DevTools what it does. Writes are `info`; reads,
+ * listings and watches are `debug`, so they cost nothing until DevTools asks
+ * for the verbose log.
+ */
+import type { Vfs } from "@/core/ports/vfs";
+import { devlog, devlogWants, type DevlogLevel } from "@/core/devlog/devlog";
+
+const LEVEL: Record<keyof Vfs, DevlogLevel> = {
+  readText: "debug",
+  read: "debug",
+  stat: "debug",
+  list: "debug",
+  watch: "debug",
+  metadata: "debug",
+  thumbnail: "debug",
+  fileInfo: "debug",
+  entryDates: "debug",
+  write: "info",
+  createDir: "info",
+  move: "info",
+  copy: "info",
+  symlink: "info",
+  trash: "info",
+  restore: "info",
+  remove: "info",
+  emptyTrash: "info",
+  setMetadata: "info",
+  chmod: "info",
+};
+
+const describe = (name: string, args: readonly unknown[]): string => {
+  const [a, b] = args;
+  if (name === "write") {
+    const size = typeof b === "string" ? b.length : (b as Uint8Array | undefined)?.byteLength;
+    return `write ${String(a)}${size === undefined ? "" : ` (${size} B)`}`;
+  }
+  if (name === "move" || name === "copy") return `${name} ${String(a)} → ${String(b)}`;
+  if (name === "symlink") return `symlink ${String(b)} → ${String(a)}`;
+  return typeof a === "string" ? `${name} ${a}` : name;
+};
+
+export function loggedVfs(vfs: Vfs): Vfs {
+  const wrapped: Record<string, unknown> = {};
+  for (const name of Object.keys(vfs) as (keyof Vfs)[]) {
+    const original = vfs[name] as unknown as (...args: unknown[]) => unknown;
+    const level = LEVEL[name] ?? "debug";
+    if (typeof original !== "function") continue;
+    wrapped[name] = (...args: unknown[]) => {
+      // Not looking: the call goes straight through.
+      if (!devlogWants(level)) return original.apply(vfs, args);
+      if (name === "watch") {
+        devlog("vfs", level, () => describe(name, args));
+        return original.apply(vfs, args);
+      }
+      const start = performance.now();
+      const result = original.apply(vfs, args);
+      if (!(result instanceof Promise)) return result;
+      return result.then(
+        (value) => {
+          devlog("vfs", level, () => describe(name, args), performance.now() - start);
+          return value;
+        },
+        (error: unknown) => {
+          devlog(
+            "vfs",
+            "warn",
+            () => `${describe(name, args)} failed: ${error instanceof Error ? error.message : String(error)}`,
+            performance.now() - start,
+          );
+          throw error;
+        },
+      );
+    };
+  }
+  return wrapped as unknown as Vfs;
+}
