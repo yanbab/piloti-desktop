@@ -79,7 +79,7 @@ CLI or a private file. Each move is a port with a native and a demo adapter.
 
 | Feature | Now | Target |
 |---|---|---|
-| Appearance, fonts, wallpaper, WM prefs | `gsettings`, `dconf` | linked keys (`usr/share/piloti/gsettings-links.ini`), `dconf watch` |
+| Appearance, fonts, wallpaper, WM prefs | `gsettings`, `dconf` | linked keys (`usr/share/piloti/gsettings-links.ini`), dconf's change signal on D-Bus |
 | Notification settings | gsettings | done |
 | Power actions, brightness | `systemctl`, `loginctl`, `brightnessctl` | logind |
 | Battery, power profiles | `upower`, `powerprofilesctl` | UPower, `net.hadess.PowerProfiles` |

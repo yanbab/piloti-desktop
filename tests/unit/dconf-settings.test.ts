@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createDconfSettingsBackend, routeSettingsBackend, type DconfHost } from "@/core/config/dconf-settings-backend";
+import { createDconfSettingsBackend, dconfChangedPaths, routeSettingsBackend, type DconfHost } from "@/core/config/dconf-settings-backend";
 import { readDesktopSettingsRaw, writeDesktopSettings } from "@/core/config/desktop-settings-store";
 import { parseIniText } from "@/core/config/ini";
 import { memorySettingsBackend } from "@/core/state/settings";
@@ -150,5 +150,21 @@ describe("desktop settings through a backend", () => {
     expect(writeDesktopSettings(backend, { ...settings, dockSize: 50 })).toBe(1);
     const raw = readDesktopSettingsRaw(backend)!;
     expect(parseIniText(raw)["org.piloti.desktop.dock"]["icon-size"]).toBe("50");
+  });
+});
+
+describe("dconf's change signal", () => {
+  it("names one key, or several under a folder", () => {
+    expect(dconfChangedPaths(["/org/piloti/desktop/dock/icon-size", [""], ":1.7:user:1"])).toEqual([
+      "/org/piloti/desktop/dock/icon-size",
+    ]);
+    expect(dconfChangedPaths(["/org/piloti/desktop/", ["dock/icon-size", "theme"], "tag"])).toEqual([
+      "/org/piloti/desktop/dock/icon-size",
+      "/org/piloti/desktop/theme",
+    ]);
+  });
+
+  it("ignores another body", () => {
+    expect(dconfChangedPaths([])).toEqual([]);
   });
 });

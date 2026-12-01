@@ -12,11 +12,13 @@ import {
 import { parseDesktopSettingsRaw } from "@/core/config/piloti-settings-ini";
 import { loadNativeDesktopBackend } from "@/platform/native/settings-backend";
 import type { NativeVfsHost } from "@/platform/shared/app-module-vfs";
+import type { Dbus } from "@domicile-desktop/sdk/desktop/dbus";
 import type { Processes } from "@domicile-desktop/sdk/desktop/processes";
 
 export type ModuleSettingsHost = {
   files: NativeVfsHost["files"];
-  processes: Pick<Processes, "run" | "spawn">;
+  processes: Pick<Processes, "run">;
+  dbus: Pick<Dbus, "match">;
 };
 
 const SETTINGS_INI = ".config/piloti/settings.ini";
