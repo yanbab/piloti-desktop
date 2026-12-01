@@ -33,6 +33,8 @@ export function parseGioListEmblems(stdout: string): Record<string, string[]> {
 
 /** One entry of `computer://`: a volume, a mount or the root file system. */
 export interface GioComputerEntry {
+  /** The entry's file name in the listing (`sr0.drive`), what `gio mount computer:///<id>` takes. */
+  id: string;
   name: string;
   /** The folder it opens: its mount point, `null` while it is not mounted. */
   path: string | null;
@@ -52,7 +54,7 @@ export function parseGioComputerList(stdout: string): GioComputerEntry[] {
     const attr = (key: string) => cols.find((c) => c.startsWith(`${key}=`))?.slice(key.length + 1);
     const target = attr("standard::target-uri");
     const path = target?.startsWith("file://") ? safeDecode(target.slice("file://".length)) : null;
-    out.push({ name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path, uri: target ?? null });
+    out.push({ id: cols[0], name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path, uri: target ?? null });
   }
   return out;
 }
@@ -77,6 +79,15 @@ export const listComputer = (processes: Processes) => listLocations(processes, "
 
 /** What `network://` lists (the servers and shares gvfs found), or `null` when gvfs isn't there. */
 export const listNetwork = (processes: Processes) => listLocations(processes, "network://");
+
+/** Mounts an entry of `computer://` (a disc, a disk) and returns its mount point, `null` if it can't be. */
+export async function mountGioComputerEntry(processes: Processes, id: string): Promise<string | null> {
+  const uri = `computer:///${id}`;
+  await run(processes, ["gio", "mount", "--", uri]);
+  const info = await run(processes, ["gio", "info", "-a", "standard::target-uri", "--", uri]);
+  const target = /standard::target-uri:\s*file:\/\/(\S+)/.exec(info ?? "")?.[1];
+  return target ? safeDecode(target) : null;
+}
 
 /** The `local path:` line of `gio info`: where gvfs-fuse shows a mounted location. */
 export function parseGioLocalPath(stdout: string): string | null {

@@ -18,7 +18,7 @@ import { getEngine } from "@/core/ports/engine";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
 import { _ } from "@/core/util/i18n";
-import { listComputer, listEmblems, listNetwork, mountGioUri } from "@/platform/native/gio";
+import { listComputer, listEmblems, listNetwork, mountGioComputerEntry, mountGioUri } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -472,9 +472,14 @@ export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry
   ];
   if (!hasRealFilesystem()) return fallback;
   const listed = await listComputer(piloti.processes).catch(() => null);
-  const mounted = (listed ?? []).filter((e): e is typeof e & { path: string } => e.path !== null);
-  if (mounted.length === 0) return fallback;
-  return mounted.map((e) => entryFor(e.path, "directory", { name: e.name }));
+  if (!listed?.length) return fallback;
+  // Not mounted (a disc, a disk): its `computer:///` address stands for the path until it is.
+  return listed.map((e) => entryFor(e.path ?? `computer:///${e.id}`, "directory", { name: e.name }));
+}
+
+/** Mounts a `computer:///` entry and returns the folder to browse, `null` if it can't be. */
+export async function mountFsComputerEntry(piloti: Piloti, address: string): Promise<string | null> {
+  return mountGioComputerEntry(piloti.processes, address.slice("computer:///".length)).catch(() => null);
 }
 
 /** What GVfs finds in `network://`; each entry's `path` is its URI until `resolveFsNetworkEntry`. */

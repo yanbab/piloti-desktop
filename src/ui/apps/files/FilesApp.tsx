@@ -110,6 +110,7 @@ import {
   listFsComputerEntries,
   listFsNetworkEntries,
   resolveFsNetworkEntry,
+  mountFsComputerEntry,
   listFsFavoriteEntries,
   listFsRecentEntries,
   RECENTLY_USED_XBEL_PATH,
@@ -1254,9 +1255,10 @@ export function FilesApp({
       }
       return;
     }
-    if (item.kind === "directory" && isNetworkView) {
-      // A location to mount: gvfs-fuse then shows it as an ordinary folder.
-      void resolveFsNetworkEntry(piloti, item.path).then((folder) => {
+    if (item.kind === "directory" && (isNetworkView || item.path.startsWith("computer:///"))) {
+      // A location to mount: it then opens as an ordinary folder.
+      const mount = isNetworkView ? resolveFsNetworkEntry : mountFsComputerEntry;
+      void mount(piloti, item.path).then((folder) => {
         if (folder) {
           setCurrentPath(folder);
           setSelectedIds([]);
