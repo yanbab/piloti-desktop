@@ -162,6 +162,12 @@ for hook in "$here"/custom/hooks/*; do
   install -m 0755 "$hook" "$build/config/hooks/live/$name"
 done
 { echo "# from image/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
+# Debian installer files (preseed.cfg, ...), used with --installer live.
+if [ -d "$here/custom/installer" ]; then
+  mkdir -p "$build/config/includes.installer"
+  cp -a "$here/custom/installer/." "$build/config/includes.installer/"
+  rm -f "$build/config/includes.installer/.gitkeep"
+fi
 for f in "$here"/custom/archives/*; do [ -f "$f" ] && cp "$f" "$build/config/archives/" || true; done
 rm -f "$build/config/includes.chroot/.gitkeep"
 
