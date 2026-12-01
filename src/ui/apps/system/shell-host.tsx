@@ -34,7 +34,7 @@ function createHost(
   carryOverSettings(readVfsStateText(`${VFS_HOME}/${FORMER_SETTINGS}`));
   return {
     shell,
-    readSample: () => readSystemSample(piloti),
+    readSample: (options) => readSystemSample(piloti, options),
     ...apps,
     simulatedProcesses: !getEngine().capabilities.systemServices,
   };

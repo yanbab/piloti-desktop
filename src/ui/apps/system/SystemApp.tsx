@@ -24,7 +24,15 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { demoPid, setDemoApps } from "@/platform/shared/demo-processes";
 import type { ShellWindow } from "@/core/ports/shell-host";
-import { appUsage, cpuPercent, type SystemSample } from "@/core/system/system-stats";
+import {
+  appUsage,
+  carryPss,
+  cpuPercent,
+  desktopUsage,
+  remainingUsage,
+  type ProcessUsage,
+  type SystemSample,
+} from "@/core/system/system-stats";
 import { useSetting } from "@/ui/hooks/use-setting";
 import {
   monitorSettings,
@@ -39,7 +47,7 @@ import {
   type WidgetLayout,
   type WidgetSize,
 } from "@/ui/apps/system/widget-grid";
-import { XIcon } from "@/ui/components/ui/symbols";
+import { MonitorIcon, SettingsIcon, XIcon } from "@/ui/components/ui/symbols";
 
 /**
  * System: one page of widgets, always fitted to the window, that the
@@ -52,6 +60,8 @@ import { XIcon } from "@/ui/components/ui/symbols";
 
 const TICK_MS = 2000;
 const HISTORY = 30;
+/** Proportional memory is read every this many samples. */
+const PSS_EVERY = 5;
 
 type WidgetId = "memory" | "cpu" | "apps";
 const GRID_COLS = 2;
@@ -81,6 +91,9 @@ interface Stats {
   memUsedMb: number;
   memTotalMb: number;
   apps: AppStat[];
+  /** The desktop itself, and the rest of the machine; unset outside Domicile. */
+  desktop?: ProcessUsage;
+  system?: ProcessUsage;
 }
 
 /**
@@ -103,11 +116,13 @@ function useSystemStats(
     let stopped = false;
     let timer: number | undefined;
     let prev: SystemSample | null = null;
+    let count = 0;
     let cpuHistory = Array.from({ length: HISTORY }, () => 0);
     // A chain rather than an interval, so a slow sample never overlaps the next.
     const tick = async () => {
-      const next = await host.readSample();
+      const next = await host.readSample({ pss: count++ % PSS_EVERY === 0 });
       if (stopped) return;
+      if (next && prev) carryPss(prev, next);
       // CPU needs two samples: the second follows the first closely.
       const delay = next && !prev ? 500 : TICK_MS;
       if (next && prev) {
@@ -137,9 +152,15 @@ function useSystemStats(
       if (pid > 0) appPids.set(appId, [...(appPids.get(appId) ?? []), pid]);
     }
     const usage = appUsage(prev, next, appPids);
+    const memUsedMb = (next.memTotalKb - next.memAvailableKb) / 1024;
+    const desktop = desktopUsage(prev, next, appPids) ?? undefined;
     return {
       cpuHistory,
-      memUsedMb: (next.memTotalKb - next.memAvailableKb) / 1024,
+      memUsedMb,
+      desktop,
+      system:
+        desktop &&
+        remainingUsage({ cpu: cpuPercent(prev, next), memMb: memUsedMb }, [desktop, ...usage.values()]),
       memTotalMb: next.memTotalKb / 1024,
       apps: runningAppIds.map((appId) => ({
         appId,
@@ -268,11 +289,56 @@ function parseAppSort(value: string): ListViewSort<AppSortKey> {
     : DEFAULT_APP_SORT;
 }
 
+/** A line of the list: an app, or one of the two totals under them. */
+function UsageRow({
+  icon,
+  name,
+  action,
+  cpu,
+  memMb,
+  ...row
+}: React.ComponentProps<typeof ListViewRow> & {
+  icon: React.ReactNode;
+  name: string;
+  action?: React.ReactNode;
+  cpu?: number;
+  memMb?: number;
+}) {
+  return (
+    <ListViewRow {...row}>
+      <ListViewCell>
+        <div className="flex items-center gap-2">
+          {icon}
+          <span className="truncate text-ui-label">{name}</span>
+          {action}
+        </div>
+      </ListViewCell>
+      <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
+        {memMb === undefined ? "—" : formatMb(memMb)}
+      </ListViewCell>
+      <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
+        {cpu === undefined ? "—" : `${cpu.toFixed(1)} %`}
+      </ListViewCell>
+    </ListViewRow>
+  );
+}
+
+/** The icon of a total, in the room an app icon takes. */
+const TotalIcon = ({ icon: Icon }: { icon: React.ComponentType<{ className?: string }> }) => (
+  <span className="flex size-6 shrink-0 items-center justify-center">
+    <Icon className="size-4" />
+  </span>
+);
+
 function AppsWidget({
   apps,
+  desktop,
+  system,
   info,
   onQuit,
 }: {
+  desktop?: ProcessUsage;
+  system?: ProcessUsage;
   apps: AppStat[];
   info: Record<string, MonitorAppInfo>;
   onQuit: (appId: string) => void;
@@ -292,7 +358,7 @@ function AppsWidget({
     });
   }, [apps, sort]);
 
-  if (apps.length === 0) {
+  if (apps.length === 0 && !desktop) {
     return <p className="py-2 text-ui-body text-ui-label-tertiary">{_("No apps running")}</p>;
   }
   return (
@@ -314,36 +380,54 @@ function AppsWidget({
       />
       <tbody>
         {sorted.map((app) => (
-          <ListViewRow key={app.appId} className="group">
-            <ListViewCell>
-              <div className="flex items-center gap-2">
-                <AppSquircleIcon
-                  iconUrl={info[app.appId]?.iconUrl}
-                  squircle={false}
-                  className="size-6 shrink-0"
-                  glyphClassName="size-4"
-                />
-                <span className="truncate text-ui-label">{_(app.name)}</span>
-                <WindowControlButton
-                  aria-label={_("Quit %s", _(app.name))}
-                  title={_("Quit %s", _(app.name))}
-                  className="ml-auto size-5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3"
-                  // Not the start of a widget drag.
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => onQuit(app.appId)}
-                >
-                  <XIcon />
-                </WindowControlButton>
-              </div>
-            </ListViewCell>
-            <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
-              {app.memMb === undefined ? "—" : formatMb(app.memMb)}
-            </ListViewCell>
-            <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
-              {app.cpu === undefined ? "—" : `${app.cpu.toFixed(1)} %`}
-            </ListViewCell>
-          </ListViewRow>
+          <UsageRow
+            key={app.appId}
+            className="group"
+            icon={
+              <AppSquircleIcon
+                iconUrl={info[app.appId]?.iconUrl}
+                squircle={false}
+                className="size-6 shrink-0"
+                glyphClassName="size-4"
+              />
+            }
+            name={_(app.name)}
+            action={
+              <WindowControlButton
+                aria-label={_("Quit %s", _(app.name))}
+                title={_("Quit %s", _(app.name))}
+                className="ml-auto size-5 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-3"
+                // Not the start of a widget drag.
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => onQuit(app.appId)}
+              >
+                <XIcon />
+              </WindowControlButton>
+            }
+            cpu={app.cpu}
+            memMb={app.memMb}
+          />
         ))}
+        {/* Under the apps however they are sorted. */}
+        {desktop && (
+          <UsageRow
+            data-total="desktop"
+            title={_("The shell, Piloti's app windows and their helpers")}
+            icon={<TotalIcon icon={MonitorIcon} />}
+            name={_("Desktop")}
+            {...desktop}
+          />
+        )}
+        {system && (
+          <UsageRow
+            data-total="system"
+            title={_("Everything else running on this computer")}
+            icon={<TotalIcon icon={SettingsIcon} />}
+            // Not "System": that is this app's own line.
+            name={_("Rest of the system")}
+            {...system}
+          />
+        )}
       </tbody>
     </ListView>
     </div>
@@ -477,7 +561,13 @@ export const SystemApp: React.FC<SystemAppProps> = ({ host }) => {
       case "apps":
         return (
           <Widget key={id} {...props} title={_("Apps")}>
-            <AppsWidget apps={stats.apps} info={info} onQuit={quitApp} />
+            <AppsWidget
+              apps={stats.apps}
+              desktop={stats.desktop}
+              system={stats.system}
+              info={info}
+              onQuit={quitApp}
+            />
           </Widget>
         );
     }
@@ -505,9 +595,11 @@ export const SystemApp: React.FC<SystemAppProps> = ({ host }) => {
           </div>
         </DndContext>
         <p className="mt-1 shrink-0 text-center text-ui-caption text-ui-label-tertiary">
-          {!host.simulatedProcesses
-            ? _("Apps without figures run inside the desktop or share its browser.")
-            : _("Simulated values in the demo.")}
+          {host.simulatedProcesses
+            ? _("Simulated values in the demo.")
+            : stats.desktop
+              ? _("Apps without figures are counted in Desktop.")
+              : _("Apps without figures run inside the desktop or share its browser.")}
         </p>
       </div>
     </div>

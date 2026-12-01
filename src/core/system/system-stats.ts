@@ -8,6 +8,12 @@ export interface ProcessSample {
   /** utime + stime, in clock ticks. */
   ticks: number;
   rssKb: number;
+  /** Controlling terminal, when there is one. */
+  tty?: number;
+  /** Control group (v2). */
+  cgroup?: string;
+  /** Resident memory with shared pages split between their users; not in every sample. */
+  pssKb?: number;
 }
 
 export interface SystemSample {
@@ -16,6 +22,8 @@ export interface SystemSample {
   memTotalKb: number;
   memAvailableKb: number;
   processes: Map<number, ProcessSample>;
+  /** The process that read the sample: a descendant of the desktop it runs in. */
+  selfPid?: number;
 }
 
 export interface ProcessUsage {
@@ -32,6 +40,9 @@ export function parseSystemSample(raw: string): SystemSample | null {
   let memAvailableKb = 0;
   const processes = new Map<number, ProcessSample>();
   const stats: string[] = [];
+  const cgroups: [number, string][] = [];
+  const pss: [number, number][] = [];
+  let selfPid: number | undefined;
 
   for (const line of raw.split("\n")) {
     if (/^\d+$/.test(line)) {
@@ -47,6 +58,13 @@ export function parseSystemSample(raw: string): SystemSample | null {
       memAvailableKb = Number(line.split(/\s+/)[1]);
     } else if (/^\d+ \(/.test(line)) {
       stats.push(line);
+    } else if (line.startsWith("self ")) {
+      selfPid = Number(line.slice(5));
+    } else if (line.startsWith("/proc/")) {
+      // `grep -H` lines: `/proc/<pid>/cgroup:0::<path>`, `/proc/<pid>/smaps_rollup:Pss: <kB> kB`.
+      const found = /^\/proc\/(\d+)\/(?:cgroup:0::(.*)|smaps_rollup:Pss:\s+(\d+))/.exec(line);
+      if (found?.[2] !== undefined) cgroups.push([Number(found[1]), found[2]]);
+      else if (found?.[3] !== undefined) pss.push([Number(found[1]), Number(found[3])]);
     }
   }
 
@@ -54,17 +72,35 @@ export function parseSystemSample(raw: string): SystemSample | null {
     // The command name may hold spaces and parentheses: fields start after the last ")".
     const end = line.lastIndexOf(")");
     const fields = line.slice(end + 2).split(" ");
+    const tty = Number(fields[4]);
     processes.set(Number.parseInt(line, 10), {
       ppid: Number(fields[1]),
       name: line.slice(line.indexOf("(") + 1, end),
       ticks: Number(fields[11]) + Number(fields[12]),
       rssKb: Number(fields[21]) * pageKb,
+      ...(tty ? { tty } : {}),
     });
+  }
+  for (const [pid, cgroup] of cgroups) {
+    const proc = processes.get(pid);
+    if (proc) proc.cgroup = cgroup;
+  }
+  for (const [pid, kb] of pss) {
+    const proc = processes.get(pid);
+    if (proc) proc.pssKb = kb;
   }
 
   return cpuTotal > 0 && memTotalKb > 0
-    ? { cpuTotal, cpuIdle, memTotalKb, memAvailableKb, processes }
+    ? { cpuTotal, cpuIdle, memTotalKb, memAvailableKb, processes, ...(selfPid ? { selfPid } : {}) }
     : null;
+}
+
+/** Reading the shared memory split is costly: keeps the last one for samples without it. */
+export function carryPss(prev: SystemSample, next: SystemSample): void {
+  for (const [pid, proc] of next.processes) {
+    const before = prev.processes.get(pid);
+    if (proc.pssKb === undefined && before?.name === proc.name) proc.pssKb = before.pssKb;
+  }
 }
 
 /** Busy share of the machine between two samples, 0 to 100. */
@@ -74,46 +110,131 @@ export function cpuPercent(prev: SystemSample, next: SystemSample): number {
   return Math.min(100, Math.max(0, (1 - (next.cpuIdle - prev.cpuIdle) / total) * 100));
 }
 
+function childrenOf(sample: SystemSample): Map<number, number[]> {
+  const children = new Map<number, number[]>();
+  for (const [pid, { ppid }] of sample.processes) {
+    const siblings = children.get(ppid);
+    if (siblings) siblings.push(pid);
+    else children.set(ppid, [pid]);
+  }
+  return children;
+}
+
+function usageOf(prev: SystemSample, next: SystemSample, pids: Iterable<number>): ProcessUsage {
+  const total = next.cpuTotal - prev.cpuTotal;
+  let ticks = 0;
+  let memKb = 0;
+  for (const pid of pids) {
+    const proc = next.processes.get(pid)!;
+    const before = prev.processes.get(pid)?.ticks ?? proc.ticks;
+    ticks += Math.max(0, proc.ticks - before);
+    memKb += proc.pssKb ?? proc.rssKb;
+  }
+  return { cpu: total > 0 ? (ticks / total) * 100 : 0, memMb: memKb / 1024 };
+}
+
 /**
  * What each app uses: its processes and all their children. A child that is
  * another app's process (a program started from a terminal) counts for that
- * app only. Memory is resident size, so pages shared between processes are
- * counted once per process. Apps with no live process are left out.
+ * app only. Memory is the proportional size when the sample has it, else the
+ * resident size, which counts shared pages once per process. Apps with no live
+ * process are left out.
  */
 export function appUsage(
   prev: SystemSample,
   next: SystemSample,
   appPids: ReadonlyMap<string, readonly number[]>,
 ): Map<string, ProcessUsage> {
-  const children = new Map<number, number[]>();
-  for (const [pid, { ppid }] of next.processes) {
-    const siblings = children.get(ppid);
-    if (siblings) siblings.push(pid);
-    else children.set(ppid, [pid]);
-  }
+  const children = childrenOf(next);
   const roots = new Set(Array.from(appPids.values()).flat());
-  const total = next.cpuTotal - prev.cpuTotal;
   const counted = new Set<number>();
   const usage = new Map<string, ProcessUsage>();
 
   for (const [appId, pids] of appPids) {
     const queue = pids.filter((pid) => next.processes.has(pid));
-    let ticks = 0;
-    let rssKb = 0;
-    let found = false;
+    const own: number[] = [];
     for (let pid = queue.pop(); pid !== undefined; pid = queue.pop()) {
       if (counted.has(pid)) continue;
       counted.add(pid);
-      found = true;
-      const proc = next.processes.get(pid)!;
-      const before = prev.processes.get(pid)?.ticks ?? proc.ticks;
-      ticks += Math.max(0, proc.ticks - before);
-      rssKb += proc.rssKb;
+      own.push(pid);
       queue.push(...(children.get(pid) ?? []).filter((child) => !roots.has(child)));
     }
-    if (found) {
-      usage.set(appId, { cpu: total > 0 ? (ticks / total) * 100 : 0, memMb: rssKb / 1024 });
-    }
+    if (own.length > 0) usage.set(appId, usageOf(prev, next, own));
   }
   return usage;
+}
+
+// `/proc/<pid>/stat` cuts names at 15 characters.
+const LAUNCHER = "domicile";
+const COMPOSITOR = "domicile-compos";
+const XWAYLAND = "xwayland-satell";
+
+/** Pseudo-terminals have the major numbers 136 to 143. */
+const isPseudoTerminal = (tty = 0) => {
+  const major = (tty >> 8) & 0xfff;
+  return major >= 136 && major <= 143;
+};
+
+/** The launcher of the desktop the sample was read in. */
+function desktopRoot({ processes, selfPid }: SystemSample): number | undefined {
+  // The demo's `/proc` has no reader to start from.
+  if (selfPid === undefined) {
+    return Array.from(processes).find(([, p]) => p.name === LAUNCHER)?.[0];
+  }
+  let root: number | undefined;
+  const seen = new Set<number>();
+  for (let pid = selfPid; processes.has(pid) && !seen.has(pid); pid = processes.get(pid)!.ppid) {
+    seen.add(pid);
+    if (processes.get(pid)!.name === LAUNCHER) root = pid;
+  }
+  return root;
+}
+
+/**
+ * What the desktop itself uses: Domicile, its browser engine (the shell and
+ * Piloti's app windows) and their helpers. Left out, with their children:
+ * the apps' processes; programs of the compositor that have a control group of
+ * their own (launched apps, usually); and commands in a terminal. A program
+ * started without one and without a window still counts. `null` outside Domicile.
+ */
+export function desktopUsage(
+  prev: SystemSample,
+  next: SystemSample,
+  appPids: ReadonlyMap<string, readonly number[]>,
+): ProcessUsage | null {
+  const root = desktopRoot(next);
+  if (root === undefined) return null;
+  const children = childrenOf(next);
+  const apps = new Set(Array.from(appPids.values()).flat());
+  const sessionTty = next.processes.get(root)!.tty;
+  const own = new Set<number>();
+  const queue = [root];
+
+  for (let pid = queue.pop(); pid !== undefined; pid = queue.pop()) {
+    if (own.has(pid) || apps.has(pid)) continue;
+    own.add(pid);
+    const parent = next.processes.get(pid)!;
+    for (const child of children.get(pid) ?? []) {
+      const proc = next.processes.get(child)!;
+      if (proc.tty !== sessionTty && isPseudoTerminal(proc.tty)) continue;
+      const launched =
+        parent.name === COMPOSITOR &&
+        proc.name !== XWAYLAND &&
+        parent.cgroup !== undefined &&
+        proc.cgroup !== undefined &&
+        proc.cgroup !== parent.cgroup;
+      if (!launched) queue.push(child);
+    }
+  }
+  return usageOf(prev, next, own);
+}
+
+/** What is used and counted in none of `parts`: the rest of the system. */
+export function remainingUsage(total: ProcessUsage, parts: Iterable<ProcessUsage>): ProcessUsage {
+  let { cpu, memMb } = total;
+  for (const part of parts) {
+    cpu -= part.cpu;
+    memMb -= part.memMb;
+  }
+  return { cpu: Math.max(0, cpu), memMb: Math.max(0, memMb) };
 }

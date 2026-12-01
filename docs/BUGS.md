@@ -199,6 +199,17 @@ Review positioning and resizing
   - [ ] build content from readme.md
   - [ ] template is docs/index.template.html, it builds from readme.md with a simple (both syntax and feature) js like tpl language
 
+### System
+
+**Suggestions:** Expand the Desktop line into shell, app windows, compositor and helpers (like GNOME System Monitor's process tree); show background apps without a window in their own group, as GNOME's "Background Apps"; replace the per-window `dconf watch` processes with a D-Bus match on dconf's change signal; per-window figures once Domicile gives app windows a process id.
+
+**VM tests:**
+
+- [ ] 💡 (needs the `.deb`) Open System: "Desktop" and "Rest of the system" sit under the apps, and their memory plus the apps' is close to the total used.
+- [ ] 💡 Open Console and run `yes > /dev/null`: its CPU shows on the Console line, not on Desktop.
+
+- [x] Desktop and rest-of-system lines in System
+
 ---
 
 ## Todo

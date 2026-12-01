@@ -20,7 +20,8 @@ export const main = mountModuleApp(
     const host: SystemHost = {
       shell: module.shell,
       // One `sh` reads /proc, as in the shell.
-      readSample: () => readSystemSample({ vfs: module.host.vfs, processes: module.processes }),
+      readSample: (options) =>
+        readSystemSample({ vfs: module.host.vfs, processes: module.processes }, options),
       describeApps,
       simulatedProcesses: false,
     };

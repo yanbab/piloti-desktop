@@ -8,13 +8,22 @@ import type { Piloti } from "@/platform/shared/piloti";
 import { parseSystemSample, type SystemSample } from "@/core/system/system-stats";
 
 const SAMPLE_SCRIPT = [
+  "echo \"self $$\"",
   "getconf PAGESIZE",
   "head -n 1 /proc/stat",
   "grep -E '^(MemTotal|MemAvailable):' /proc/meminfo",
   // Processes come and go while `cat` runs: missing ones are not an error.
   "cat /proc/[0-9]*/stat 2>/dev/null",
+  "grep -sH '^0::' /proc/[0-9]*/cgroup",
+  // The kernel walks each process's pages for this: only when asked (`$1`).
+  "[ -z \"$1\" ] || grep -sH '^Pss:' /proc/[0-9]*/smaps_rollup",
   "true",
 ].join("; ");
+
+export interface SampleOptions {
+  /** Also read each process's proportional memory. */
+  pss?: boolean;
+}
 
 /** The same text, file by file, where there is no `sh` (the browser demo). */
 export async function readProcFiles(piloti: Pick<SampleHost, "vfs">): Promise<string> {
@@ -31,11 +40,15 @@ export interface SampleHost {
   processes: Pick<Piloti["processes"], "run">;
 }
 
-export async function readSystemSample(piloti: SampleHost): Promise<SystemSample | null> {
+export async function readSystemSample(
+  piloti: SampleHost,
+  { pss = false }: SampleOptions = {},
+): Promise<SystemSample | null> {
   try {
     // On Linux one `sh` reads it all: a call per process would be costly.
     if (!getEngine().capabilities.systemServices) return parseSystemSample(await readProcFiles(piloti));
-    const res = await piloti.processes.run(["sh", "-c", SAMPLE_SCRIPT], { env: { LC_ALL: "C" } });
+    const argv = ["sh", "-c", SAMPLE_SCRIPT, "sh", pss ? "pss" : ""];
+    const res = await piloti.processes.run(argv, { env: { LC_ALL: "C" } });
     return res.match({ Ok: (ran) => parseSystemSample(ran.stdout), Err: () => null });
   } catch {
     return null;

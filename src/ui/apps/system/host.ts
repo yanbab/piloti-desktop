@@ -12,7 +12,7 @@ export interface MonitorAppInfo {
 export interface SystemHost {
   shell: ShellHost;
   /** CPU, memory and processes from `/proc`; `null` if it could not be read. */
-  readSample(): Promise<SystemSample | null>;
+  readSample(options?: { pss?: boolean }): Promise<SystemSample | null>;
   /** Names and icons of these apps, as far as known. */
   describeApps(appIds: readonly string[]): Promise<Record<string, MonitorAppInfo>>;
   /** For a host that learns names and icons as it goes: ask again then. */
