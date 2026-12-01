@@ -423,6 +423,10 @@ export const MenuBar = React.memo(function MenuBar() {
       ].join(" · ")
     : null;
 
+  // The bare desktop shows no menu but Piloti's; its commands stay in the
+  // command search (Help opens for it alone).
+  const bare = activeAppDef.id === "desktop";
+  const appMenus = bare ? [] : activeAppDef.menus;
   // Edit, Window and Help come once: the app's own replaces or joins the shell's.
   const isTitle = (title: string, names: string[]) => names.includes(cleanMenuLabel(title).toLowerCase());
   const editNames = ["edit", "édition", "éditer", "editer", "editar", _("Edit").toLowerCase()];
@@ -791,8 +795,8 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarContent>
           </MenubarMenu>
 
-          {/* Active Application Bold Menu (none on the bare desktop: the Piloti menu is enough) */}
-          {activeAppDef.id !== "desktop" && (
+          {/* Active Application Bold Menu */}
+          {!bare && (
           <MenubarMenu>
             <MenubarTrigger app>
               <span className="max-w-[180px] truncate">
@@ -904,7 +908,7 @@ export const MenuBar = React.memo(function MenuBar() {
                 )}
               </>
             )
-            : activeAppDef.menus
+            : appMenus
               .filter((section) => section.title !== "View")
               .map((section) => {
                 return (
@@ -923,7 +927,7 @@ export const MenuBar = React.memo(function MenuBar() {
               })}
 
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
-          {!discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
+          {!bare && !discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
           <MenubarMenu>
             <MenubarTrigger>{_("Edit")}</MenubarTrigger>
             <MenubarContent>
@@ -977,7 +981,7 @@ export const MenuBar = React.memo(function MenuBar() {
 
           {/* View Menu (always after Edit) */}
           {!(remoteMenu && remoteMenu.sections.length > 0) &&
-            activeAppDef.menus
+            appMenus
               .filter((section) => section.title === "View")
               .map((section) => {
                 const visibleItems = section.items.filter(
@@ -999,7 +1003,7 @@ export const MenuBar = React.memo(function MenuBar() {
               })}
 
           {/* Universal Window Menu (matches top-left WindowMenuButton + active app window list) */}
-          {!discovered && activeAppDef.id !== "desktop" && (
+          {!discovered && !bare && (
             <MenubarMenu>
               <MenubarTrigger>{_("Window")}</MenubarTrigger>
               <MenubarContent>
@@ -1113,8 +1117,8 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarMenu>
           )}
 
-          {/* Help Menu. On a discovered menu it only shows for the command search. */}
-          {(!discovered || helpMenuOpen) && (
+          {/* Help Menu. On a discovered menu and on the bare desktop it only shows for the command search. */}
+          {((!discovered && !bare) || helpMenuOpen) && (
             <MenubarMenu
               open={helpMenuOpen}
               onOpenChange={(open) => {

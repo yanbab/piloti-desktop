@@ -54,14 +54,14 @@ export function followAppDrag(
   piloti: Piloti,
   source: string,
   frame: Element,
-  drag: { paths: readonly string[]; icon?: string },
+  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[] },
   tell: (event: AppDragEvent) => void,
 ): void {
-  const { icon } = drag;
+  const { icon, appNames } = drag;
   const paths = [...drag.paths];
   current?.stop();
   if (paths.length === 0) return;
-  const items = pathItems(paths);
+  const items = pathItems(paths, appNames);
   let ghost: HTMLElement | null = null;
   let layer: HTMLElement | null = null;
   let frameId = 0;
@@ -121,12 +121,15 @@ export function followAppDrag(
     let moved = false;
     const under = moduleAt(point.x, point.y);
     if (under) {
-      moved = !point.copy && under.instance !== source;
-      toModule(under.instance, { state: "drop", paths, x: under.x, y: under.y, copy: point.copy });
+      // Apps are linked to, never moved.
+      moved = !appNames && !point.copy && under.instance !== source;
+      toModule(under.instance, {
+        state: "drop", paths, x: under.x, y: under.y, copy: point.copy, ...(appNames ? { appNames: [...appNames] } : null),
+      });
     } else {
       routeItemDrop(items[0]!, items, point, {
         onDropItems: (list, destPath, options) => {
-          moved = options?.copy !== true;
+          moved = !appNames && options?.copy !== true;
           void moveOrCopyFromApp(piloti, list, destPath, moved === false);
         },
       });

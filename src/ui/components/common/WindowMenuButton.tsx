@@ -18,6 +18,7 @@ import {
 } from "@/ui/context/DesktopStateContext";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { _ } from "@/core/util/i18n";
+import { cn } from "@/core/util/utils";
 import {
   getWindowMenuItems,
   subscribeWindowPresentation,
@@ -85,14 +86,20 @@ export const WindowMenuButton = React.memo(function WindowMenuButton({
   );
 });
 
-/**
- * The symbolic version of the window's app icon, drawn in the text colour; a
- * generic app symbol when the icon theme has none, nothing while it loads.
- */
+/** The symbolic icon of the window's app (see `SymbolicAppIcon`). */
 function WindowMenuIcon({ windowId }: { windowId?: string }) {
   const appId = useWindowManagerSelector(
     (wm) => wm.windows.find((w) => w.id === windowId)?.appId
   );
+  return <SymbolicAppIcon appId={appId} />;
+}
+
+/**
+ * The symbolic version of an app's icon, drawn in the text colour; a generic
+ * app symbol when the icon theme has none, nothing while it loads. The same
+ * glyph as the window menu button, for menus that list apps.
+ */
+export function SymbolicAppIcon({ appId, className }: { appId?: string; className?: string }) {
   const load = useOptionalApps()?.loadSymbolicAppIcon;
   // undefined while loading, null when there is none.
   const [url, setUrl] = React.useState<string | null>();
@@ -109,9 +116,9 @@ function WindowMenuIcon({ windowId }: { windowId?: string }) {
 
   if (!url) {
     return url === null ? (
-      <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} className="size-4" />
+      <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} className={cn("size-4", className)} />
     ) : (
-      <span className="size-4" />
+      <span className={cn("size-4", className)} />
     );
   }
   const mask = `url("${url}") center / contain no-repeat`;
@@ -119,7 +126,7 @@ function WindowMenuIcon({ windowId }: { windowId?: string }) {
     <span
       aria-hidden="true"
       data-slot="window-menu-icon"
-      className="size-4 bg-current"
+      className={cn("size-4 bg-current", className)}
       style={{ mask, WebkitMask: mask }}
     />
   );

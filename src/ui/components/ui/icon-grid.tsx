@@ -28,8 +28,8 @@ import {
 import { buildDragGhost, iconSnapshot } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
+  dragPayload,
   endItemDragBroadcast,
-  isVirtualAppItem,
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
@@ -585,11 +585,10 @@ export function IconGrid({
     previewKeyRef.current = "";
     setDropAnimOff(false);
     setDragAway(false);
-    if (host.appDrag)
-      host.appDrag.report(
-      items.filter((i) => ids.includes(i.id) && !isVirtualAppItem(i)).map((i) => i.path),
-      iconSnapshot(itemRefs.current.get(id)),
-    );
+    if (host.appDrag) {
+      const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
+      host.appDrag.report(payload.paths, iconSnapshot(itemRefs.current.get(id)), payload.appNames);
+    }
     setDrag({
       itemId: id,
       draggedIds: ids,
@@ -650,11 +649,9 @@ export function IconGrid({
       return "moved";
     };
     // On its own, Folders can't see past its window: the shell takes the drop.
-    if (host.dropOutside && !isVirtualAppItem(draggedItem) && outsideWindow(pt)) {
-      host.dropOutside(
-        draggedItems.map((i) => i.path),
-        { x: pt.x, y: pt.y, copy: pt.alt },
-      );
+    const payload = dragPayload(draggedItems);
+    if (host.dropOutside && payload.paths.length > 0 && outsideWindow(pt)) {
+      host.dropOutside(payload.paths, { x: pt.x, y: pt.y, copy: pt.alt }, payload.appNames);
       return "external";
     }
     const outcome = routeItemDrop(draggedItem, draggedItems, { x: pt.x, y: pt.y, copy: pt.alt }, {

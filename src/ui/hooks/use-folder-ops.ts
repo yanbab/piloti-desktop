@@ -1,6 +1,7 @@
 import * as React from "react";
 import { copyFsEntry, trashFsEntry } from "@/platform/shared/fs-bridge";
 import {
+  linkAppsWithUndo,
   moveWithUndo,
   recordCreated,
   renameWithUndo,
@@ -13,7 +14,7 @@ import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 import { parentPath } from "@/core/ports/vfs";
 import { topmostItems } from "@/core/files/folder-tree";
 
-type Target = { id: string; path: string; name?: string };
+type Target = { id: string; path: string; name?: string; appFile?: string };
 
 /**
  * File operations of a folder view: drop (move, copy, trash), paste,
@@ -81,6 +82,12 @@ export function useFolderOps({
       trashItems,
 
       dropItems(list: readonly Target[], destPath: string, opts?: { copy?: boolean }) {
+        // Apps (the Applications view) leave a link; their `.desktop` file stays.
+        const apps = list.flatMap((i) => (i.appFile ? [{ appFile: i.appFile, name: i.name ?? "" }] : []));
+        if (apps.length > 0) {
+          if (destPath !== WEB_VFS_TRASH) void linkAppsWithUndo(ctx, apps, destPath).then(reload);
+          return;
+        }
         if (destPath === WEB_VFS_TRASH) {
           trashItems(list);
           return;

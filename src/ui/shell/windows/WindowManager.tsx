@@ -1026,7 +1026,7 @@ export function WindowManager() {
                 <BrowserTabContent
                   win={win}
                   tab={tab}
-                  tabbed={showsTabBarFor(win.browserTabs?.length ?? 0)}
+                  tabbed={showsTabBarFor(win.browserTabs?.length ?? 0, win.appId)}
                   darkReaderEnabled={Boolean(
                     darkReaderByWindowId[win.id] ?? settings.darkReaderWebEnabled
                   )}

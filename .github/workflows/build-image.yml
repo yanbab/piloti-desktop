@@ -1,0 +1,97 @@
+name: Build image
+
+# Builds the Debian live image of image/ on GitHub's runners (free on a public
+# repository). By hand (Actions > Build image > Run workflow), or when a release
+# is published: the ISO is then attached to that release.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "piloti-desktop release whose .deb goes in the image (latest, or a tag such as v0.11.3)"
+        default: latest
+      distribution:
+        description: "Debian suite"
+        type: choice
+        options: [trixie, sid]
+        default: trixie
+      installer:
+        description: "Add the Debian installer to the ISO"
+        type: boolean
+        default: false
+      check_only:
+        description: "Only check that the .deb and the package lists install (a few minutes, no ISO)"
+        type: boolean
+        default: false
+      attach_to_release:
+        description: "Attach the ISO to the release named above (needs a tag, not latest)"
+        type: boolean
+        default: false
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      RELEASE: ${{ github.event.release.tag_name || inputs.release || 'latest' }}
+      DISTRIBUTION: ${{ inputs.distribution || 'trixie' }}
+      INSTALLER: ${{ inputs.installer && 'live' || 'none' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Check the packages
+        run: |
+          docker run --rm --privileged -e GITHUB_TOKEN="$GH_TOKEN" -v "$PWD:/work" -w /work debian:trixie \
+            bash image/build-image.sh --check --distribution "$DISTRIBUTION" --release "$RELEASE"
+
+      - name: Build the ISO
+        if: ${{ !inputs.check_only }}
+        run: |
+          docker run --rm --privileged -e GITHUB_TOKEN="$GH_TOKEN" -v "$PWD:/work" -w /work debian:trixie \
+            bash image/build-image.sh --distribution "$DISTRIBUTION" --installer "$INSTALLER" --release "$RELEASE"
+          ls -lh image/output
+
+      - name: Keep the build log
+        if: ${{ !inputs.check_only && always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: image/build/build.log
+          if-no-files-found: ignore
+
+      - name: Upload the ISO
+        if: ${{ !inputs.check_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: piloti-image-${{ env.DISTRIBUTION }}
+          path: image/output/*
+          compression-level: 0
+          retention-days: 14
+
+      - name: Attach the ISO to the release
+        if: ${{ !inputs.check_only && (github.event_name == 'release' || (inputs.attach_to_release && inputs.release != 'latest')) }}
+        run: |
+          cd image/output
+          # A release asset is limited to 2 GiB: cut a bigger ISO in parts
+          # (rejoin with: cat <name>.iso.part-* > <name>.iso).
+          for iso in *.iso; do
+            if [ "$(stat -c %s "$iso")" -gt 2000000000 ]; then
+              split -b 1900M -d "$iso" "$iso.part-" && rm "$iso"
+            fi
+          done
+          sha256sum * | grep -v '\.sha256$' > SHA256SUMS
+          gh release upload "$RELEASE" * --clobber --repo "$GITHUB_REPOSITORY"

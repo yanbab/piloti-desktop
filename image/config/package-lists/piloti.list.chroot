@@ -1,0 +1,22 @@
+# Packages every Piloti image gets, besides piloti-desktop itself (installed from
+# the .deb, with domicile and the icon themes it depends on).
+# Kept to names that exist in stable and sid; ./build-image.sh --check proves it.
+sddm
+dbus-user-session
+network-manager
+pipewire
+pipewire-pulse
+wireplumber
+xwayland
+pkexec
+mate-polkit
+udisks2
+xdg-utils
+x11-xserver-utils
+python3
+qt6ct
+fonts-noto-color-emoji
+libgl1-mesa-dri
+mesa-vulkan-drivers
+locales
+keyboard-configuration
