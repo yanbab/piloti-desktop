@@ -13,11 +13,16 @@ export PILOTI_SESSION_PID=$$
 
 # A background job starts with /dev/null as input and SIGINT and SIGQUIT ignored,
 # which every program of the desktop would inherit: put both back.
+# A shell that starts a background job from /dev/null (dash does it before
+# applying the job's own redirections) would also lose the standard input: keep
+# it on descriptor 3.
+exec 3<&0
 if env --default-signal=INT,QUIT true 2>/dev/null; then
-  env --default-signal=INT,QUIT "$@" <&0 &
+  env --default-signal=INT,QUIT "$@" <&3 3<&- &
 else
-  "$@" <&0 &
+  "$@" <&3 3<&- &
 fi
+exec 3<&-
 desktop=$!
 trap 'kill -TERM "${desktop}" 2>/dev/null' HUP INT TERM
 
