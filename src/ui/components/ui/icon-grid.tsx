@@ -1137,6 +1137,16 @@ export function IconGrid({
                     </div>
                   );
                 }
+                if (item.kind === "directory" && item.placeIcon && item.iconUrl) {
+                  return (
+                    <img
+                      src={item.iconUrl}
+                      alt=""
+                      draggable={false}
+                      className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                    />
+                  );
+                }
                 if (item.kind === "directory") {
                   const normDir = item.path?.replace(/\/+$/, "") || "/";
                   const isOpened =
