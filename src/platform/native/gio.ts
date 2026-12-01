@@ -123,13 +123,20 @@ export async function listGioLocation(processes: Processes, uri: string): Promis
  * `null` if it can't be. A drive is mounted by its device: its `computer:///` address
  * answers "already mounted" and mounts nothing.
  */
-export async function mountGioComputerEntry(processes: Processes, id: string): Promise<string | null> {
+export async function mountGioComputerEntry(
+  processes: Processes,
+  id: string,
+): Promise<{ path: string } | { error: string }> {
   const entry = (await listComputer(processes))?.find((e) => e.id === id);
-  await run(processes, [...GIO, "mount", ...(entry?.device ? ["-d", entry.device] : ["--", `computer:///${id}`])]);
+  const argv = [...GIO, "mount", ...(entry?.device ? ["-d", entry.device] : ["--", `computer:///${id}`])];
+  const res = await processes.run(argv).catch(() => null);
+  const ran = res?.match({ Ok: (r) => r, Err: () => null }) ?? null;
   const again = (await listComputer(processes))?.find((e) =>
     entry?.device ? e.device === entry.device && e.path : e.id === id && e.path,
   );
-  return again?.path ?? null;
+  if (again?.path) return { path: again.path };
+  const why = (ran?.stderr ?? "").trim().split("\n").pop() ?? "";
+  return { error: why || "gio could not mount it" };
 }
 
 /** The `local path:` line of `gio info`: where gvfs-fuse shows a mounted location. */
@@ -185,9 +192,10 @@ export async function mountGioUri(
       const reply = answer(prompt);
       const again = answered.has(prompt);
       if (reply === undefined || again) {
-        needs = { status: "auth", fields: loginFields(uri, prompt), ...(again ? { rejected: true } : {}) };
-        proc.kill(Signal.Term);
-        return;
+        // No answer: end its input. A guest share mounts anyway; one that wants a login stops.
+        needs ??= { status: "auth", fields: loginFields(uri, prompt), ...(again ? { rejected: true } : {}) };
+        proc.closeStdin();
+        continue;
       }
       answered.add(prompt);
       proc.write(encoder.encode(`${reply}\n`));
@@ -197,9 +205,9 @@ export async function mountGioUri(
   await Promise.all([pump(proc.stdout), pump(proc.stderr)]);
   const exited = await proc.exited;
   clearTimeout(timer);
-  if (needs) return needs;
   const code = exited.match({ Ok: (e) => e.code ?? 1, Err: () => 1 });
   const failure = output.trim().split("\n").pop() ?? "";
+  if (needs && code !== 0) return needs;
   // A non-zero exit may be "already mounted", which is fine: the mount decides, not the text.
   const infoRun = await processes.run([...GIO, "info", "--", uri]).catch(() => null);
   const info = infoRun?.match({ Ok: (r) => r, Err: () => null }) ?? null;
@@ -211,7 +219,10 @@ export async function mountGioUri(
   const listing = uid ? await run(processes, ["ls", "-1", "--", dir]) : null;
   const found = listing ? gvfsFusePath(listing.split("\n").filter(Boolean), uri, dir) : null;
   if (found) return { status: "mounted", path: found };
-  if (code === 0 && isServerRoot(uri)) return { status: "listing" };
+  // A server with shares has no folder: if it lists, it is mounted (also when gio says "already mounted").
+  if (isServerRoot(uri) && (code === 0 || (await run(processes, [...GIO, "list", "--", uri])) !== null)) {
+    return { status: "listing" };
+  }
   if (code !== 0 && failure) return { status: "failed", message: failure };
   const why = (info?.stderr ?? "").trim().split("\n").pop() || (listing === null ? `${dir} is not readable` : `not in ${dir}`);
   return { status: "failed", message: `Mounted, but no gvfs-fuse folder (${why})` };

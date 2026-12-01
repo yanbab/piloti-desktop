@@ -144,6 +144,12 @@ import {
   type GtkBookmark,
 } from "@/core/xdg/xdg-bookmarks";
 
+/** The address a folder under a mounted location is shown with (`smb://nas/share/dir`), if it is one. */
+function shownRemote(shown: { uri: string; path: string } | null, path: string): string | null {
+  if (!shown || (path !== shown.path && !path.startsWith(`${shown.path}/`))) return null;
+  return shown.uri.replace(/\/+$/, "") + path.slice(shown.path.length);
+}
+
 interface XdgPlaceItem {
   id: string;
   label: string;
@@ -350,9 +356,7 @@ export function FilesApp({
   );
 
   const locationField = useAddressField({
-    value: remoteShown && (currentPath === remoteShown.path || currentPath.startsWith(`${remoteShown.path}/`))
-      ? remoteShown.uri.replace(/\/+$/, "") + currentPath.slice(remoteShown.path.length)
-      : tildePath(currentPath, WEB_VFS_HOME),
+    value: shownRemote(remoteShown, currentPath) ?? tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
       untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
     // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
@@ -1130,8 +1134,10 @@ export function FilesApp({
   const activePlace = placesList.find((p) => p.path === currentPath);
   // Only the folder itself lights up its sidebar row, not its subfolders.
   const activeSidebarPath = activePlace?.path ?? "";
+  const remoteAddress = shownRemote(remoteShown, currentPath);
   const currentTitle =
     activePlace?.label ??
+    (remoteAddress ? decodeURIComponent(remoteAddress.split("/").pop() ?? remoteAddress) : null) ??
     (currentPath.split("/").filter(Boolean).pop() || _("Folders"));
   useWindowTitle(_(currentTitle));
 
@@ -1319,12 +1325,12 @@ export function FilesApp({
     }
     if (item.kind === "directory" && item.path.startsWith("computer:///")) {
       // A disc or a disk that is not mounted yet.
-      void mountFsComputerEntry(piloti, item.path).then((folder) => {
-        if (folder) {
-          setCurrentPath(folder);
+      void mountFsComputerEntry(piloti, item.path).then((result) => {
+        if ("path" in result) {
+          setCurrentPath(result.path);
           setSelectedIds([]);
         } else {
-          notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: "" });
+          notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: result.error });
         }
       });
       return;

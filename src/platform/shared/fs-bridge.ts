@@ -479,9 +479,14 @@ export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry
   return listed.map((e) => entryFor(e.path ?? e.uri ?? `computer:///${e.id}`, "directory", { name: e.name }));
 }
 
-/** Mounts a `computer:///` entry and returns the folder to browse, `null` if it can't be. */
-export async function mountFsComputerEntry(piloti: Piloti, address: string): Promise<string | null> {
-  return mountGioComputerEntry(piloti.processes, address.slice("computer:///".length)).catch(() => null);
+/** Mounts a `computer:///` entry and returns the folder to browse, or why it can't be. */
+export async function mountFsComputerEntry(
+  piloti: Piloti,
+  address: string,
+): Promise<{ path: string } | { error: string }> {
+  return mountGioComputerEntry(piloti.processes, address.slice("computer:///".length)).catch((error: unknown) => ({
+    error: error instanceof Error ? error.message : String(error),
+  }));
 }
 
 /**
