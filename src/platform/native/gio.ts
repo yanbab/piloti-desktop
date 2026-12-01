@@ -1,4 +1,6 @@
 /** What `gio` says about files' `metadata::*` attributes, emblems included. */
+import { Signal } from "@domicile-desktop/sdk/system";
+import { classifyGioPrompt, loginFields, type GioPrompt, type GvfsCredentials } from "@/core/files/gvfs-locations";
 import type { Piloti } from "@/platform/shared/piloti";
 
 /** Parses `gio info -a metadata::*` stdout lines into a key/value map. */
@@ -94,12 +96,69 @@ export function parseGioLocalPath(stdout: string): string | null {
   return /^local path:\s*(.+)$/m.exec(stdout)?.[1]?.trim() ?? null;
 }
 
-/** Mounts a location (`smb://server/`) if needed and returns its folder under gvfs-fuse, or `null`. */
-export async function mountGioUri(processes: Processes, uri: string): Promise<string | null> {
-  // Already mounted answers an error that is not one: the path decides.
-  await run(processes, ["gio", "mount", "--", uri]);
+export type GioMountResult =
+  | { status: "mounted"; path: string }
+  /** The server wants a login: the fields to ask for. */
+  | { status: "auth"; fields: ("user" | "domain" | "password")[] }
+  | { status: "failed"; message: string };
+
+/**
+ * Mounts a location (`smb://server/`, `sftp://host/`) with `gio mount`, answering
+ * its questions from `credentials`, and returns its folder under gvfs-fuse. A
+ * question without an answer stops it with `auth`. No stdin on `run`, so this spawns.
+ */
+export async function mountGioUri(
+  processes: Pick<Piloti["processes"], "run" | "spawn">,
+  uri: string,
+  credentials: GvfsCredentials = {},
+): Promise<GioMountResult> {
+  const spawned = await processes.spawn(["gio", "mount", "--", uri], { stdin: true }).catch(() => null);
+  const proc = spawned?.match({ Ok: (p) => p, Err: () => null }) ?? null;
+  if (!proc) return { status: "failed", message: "gio is not available" };
+
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let output = "";
+  let seen = 0;
+  let needs: GioMountResult | null = null;
+  const answer = (prompt: GioPrompt): string | undefined =>
+    prompt === "user" ? (credentials.user ?? "")
+      : prompt === "domain" ? (credentials.domain ?? "")
+      : prompt === "anonymous" ? "n"
+      : credentials.password;
+  const pump = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done) return;
+      output += decoder.decode(value, { stream: true });
+      const tail = output.slice(seen);
+      const prompt = classifyGioPrompt(tail.slice(tail.lastIndexOf("\n") + 1));
+      if (!prompt) continue;
+      seen = output.length;
+      const reply = answer(prompt);
+      if (reply === undefined) {
+        needs = { status: "auth", fields: loginFields(uri, prompt) };
+        proc.kill(Signal.Term);
+        return;
+      }
+      proc.write(encoder.encode(`${reply}\n`));
+    }
+  };
+  const timer = setTimeout(() => proc.kill(Signal.Kill), 60_000);
+  await Promise.all([pump(proc.stdout), pump(proc.stderr)]);
+  const exited = await proc.exited;
+  clearTimeout(timer);
+  if (needs) return needs;
+  const code = exited.match({ Ok: (e) => e.code ?? 1, Err: () => 1 });
+  // Mounted before: gio says so and exits with an error that is not one.
+  if (code !== 0 && !/already mounted/i.test(output)) {
+    const last = output.trim().split("\n").pop() ?? "";
+    return { status: "failed", message: last };
+  }
   const info = await run(processes, ["gio", "info", "--", uri]);
-  return info === null ? null : parseGioLocalPath(info);
+  const path = info === null ? null : parseGioLocalPath(info);
+  return path ? { status: "mounted", path } : { status: "failed", message: "no gvfs-fuse folder" };
 }
 
 /** Parses the `metadata::emblems: [a, b]` line of `gio info`. */

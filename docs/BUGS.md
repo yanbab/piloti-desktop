@@ -249,6 +249,9 @@ Review positioning and resizing
     - Tests VM: stop gvfs (`gio list computer://` fails): Computer still lists File System and Home.
   - [x] network:// (Folders sidebar "Network", `gio list network://`; opening an entry runs `gio mount` then browses its gvfs-fuse folder)
     - Tests VM: open Network in the sidebar: the servers and shares gvfs finds are listed (needs gvfs-backends and a reachable SMB/SFTP host).
+    - Tests VM: type `smb://host/share` or `sftp://user@host/` in the Folders address bar: it mounts and opens (sftp with an ssh key needs no password).
+    - Tests VM: a server that wants a login shows an "Authentication Required" prompt (user, domain for smb, password); a wrong password asks again.
+    - Tests VM: `network://` and `computer://` typed in the address bar open those listings.
     - Tests VM: double-click one: it mounts (a password may be needed, which is not asked yet: a failure is notified) and opens its folder under /run/user/1000/gvfs.
   - [ ] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
 - [ ] Tracker/Sparql support for emblems

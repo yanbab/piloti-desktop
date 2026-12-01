@@ -18,7 +18,8 @@ import { getEngine } from "@/core/ports/engine";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
 import { _ } from "@/core/util/i18n";
-import { listComputer, listEmblems, listNetwork, mountGioComputerEntry, mountGioUri } from "@/platform/native/gio";
+import type { GvfsCredentials } from "@/core/files/gvfs-locations";
+import { listComputer, listEmblems, listNetwork, mountGioComputerEntry, mountGioUri, type GioMountResult } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -491,9 +492,17 @@ export async function listFsNetworkEntries(piloti: Piloti): Promise<WebVfsEntry[
     .map((e) => ({ ...entryFor(e.uri, "directory", { name: e.name }), parentPath: "network://" }));
 }
 
-/** Mounts a network location and returns the folder to browse, `null` if it can't be. */
-export async function resolveFsNetworkEntry(piloti: Piloti, uri: string): Promise<string | null> {
-  return mountGioUri(piloti.processes, uri).catch(() => null);
+/** Mounts a network location (`smb://`, `sftp://`…); `auth` when the server asks for a login. */
+export async function mountFsLocation(
+  piloti: Piloti,
+  uri: string,
+  credentials?: GvfsCredentials,
+): Promise<GioMountResult> {
+  if (!hasRealFilesystem()) return { status: "failed", message: _("Network locations need a Linux desktop") };
+  return mountGioUri(piloti.processes, uri, credentials).catch((error: unknown) => ({
+    status: "failed" as const,
+    message: error instanceof Error ? error.message : String(error),
+  }));
 }
 
 /** The files of `recently-used.xbel`, newest first; `[]` if it can't be read. */

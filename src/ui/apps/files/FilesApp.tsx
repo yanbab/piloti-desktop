@@ -94,6 +94,8 @@ import {
 } from "@/ui/components/folder-icons";
 import { cn } from "@/core/util/utils";
 import { classifyAddressInput, tildePath } from "@/core/address/input";
+import { gvfsListing, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
 import { useAddressField } from "@/ui/components/address-bar/use-address-field";
@@ -109,7 +111,7 @@ import {
   emptyFsTrash,
   listFsComputerEntries,
   listFsNetworkEntries,
-  resolveFsNetworkEntry,
+  mountFsLocation,
   mountFsComputerEntry,
   listFsFavoriteEntries,
   listFsRecentEntries,
@@ -318,6 +320,26 @@ export function FilesApp({
   // The location field: a path (`~` for home) with its subfolders suggested
   // as it is typed; Tab completes. An address opens the browser; other text
   // filters the folder.
+  // A remote location being mounted that asked for a login.
+  const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[] } | null>(null);
+  const mountLocation = React.useCallback(
+    (uri: string, name: string, credentials?: GvfsCredentials) => {
+      void mountFsLocation(piloti, uri, credentials).then((result) => {
+        if (result.status === "mounted") {
+          setLoginFor(null);
+          setCurrentPath(result.path);
+          setSelectedIds([]);
+        } else if (result.status === "auth") {
+          setLoginFor({ uri, name, fields: result.fields });
+        } else {
+          setLoginFor(null);
+          notify({ appName: _("Folders"), summary: _("Could not open %s", name), body: result.message });
+        }
+      });
+    },
+    [piloti, notify],
+  );
+
   const locationField = useAddressField({
     value: tildePath(currentPath, WEB_VFS_HOME),
     suggest: (draft, untouched) =>
@@ -329,6 +351,17 @@ export function FilesApp({
       if (suggestion?.target.kind === "path") {
         setCurrentPath(suggestion.target.path);
         setSelectedIds([]);
+        return;
+      }
+      const listing = gvfsListing(raw);
+      if (listing) {
+        setCurrentPath(listing === "network://" ? WEB_VFS_NETWORK_URI : WEB_VFS_COMPUTER_URI);
+        setSelectedIds([]);
+        return;
+      }
+      const remote = mountableLocation(raw);
+      if (remote) {
+        mountLocation(remote, remote);
         return;
       }
       const appsLocation = parseAppsLocation(raw);
@@ -1255,10 +1288,14 @@ export function FilesApp({
       }
       return;
     }
-    if (item.kind === "directory" && (isNetworkView || item.path.startsWith("computer:///"))) {
-      // A location to mount: it then opens as an ordinary folder.
-      const mount = isNetworkView ? resolveFsNetworkEntry : mountFsComputerEntry;
-      void mount(piloti, item.path).then((folder) => {
+    if (item.kind === "directory" && isNetworkView) {
+      // A location to mount: gvfs-fuse then shows it as an ordinary folder.
+      mountLocation(item.path, item.name);
+      return;
+    }
+    if (item.kind === "directory" && item.path.startsWith("computer:///")) {
+      // A disc or a disk that is not mounted yet.
+      void mountFsComputerEntry(piloti, item.path).then((folder) => {
         if (folder) {
           setCurrentPath(folder);
           setSelectedIds([]);
@@ -2345,6 +2382,14 @@ export function FilesApp({
         (typeof document !== "undefined"
           ? createPortal(bgMenuPortal, document.body)
           : bgMenuPortal)}
+      {loginFor && (
+        <CredentialsDialog
+          location={loginFor.uri}
+          fields={loginFor.fields}
+          onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
+          onCancel={() => setLoginFor(null)}
+        />
+      )}
     </AppSplitView>
   );
 }
