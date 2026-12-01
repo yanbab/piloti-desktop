@@ -107,7 +107,7 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
     openBrowserTab,
   } = useWindowManager();
   const tabs = browserTabsOf(win);
-  const showTabBar = showsTabBarFor(tabs.length);
+  const showTabBar = showsTabBarFor(tabs.length, win.appId);
   // The tab bar is the window's titlebar (Chrome): window
   // controls and drag strip stay put whatever the tab; each tab keeps its own
   // header below, without window controls.
@@ -203,7 +203,7 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         }}
         onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
         trailing={
-          win.appId === "browser" && <BrowserNewTabButton windowId={win.id} className="px-1.5" />
+          <BrowserNewTabButton windowId={win.id} className="px-1.5" compact />
         }
       />
         {client && (
