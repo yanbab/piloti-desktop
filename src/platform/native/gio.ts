@@ -31,6 +31,46 @@ export function parseGioListEmblems(stdout: string): Record<string, string[]> {
   return out;
 }
 
+/** One entry of `computer://`: a volume, a mount or the root file system. */
+export interface GioComputerEntry {
+  name: string;
+  /** The folder it opens: its mount point, `null` while it is not mounted. */
+  path: string | null;
+}
+
+/**
+ * Parses `gio list -a standard::display-name,standard::target-uri computer://`
+ * lines: `name<TAB>size<TAB>(type)<TAB>key=value<TAB>key=value`.
+ */
+export function parseGioComputerList(stdout: string): GioComputerEntry[] {
+  const out: GioComputerEntry[] = [];
+  for (const line of stdout.split("\n")) {
+    const cols = line.split("\t");
+    if (cols.length < 2 || !cols[0]) continue;
+    const attr = (key: string) => cols.find((c) => c.startsWith(`${key}=`))?.slice(key.length + 1);
+    const target = attr("standard::target-uri");
+    const path = target?.startsWith("file://") ? safeDecode(target.slice("file://".length)) : null;
+    out.push({ name: attr("standard::display-name") || cols[0].replace(/\.[a-z]+$/, ""), path });
+  }
+  return out;
+}
+
+const safeDecode = (s: string): string => {
+  try {
+    return decodeURIComponent(s).replace(/\/+$/, "") || "/";
+  } catch {
+    return s;
+  }
+};
+
+/** What `computer://` lists, or `null` when gvfs isn't there. */
+export async function listComputer(processes: Processes): Promise<GioComputerEntry[] | null> {
+  const out = await run(processes, [
+    "gio", "list", "-a", "standard::display-name,standard::target-uri", "--", "computer://",
+  ]);
+  return out === null ? null : parseGioComputerList(out);
+}
+
 /** Parses the `metadata::emblems: [a, b]` line of `gio info`. */
 export function parseGioInfoEmblems(stdout: string): string[] {
   const m = /metadata::emblems:\s*\[(.*)\]/.exec(stdout);

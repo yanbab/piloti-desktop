@@ -243,7 +243,9 @@ Review positioning and resizing
 - [ ] virtual protocols : piloti://protocol becomes protocol://
 - [ ] add virtual protocols in a modular way :
   - [ ] apps:// if 2 or more apps have the same name add app command in parentheses, ex: Settings (qt6ct) or better Settings Qt6. We can add this info in /etc/skel/.local/share/applications/ desktop file to override similar names (Files, Settings) so they become Settings (GNOME) Settings (Domicile) etc
-  - [ ] computer:// which lists mounts ,
+  - [x] computer:// which lists mounts (Folders sidebar "Computer", `gio list computer://`; first step, no mounting yet)
+    - Tests VM: open Computer in the sidebar: File System plus each mounted volume appear; double-click opens it; plug a USB stick and it shows up.
+    - Tests VM: stop gvfs (`gio list computer://` fails): Computer still lists File System and Home.
   - [ ] network://
   - [ ] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
 - [ ] Tracker/Sparql support for emblems

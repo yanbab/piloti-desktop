@@ -18,7 +18,7 @@ import { usePopupSurface } from "@/ui/hooks/popup-layer";
 import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { BriefcaseIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
 import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
@@ -101,12 +101,13 @@ import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId 
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
 import { isImageVfsFile, isZipVfsFile } from "@/core/files/vfs-media";
-import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI } from "@/core/files/vfs-paths";
+import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI } from "@/core/files/vfs-paths";
 import {
   createFsFileFromTemplate,
   createFsFolder,
   createFsTextFile,
   emptyFsTrash,
+  listFsComputerEntries,
   listFsFavoriteEntries,
   listFsRecentEntries,
   RECENTLY_USED_XBEL_PATH,
@@ -162,6 +163,12 @@ function buildXdgPlaces(
     label: "Applications",
     path: WEB_VFS_APPS_URI,
     icon: <LayoutGridIcon className="size-4" />,
+  },
+  {
+    id: "computer",
+    label: "Computer",
+    path: WEB_VFS_COMPUTER_URI,
+    icon: <LaptopIcon className="size-4" />,
   },
   {
     id: "recents",
@@ -361,6 +368,7 @@ export function FilesApp({
   const isVirtualListing =
     currentPath === WEB_VFS_FAVORITES_URI ||
     currentPath === WEB_VFS_RECENTS_URI ||
+    currentPath === WEB_VFS_COMPUTER_URI ||
     currentPath === WEB_VFS_APPS_URI;
   // Opened on a folder: spatial, each folder keeps its view (see `folder-view.ts`).
   const {
@@ -430,7 +438,8 @@ export function FilesApp({
   const isFavoritesView = currentPath === WEB_VFS_FAVORITES_URI;
   const isRecentsView = currentPath === WEB_VFS_RECENTS_URI;
   const isAppsView = currentPath === WEB_VFS_APPS_URI;
-  const isVirtualView = isFavoritesView || isRecentsView || isAppsView;
+  const isComputerView = currentPath === WEB_VFS_COMPUTER_URI;
+  const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView;
   React.useEffect(() => {
     if (!settings.debugMode && viewMode === "desktop") setViewMode("grid");
   }, [settings.debugMode, viewMode, setViewMode]);
@@ -461,6 +470,10 @@ export function FilesApp({
       setVirtualEntries([]);
       return;
     }
+    if (currentPath === WEB_VFS_COMPUTER_URI) {
+      void listFsComputerEntries(piloti).then((entries) => setVirtualEntries(entries));
+      return;
+    }
     if (currentPath === WEB_VFS_FAVORITES_URI) {
       if (!realFilesystem) setVirtualEntries(demoFiles().favorites());
       void listFsFavoriteEntries(piloti).then((entries) => setVirtualEntries(entries));
@@ -477,6 +490,10 @@ export function FilesApp({
   }, [currentPath, piloti, realFilesystem, refreshVfs, templatesDir]);
   const archive = useArchiveActions(reloadDir, notify);
   // Recents also lists what other programs opened.
+  // A volume mounted or ejected changes what `computer://` lists.
+  React.useEffect(() => {
+    if (isComputerView) reloadDir();
+  }, [isComputerView, drives, reloadDir]);
   useVfsWatch(isRecentsView ? RECENTLY_USED_XBEL_PATH : null, reloadDir);
 
   React.useEffect(() => onFileUndoApplied(reloadDir), [reloadDir]);
@@ -1082,6 +1099,7 @@ export function FilesApp({
           dropPath:
             place.path === WEB_VFS_FAVORITES_URI ||
             place.path === WEB_VFS_RECENTS_URI ||
+            place.path === WEB_VFS_COMPUTER_URI ||
             (drive && !drive.mountPath)
               ? undefined
               : place.path,

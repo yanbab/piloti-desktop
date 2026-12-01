@@ -17,7 +17,8 @@ import {
 import { getEngine } from "@/core/ports/engine";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { compressNative, extractNative } from "@/platform/native/archive";
-import { listEmblems } from "@/platform/native/gio";
+import { _ } from "@/core/util/i18n";
+import { listComputer, listEmblems } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
 import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
@@ -458,6 +459,22 @@ export async function listFsFavoriteEntries(
   );
   const found = await Promise.all(listFavoritePaths().map((path) => statEntry(piloti, path)));
   return found.filter((e): e is WebVfsEntry => e !== null);
+}
+
+/**
+ * What GVfs lists in `computer://`: the file system and the volumes that are
+ * mounted. Without gvfs (and in the demo) only the file system and Home.
+ */
+export async function listFsComputerEntries(piloti: Piloti): Promise<WebVfsEntry[]> {
+  const fallback = [
+    entryFor("/", "directory", { name: _("File System") }),
+    entryFor(WEB_VFS_HOME, "directory", { name: _("Home") }),
+  ];
+  if (!hasRealFilesystem()) return fallback;
+  const listed = await listComputer(piloti.processes).catch(() => null);
+  const mounted = (listed ?? []).filter((e): e is typeof e & { path: string } => e.path !== null);
+  if (mounted.length === 0) return fallback;
+  return mounted.map((e) => entryFor(e.path, "directory", { name: e.name }));
 }
 
 /** The files of `recently-used.xbel`, newest first; `[]` if it can't be read. */
