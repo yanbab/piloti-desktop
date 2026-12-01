@@ -1,0 +1,5 @@
+# One Debian package name per line; # starts a comment. Added to the image on
+# top of image/config/package-lists/piloti.list.chroot.
+# Examples:
+#firefox-esr
+#libreoffice-writer
