@@ -650,6 +650,10 @@ export const MenuBar = React.memo(function MenuBar() {
     return onShellEvent("piloti:open-command-hud", onOpenHud);
   }, [setControlPanelOpen, setLauncherOpen]);
 
+  const launcherOpenedAtRef = React.useRef(0);
+  React.useEffect(() => {
+    if (launcherOpen) launcherOpenedAtRef.current = performance.now();
+  }, [launcherOpen]);
   const pilotiTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const controlPanelPopupRef = React.useRef<HTMLDivElement | null>(null);
   const rightClusterRef = React.useRef<HTMLDivElement | null>(null);
@@ -787,7 +791,8 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarContent>
           </MenubarMenu>
 
-          {/* Active Application Bold Menu */}
+          {/* Active Application Bold Menu (none on the bare desktop: the Piloti menu is enough) */}
+          {activeAppDef.id !== "desktop" && (
           <MenubarMenu>
             <MenubarTrigger app>
               <span className="max-w-[180px] truncate">
@@ -852,6 +857,7 @@ export const MenuBar = React.memo(function MenuBar() {
               )}
             </MenubarContent>
           </MenubarMenu>
+          )}
 
           {/* Contextual App Menus (live XDG/D-Bus menus when exported, else catalog fallback) */}
           {remoteMenu && remoteMenu.sections.length > 0
@@ -1294,6 +1300,15 @@ export const MenuBar = React.memo(function MenuBar() {
                 node instanceof Element &&
                 Boolean(node.closest("[data-launcher-toggle]"));
               if (!open && (isToggle(event?.target) || isToggle(event?.relatedTarget))) {
+                return;
+              }
+              // Opening from the keyboard moves focus to the shell, which first
+              // reads as a focus loss and would close the launcher at once.
+              if (
+                !open &&
+                details?.reason === "focus-out" &&
+                performance.now() - launcherOpenedAtRef.current < 500
+              ) {
                 return;
               }
               setLauncherOpen(open);

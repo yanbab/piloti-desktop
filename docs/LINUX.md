@@ -79,7 +79,7 @@ CLI or a private file. Each move is a port with a native and a demo adapter.
 
 | Feature | Now | Target |
 |---|---|---|
-| Appearance, fonts, wallpaper, WM prefs | `gsettings`, `dconf` | linked keys (`usr/share/piloti/gsettings-links.ini`), `dconf watch` |
+| Appearance, fonts, wallpaper, WM prefs | `gsettings`, `dconf` | linked keys (`usr/share/piloti/gsettings-links.ini`), dconf's change signal on D-Bus |
 | Notification settings | gsettings | done |
 | Power actions, brightness | `systemctl`, `loginctl`, `brightnessctl` | logind |
 | Battery, power profiles | `upower`, `powerprofilesctl` | UPower, `net.hadess.PowerProfiles` |
@@ -93,7 +93,7 @@ CLI or a private file. Each move is a port with a native and a demo adapter.
 | Launcher search | own index | `org.gnome.Shell.SearchProvider2` |
 | Install, update | `flatpak`, `apt` | PackageKit; keep `flatpak` |
 | Trash, recents, thumbnails | XDG specs | done |
-| Keyboard layouts | Domicile config | mirror `input-sources` |
+| Keyboard layouts | Domicile config (Settings ▸ Keyboard writes it; `check-keyboard.py` repairs it at login) | mirror `input-sources` |
 | Calendar | none | Evolution Data Server (optional) |
 | Own settings | `.ini` files | maybe an `org.piloti` GSettings schema |
 

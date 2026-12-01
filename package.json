@@ -1,6 +1,6 @@
 {
   "name": "piloti-desktop",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "private": true,
   "description": "A Wayland desktop for Linux, built with web technology. Animated icons, live wallpapers, GNOME and XDG compatible.",
   "piloti": {
@@ -20,10 +20,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.shell.config.ts",
+    "build": "node scripts/build-site.mjs && vite build && vite build --config vite.shell.config.ts",
+    "build:site": "node scripts/build-site.mjs",
     "build:web": "vite build",
     "build:shell": "vite build --config vite.shell.config.ts",
-    "build:apps": "rm -rf dist/apps && for a in app-store calculator files images selfies system terminal texts; do APP=$a vite build -c vite.apps.config.ts || exit 1; done",
+    "build:apps": "rm -rf dist/apps && for a in app-store calculator files images selfies monitor terminal texts; do APP=$a vite build -c vite.apps.config.ts || exit 1; done",
     "build:greeter": "vite build --config vite.greeter.config.ts",
     "build:deb": "node scripts/build-deb.mjs",
     "preview": "vite preview",

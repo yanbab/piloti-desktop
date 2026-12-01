@@ -1,16 +1,18 @@
 import { webSearchUrl } from "@/core/util/web-search";
-import { classifyAddressInput, looksLikePath } from "@/core/address/input";
+import { classifyAddressInput, expandPath, looksLikePath } from "@/core/address/input";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { addressSuggestions, readBrowserHistory } from "@/core/address/web-history";
 import type { AddressSuggestion } from "@/core/address/types";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { readBrowserBookmarks } from "@/ui/shell/windows/browser-bookmarks";
 import { usePiloti } from "@/platform/shared/piloti";
+import { getEngine } from "@/core/ports/engine";
+import { listPathPrograms } from "@/platform/shared/system-commands";
 import { useOpenPath } from "@/ui/hooks/use-open-path";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { countRender } from "@/core/util/render-stats";
-import { LayersIcon, LayoutTemplateIcon } from "lucide-react";
+import { FileIcon, LayersIcon, LayoutTemplateIcon, TerminalIcon } from "lucide-react";
 import { BellRingIcon, CalculatorIcon, CameraIcon, Columns2Icon, FolderIcon, GlobeIcon, LockIcon, Maximize2Icon, MoonIcon, PaletteIcon, SettingsIcon, PuzzleIcon, SunIcon, VideoIcon, Volume2Icon, VolumeXIcon } from "@/ui/components/ui/symbols";
 import {
   Command,
@@ -376,7 +378,7 @@ export const Launcher = React.memo(function Launcher() {
 
   // A path typed (`/`, `~/Doc`): its folders, as in the Folders location field.
   const piloti = usePiloti();
-  const { openPath } = useOpenPath();
+  const { openPath, getOpenWithApps } = useOpenPath();
   const [pathMatches, setPathMatches] = React.useState<readonly AddressSuggestion[]>([]);
   React.useEffect(() => {
     if (!launcherOpen || !looksLikePath(searchQuery)) {
@@ -391,6 +393,55 @@ export const Launcher = React.memo(function Launcher() {
       current = false;
     };
   }, [launcherOpen, piloti, searchQuery]);
+
+  // A typed file path: the application that opens it. A typed command of
+  // `$PATH`: run it in a terminal (a real system only).
+  const [fileMatch, setFileMatch] = React.useState<{
+    path: string;
+    appLabel: string;
+  } | null>(null);
+  React.useEffect(() => {
+    const path = launcherOpen ? expandPath(searchQuery, VFS_HOME) : null;
+    if (!path || path === "/") {
+      setFileMatch(null);
+      return;
+    }
+    let current = true;
+    void (async () => {
+      const entry = await piloti.vfs.stat(path).catch(() => null);
+      if (!current) return;
+      if (entry?.kind !== "file") return setFileMatch(null);
+      const name = path.slice(path.lastIndexOf("/") + 1);
+      const apps = await getOpenWithApps(name).catch(() => []);
+      if (current) setFileMatch({ path, appLabel: apps[0]?.label ?? "" });
+    })();
+    return () => {
+      current = false;
+    };
+  }, [getOpenWithApps, launcherOpen, piloti, searchQuery]);
+
+  const { systemServices } = getEngine().capabilities;
+  const pathProgramsRef = React.useRef<Set<string> | null>(null);
+  const [typedProgram, setTypedProgram] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!launcherOpen) pathProgramsRef.current = null;
+  }, [launcherOpen]);
+  React.useEffect(() => {
+    const command = searchQuery.trim();
+    const program = command.split(/\s+/)[0] ?? "";
+    if (!launcherOpen || !systemServices || !program || /[\\/~]/.test(program[0] ?? "")) {
+      setTypedProgram(null);
+      return;
+    }
+    let current = true;
+    void (async () => {
+      pathProgramsRef.current ??= new Set(await listPathPrograms(piloti).catch(() => []));
+      if (current) setTypedProgram(pathProgramsRef.current.has(program) ? command : null);
+    })();
+    return () => {
+      current = false;
+    };
+  }, [launcherOpen, piloti, searchQuery, systemServices]);
 
   // Pages from the browser's bookmarks and history.
   const pageMatches = React.useMemo(
@@ -479,6 +530,46 @@ export const Launcher = React.memo(function Launcher() {
               if (m.target.kind === "path") void openPath(m.target.path, { kind: "directory" });
             }),
         })),
+      });
+    }
+
+    if (fileMatch) {
+      out.push({
+        heading: "Open File",
+        items: [
+          {
+            value: `file:${fileMatch.path}`,
+            score: 950,
+            icon: <FileIcon className="size-4" />,
+            label: fileMatch.appLabel
+              ? _("Open in %s", fileMatch.appLabel)
+              : _("Open"),
+            hint: fileMatch.path,
+            onSelect: () =>
+              runAndClose(() => {
+                void openPath(fileMatch.path, { kind: "file" });
+              }),
+          },
+        ],
+      });
+    }
+
+    if (typedProgram) {
+      out.push({
+        heading: "Run Command",
+        items: [
+          {
+            value: `terminal:${typedProgram}`,
+            score: 940,
+            icon: <TerminalIcon className="size-4" />,
+            label: _("Open in Terminal"),
+            hint: typedProgram,
+            onSelect: () =>
+              runAndClose(() =>
+                launchApp("terminal", { payload: `exec:${typedProgram}`, forceNew: true })
+              ),
+          },
+        ],
       });
     }
 
@@ -1008,6 +1099,8 @@ export const Launcher = React.memo(function Launcher() {
     detectedUrl,
     mathResult,
     openPath,
+    fileMatch,
+    typedProgram,
     pageMatches,
     pathMatches,
     pluginCommands,
@@ -1238,10 +1331,16 @@ export const Launcher = React.memo(function Launcher() {
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    const startHeight = shownListHeight;
+    // Start from what is on screen: a short result list is below the saved
+    // height, and growing from the saved one would not follow the pointer.
+    const startHeight = Math.min(
+      shownListHeight,
+      listRef.current?.offsetHeight ?? shownListHeight
+    );
     const maxAllowed = Number.isFinite(listRoom) ? listRoom : Math.max(240, window.innerHeight - 140);
+    const minAllowed = Math.min(180, startHeight);
     const heightFor = (dy: number) =>
-      Math.min(maxAllowed, Math.max(180, Math.round(startHeight + dy)));
+      Math.min(maxAllowed, Math.max(minAllowed, Math.round(startHeight + dy)));
 
     startPointerDrag(e, {
       threshold: 0,

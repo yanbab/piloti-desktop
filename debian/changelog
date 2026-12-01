@@ -1,3 +1,16 @@
+piloti-desktop (0.11.2-1) unstable; urgency=medium
+
+  * Release v0.11.2 (test release):
+    - Settings: Keyboard panel with every xkb layout; Mac layouts (fr, us).
+    - Session: repair an invalid keymap and remove a stale profile lock at
+      login; Log Out brings back SDDM's greeter.
+    - Folders, Desktop and Texts: info pane, list columns, search, Run,
+      duplicate numbering.
+    - Shell: quick Alt+Tab, Launcher and unlock fixes.
+    - Website built from README.md.
+
+ -- yanbab <yanbab@gmail.com>  Tue, 01 Dec 2026 00:45:00 +0100
+
 piloti-desktop (0.11.1-1) unstable; urgency=medium
 
   * Release v0.11.1 "Bugfixes":

@@ -13,13 +13,13 @@ const entry = (desktopId: string, extra: Partial<XdgDesktopEntry> = {}, pilotiId
 
 describe("describe apps", () => {
   const entries = [
-    entry("piloti-system.desktop", {}, "system"),
+    entry("piloti-monitor.desktop", {}, "monitor"),
     entry("org.gnome.Nautilus.desktop"),
     entry("firefox-esr.desktop", { startupWMClass: "Firefox-esr" }),
   ];
 
   test("finds a window's app by its Piloti id, desktop id or window class", () => {
-    expect(findAppEntry(entries, "system")?.desktopId).toBe("piloti-system.desktop");
+    expect(findAppEntry(entries, "monitor")?.desktopId).toBe("piloti-monitor.desktop");
     expect(findAppEntry(entries, "org.gnome.Nautilus.desktop")?.desktopId).toBe("org.gnome.Nautilus.desktop");
     expect(findAppEntry(entries, "firefox-esr")?.desktopId).toBe("firefox-esr.desktop");
     expect(findAppEntry(entries, "Firefox-ESR")?.desktopId).toBe("firefox-esr.desktop");

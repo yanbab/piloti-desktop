@@ -21,6 +21,8 @@ export function HeaderSearch({
   field = true,
   fill = false,
   className,
+  onSubmit,
+  status,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -36,6 +38,10 @@ export function HeaderSearch({
   /** The field fills the room, as tall as the address bar. */
   fill?: boolean
   className?: string
+  /** Enter (or Shift+Enter, `backwards`) in the field, e.g. to step through matches. */
+  onSubmit?: (backwards: boolean) => void
+  /** A short note at the field's end, such as "3 found". */
+  status?: string
 }) {
   const ownRef = React.useRef<HTMLInputElement | null>(null)
   const ref = inputRef ?? ownRef
@@ -60,6 +66,12 @@ export function HeaderSearch({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key === "Enter" && onSubmit) {
+                e.preventDefault()
+                e.stopPropagation()
+                onSubmit(e.shiftKey)
+                return
+              }
               if (e.key !== "Escape") return
               e.preventDefault()
               e.stopPropagation()
@@ -70,9 +82,14 @@ export function HeaderSearch({
             aria-label={label}
             className={cn(
               "min-w-16 shrink rounded-ui-control border border-ui-separator bg-black/6 pr-6 pl-7 text-ui-body text-ui-label placeholder:text-ui-label-secondary focus:border-ui-accent focus:outline-none dark:bg-white/10 [&::-webkit-search-cancel-button]:hidden",
-              "h-ui-toolbar", fill ? "w-full flex-1" : "w-44"
+              "h-ui-toolbar", fill ? "w-full flex-1" : "w-44", status && query && "pr-20"
             )}
           />
+          {status && query ? (
+            <span className="pointer-events-none absolute right-8 font-mono text-ui-caption text-ui-label-secondary tabular-nums">
+              {status}
+            </span>
+          ) : null}
           {query && (
             <button
               type="button"

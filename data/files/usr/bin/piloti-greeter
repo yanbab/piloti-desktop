@@ -35,6 +35,9 @@ if command -v pgrep >/dev/null 2>&1 && ! pgrep -u "${uid}" -x domicile >/dev/nul
   fi
 fi
 
+# A profile lock from before a host rename keeps the engine from starting.
+sh "${PILOTI_SHARE_DIR}/clear-stale-lock.sh" || true
+
 # Build a runtime greeter config that honors the system keyboard layout from
 # /etc/default/keyboard (first keymap = default) and exposes named layouts so
 # the top-bar selector can switch live via domicile.keyboard.selectKeymap().
@@ -98,6 +101,8 @@ with open(out_path, "w", encoding="utf-8") as f:
 PY
   then
     PILOTI_GREETER_CONFIG="${RUNTIME_GREETER_CONFIG}"
+    # /etc/default/keyboard may name a keyboard xkb cannot compile.
+    python3 -I "${PILOTI_SHARE_DIR}/check-keyboard.py" "${RUNTIME_GREETER_CONFIG}" "${RUNTIME_GREETER_CONFIG}" || true
   fi
 fi
 

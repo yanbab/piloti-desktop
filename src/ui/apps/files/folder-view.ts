@@ -15,6 +15,8 @@ export interface FolderView {
   gridZoom: number;
   listZoom: number;
   showHidden: boolean;
+  /** The list view's columns, "name,kind,size,modified" (see `list-columns.ts`). */
+  listColumns: string;
 }
 
 const METADATA_KEY = "metadata::piloti-view";
@@ -27,6 +29,7 @@ const settings = defineSettings("org.piloti.folders", {
   "grid-zoom": 5,
   "list-zoom": 1,
   "show-hidden": false,
+  "list-columns": "name,kind,size,modified",
   "info-pane": false,
   "info-pane-width": 240,
 });
@@ -38,6 +41,7 @@ const readGlobal = (): FolderView => ({
   gridZoom: settings.get("grid-zoom"),
   listZoom: settings.get("list-zoom"),
   showHidden: settings.get("show-hidden"),
+  listColumns: settings.get("list-columns"),
 });
 
 function writeGlobal(view: FolderView) {
@@ -47,6 +51,7 @@ function writeGlobal(view: FolderView) {
   settings.set("grid-zoom", view.gridZoom);
   settings.set("list-zoom", view.listZoom);
   settings.set("show-hidden", view.showHidden);
+  settings.set("list-columns", view.listColumns);
 }
 
 function parseView(raw: string | undefined): Partial<FolderView> {

@@ -6,7 +6,9 @@ import { useSystemBackends, useWindowActions, useDesktopSetting, useUpdateSettin
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { _ } from "@/core/util/i18n";
 import { usePiloti } from "@/platform/shared/piloti";
-import { CONFIG_LAYOUTS, useKeymaps } from "@/ui/hooks/keyboard";
+import { keyboardDescription } from "@/core/keyboard/xkb-rules";
+import { useKeymaps } from "@/ui/hooks/keyboard";
+import { useKeyboardConfig, useXkbRules } from "@/ui/hooks/use-keyboard-config";
 import { showKeyboardLayout } from "@/platform/shared/system-commands";
 import { toggleOnScreenKeyboard, useOnScreenKeyboardOpen } from "@/ui/shell/osk/osk-store";
 import { KeyboardLayoutSwitcher } from "@/ui/shell/session/KeyboardLayoutSwitcher";
@@ -21,6 +23,16 @@ export function KeyboardMenu() {
   const { launchApp } = useWindowActions();
   const { active } = useKeymaps();
   const oskOpen = useOnScreenKeyboardOpen();
+  const { keymaps } = useKeyboardConfig();
+  const rules = useXkbRules();
+  // The keymap's name is not its xkb id: look up what it types.
+  const typed = keymaps?.find((km) => km.name === (active || keyboardLayout)) ?? keymaps?.[0];
+  // Without a compositor (the demo), list what Settings configured.
+  const demoLayouts = keymaps?.map((km) => ({
+    id: km.name,
+    short: km.layout.slice(0, 2),
+    label: _(keyboardDescription(rules, km.layout, km.variant)),
+  }));
 
   const open = async (run: () => Promise<boolean>, missing: string) => {
     if (systemServices && (await run().catch(() => false))) return;
@@ -30,15 +42,15 @@ export function KeyboardMenu() {
   return (
     <KeyboardLayoutSwitcher
       sideOffset={6}
-      fallbackLayouts={systemServices ? undefined : CONFIG_LAYOUTS}
-      value={keyboardLayout || "us"}
+      fallbackLayouts={systemServices ? undefined : demoLayouts}
+      value={keyboardLayout}
       onValueChange={(next) => updateSettings({ keyboardLayout: next })}
     >
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onClick={() =>
           void open(
-            () => showKeyboardLayout(piloti, keyboardLayout || active || "us"),
+            () => showKeyboardLayout(piloti, typed?.layout ?? "us", typed?.variant),
             _("Install tecla to show the keyboard layout."),
           )
         }

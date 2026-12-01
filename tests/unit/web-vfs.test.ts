@@ -66,7 +66,7 @@ describe("web-vfs", () => {
     expect(dir.name).toBe("New Folder");
 
     const dir2 = createVfsFolder(`${WEB_VFS_HOME}/Desktop`);
-    expect(dir2.name).toBe("New Folder (1)");
+    expect(dir2.name).toBe("New Folder (2)");
 
     const file = createVfsTextFile(dir.path);
     expect(file.name).toBe("Untitled.txt");
@@ -151,7 +151,7 @@ describe("web-vfs", () => {
     expect(dup1?.content).toBe("no-ext");
 
     const dup2 = duplicateVfsEntry(`${folder.path}/README`);
-    expect(dup2?.name).toBe("README Copy (1)");
+    expect(dup2?.name).toBe("README Copy (2)");
 
     const dupFolder = duplicateVfsEntry(folder.path);
     expect(dupFolder?.name).toBe("Bundle Copy");

@@ -47,8 +47,8 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     size: { width: 860, height: 540 },
   },
   {
-    id: "system",
-    dir: `${APPS_ROOT}/system`,
+    id: "monitor",
+    dir: `${APPS_ROOT}/monitor`,
     csd: false,
     size: { width: 560, height: 520 },
   },

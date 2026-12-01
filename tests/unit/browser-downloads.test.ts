@@ -29,8 +29,8 @@ describe("browser downloads", () => {
   it("finds a free path, skipping files and running downloads", async () => {
     const existing = new Set(["/d/a.txt"]);
     const exists = async (p: string) => existing.has(p);
-    expect(await freeDownloadPath("/d/", "a.txt", exists)).toBe("/d/a (1).txt");
-    expect(await freeDownloadPath("/d", "a.txt", exists, new Set(["/d/a (1).txt"]))).toBe("/d/a (2).txt");
+    expect(await freeDownloadPath("/d/", "a.txt", exists)).toBe("/d/a (2).txt");
+    expect(await freeDownloadPath("/d", "a.txt", exists, new Set(["/d/a (2).txt"]))).toBe("/d/a (3).txt");
     expect(await freeDownloadPath("/d", "../x/y", exists)).toBe("/d/.._x_y");
     expect(await freeDownloadPath("/d", "  ", exists)).toBe("/d/download");
   });

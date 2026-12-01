@@ -339,6 +339,9 @@ export function DesktopIconsApp({
         onOpenInTerminal={(target) =>
           launchApp("terminal", { payload: target.path, forceNew: true })
         }
+        onRun={(target) =>
+          launchApp("terminal", { payload: `run:${target.path}`, forceNew: true })
+        }
         onCutItems={(list) =>
           setVfsClipboard({ mode: "cut", paths: list.map((i) => i.path) })
         }

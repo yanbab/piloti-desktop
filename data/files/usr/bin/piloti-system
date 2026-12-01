@@ -1,4 +1,0 @@
-#!/bin/sh
-# piloti-system — Open Piloti System
-set -eu
-exec /usr/bin/piloti open system "$@"

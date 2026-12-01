@@ -9,14 +9,14 @@ import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 export function AltTabSwitcher() {
   const { getAppIconUrl } = useApps();
   const {
-    altTabOpen,
+    altTabVisible,
     altTabIndex,
     mruWindows,
     setAltTabIndex,
     commitAltTab,
     closeAltTab,
   } = useWindowManagerSelector((wm) => ({
-    altTabOpen: wm.altTabOpen,
+    altTabVisible: wm.altTabVisible,
     altTabIndex: wm.altTabIndex,
     mruWindows: wm.mruWindows,
     setAltTabIndex: wm.setAltTabIndex,
@@ -26,9 +26,9 @@ export function AltTabSwitcher() {
 
   return (
     <div
-      aria-hidden={!altTabOpen || undefined}
+      aria-hidden={!altTabVisible || undefined}
       className={
-        altTabOpen
+        altTabVisible
           ? "fixed inset-0 z-[500] flex items-center justify-center p-6"
           : "hidden"
       }

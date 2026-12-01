@@ -140,3 +140,12 @@ tint; `*` matches a suffix). Adwaita has none, so GNOME icons keep their colors.
 Dock icons (`~/.cache/piloti/dock-icons.json`), XDG apps and the icon index.
 When resolution or marking changes, bump `ICON_CACHE_VERSION`
 (`ui/context/AppsContext.tsx`).
+
+## Website
+
+`docs/index.html` is generated: edit `docs/index.template.html` or `README.md`, then run
+`npm run build:site` (`npm run build` does it too). The README gives the name, the intro,
+the Features lists and the Keyboard Shortcuts table; the rest of the page is in the template.
+The template language (`{{x}}`, `{{{x}}}`, `{{#each}}`, `{{#if}}`/`{{else}}`) is described at the top of
+`scripts/build-site.mjs`. To try another spelling of the name on the page:
+`node scripts/build-site.mjs --brand Pilôti --out /tmp/site.html`.
