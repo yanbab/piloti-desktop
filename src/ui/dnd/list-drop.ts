@@ -3,7 +3,7 @@
  * the pointer takes, how it shows (entries parting, or a line), and the list
  * once dropped there. Entries are marked `data-drop-slot="<id>"`.
  */
-import { DRAG_DURATION, dragShuffleCss } from "@/ui/fx/drag-feedback";
+import { DRAG_DURATION, DRAG_EASE_SETTLE } from "@/ui/fx/drag-feedback";
 
 export type Axis = "x" | "y";
 
@@ -63,58 +63,91 @@ export function placeAt(list: readonly string[], ids: readonly string[], before?
   return [...rest.slice(0, at), ...placed, ...rest.slice(at)];
 }
 
-export interface ListPlacement {
-  /** The entry the drop goes before; null: after the last one. */
-  before: string | null;
-  /** The entries, and the slot taken among them. */
-  slots: HTMLElement[];
-  index: number;
-}
+const slotsOf = (list: Element) => Array.from(list.querySelectorAll<HTMLElement>(`[${DROP_SLOT_ATTR}]`));
 
-/** Where a drop at `point` goes among the entries of `list`. Null without entries. */
-export function listPlacement(list: Element, point: { x: number; y: number }, axis: Axis): ListPlacement | null {
-  const slots = Array.from(list.querySelectorAll<HTMLElement>(`[${DROP_SLOT_ATTR}]`));
-  if (slots.length === 0) return null;
-  const rects = slots.map((slot) => slot.getBoundingClientRect());
-  const index = insertionIndex(rects, axis === "x" ? point.x : point.y, axis);
-  return { before: slots[index]?.getAttribute(DROP_SLOT_ATTR) ?? null, slots, index };
+/** The slot `point` takes; `ahead` is how far entry `i` still has to move along `axis`. */
+function slotAt(
+  slots: readonly HTMLElement[],
+  point: { x: number; y: number },
+  axis: Axis,
+  ahead: (slot: HTMLElement, i: number) => number = () => 0,
+): number {
+  const rects = slots.map((slot, i) => {
+    const r = slot.getBoundingClientRect();
+    const by = ahead(slot, i);
+    return { left: r.left + by, right: r.right + by, top: r.top + by, bottom: r.bottom + by };
+  });
+  return insertionIndex(rects, axis === "x" ? point.x : point.y, axis);
 }
 
 /**
- * The entries part where a drop would go, as icons make way on the desktop.
- * The room is a margin beside one entry: a slot read while it shows is the
- * same one, so the entries don't flicker under a still pointer.
+ * The entry a drop at `point` goes before among those of `list` (null: after
+ * the last one). Undefined without entries.
+ */
+export function dropBefore(list: Element, point: { x: number; y: number }, axis: Axis): string | null | undefined {
+  const slots = slotsOf(list);
+  if (slots.length === 0) return undefined;
+  return slots[slotAt(slots, point, axis)]?.getAttribute(DROP_SLOT_ATTR) ?? null;
+}
+
+/**
+ * Room for a drop among the entries of a list, as icons make way on the
+ * desktop. The list grows by one entry when the room opens and shrinks when it
+ * closes; in between only the entries move, so its size stays put. The room is
+ * a margin after the last entry, into which those from the slot on slide.
  */
 export function createDropGap(axis: Axis) {
-  type Side = "marginLeft" | "marginTop" | "marginRight" | "marginBottom";
-  let open: { slot: HTMLElement; side: Side } | null = null;
-  const move = (slot: HTMLElement, side: Side, value: string, animate: boolean) => {
-    slot.style.transition = animate ? dragShuffleCss("margin") : "none";
-    slot.style[side] = value;
-    // Back to the entry's own transitions, once the move is over (or applied).
-    if (animate) window.setTimeout(() => (slot.style.transition = ""), DRAG_DURATION.shuffle);
-    else {
-      void slot.offsetWidth;
-      slot.style.transition = "";
-    }
-  };
+  const margin = axis === "x" ? "marginRight" : "marginBottom";
+  let held: HTMLElement[] = [];
+  let index = 0;
+  let size = 0;
+  // Settling, without overshoot: nothing here bounces.
+  const ease = () =>
+    ["margin", "translate"].map((p) => `${p} ${DRAG_DURATION.settle}ms ${DRAG_EASE_SETTLE}`).join(", ");
+  /** How far a slide has got. */
+  const slid = (slot: HTMLElement) =>
+    parseFloat(getComputedStyle(slot).translate.split(" ")[axis === "x" ? 0 : 1] ?? "") || 0;
   return {
-    show({ slots, index }: ListPlacement) {
-      const atEnd = index >= slots.length;
-      const slot = slots[atEnd ? slots.length - 1 : index]!;
-      const side: Side =
-        axis === "x" ? (atEnd ? "marginRight" : "marginLeft") : atEnd ? "marginBottom" : "marginTop";
-      if (open?.slot === slot && open.side === side) return;
-      if (open) move(open.slot, open.side, "", true);
-      const size = axis === "x" ? slot.offsetWidth : slot.offsetHeight;
-      const between = slot.parentElement ? parseFloat(getComputedStyle(slot.parentElement).columnGap) || 0 : 0;
-      move(slot, side, `${size + between}px`, true);
-      open = { slot, side };
+    /** Opens or moves the room to the slot under `point`; answers as `dropBefore`. */
+    place(list: Element, point: { x: number; y: number }): string | null | undefined {
+      const slots = slotsOf(list);
+      const last = slots[slots.length - 1];
+      if (!last) return undefined;
+      if (!size) {
+        const style = last.parentElement ? getComputedStyle(last.parentElement) : null;
+        const between = parseFloat((axis === "x" ? style?.columnGap : style?.rowGap) ?? "") || 0;
+        size = (axis === "x" ? last.offsetWidth : last.offsetHeight) + between;
+        index = slots.length;
+      }
+      // By where the entries are heading, not where their slide has got to.
+      index = slotAt(slots, point, axis, (slot, i) => (i >= index ? size : 0) - slid(slot));
+      held = slots;
+      slots.forEach((slot, i) => {
+        slot.style.transition = ease();
+        slot.style.translate = i < index ? "" : axis === "x" ? `${size}px 0px` : `0px ${size}px`;
+        slot.style[margin] = slot === last ? `${size}px` : "";
+      });
+      return slots[index]?.getAttribute(DROP_SLOT_ATTR) ?? null;
     },
     /** `animate` off: something has just taken the room. */
     close(animate = true) {
-      if (open) move(open.slot, open.side, "", animate);
-      open = null;
+      const slots = held;
+      held = [];
+      size = 0;
+      for (const slot of slots) {
+        slot.style.transition = animate ? ease() : "none";
+        slot.style.translate = "";
+        slot.style[margin] = "";
+      }
+      // Back to the entries' own transitions, unless the room reopened.
+      const restore = () => {
+        for (const slot of slots) if (!slot.style.translate && !slot.style[margin]) slot.style.transition = "";
+      };
+      if (animate) window.setTimeout(restore, DRAG_DURATION.settle);
+      else {
+        void slots[0]?.offsetWidth;
+        restore();
+      }
     },
   };
 }

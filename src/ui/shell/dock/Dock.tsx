@@ -2,7 +2,7 @@ import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { emptyFsTrash } from "@/platform/shared/fs-bridge";
 import * as React from "react";
 import type { IconGridItem } from "@/core/files/desktop-icons";
-import { createDropGap, DROP_SLOT_ATTR, listPlacement, type ListPlacement, placeAt } from "@/ui/dnd/list-drop";
+import { createDropGap, DROP_SLOT_ATTR, dropBefore, placeAt } from "@/ui/dnd/list-drop";
 import { resolveTopDropTarget } from "@/ui/dnd/item-drop";
 import { dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
 import { readFsTextFile } from "@/platform/shared/fs-bridge";
@@ -221,15 +221,25 @@ export const Dock = React.memo(function Dock() {
   const pinDroppedAppsRef = React.useRef(pinDroppedApps);
   pinDroppedAppsRef.current = pinDroppedApps;
 
-  // An app dragged over the Dock goes between its pins, never onto one: they
-  // part to make room, and tiles stop growing under the pointer meanwhile.
+  // An app dragged over the Dock goes between its pins, never onto one: the
+  // Dock grows by one tile and they part to make room, until the drag leaves.
   const [placingApp, setPlacingApp] = React.useState(false);
+  // While anything is dragged, tiles don't grow under the pointer: the Dock
+  // must not change size from one icon to the next.
+  const [itemDragged, setItemDragged] = React.useState(false);
+  // After a drop, the room waits for the pins to be drawn: closed in the same
+  // frame, the Dock keeps its size.
+  const filledRoomRef = React.useRef<ReturnType<typeof createDropGap> | null>(null);
+  React.useLayoutEffect(() => {
+    filledRoomRef.current?.close(false);
+    filledRoomRef.current = null;
+  }, [settings.pinnedAppIds]);
   const verticalRef = React.useRef(false);
   verticalRef.current = settings.dockPosition === "left" || settings.dockPosition === "right";
 
   React.useEffect(() => {
     let gap: ReturnType<typeof createDropGap> | null = null;
-    let placed: ListPlacement | null = null;
+    let placed: string | null | undefined;
     let closing = 0;
     const keepGap = () => {
       window.clearTimeout(closing);
@@ -239,16 +249,16 @@ export const Dock = React.memo(function Dock() {
       keepGap();
       gap?.close();
       gap = null;
-      placed = null;
+      placed = undefined;
       setPlacingApp(false);
     };
-    const placementAt = (x: number, y: number) => {
-      const dock = document
+    const axis = () => (verticalRef.current ? "y" : "x");
+    /** The Dock whose element with `attribute` is under the point. */
+    const dockAt = (x: number, y: number, attribute: string) =>
+      document
         .elementsFromPoint(x, y)
-        .find((el) => el.hasAttribute("data-dock-app-id"))
+        .find((el) => el.hasAttribute(attribute))
         ?.closest('[data-slot="dock"]');
-      return dock ? listPlacement(dock, { x, y }, verticalRef.current ? "y" : "x") : null;
-    };
     const handleFileDrag = (e: Event) => {
       const detail = (
         e as CustomEvent<{
@@ -266,21 +276,27 @@ export const Dock = React.memo(function Dock() {
         detail.clientY === undefined
       ) {
         setDropTargetAppId(null);
+        setItemDragged(false);
         // A drop is announced after the drag ends: it takes the gap over first.
         if (gap) closing ||= window.setTimeout(endPlacing, 0);
         return;
       }
       const { clientX, clientY, item } = detail;
+      setItemDragged(true);
       // The same hit test as every drop: a window over the Dock hides it.
       const target = resolveTopDropTarget(clientX, clientY, []);
       const hoveredId = target?.kind === "dock" ? target.appId : null;
       if ((detail.items ?? [item]).some(isAppLauncherItem)) {
         setDropTargetAppId(null);
-        if (!hoveredId) return endPlacing();
+        const dock = hoveredId ? dockAt(clientX, clientY, "data-dock-app-id") : null;
+        if (!dock) {
+          // Over the Dock's folders and Trash the room stays as it is.
+          if (gap && target?.kind === "vfs" && dockAt(clientX, clientY, "data-vfs-drop-path")) return keepGap();
+          return endPlacing();
+        }
         keepGap();
         setPlacingApp(true);
-        placed = placementAt(clientX, clientY);
-        if (placed) (gap ??= createDropGap(verticalRef.current ? "y" : "x")).show(placed);
+        placed = (gap ??= createDropGap(axis())).place(dock, { x: clientX, y: clientY });
         return;
       }
       endPlacing();
@@ -312,14 +328,20 @@ export const Dock = React.memo(function Dock() {
       const apps = droppedItems.filter(isAppLauncherItem);
       if (apps.length > 0) {
         keepGap();
-        const placement = placed ?? placementAt(detail.clientX ?? 0, detail.clientY ?? 0);
+        const point = { x: detail.clientX ?? 0, y: detail.clientY ?? 0 };
+        const dock = dockAt(point.x, point.y, "data-dock-app-id");
+        const before = placed !== undefined ? placed : dock ? dropBefore(dock, point, axis()) : undefined;
         const room = gap;
         gap = null;
-        placed = null;
+        placed = undefined;
+        setItemDragged(false);
         // The room stays until the app is there, so the icons don't close up first.
-        void pinDroppedAppsRef.current(apps, placement?.before).finally(() =>
+        filledRoomRef.current = room;
+        void pinDroppedAppsRef.current(apps, before).finally(() =>
+          // Nothing new to draw (unknown app, same place): it closes here.
           requestAnimationFrame(() => {
-            room?.close(false);
+            filledRoomRef.current?.close();
+            filledRoomRef.current = null;
             setPlacingApp(false);
           }),
         );
@@ -731,7 +753,7 @@ export const Dock = React.memo(function Dock() {
               size={activeDockSize}
               position={dockPosition}
               magnification={
-                settings.dockMagnification && !resizingDock && !draggingAppId && !placingApp
+                settings.dockMagnification && !resizingDock && !draggingAppId && !placingApp && !itemDragged
                   ? Math.max(settings.dockMagnificationSize, activeDockSize + 12)
                   : undefined
               }
