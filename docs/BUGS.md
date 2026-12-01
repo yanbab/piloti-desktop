@@ -55,10 +55,22 @@ Ambiguous items to settle before starting the relevant thread:
 
 Batches in progress (one PR per batch):
 
+- dconf changes over D-Bus: [PR NN](https://github.com/yanbab/piloti-desktop/pull/NN)
 - Branding + website: [PR 6](https://github.com/yanbab/piloti-desktop/pull/6)
 - Shell UI (Alt-Tab, Launcher, Menubar, Startup notification, Lock Screen): [PR 7](https://github.com/yanbab/piloti-desktop/pull/7)
 - Folders/Desktop + Texts: [PR 8](https://github.com/yanbab/piloti-desktop/pull/8)
 - Keyboard: [PR 10](https://github.com/yanbab/piloti-desktop/pull/10)
+
+### dconf changes
+
+**Suggestions:** Re-read the settings after a compositor restart (signals sent meanwhile are lost); follow a folder reset (`dconf reset -f`) by dropping its keys; write through dconf's D-Bus service instead of the `dconf` command.
+
+**VM tests:**
+
+- [ ] 💡 (needs the `.deb`) `pgrep -af "dconf watch"` prints nothing, with the shell and app windows open.
+- [ ] 💡 `gsettings set org.piloti.desktop.<key>` from a terminal still applies at once to the shell and an open app window.
+
+- [x] No `dconf watch` processes: the shell and app windows listen to dconf's signal
 
 ### Folders/Desktop
 

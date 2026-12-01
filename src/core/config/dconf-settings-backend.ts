@@ -13,8 +13,18 @@ export interface DconfHost {
   reset(path: string): Promise<boolean>;
   /** `dconf read <path>`: GVariant text, or null when unset. */
   read(path: string): Promise<string | null>;
-  /** `dconf watch <dir>`: calls `onPath` with each changed key's path. Returns stop. */
+  /** Calls `onPath` with the path of each key changed under `dir`. Returns stop. */
   watch(dir: string, onPath: (path: string) => void): () => void;
+}
+
+/**
+ * The paths named by the body of dconf's change signal (`ca.desrt.dconf.Writer`
+ * `Notify`): a prefix and the changes under it, `[""]` when it is the key itself.
+ */
+export function dconfChangedPaths(body: readonly unknown[]): string[] {
+  const [prefix, changes] = body;
+  if (typeof prefix !== "string" || !Array.isArray(changes)) return [];
+  return changes.filter((c): c is string => typeof c === "string").map((c) => prefix + c);
 }
 
 export interface DconfBackendOptions {
@@ -31,7 +41,7 @@ export interface DconfBackendOptions {
  * cache loaded before the shell renders (`preload`). Writes update the cache at
  * once and reach dconf shortly after, several in one `dconf load`; changes made
  * elsewhere (`gsettings set`, dconf-editor, GNOME Settings) arrive through
- * `dconf watch`. Only values that were set are cached: the rest reads as the
+ * the host's `watch`. Only values that were set are cached: the rest reads as the
  * shell's own defaults, as with the keyfile.
  */
 export function createDconfSettingsBackend(host: DconfHost, options: DconfBackendOptions) {

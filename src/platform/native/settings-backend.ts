@@ -1,20 +1,24 @@
+import { Bus } from "@domicile-desktop/sdk/system";
 import type { Piloti } from "@/platform/shared/piloti";
 import { keyfileSettingsBackend, setSettingsBackend } from "@/core/state/settings";
-import { createDconfSettingsBackend, routeSettingsBackend, type DconfHost } from "@/core/config/dconf-settings-backend";
+import { createDconfSettingsBackend, dconfChangedPaths, routeSettingsBackend, type DconfHost } from "@/core/config/dconf-settings-backend";
 import { GSETTINGS_LINKS_PATH, linkSettingsBackend, parseGSettingsLinks } from "@/core/config/gsettings-links";
 import { desktopSchemaKeys } from "@/core/config/piloti-settings-ini";
 import type { SettingChange, SettingsBackend } from "@/core/ports/settings";
 import { runText } from "./exec";
 
-/** An app module has no `launch`. */
-type ProcessHost = { processes: Pick<Piloti["processes"], "run" | "spawn"> };
+/** What the shell's `piloti` and an app module both have. */
+type DconfSystem = {
+  processes: Pick<Piloti["processes"], "run">;
+  dbus: Pick<Piloti["dbus"], "match">;
+};
 
 const DESKTOP_ROOT = "/org/piloti/desktop/";
 const DESKTOP_SCHEMA = "org.piloti.desktop";
 const isDesktopSchema = (schema: string) =>
   schema === DESKTOP_SCHEMA || schema.startsWith(`${DESKTOP_SCHEMA}.`);
 
-async function ok(piloti: ProcessHost, argv: readonly string[]): Promise<boolean> {
+async function ok(piloti: DconfSystem, argv: readonly string[]): Promise<boolean> {
   try {
     return (await piloti.processes.run(argv)).match({ Ok: (r) => r.code === 0, Err: () => false });
   } catch {
@@ -22,8 +26,11 @@ async function ok(piloti: ProcessHost, argv: readonly string[]): Promise<boolean
   }
 }
 
-/** dconf's command line through Domicile's processes. */
-export function nativeDconfHost(piloti: ProcessHost): DconfHost {
+/**
+ * dconf's command line through Domicile's processes. Changes are heard as a
+ * GNOME app hears them, from dconf's signal on the session bus: no process stays.
+ */
+export function nativeDconfHost(piloti: DconfSystem): DconfHost {
   return {
     dump: (dir) => runText(piloti, ["dconf", "dump", dir]),
     // `run` has no stdin: the text goes through sh as an argument, unquoted.
@@ -36,34 +43,34 @@ export function nativeDconfHost(piloti: ProcessHost): DconfHost {
     },
     watch(dir, onPath) {
       let stopped = false;
-      let kill: (() => void) | undefined;
-      void (async () => {
-        try {
-          const proc = (await piloti.processes.spawn(["dconf", "watch", dir])).match({
-            Ok: (p) => p,
-            Err: () => undefined,
-          });
-          if (!proc) return;
-          if (stopped) return proc.kill();
-          kill = () => proc.kill();
-          const reader = proc.stdout.getReader();
-          const decoder = new TextDecoder();
-          let buffer = "";
-          while (!stopped) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop() ?? "";
-            for (const line of lines) if (line.startsWith("/")) onPath(line.trim());
-          }
-        } catch {
-          // no dconf watch: changes made elsewhere apply at next start
-        }
-      })();
+      let stop: (() => void) | undefined;
+      // Without it, changes made elsewhere apply at next start.
+      const deaf = (why: unknown) => console.warn("[piloti] cannot hear dconf:", why);
+      void piloti.dbus
+        .match({ bus: Bus.Session, interface: "ca.desrt.dconf.Writer", member: "Notify" })
+        .then((result) =>
+          result.match({
+            Err: async (e) => deaf(e.message),
+            Ok: async (listening) => {
+              if (stopped) return listening.stop();
+              stop = listening.stop;
+              const reader = listening.items.getReader();
+              for (;;) {
+                const next = await reader.read();
+                if (next.done) return;
+                // `Missed` (the compositor restarted) has no signal.
+                const signal = "item" in next.value ? next.value.item : undefined;
+                for (const path of dconfChangedPaths(signal?.body ?? [])) {
+                  if (path.startsWith(dir)) onPath(path);
+                }
+              }
+            },
+          }),
+        )
+        .catch(deaf);
       return () => {
         stopped = true;
-        kill?.();
+        stop?.();
       };
     },
   };
@@ -82,7 +89,7 @@ type Options = {
  * to (`gsettings-links.ini`). Called before the shell renders.
  */
 export async function selectNativeSettingsBackend(
-  piloti: ProcessHost,
+  piloti: DconfSystem,
   options: Options,
 ): Promise<"dconf" | "keyfile"> {
   // Each reads dconf with its own process: both at once.
@@ -100,7 +107,7 @@ export async function selectNativeSettingsBackend(
  * without Piloti's schema. Copying settings.ini there is the shell's job.
  */
 export async function loadNativeDesktopBackend(
-  piloti: ProcessHost,
+  piloti: DconfSystem,
   options: Options,
 ): Promise<SettingsBackend | null> {
   const [own, link] = await Promise.all([
@@ -112,7 +119,7 @@ export async function loadNativeDesktopBackend(
 
 /** Adds the linked keys to a backend; null without the list or without dconf. */
 async function gnomeLinks(
-  piloti: ProcessHost,
+  piloti: DconfSystem,
   readText: Options["readText"],
 ): Promise<((base: SettingsBackend) => SettingsBackend) | null> {
   const text = await readText(GSETTINGS_LINKS_PATH).catch(() => null);
@@ -134,7 +141,7 @@ async function gnomeLinks(
 }
 
 /** Piloti's dconf settings, if its schema is installed (the .deb ships it). */
-async function installedDconf(piloti: ProcessHost, options: Options) {
+async function installedDconf(piloti: DconfSystem, options: Options) {
   // A file check, not `gsettings list-schemas` (a process, ~150 ms at start).
   const schemaDirs = [`${options.home}/.local/share`, "/usr/local/share", "/usr/share"].map(
     (dir) => `${dir}/glib-2.0/schemas/${DESKTOP_SCHEMA}.gschema.xml`,
@@ -158,7 +165,7 @@ async function installedDconf(piloti: ProcessHost, options: Options) {
  * null: everything stays in the keyfiles.
  */
 async function desktopBackend(
-  piloti: ProcessHost,
+  piloti: DconfSystem,
   options: Options,
 ): Promise<SettingsBackend | null> {
   const dconf = await installedDconf(piloti, options);
