@@ -40,7 +40,6 @@ Duplicates to merge:
 
 ## In Progress
 
-- Desktop menu bar and app drops: [PR 15](https://github.com/yanbab/piloti-desktop/pull/15)
 
 ---
 
@@ -54,8 +53,18 @@ Duplicates to merge:
 - [ ] virtual protocols : piloti://protocol becomes protocol://
 - [ ] add virtual protocols in a modular way :
   - [ ] apps:// if 2 or more apps have the same name add app command in parentheses, ex: Settings (qt6ct) or better Settings Qt6. We can add this info in /etc/skel/.local/share/applications/ desktop file to override similar names (Files, Settings) so they become Settings (GNOME) Settings (Domicile) etc
-  - [ ] computer:// which lists mounts ,
-  - [ ] network://
+  - [x] computer:// which lists mounts (Folders sidebar "Computer", `gio list computer://`; first step, no mounting yet)
+    - Tests VM: open Computer in the sidebar: File System plus each mounted volume appear; double-click opens it; plug a USB stick and it shows up.
+    - Tests VM: insert a CD: it is listed (not only mounted volumes); double-click mounts it (`gio mount computer:///<name>`) and opens its folder.
+    - Tests VM: a guest share (`[public] path=/srv/piloti-guest guest ok = yes` in smb.conf): `smb://localhost/` lists its shares, a share opens, the login prompt's Guest button connects; a wrong password asks again once, with a message.
+    - Tests VM: reopening an already mounted location works; an NVMe disk or the CD in Computer mounts (`gio mount -d`).
+    - Tests VM: stop gvfs (`gio list computer://` fails): Computer still lists File System and Home.
+  - [x] network:// (Folders sidebar "Network", `gio list network://`; opening an entry runs `gio mount` then browses its gvfs-fuse folder)
+    - Tests VM: open Network in the sidebar: the servers and shares gvfs finds are listed (needs gvfs-backends and a reachable SMB/SFTP host).
+    - Tests VM: type `smb://host/share` or `sftp://user@host/` in the Folders address bar: it mounts and opens (sftp with an ssh key needs no password).
+    - Tests VM: a server that wants a login shows an "Authentication Required" prompt (user, domain for smb, password); a wrong password asks again.
+    - Tests VM: `network://` and `computer://` typed in the address bar open those listings.
+    - Tests VM: double-click one: it mounts (a password may be needed, which is not asked yet: a failure is notified) and opens its folder under /run/user/1000/gvfs.
   - [ ] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
 - [ ] Tracker/Sparql support for emblems
 
@@ -84,12 +93,21 @@ Duplicates to merge:
 
 #### Tab manager
 
-- [ ] all apps that support our tabs in browser can also manage their own tabs. Only browser has the chevron menu that lets you choose the tab type next to the plus button.
+**Suggestions:** Ctrl+Shift+T in any tabbed app reopens the last closed tab; a long press on the + button opens the same list as the chevron; "Move Tab to…" in the tab menu, listing the other windows of the app; a Tab Overview (grid of every tab of the window) like GNOME Web.
+
+**VM tests:**
+
+- [ ] 💡 (needs the `.deb`) In a Texts, Folders or Terminal window, the tab bar has a + button and a chevron, both 24px, centred in the 36px bar.
+- [ ] 💡 The chevron lists Web Page, then Folders, Terminal, Texts and Images, each with its symbolic icon as in the window menu, and no greyed entries.
+- [ ] 💡 Calculator, App Store, Selfies and Monitor: no tab bar (the header has the window controls), no "New Window" in the Dock menu, and a second launch from the Launcher or the Dock focuses the open window.
+
+- [x] New Tab menu shows the symbolic app icon, like the window menu
+- [x] Single-window apps (Calculator, App Store, Selfies, Monitor): no tab bar, not in the New Tab menu, no "New Window" in the Dock menu, one instance. 💡 Images counts as a document app (tabs, several windows), like Texts.
+- [x] The + button (and chevron) now also show in the tab bar of the other tabbed apps, not only the Browser
+- [x] Disabled entries (Folders, Terminal) removed from the New Tab menu: they are listed once the modules are installed
+- [x] + and chevron are smaller (24px) in the tab bar
+- [ ] all apps that support our tabs in browser can also manage their own tabs.
 - [ ] session manage application restoring their tabs and URI, like we save windows position
-- [ ] No tabs (leave in shell mode too) :
-  - [ ] Monitor
-  - [ ] Calc
-  - [ ] single window apps
 
 ### Session manager
 
@@ -141,6 +159,9 @@ Duplicates to merge:
 
 - [ ] 💡 Drag a GTK app from `apps://` to the desktop and to a folder: a link with the app's name appears, and the desktop one launches it.
 - [ ] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: the icons part to make room and the app is pinned there, never opened with the icon under it.
+- [ ] 💡 Info pane: the location (Home ▸ Documents) is under the name, not in a "Where" row, for a folder and for a file.
+
+- [x] Folder info pane: the path is under the name (the "Where" row is gone)
 
 ### Shell: Window Switcher (Alt-Tab)
 
@@ -156,7 +177,15 @@ Review positioning and resizing
 
 ### Startup notification
 
-**Suggestions:** Spinner on the dock icon that matches the notification; timeout with a "Failed to start <app>" toast and a "Show log" action; cancel button on the notification.
+**Suggestions:** Spinner on the dock icon that matches the notification; timeout with a "Failed to start <app>" toast and a "Show log" action; cancel button on the notification; use the compositor's launch tokens (see `domicile-startup-notification.md`) so that terminal and `xdg-open` launches show it too.
+
+**VM tests:**
+
+- [ ] 💡 Launch an app from a Desktop icon, from a Dock context-menu action (e.g. "New Window") and from the menu bar: each shows the bounce until its window is ready.
+- [ ] 💡 Press Super+Return (kitty): the dock bounces until the terminal shows.
+
+- [x] startup notification starts in `launchDesktopCommand` (every `.desktop` launch: Desktop, Dock, Launcher, menu bar, Folders, shortcuts), not per screen
+- [ ] launches the shell does not make (terminal, `xdg-open`, D-Bus activation) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`)
 
 ### Lock Screen
 

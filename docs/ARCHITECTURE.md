@@ -101,6 +101,14 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   (`windows/frame-meta.ts`), what each frame holds is a layout tree of views
   (`core/windows/layout/`: tabs now, splits and the mosaic next). What a launch does is decided by
   `core/windows/launch-plan.ts` (tested); the context carries it out.
+- Startup notification (the dock bounce while an app starts) is a store in
+  `core/apps/startup-notification.ts`. `launchDesktopCommand({ startup })`
+  begins it, so every `.desktop` launch shows it whoever asked (Desktop, Dock,
+  Launcher, menu bar, Folders, shortcuts); `use-startup-notifications.ts` ends it
+  when a ready window of the app appears. Launches the shell does not make need
+  Domicile's launch tokens (`_docs/domicile-startup-notification.md`).
+- Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor) have no tab bar, no
+  "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
 - Windows keep their DOM order and are hidden with CSS, so iframes don't reload.
 - A window's view, and each web tab's, is rendered once in a flat list and
   shown in its window through a slot (`ui/shell/windows/surface-host.tsx`):

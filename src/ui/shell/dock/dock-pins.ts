@@ -16,7 +16,7 @@ export interface DockPinCatalog {
   webApps: readonly { id: string; url: string }[];
 }
 
-type PinSource = Pick<IconGridItem, "id" | "path" | "kind" | "desktopEntry">;
+type PinSource = Pick<IconGridItem, "id" | "path" | "kind" | "desktopEntry" | "symlinkTarget">;
 
 /** An app, or a `.desktop` file describing one. */
 export const isAppLauncherItem = (item: Pick<IconGridItem, "kind" | "path">): boolean =>
@@ -42,7 +42,12 @@ export function dockPinIdFor(
       ? item.id.slice("app:xdg:".length)
       : item.path.slice(item.path.lastIndexOf("/") + 1))
   ).toLowerCase();
-  const installed = catalog.installed.find((app) => app.desktopId.toLowerCase() === desktopId);
+  // A link to an app's file may be named after the app: then by where it
+  // points, or by what it runs.
+  const target = item.symlinkTarget?.slice(item.symlinkTarget.lastIndexOf("/") + 1).toLowerCase();
+  const byId = (id: string | undefined) => catalog.installed.find((app) => app.desktopId.toLowerCase() === id);
+  const installed =
+    byId(desktopId) ?? byId(target) ?? (entry?.exec ? catalog.installed.find((app) => app.exec === entry.exec) : undefined);
   const exec = entry?.exec ?? installed?.exec;
 
   const builtin = catalog.builtins.find(
@@ -55,16 +60,4 @@ export function dockPinIdFor(
     if (web) return web.id;
   }
   return installed?.appId ?? null;
-}
-
-/** `pinned` with `ids` added before `beforeId`, or at the end. Pinned ones stay put. */
-export function addDockPins(
-  pinned: readonly string[],
-  ids: readonly string[],
-  beforeId?: string,
-): string[] {
-  const added = [...new Set(ids)].filter((id) => !pinned.includes(id));
-  const at = beforeId ? pinned.indexOf(beforeId) : -1;
-  const index = at < 0 ? pinned.length : at;
-  return [...pinned.slice(0, index), ...added, ...pinned.slice(index)];
 }

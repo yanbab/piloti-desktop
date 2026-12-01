@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { insertionIndex, insertionX } from "@/ui/shell/windows/browser-tab-drop";
+import { insertionIndex, insertionOffset } from "@/ui/dnd/list-drop";
 
 const tabs = [
   { left: 0, right: 100 },
@@ -15,9 +15,9 @@ describe("tab drop slot", () => {
     expect(insertionIndex(tabs, 400)).toBe(3);
   });
   test("the line sits between tabs, or at an end", () => {
-    expect(insertionX(tabs, 0, 0)).toBe(-1);
-    expect(insertionX(tabs, 1, 0)).toBe(101);
-    expect(insertionX(tabs, 3, 0)).toBe(305);
-    expect(insertionX([], 0, 42)).toBe(42);
+    expect(insertionOffset(tabs, 0, 0)).toBe(-1);
+    expect(insertionOffset(tabs, 1, 0)).toBe(101);
+    expect(insertionOffset(tabs, 3, 0)).toBe(305);
+    expect(insertionOffset([], 0, 42)).toBe(42);
   });
 });

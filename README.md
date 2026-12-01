@@ -68,6 +68,10 @@ sudo apt install ./dist/piloti-desktop_0.10.0-1_all.deb
 
 This installs `/usr/bin/piloti`, `/usr/bin/piloti-session`, `/usr/bin/piloti-*` app commands, `/usr/share/wayland-sessions/piloti.desktop`, `/usr/share/applications/piloti-*.desktop`, `/usr/share/icons/Piloti/`, and `/usr/share/piloti-desktop/shell.js`.
 
+### Debian image (ISO)
+
+`image/build-image.sh` (or the *Build image* GitHub workflow) assembles a bootable Debian ISO with Piloti, Domicile and your own packages and files. See [image/README.md](./image/README.md).
+
 ### Tests, Typecheck & Build
 
 ```bash

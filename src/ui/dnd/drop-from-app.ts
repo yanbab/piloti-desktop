@@ -6,17 +6,17 @@
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import { parentPath } from "@/core/ports/vfs";
 import { copyFsEntry } from "@/platform/shared/fs-bridge";
-import { moveWithUndo, recordCreated } from "@/platform/shared/fs-undo";
+import { linkAppsWithUndo, moveWithUndo, recordCreated } from "@/platform/shared/fs-undo";
 import type { Piloti } from "@/platform/shared/piloti";
 import { pathItems, routeItemDrop } from "@/ui/dnd/item-drop";
 
 export function dropFromApp(
   piloti: Piloti,
   frame: Element,
-  drop: { paths: readonly string[]; x: number; y: number; copy: boolean },
+  drop: { paths: readonly string[]; x: number; y: number; copy: boolean; appNames?: readonly string[] },
 ): void {
   const rect = frame.getBoundingClientRect();
-  const items = pathItems(drop.paths);
+  const items = pathItems(drop.paths, drop.appNames);
   const point = { x: rect.left + drop.x, y: rect.top + drop.y, copy: drop.copy };
   routeItemDrop(items[0]!, items, point, {
     onDropItems: (list, destPath, options) =>
@@ -26,6 +26,11 @@ export function dropFromApp(
 
 export async function moveOrCopyFromApp(piloti: Piloti, items: readonly IconGridItem[], destPath: string, copy: boolean) {
   const ctx = { piloti };
+  const apps = items.flatMap((i) => (i.appFile ? [{ appFile: i.appFile, name: i.name }] : []));
+  if (apps.length > 0) {
+    await linkAppsWithUndo(ctx, apps, destPath);
+    return;
+  }
   const paths = items
     .map((i) => i.path)
     .filter((p) => p !== destPath && !destPath.startsWith(`${p}/`));

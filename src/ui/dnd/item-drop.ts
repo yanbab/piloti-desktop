@@ -4,7 +4,9 @@
  * highlight and take the drop. Targets are found by data attributes, so a
  * view needs no registration.
  */
+import { appLinkName } from "@/core/files/app-items";
 import type { IconGridItem } from "@/core/files/desktop-icons";
+import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 
 export type DropTarget =
   | { kind: "dock"; appId: string }
@@ -24,17 +26,27 @@ export interface ModuleDropDetail {
   x: number;
   y: number;
   copy: boolean;
+  /** The paths are apps' `.desktop` files, to link to: the apps' names. */
+  appNames?: string[];
 }
 
-/** Items for bare paths (from an app on its own), as drop targets take them. */
-export const pathItems = (paths: readonly string[]): IconGridItem[] =>
-  paths.map((path) => ({
-    id: path,
-    path,
-    name: path.slice(path.lastIndexOf("/") + 1),
-    kind: "file",
-    iconName: "folder",
-  }));
+/**
+ * Items for bare paths (from an app on its own), as drop targets take them.
+ * With `appNames`, the paths are apps' `.desktop` files (`dragPayload`).
+ */
+export const pathItems = (paths: readonly string[], appNames?: readonly string[]): IconGridItem[] =>
+  paths.map((path, i) =>
+    appNames
+      ? { id: `app:file:${path}`, path, appFile: path, name: appNames[i] ?? "", kind: "desktop-entry", iconName: "sparkles" }
+      : { id: path, path, name: path.slice(path.lastIndexOf("/") + 1), kind: "file", iconName: "folder" },
+  );
+
+/** What a drag of these items tells outside its window: their paths, or the apps to link to. */
+export function dragPayload(items: readonly IconGridItem[]): { paths: string[]; appNames?: string[] } {
+  const apps = items.filter((i) => i.appFile);
+  if (apps.length > 0) return { paths: apps.map((i) => i.appFile!), appNames: apps.map((i) => i.name) };
+  return { paths: items.filter((i) => !isVirtualAppItem(i)).map((i) => i.path) };
+}
 
 /** The first target among `hits`, topmost first. */
 export function dropTargetAmong(
@@ -70,7 +82,7 @@ export function resolveTopDropTarget(
   return dropTargetAmong(document.elementsFromPoint(clientX, clientY), draggedPaths);
 }
 
-/** An entry of the Applications view: no file behind it, only the Dock takes it. */
+/** An entry of the Applications view: never moved or copied, only pinned or linked to. */
 export const isVirtualAppItem = (item: Pick<IconGridItem, "id">): boolean =>
   item.id.startsWith("app:");
 
@@ -121,12 +133,18 @@ export function routeItemDrop(
   if (target.kind === "dock") {
     window.dispatchEvent(
       new CustomEvent("residence:file-drop-dock", {
-        detail: { appId: target.appId, item: primary, items },
+        detail: { appId: target.appId, item: primary, items, clientX: point.x, clientY: point.y },
       }),
     );
     return "external";
   }
-  if (isVirtualAppItem(primary)) return "blocked";
+  // Past the Dock, an app is only linked to: in a folder, or by a module's Folders.
+  if (
+    isVirtualAppItem(primary) &&
+    !(primary.appFile && (target.kind === "module" || (target.kind === "vfs" && target.destPath !== WEB_VFS_TRASH)))
+  ) {
+    return "blocked";
+  }
   if (target.kind === "module") {
     const view = document.querySelector(`[data-module-instance="${CSS.escape(target.instance)}"]`);
     const rect = view?.getBoundingClientRect();
@@ -135,7 +153,7 @@ export function routeItemDrop(
       new CustomEvent<ModuleDropDetail>("residence:file-drop-module", {
         detail: {
           instance: target.instance,
-          paths: items.map((i) => i.path),
+          ...dragPayload(items),
           x: point.x - rect.left,
           y: point.y - rect.top,
           copy: point.copy,
@@ -161,7 +179,7 @@ export function routeItemDrop(
     new CustomEvent("residence:desktop-drop-position", {
       detail: {
         destPath,
-        names: items.map((d) => d.name),
+        names: items.map((d) => (d.appFile ? appLinkName(d.name) : d.name)),
         clientX: point.x,
         clientY: point.y,
       },

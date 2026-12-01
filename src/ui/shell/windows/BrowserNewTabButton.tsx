@@ -1,7 +1,8 @@
 import * as React from "react";
 import { headerButtonClass } from "@/ui/components/elements/header-bar";
-import { AppWindowIcon, ChevronDownIcon, FolderIcon, GlobeIcon, PlusIcon, TerminalIcon } from "lucide-react";
+import { ChevronDownIcon, GlobeIcon, PlusIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
+import { SymbolicAppIcon } from "@/ui/components/common/WindowMenuButton";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,25 +14,40 @@ import { useWindowManager } from "@/ui/context/DesktopStateContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { APP_MODULES } from "@/core/data/app-modules";
 import { APP_CATALOG } from "@/core/data/catalog";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
 /** The same icon button as the rest of the browser toolbar. */
 const TOOLBAR_BUTTON = `${headerButtonClass} text-ui-label-secondary`;
+/** In the tab bar (36px), 24px like the window controls, not the header bar's 32px. */
+const COMPACT_BUTTON = `${headerButtonClass.replace("size-ui-toolbar", "size-6")} text-ui-label-secondary`;
 
 /**
  * + opens a web page tab; the chevron lists what else can open in a tab: the
- * app modules (native only). Folders and Terminal join once they are modules.
+ * app modules (native only), each with its symbolic icon as in the window
+ * menu. Apps with a single window never take a tab.
  */
-export function BrowserNewTabButton({ windowId, className }: { windowId: string; className?: string }) {
+export function BrowserNewTabButton({
+  windowId,
+  className,
+  compact,
+}: {
+  windowId: string;
+  className?: string;
+  /** Sized for the tab bar rather than the header bar. */
+  compact?: boolean;
+}) {
+  const buttonClass = compact ? COMPACT_BUTTON : TOOLBAR_BUTTON;
   const { openBrowserTab, openModuleTab } = useWindowManager();
   const { compositor } = useCapabilities();
   const tabApps = React.useMemo(
     () =>
-      APP_MODULES.map((m) => ({
-        id: m.id,
-        name: APP_CATALOG.find((a) => a.id === m.id || a.builtinComponent === m.id)?.name ?? m.id,
-      })),
+      APP_MODULES.flatMap((m) => {
+        const app = APP_CATALOG.find((a) => a.id === m.id || a.builtinComponent === m.id);
+        const appId = app?.id ?? m.appId ?? m.id;
+        return isSingleWindowApp(appId) ? [] : [{ id: m.id, appId, name: app?.name ?? m.id }];
+      }),
     []
   );
   return (
@@ -42,7 +58,7 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
         aria-label={_("New Tab")}
         data-window-no-drag
         onClick={() => openBrowserTab(windowId)}
-        className={TOOLBAR_BUTTON}
+        className={buttonClass}
       >
         <SymbolicIcon name="list-add" fallback={PlusIcon} className="size-4" />
       </button>
@@ -51,7 +67,7 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
           aria-label={_("New Tab With…")}
           title={_("New Tab With…")}
           data-window-no-drag
-          className={TOOLBAR_BUTTON}
+          className={buttonClass}
         >
           <SymbolicIcon name="pan-down" fallback={ChevronDownIcon} className="size-4" />
         </DropdownMenuTrigger>
@@ -64,19 +80,10 @@ export function BrowserNewTabButton({ windowId, className }: { windowId: string;
           {compositor &&
             tabApps.map((app) => (
               <DropdownMenuItem key={app.id} onClick={() => openModuleTab(windowId, app.id)}>
-                <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} className="size-4" />
+                <SymbolicAppIcon appId={app.appId} />
                 {app.name}
               </DropdownMenuItem>
             ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled>
-            <SymbolicIcon name="folder" fallback={FolderIcon} className="size-4" />
-            {_("Folders")}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled>
-            <SymbolicIcon name="utilities-terminal" fallback={TerminalIcon} className="size-4" />
-            {_("Terminal")}
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

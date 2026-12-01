@@ -6,6 +6,7 @@
 import { moduleDocument, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import type { AppDefinition, BuiltinAppId } from "@/core/data/catalog";
 import type { RunIn } from "@/core/windows/run-mode";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { DOCUMENT_SCOPED_APP_IDS } from "@/core/windows/spatial-window-bounds";
 import type { DesktopWindowInstance } from "@/core/windows/types";
 
@@ -72,8 +73,10 @@ function openWindow(appId: string, request: LaunchRequest, windows: readonly Des
   return windows.find((w) => w.appId === appId && w.payload === payload);
 }
 
-export function planLaunch(appId: string, request: LaunchRequest, context: LaunchContext): LaunchPlan {
+export function planLaunch(appId: string, asked: LaunchRequest, context: LaunchContext): LaunchPlan {
   const { windows } = context;
+  // An app with a single window has one instance: a new window is the open one.
+  const request = asked.forceNew && isSingleWindowApp(appId) ? { ...asked, forceNew: false } : asked;
   const { payload } = request;
 
   // Advanced settings are in Devtools.

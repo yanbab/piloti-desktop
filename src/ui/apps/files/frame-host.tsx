@@ -45,8 +45,10 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
       launch: (appId, payload) => void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       open: (path, options) => request({ do: "open", path, ...options }),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
-      dropOut: (paths, point) => request({ do: "drop-items", paths: [...paths], ...point }),
-      dragItems: (paths, icon) => request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null) }),
+      dropOut: (paths, point, appNames) =>
+        request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
+      dragItems: (paths, icon, appNames) =>
+        request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null) }),
       watchDrag: (listener) => {
         const onMessage = (e: MessageEvent) => {
           const msg = e.data as ShellToAppMessage | null;

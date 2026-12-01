@@ -4,6 +4,10 @@ import {
   getCachedXwaylandDisplay,
 } from "./xwayland";
 import { getEngine } from "@/core/ports/engine";
+import {
+  beginStartupNotification,
+  endStartupNotification,
+} from "@/core/apps/startup-notification";
 
 export async function runText(
   piloti: { processes: Pick<Piloti["processes"], "run"> },
@@ -54,11 +58,26 @@ export function launchDesktopCommand(
   options?: {
     cwd?: string;
     extraEnv?: Record<string, string>;
+    /**
+     * The app being started: its startup notification (the dock bounce) begins
+     * now and ends if the program does not start or ends with an error.
+     */
+    startup?: string;
     /** Called if the program does not start or ends with an error. */
     onFailed?: () => void;
   }
 ): void {
   if (argv.length === 0) return;
+
+  const startup = options?.startup;
+  if (startup) beginStartupNotification(startup);
+  const onFailed =
+    startup || options?.onFailed
+      ? () => {
+          if (startup) endStartupNotification(startup);
+          options?.onFailed?.();
+        }
+      : undefined;
 
   const isBrowserMock = !getEngine().capabilities.systemServices;
 
@@ -70,7 +89,7 @@ export function launchDesktopCommand(
 
     if (
       options?.cwd ||
-      options?.onFailed ||
+      onFailed ||
       (mergedEnv && Object.keys(mergedEnv).length > 0)
     ) {
       piloti.processes
@@ -83,7 +102,6 @@ export function launchDesktopCommand(
             Ok: (sub) => {
               void sub.stdout.cancel().catch(() => {});
               void sub.stderr.cancel().catch(() => {});
-              const onFailed = options?.onFailed;
               if (onFailed) {
                 void sub.exited
                   .then((done) =>
@@ -98,7 +116,7 @@ export function launchDesktopCommand(
               }
             },
             Err: () => {
-              if (options?.onFailed) options.onFailed();
+              if (onFailed) onFailed();
               else piloti.processes.launch(argv);
             },
           });
