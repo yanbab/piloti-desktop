@@ -1,6 +1,6 @@
 name: Build, Test & Deploy Website Demo
 
-# Every push to main publishes docs/ (website) with a fresh docs/demo/. Tags and
+# Every push to main builds docs/ with Jekyll (website) with a fresh docs/demo/. Tags and
 # releases don't trigger it: Pages only deploys from main, and a tag run would
 # cancel the main one.
 
@@ -49,10 +49,21 @@ jobs:
       - name: Build Website Demo
         run: npm run build
 
+      - name: Setup Ruby (Jekyll)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: docs
+
+      - name: Build website (Jekyll, with the demo from docs/demo/)
+        run: bundle exec jekyll build --destination ../_site
+        working-directory: docs
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: _site
 
   deploy:
     environment:

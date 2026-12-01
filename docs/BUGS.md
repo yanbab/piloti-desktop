@@ -210,13 +210,11 @@ Review positioning and resizing
 
 **VM tests:**
 
-- [ ] 💡 Regenerate the site from README.md: the README content appears in the page, with no raw template tags.
+- [ ] 💡 `cd docs && bundle exec jekyll serve`: the three sections of `docs/index.md` (Features, Apps, Tech) appear, light and dark.
 - [ ] 💡 Open the site on mobile and desktop: the layout is correct and the links work.
 
 - [ ] rename Piloti to Pilôti or Piløti or Pilöti? (just a test on the site/logo)
-- [ ] Web site
-  - [ ] build content from readme.md
-  - [ ] template is docs/index.template.html, it builds from readme.md with a simple (both syntax and feature) js like tpl language
+- [x] Web site: Jekyll one-pager, content in `docs/index.md` (replaces the custom template parser)
 
 ### Monitor
 

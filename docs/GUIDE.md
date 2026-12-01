@@ -143,9 +143,8 @@ When resolution or marking changes, bump `ICON_CACHE_VERSION`
 
 ## Website
 
-`docs/index.html` is generated: edit `docs/index.template.html` or `README.md`, then run
-`npm run build:site` (`npm run build` does it too). The README gives the name, the intro,
-the Features lists and the Keyboard Shortcuts table; the rest of the page is in the template.
-The template language (`{{x}}`, `{{{x}}}`, `{{#each}}`, `{{#if}}`/`{{else}}`) is described at the top of
-`scripts/build-site.mjs`. To try another spelling of the name on the page:
-`node scripts/build-site.mjs --brand Pilôti --out /tmp/site.html`.
+A Jekyll one-pager in `docs/`. The content is `docs/index.md`: the hero text in its front
+matter, then one `## Section` per block of the page (Features, Apps, Tech). The layout is
+`docs/_layouts/home.html`, the style `docs/assets/site.css`. Preview:
+`cd docs && bundle install && bundle exec jekyll serve` (`npm run build` first, to see the demo at `/demo/`).
+The Pages workflow builds the demo, then Jekyll. The other `.md` files in `docs/` are served as plain files.

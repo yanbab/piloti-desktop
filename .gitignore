@@ -42,3 +42,5 @@ _*
 
 # Local settings of scripts/try.sh
 scripts/try.local.conf
+docs/_site/
+docs/.jekyll-cache/
