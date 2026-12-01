@@ -2,7 +2,7 @@ import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { emptyFsTrash } from "@/platform/shared/fs-bridge";
 import * as React from "react";
 import type { IconGridItem } from "@/core/files/desktop-icons";
-import { createDropIndicator, DROP_SLOT_ATTR, listPlacement, placeAt } from "@/ui/dnd/list-drop";
+import { createDropGap, DROP_SLOT_ATTR, listPlacement, type ListPlacement, placeAt } from "@/ui/dnd/list-drop";
 import { resolveTopDropTarget } from "@/ui/dnd/item-drop";
 import { dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
 import { readFsTextFile } from "@/platform/shared/fs-bridge";
@@ -221,17 +221,25 @@ export const Dock = React.memo(function Dock() {
   const pinDroppedAppsRef = React.useRef(pinDroppedApps);
   pinDroppedAppsRef.current = pinDroppedApps;
 
-  // An app dragged over the Dock goes between its pins, never onto one: a line
-  // marks where, and tiles stop growing under the pointer meanwhile.
+  // An app dragged over the Dock goes between its pins, never onto one: they
+  // part to make room, and tiles stop growing under the pointer meanwhile.
   const [placingApp, setPlacingApp] = React.useState(false);
   const verticalRef = React.useRef(false);
   verticalRef.current = settings.dockPosition === "left" || settings.dockPosition === "right";
 
   React.useEffect(() => {
-    let indicator: ReturnType<typeof createDropIndicator> | null = null;
+    let gap: ReturnType<typeof createDropGap> | null = null;
+    let placed: ListPlacement | null = null;
+    let closing = 0;
+    const keepGap = () => {
+      window.clearTimeout(closing);
+      closing = 0;
+    };
     const endPlacing = () => {
-      indicator?.remove();
-      indicator = null;
+      keepGap();
+      gap?.close();
+      gap = null;
+      placed = null;
       setPlacingApp(false);
     };
     const placementAt = (x: number, y: number) => {
@@ -258,7 +266,8 @@ export const Dock = React.memo(function Dock() {
         detail.clientY === undefined
       ) {
         setDropTargetAppId(null);
-        endPlacing();
+        // A drop is announced after the drag ends: it takes the gap over first.
+        if (gap) closing ||= window.setTimeout(endPlacing, 0);
         return;
       }
       const { clientX, clientY, item } = detail;
@@ -268,9 +277,10 @@ export const Dock = React.memo(function Dock() {
       if ((detail.items ?? [item]).some(isAppLauncherItem)) {
         setDropTargetAppId(null);
         if (!hoveredId) return endPlacing();
+        keepGap();
         setPlacingApp(true);
-        indicator ??= createDropIndicator("dock-drop");
-        indicator.show(placementAt(clientX, clientY));
+        placed = placementAt(clientX, clientY);
+        if (placed) (gap ??= createDropGap(verticalRef.current ? "y" : "x")).show(placed);
         return;
       }
       endPlacing();
@@ -298,13 +308,24 @@ export const Dock = React.memo(function Dock() {
         : detail?.item
           ? [detail.item]
           : [];
-      // Apps are pinned where they were dropped.
+      // Apps are pinned where the gap showed (or where they were dropped).
       const apps = droppedItems.filter(isAppLauncherItem);
       if (apps.length > 0) {
-        const placement = placementAt(detail.clientX ?? 0, detail.clientY ?? 0);
-        void pinDroppedAppsRef.current(apps, placement?.before);
+        keepGap();
+        const placement = placed ?? placementAt(detail.clientX ?? 0, detail.clientY ?? 0);
+        const room = gap;
+        gap = null;
+        placed = null;
+        // The room stays until the app is there, so the icons don't close up first.
+        void pinDroppedAppsRef.current(apps, placement?.before).finally(() =>
+          requestAnimationFrame(() => {
+            room?.close(false);
+            setPlacingApp(false);
+          }),
+        );
+      } else {
+        endPlacing();
       }
-      endPlacing();
       for (const item of droppedItems) {
         if (!item.path || apps.includes(item)) continue;
         if (detail?.appId === "texts" && item.kind === "file") {

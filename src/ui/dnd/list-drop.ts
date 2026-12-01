@@ -1,8 +1,9 @@
 /**
  * Drops into a row or a column of entries (the Dock's pins, tabs): the slot
- * the pointer takes, the line that marks it, and the list once dropped there.
- * Entries are marked `data-drop-slot="<id>"`.
+ * the pointer takes, how it shows (entries parting, or a line), and the list
+ * once dropped there. Entries are marked `data-drop-slot="<id>"`.
  */
+import { DRAG_DURATION, dragShuffleCss } from "@/ui/fx/drag-feedback";
 
 export type Axis = "x" | "y";
 
@@ -65,28 +66,60 @@ export function placeAt(list: readonly string[], ids: readonly string[], before?
 export interface ListPlacement {
   /** The entry the drop goes before; null: after the last one. */
   before: string | null;
-  /** The insertion line, in viewport coordinates. */
-  line: Box;
+  /** The entries, and the slot taken among them. */
+  slots: HTMLElement[];
+  index: number;
 }
 
 /** Where a drop at `point` goes among the entries of `list`. Null without entries. */
 export function listPlacement(list: Element, point: { x: number; y: number }, axis: Axis): ListPlacement | null {
-  const slots = Array.from(list.querySelectorAll(`[${DROP_SLOT_ATTR}]`));
+  const slots = Array.from(list.querySelectorAll<HTMLElement>(`[${DROP_SLOT_ATTR}]`));
   if (slots.length === 0) return null;
   const rects = slots.map((slot) => slot.getBoundingClientRect());
   const index = insertionIndex(rects, axis === "x" ? point.x : point.y, axis);
-  const offset = Math.round(insertionOffset(rects, index, 0, axis) - 1.5);
-  const beside = rects[Math.min(index, rects.length - 1)]!;
+  return { before: slots[index]?.getAttribute(DROP_SLOT_ATTR) ?? null, slots, index };
+}
+
+/**
+ * The entries part where a drop would go, as icons make way on the desktop.
+ * The room is a margin beside one entry: a slot read while it shows is the
+ * same one, so the entries don't flicker under a still pointer.
+ */
+export function createDropGap(axis: Axis) {
+  type Side = "marginLeft" | "marginTop" | "marginRight" | "marginBottom";
+  let open: { slot: HTMLElement; side: Side } | null = null;
+  const move = (slot: HTMLElement, side: Side, value: string, animate: boolean) => {
+    slot.style.transition = animate ? dragShuffleCss("margin") : "none";
+    slot.style[side] = value;
+    // Back to the entry's own transitions, once the move is over (or applied).
+    if (animate) window.setTimeout(() => (slot.style.transition = ""), DRAG_DURATION.shuffle);
+    else {
+      void slot.offsetWidth;
+      slot.style.transition = "";
+    }
+  };
   return {
-    before: slots[index]?.getAttribute(DROP_SLOT_ATTR) ?? null,
-    line:
-      axis === "x"
-        ? { left: offset, top: beside.top, width: 3, height: beside.height }
-        : { left: beside.left, top: offset, width: beside.width, height: 3 },
+    show({ slots, index }: ListPlacement) {
+      const atEnd = index >= slots.length;
+      const slot = slots[atEnd ? slots.length - 1 : index]!;
+      const side: Side =
+        axis === "x" ? (atEnd ? "marginRight" : "marginLeft") : atEnd ? "marginBottom" : "marginTop";
+      if (open?.slot === slot && open.side === side) return;
+      if (open) move(open.slot, open.side, "", true);
+      const size = axis === "x" ? slot.offsetWidth : slot.offsetHeight;
+      const between = slot.parentElement ? parseFloat(getComputedStyle(slot.parentElement).columnGap) || 0 : 0;
+      move(slot, side, `${size + between}px`, true);
+      open = { slot, side };
+    },
+    /** `animate` off: something has just taken the room. */
+    close(animate = true) {
+      if (open) move(open.slot, open.side, "", animate);
+      open = null;
+    },
   };
 }
 
-/** The line (and an optional tinted zone) drawn over everything while a drag hovers a list. */
+/** The line and tinted zone drawn over everything while a drag hovers a list (tabs). */
 export function createDropIndicator(slot: string) {
   const zone = document.createElement("div");
   zone.dataset.slot = `${slot}-zone`;
@@ -97,9 +130,8 @@ export function createDropIndicator(slot: string) {
     "opacity:0;transition:opacity 120ms ease";
   const line = document.createElement("div");
   line.dataset.slot = `${slot}-line`;
-  // Over the dragged icon too, which sits right on the line.
   line.style.cssText =
-    "position:fixed;z-index:2147483647;pointer-events:none;border-radius:2px;background:var(--ui-accent);" +
+    "position:fixed;z-index:9999;pointer-events:none;border-radius:2px;background:var(--ui-accent);" +
     "opacity:0;transition:opacity 120ms ease, left 90ms ease, top 90ms ease";
   document.body.append(zone, line);
   const place = (el: HTMLElement, box: Box | null | undefined) => {
@@ -116,7 +148,7 @@ export function createDropIndicator(slot: string) {
     });
   };
   return {
-    show(target: { line: Box; zone?: Box } | null) {
+    show(target: { line: Box; zone: Box } | null) {
       place(zone, target?.zone);
       place(line, target?.line);
     },
