@@ -48,13 +48,13 @@ export type ModuleRequest =
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
   | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
   /** Items dragged out of the window, released at `x`, `y` (the window's coordinates). */
-  | { do: "drop-items"; paths: string[]; x: number; y: number; copy: boolean }
+  | { do: "drop-items"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] }
   /**
    * A drag of these items started in the window (none: it ended there). Once
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string }
+  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[] }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -77,14 +77,20 @@ export type AppDragEvent =
   | { state: "ended"; moved?: boolean }
   | { state: "over"; paths: string[]; x: number; y: number }
   | { state: "leave" }
-  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean };
+  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] };
+
+/** The real paths among what a drag sent, and with them the apps' names, if they are apps. */
+function parseDraggedPaths(paths: unknown, names: unknown): { paths: string[]; appNames?: string[] } {
+  const all = Array.isArray(paths) ? paths : [];
+  const kept = all.flatMap((p, i) => (typeof p === "string" && p.startsWith("/") ? [{ path: p, i }] : []));
+  const appNames = Array.isArray(names) ? kept.map(({ i }) => (typeof names[i] === "string" ? names[i] : "")) : undefined;
+  return { paths: kept.map(({ path }) => path), ...(appNames ? { appNames } : null) };
+}
 
 /** Reads an `AppDragEvent` back; `null` if it is not one. */
 export function parseAppDragEvent(value: unknown): AppDragEvent | null {
   const v = value as Record<string, unknown> | null;
-  const paths = Array.isArray(v?.paths)
-    ? v.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
-    : [];
+  const { paths, appNames } = parseDraggedPaths(v?.paths, v?.appNames);
   const at = typeof v?.x === "number" && typeof v?.y === "number" && Number.isFinite(v.x) && Number.isFinite(v.y);
   switch (v?.state) {
     case "ended":
@@ -96,7 +102,7 @@ export function parseAppDragEvent(value: unknown): AppDragEvent | null {
       return at && paths.length > 0 ? { state: "over", paths, x: v.x as number, y: v.y as number } : null;
     case "drop":
       return at && paths.length > 0
-        ? { state: "drop", paths, x: v.x as number, y: v.y as number, copy: v.copy === true }
+        ? { state: "drop", paths, x: v.x as number, y: v.y as number, copy: v.copy === true, ...(appNames ? { appNames } : null) }
         : null;
     default:
       return null;
@@ -181,20 +187,21 @@ export function parseRequestWords(
         };
       }
       case "drop-items": {
-        const paths = Array.isArray(request.paths)
-          ? request.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
-          : [];
+        const { paths, appNames } = parseDraggedPaths(request.paths, request.appNames);
         const { x, y } = request;
         if (paths.length === 0 || typeof x !== "number" || typeof y !== "number") return null;
         if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-        return { do: "drop-items", paths, x, y, copy: request.copy === true };
+        return { do: "drop-items", paths, x, y, copy: request.copy === true, ...(appNames ? { appNames } : null) };
       }
       case "drag-items": {
-        const paths = Array.isArray(request.paths)
-          ? request.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/"))
-          : [];
+        const { paths, appNames } = parseDraggedPaths(request.paths, request.appNames);
         const icon = text("icon");
-        return { do: "drag-items", paths, ...(icon?.startsWith("data:image/") ? { icon } : null) };
+        return {
+          do: "drag-items",
+          paths,
+          ...(icon?.startsWith("data:image/") ? { icon } : null),
+          ...(appNames ? { appNames } : null),
+        };
       }
       case "call": {
         const callId = text("callId");

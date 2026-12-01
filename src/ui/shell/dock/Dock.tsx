@@ -2,7 +2,9 @@ import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { emptyFsTrash } from "@/platform/shared/fs-bridge";
 import * as React from "react";
 import type { IconGridItem } from "@/core/files/desktop-icons";
-import { addDockPins, dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
+import { createDropGap, DROP_SLOT_ATTR, dropBefore, placeAt } from "@/ui/dnd/list-drop";
+import { resolveTopDropTarget } from "@/ui/dnd/item-drop";
+import { dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
 import { readFsTextFile } from "@/platform/shared/fs-bridge";
 import { parentPath } from "@/core/ports/vfs";
 import { parseDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
@@ -191,7 +193,7 @@ export const Dock = React.memo(function Dock() {
 
   const pinnedIdsRef = React.useRef(settings.pinnedAppIds);
   pinnedIdsRef.current = settings.pinnedAppIds;
-  const pinDroppedApps = async (items: IconGridItem[], beforeId?: string) => {
+  const pinDroppedApps = async (items: IconGridItem[], beforeId?: string | null) => {
     const catalog = {
       builtins: APP_CATALOG,
       installed: installedXdgApps,
@@ -199,31 +201,70 @@ export const Dock = React.memo(function Dock() {
     };
     const ids = await Promise.all(
       items.map(async (item) => {
-        // A file in a folder: read what it launches.
+        // A `.desktop` file: read what it launches.
+        const file = item.appFile ?? (item.path.endsWith(".desktop") ? item.path : undefined);
         const entry =
           item.desktopEntry ??
-          (item.kind === "file"
-            ? (parseDesktopEntry(await readFsTextFile(piloti, item.path), {
-                filePath: item.path,
-                baseDir: parentPath(item.path),
+          (file
+            ? (parseDesktopEntry(await readFsTextFile(piloti, file), {
+                filePath: file,
+                baseDir: parentPath(file),
               }) ?? undefined)
             : undefined);
         return dockPinIdFor(item, catalog, entry);
       }),
     );
     const pinned = pinnedIdsRef.current;
-    const next = addDockPins(pinned, ids.filter((id) => id !== null), beforeId);
-    if (next.length !== pinned.length) updateSettings({ pinnedAppIds: next });
+    const next = placeAt(pinned, ids.filter((id) => id !== null), beforeId);
+    if (next.join() !== pinned.join()) updateSettings({ pinnedAppIds: next });
   };
   const pinDroppedAppsRef = React.useRef(pinDroppedApps);
   pinDroppedAppsRef.current = pinDroppedApps;
 
+  // An app dragged over the Dock goes between its pins, never onto one: the
+  // Dock grows by one tile and they part to make room, until the drag leaves.
+  const [placingApp, setPlacingApp] = React.useState(false);
+  // While anything is dragged, tiles don't grow under the pointer: the Dock
+  // must not change size from one icon to the next.
+  const [itemDragged, setItemDragged] = React.useState(false);
+  // After a drop, the room waits for the pins to be drawn: closed in the same
+  // frame, the Dock keeps its size.
+  const filledRoomRef = React.useRef<ReturnType<typeof createDropGap> | null>(null);
+  React.useLayoutEffect(() => {
+    filledRoomRef.current?.close(false);
+    filledRoomRef.current = null;
+  }, [settings.pinnedAppIds]);
+  const verticalRef = React.useRef(false);
+  verticalRef.current = settings.dockPosition === "left" || settings.dockPosition === "right";
+
   React.useEffect(() => {
+    let gap: ReturnType<typeof createDropGap> | null = null;
+    let placed: string | null | undefined;
+    let closing = 0;
+    const keepGap = () => {
+      window.clearTimeout(closing);
+      closing = 0;
+    };
+    const endPlacing = () => {
+      keepGap();
+      gap?.close();
+      gap = null;
+      placed = undefined;
+      setPlacingApp(false);
+    };
+    const axis = () => (verticalRef.current ? "y" : "x");
+    /** The Dock whose element with `attribute` is under the point. */
+    const dockAt = (x: number, y: number, attribute: string) =>
+      document
+        .elementsFromPoint(x, y)
+        .find((el) => el.hasAttribute(attribute))
+        ?.closest('[data-slot="dock"]');
     const handleFileDrag = (e: Event) => {
       const detail = (
         e as CustomEvent<{
           active: boolean;
           item?: IconGridItem;
+          items?: IconGridItem[];
           clientX?: number;
           clientY?: number;
         }>
@@ -235,18 +276,36 @@ export const Dock = React.memo(function Dock() {
         detail.clientY === undefined
       ) {
         setDropTargetAppId(null);
+        setItemDragged(false);
+        // A drop is announced after the drag ends: it takes the gap over first.
+        if (gap) closing ||= window.setTimeout(endPlacing, 0);
         return;
       }
-      const hits = document.elementsFromPoint(detail.clientX, detail.clientY);
-      const dockEl = hits.find((el) => el.hasAttribute("data-dock-app-id"));
-      const hoveredId = dockEl?.getAttribute("data-dock-app-id") ?? null;
+      const { clientX, clientY, item } = detail;
+      setItemDragged(true);
+      // The same hit test as every drop: a window over the Dock hides it.
+      const target = resolveTopDropTarget(clientX, clientY, []);
+      const hoveredId = target?.kind === "dock" ? target.appId : null;
+      if ((detail.items ?? [item]).some(isAppLauncherItem)) {
+        setDropTargetAppId(null);
+        const dock = hoveredId ? dockAt(clientX, clientY, "data-dock-app-id") : null;
+        if (!dock) {
+          // Over the Dock's folders and Trash the room stays as it is.
+          if (gap && target?.kind === "vfs" && dockAt(clientX, clientY, "data-vfs-drop-path")) return keepGap();
+          return endPlacing();
+        }
+        keepGap();
+        setPlacingApp(true);
+        placed = (gap ??= createDropGap(axis())).place(dock, { x: clientX, y: clientY });
+        return;
+      }
+      endPlacing();
+      // A file lights only a tile that opens it.
       const opens =
-        detail.item.kind === "file" &&
-        (hoveredId === "texts" ||
-          hoveredId === "images" ||
-          hoveredId === "nautilus");
-      // An app can be dropped on any tile: it is pinned there.
-      setDropTargetAppId(opens || isAppLauncherItem(detail.item) ? hoveredId : null);
+        (hoveredId === "texts" && item.kind === "file") ||
+        (hoveredId === "images" && item.kind === "file") ||
+        (hoveredId === "nautilus" && item.kind === "directory");
+      setDropTargetAppId(opens ? hoveredId : null);
     };
 
     const handleFileDrop = (e: Event) => {
@@ -255,6 +314,8 @@ export const Dock = React.memo(function Dock() {
           appId?: string;
           item?: IconGridItem;
           items?: IconGridItem[];
+          clientX?: number;
+          clientY?: number;
         }>
       ).detail;
       setDropTargetAppId(null);
@@ -263,13 +324,30 @@ export const Dock = React.memo(function Dock() {
         : detail?.item
           ? [detail.item]
           : [];
-      // Texts opens a `.desktop` file; elsewhere on the Dock an app is pinned.
-      const apps = droppedItems.filter(
-        (item) =>
-          isAppLauncherItem(item) &&
-          !(item.kind === "file" && detail?.appId === "texts"),
-      );
-      if (apps.length > 0) void pinDroppedAppsRef.current(apps, detail?.appId);
+      // Apps are pinned where the gap showed (or where they were dropped).
+      const apps = droppedItems.filter(isAppLauncherItem);
+      if (apps.length > 0) {
+        keepGap();
+        const point = { x: detail.clientX ?? 0, y: detail.clientY ?? 0 };
+        const dock = dockAt(point.x, point.y, "data-dock-app-id");
+        const before = placed !== undefined ? placed : dock ? dropBefore(dock, point, axis()) : undefined;
+        const room = gap;
+        gap = null;
+        placed = undefined;
+        setItemDragged(false);
+        // The room stays until the app is there, so the icons don't close up first.
+        filledRoomRef.current = room;
+        void pinDroppedAppsRef.current(apps, before).finally(() =>
+          // Nothing new to draw (unknown app, same place): it closes here.
+          requestAnimationFrame(() => {
+            filledRoomRef.current?.close();
+            filledRoomRef.current = null;
+            setPlacingApp(false);
+          }),
+        );
+      } else {
+        endPlacing();
+      }
       for (const item of droppedItems) {
         if (!item.path || apps.includes(item)) continue;
         if (detail?.appId === "texts" && item.kind === "file") {
@@ -293,6 +371,7 @@ export const Dock = React.memo(function Dock() {
     return () => {
       window.removeEventListener("residence:file-drag", handleFileDrag);
       window.removeEventListener("residence:file-drop-dock", handleFileDrop);
+      endPlacing();
     };
   }, [addFolderToDock, launchApp]);
   const [contextTarget, setContextTarget] = React.useState<
@@ -674,14 +753,14 @@ export const Dock = React.memo(function Dock() {
               size={activeDockSize}
               position={dockPosition}
               magnification={
-                settings.dockMagnification && !resizingDock && !draggingAppId
+                settings.dockMagnification && !resizingDock && !draggingAppId && !placingApp && !itemDragged
                   ? Math.max(settings.dockMagnificationSize, activeDockSize + 12)
                   : undefined
               }
               autoHide={settings.dockAutoHide}
               // Debug mode shows the Dock at once, with whatever icons arrived.
               hidden={!entered && !settings.debugMode}
-              resizing={resizingDock || draggingAppId !== null}
+              resizing={resizingDock || draggingAppId !== null || placingApp}
               className="pointer-events-auto"
               data-dock-app-id="__dock__"
             />
@@ -777,6 +856,7 @@ export const Dock = React.memo(function Dock() {
                   "data-dock-context": `app:${app.id}`,
                   "data-dock-pinned-id": isPinned ? app.id : undefined,
                   "data-dock-app-id": app.id,
+                  [DROP_SLOT_ATTR]: isPinned ? app.id : undefined,
                   onAuxClick: (e) => {
                     if (e.button === 1 && isRunning) {
                       e.preventDefault();

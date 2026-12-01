@@ -52,7 +52,7 @@ export interface FilesHost {
    * them where the pointer is, on the Desktop, the Dock or another window.
    * `point` is in this window's coordinates. Unset in the shell.
    */
-  dropOutside?(paths: readonly string[], point: { x: number; y: number; copy: boolean }): void;
+  dropOutside?(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
   /**
    * A drag in this window (Folders on its own): the shell takes it over once
    * the pointer leaves the window, since the window then hears nothing more.
@@ -60,7 +60,7 @@ export interface FilesHost {
    */
   appDrag?: {
     /** These items are being dragged (`icon`: the first's, a `data:` URL); none: the drag ended here. */
-    report(paths: readonly string[], icon?: string): void;
+    report(paths: readonly string[], icon?: string, appNames?: string[]): void;
     /** "outside": the shell draws the drag now; "ended": it dropped or let go. */
     watch(listener: (event: AppDragEvent) => void): () => void;
   };

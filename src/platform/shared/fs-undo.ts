@@ -1,8 +1,13 @@
 import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
+import { appLinkName } from "@/core/files/app-items";
 import { normalizeVfsPath } from "@/core/files/vfs-paths";
+import { getEngine } from "@/core/ports/engine";
 import {
+  copyFsEntry,
+  createFsTextFile,
   moveFsEntry,
+  readFsTextFile,
   renameFsEntry,
   restoreFsEntry,
   trashFsEntry,
@@ -150,6 +155,28 @@ export function recordCreated(
     },
     redo: () => restoreAll(ctx, trashed),
   });
+}
+
+/** Links to apps' `.desktop` files in `destDir`, each named after its app. */
+export async function linkAppsWithUndo(
+  ctx: FileUndoContext,
+  apps: readonly { appFile: string; name: string }[],
+  destDir: string,
+): Promise<string[]> {
+  const created: string[] = [];
+  for (const app of apps) {
+    // No file behind this app: a link would dangle.
+    if (!(await ctx.piloti.vfs.stat(app.appFile).catch(() => null))) continue;
+    const name = appLinkName(app.name);
+    // The demo's files can't point into its system folders: a copy of the
+    // launcher does as well there.
+    const path = getEngine().capabilities.realFilesystem
+      ? await copyFsEntry(ctx.piloti, app.appFile, destDir, { symlink: true, name })
+      : (await createFsTextFile(ctx.piloti, destDir, name, await readFsTextFile(ctx.piloti, app.appFile))).path;
+    if (path) created.push(path);
+  }
+  recordCreated(ctx, created, "Make Link");
+  return created;
 }
 
 /** Moves `paths` into `destDir` and records it (undo moves them back). */

@@ -44,8 +44,10 @@ export const start: AppMain = (root, domicile) =>
       launch: (appId, payload) => app.apps.launch(appId, payload ? { payload } : undefined),
       open: (target, options) => module.request({ do: "open", path: target, ...options }),
       notify: app.notify,
-      dropOut: (paths, point) => module.request({ do: "drop-items", paths: [...paths], ...point }),
-      dragItems: (paths, icon) => module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null) }),
+      dropOut: (paths, point, appNames) =>
+        module.request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
+      dragItems: (paths, icon, appNames) =>
+        module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null) }),
       watchDrag: module.onDrag,
       watchFocus: watchDocumentFocus,
     });
