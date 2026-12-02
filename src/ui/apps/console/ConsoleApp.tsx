@@ -39,7 +39,6 @@ import {
   clearConsoleEntries,
   type ConsoleLogLevel,
 } from "@/core/util/console-store";
-import { useConsoleEntries } from "@/ui/hooks/use-console-entries";
 import { parseIniText } from "@/core/config/piloti-ini";
 import { _ } from "@/core/util/i18n";
 import { getRenderCounts, resetRenderCounts } from "@/core/util/render-stats";
@@ -58,13 +57,7 @@ import {
   listVfsStateFiles,
 } from "@/core/state/vfs-state";
 
-export type ConsoleModuleId =
-  | "logs"
-  | "inspector"
-  | "apps"
-  | "advanced"
-  | "storage"
-  | "vfs-events";
+export type ConsoleModuleId = "inspector" | "apps" | "advanced" | "storage";
 
 type InspectorSectionId =
   | "windows"
@@ -1042,382 +1035,6 @@ function readLocalStorageEntries(): StorageEntry[] {
   return entries;
 }
 
-type EventCategory = "log" | "vfs" | "shell" | "window";
-type EventCategoryFilter = "all" | "issues" | EventCategory;
-
-interface InspectorEventLog {
-  id: number;
-  /** Epoch ms of the last occurrence (events are merged with console logs by time). */
-  ts: number;
-  time: string;
-  type: string;
-  detail: string;
-  category: EventCategory;
-  level?: ConsoleLogLevel;
-  count: number;
-}
-
-interface VfsDiffItem {
-  kind: "added" | "modified" | "removed";
-  path: string;
-  entryType: "file" | "directory";
-  sizeDelta?: number;
-}
-
-function readVfsSnapshotMap(): Map<string, WebVfsEntry> {
-  const map = new Map<string, WebVfsEntry>();
-  for (const entry of vfsInspector()?.entries() ?? []) {
-    if (entry?.path) map.set(entry.path, entry);
-  }
-  return map;
-}
-
-function VfsEventsModule({ active }: { active: boolean }) {
-  const { windows, focusedWindowId } = useWindowManager();
-  const [baseline, setBaseline] = React.useState<Map<string, WebVfsEntry>>(() =>
-    readVfsSnapshotMap()
-  );
-  const [currentMap, setCurrentMap] = React.useState<Map<string, WebVfsEntry>>(
-    () => readVfsSnapshotMap()
-  );
-  const [events, setEvents] = React.useState<InspectorEventLog[]>([]);
-  const [filter, setFilter] = React.useState<EventCategoryFilter>("all");
-  const [showDiffDrawer, setShowDiffDrawer] = React.useState(false);
-  const nextEventIdRef = React.useRef(1);
-  const prevWinSummaryRef = React.useRef<string>("");
-  const eventsScrollRef = React.useRef<HTMLDivElement | null>(null);
-
-  const pushEvent = React.useCallback(
-    (
-      type: string,
-      detail: string,
-      category: Exclude<EventCategory, "log">
-    ) => {
-      const ts = Date.now();
-      const time = new Date(ts).toLocaleTimeString();
-      setEvents((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.type === type && last.detail === detail) {
-          return [
-            ...prev.slice(0, -1),
-            { ...last, count: last.count + 1, time, ts },
-          ];
-        }
-        return [
-          ...prev.slice(-199),
-          { id: nextEventIdRef.current++, ts, time, type, detail, category, count: 1 },
-        ];
-      });
-    },
-    []
-  );
-
-  const logEntries = useConsoleEntries();
-  const rows = React.useMemo(() => {
-    const logRows = logEntries.map((entry) => ({
-      id: -entry.id,
-      ts: entry.timestamp,
-      time: new Date(entry.timestamp).toLocaleTimeString(),
-      type: entry.level,
-      detail: entry.message,
-      category: "log" as const,
-      level: entry.level,
-      count: entry.count,
-    }));
-    return [...events, ...logRows].sort((a, b) => a.ts - b.ts || b.id - a.id);
-  }, [events, logEntries]);
-
-  const filteredEvents = React.useMemo(() => {
-    if (filter === "all") return rows;
-    if (filter === "issues") {
-      return rows.filter((ev) => ev.level === "error" || ev.level === "warn");
-    }
-    return rows.filter((ev) => ev.category === filter);
-  }, [rows, filter]);
-
-  const lastFilteredCount = filteredEvents[filteredEvents.length - 1]?.count ?? 0;
-
-  React.useEffect(() => {
-    const el = eventsScrollRef.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [filteredEvents.length, lastFilteredCount, filter, active]);
-
-  React.useEffect(() => {
-    const summary = JSON.stringify({
-      focusedWindowId,
-      wins: windows.map((w) => ({
-        id: w.id,
-        appId: w.appId,
-        ws: w.workspace,
-        min: w.minimized,
-        max: w.maximized,
-      })),
-    });
-    if (prevWinSummaryRef.current && prevWinSummaryRef.current !== summary) {
-      pushEvent(
-        "WindowEvent",
-        `focused=${focusedWindowId ?? "none"} count=${windows.length}`,
-        "window"
-      );
-    }
-    prevWinSummaryRef.current = summary;
-  }, [focusedWindowId, pushEvent, windows]);
-
-  React.useEffect(() => {
-    const vfsEvent = vfsInspector()?.changedEvent;
-    const eventNames = [
-      "piloti:app-action",
-      "piloti:app-menu-state",
-      "piloti:open-launcher",
-      "piloti:workspace-zoom-from-thumb",
-      "piloti:xdg-webapps-changed",
-      "residence:file-drop-dock",
-      "residence:file-drop-window",
-      "residence:desktop-drop-position",
-      ...(vfsEvent ? [vfsEvent] : []),
-    ];
-    const listeners = eventNames.map((name) => {
-      const fn = (e: Event) => {
-        if (name === vfsEvent) {
-          setCurrentMap(readVfsSnapshotMap());
-        }
-        const detail = (e as CustomEvent<unknown>).detail;
-        let detailStr = "";
-        try {
-          detailStr = detail ? JSON.stringify(detail) : "";
-        } catch {
-          detailStr = String(detail);
-        }
-        pushEvent(
-          name,
-          detailStr.slice(0, 180),
-          name === vfsEvent ? "vfs" : "shell"
-        );
-      };
-      window.addEventListener(name, fn);
-      return { name, fn };
-    });
-    return () => {
-      for (const { name, fn } of listeners) {
-        window.removeEventListener(name, fn);
-      }
-    };
-  }, [pushEvent]);
-
-  const diffs = React.useMemo<VfsDiffItem[]>(() => {
-    const items: VfsDiffItem[] = [];
-    for (const [path, cur] of currentMap.entries()) {
-      const base = baseline.get(path);
-      if (!base) {
-        items.push({
-          kind: "added",
-          path,
-          entryType: cur.kind,
-          sizeDelta: cur.content?.length ?? 0,
-        });
-      } else if (
-        base.content !== cur.content ||
-        base.updatedAt !== cur.updatedAt
-      ) {
-        items.push({
-          kind: "modified",
-          path,
-          entryType: cur.kind,
-          sizeDelta: (cur.content?.length ?? 0) - (base.content?.length ?? 0),
-        });
-      }
-    }
-    for (const [path, base] of baseline.entries()) {
-      if (!currentMap.has(path)) {
-        items.push({
-          kind: "removed",
-          path,
-          entryType: base.kind,
-          sizeDelta: -(base.content?.length ?? 0),
-        });
-      }
-    }
-    return items.sort((a, b) => a.path.localeCompare(b.path));
-  }, [baseline, currentMap]);
-
-  const vfsEventsCount = React.useMemo(
-    () =>
-      events
-        .filter((ev) => ev.category === "vfs")
-        .reduce((sum, ev) => sum + ev.count, 0),
-    [events]
-  );
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-ui-window">
-      {/* Unified Header Toolbar with Filter Pills */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-ui-separator bg-ui-window/60 px-4">
-        <div className="flex shrink-0 items-center gap-1">
-          {(
-            [
-              { id: "all", label: _("All") },
-              { id: "log", label: _("Logs") },
-              { id: "issues", label: _("Issues") },
-              ...(vfsInspector() ? [{ id: "vfs", label: "VFS" } as const] : []),
-              { id: "shell", label: _("Shell") },
-              { id: "window", label: _("Window") },
-            ] as const
-          ).map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              onClick={() => setFilter(pill.id)}
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-ui-small font-medium transition-colors",
-                filter === pill.id
-                  ? "bg-ui-accent text-white"
-                  : "bg-black/6 text-ui-label-secondary hover-fill:bg-black/10 hover-fill:text-ui-label dark:bg-white/8 dark:hover-fill:bg-white/14"
-              )}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex min-w-0 items-center gap-1.5">
-          {vfsInspector() && (
-            <>
-              <button
-                type="button"
-                title={`${_("VFS Diff")} (${diffs.length}) · ${_("VFS Events")} (${vfsEventsCount})`}
-                onClick={() => setShowDiffDrawer((prev) => !prev)}
-                className={cn(
-                  // One line; ellipsized when the toolbar is narrow.
-                  "min-w-0 truncate whitespace-nowrap rounded-full px-2.5 py-0.5 text-ui-small font-medium transition-colors",
-                  showDiffDrawer
-                    ? "bg-ui-accent/15 text-ui-accent"
-                    : "bg-black/6 text-ui-label-secondary hover-fill:bg-black/10 hover-fill:text-ui-label dark:bg-white/8 dark:hover-fill:bg-white/14"
-                )}
-              >
-                {_("VFS Diff")} ({diffs.length}) · {_("VFS Events")} ({vfsEventsCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const snap = readVfsSnapshotMap();
-                  setBaseline(snap);
-                  setCurrentMap(snap);
-                }}
-                className="shrink-0 whitespace-nowrap rounded-ui-control bg-black/6 px-2 py-0.5 text-ui-small font-medium text-ui-label transition-colors hover-fill:bg-black/12 dark:bg-white/8 dark:hover-fill:bg-white/14"
-              >
-                {_("Snapshot")}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setEvents([]);
-              clearConsoleEntries();
-            }}
-            className="shrink-0 whitespace-nowrap rounded-ui-control bg-black/6 px-2 py-0.5 text-ui-small font-medium text-ui-label transition-colors hover-fill:bg-black/12 dark:bg-white/8 dark:hover-fill:bg-white/14"
-          >
-            {_("Clear")}
-          </button>
-        </div>
-      </div>
-
-      {showDiffDrawer && (
-        <div className="max-h-44 shrink-0 overflow-y-auto border-b border-ui-separator bg-black/2 px-4 py-2 font-mono text-ui-small dark:bg-white/2">
-          {diffs.length === 0 ? (
-            <div className="py-1 text-ui-dim">
-              {_("No VFS changes since baseline (%d entries tracked).", currentMap.size)}
-            </div>
-          ) : (
-            diffs.map((d) => (
-              <div
-                key={`${d.kind}:${d.path}`}
-                className="flex items-center justify-between gap-2 rounded px-2 py-0.5 hover-fill:bg-black/5 dark:hover-fill:bg-white/5"
-              >
-                <span
-                  className={cn(
-                    "truncate",
-                    d.kind === "added" && "text-emerald-500",
-                    d.kind === "modified" && "text-amber-500",
-                    d.kind === "removed" && "text-rose-500"
-                  )}
-                >
-                  {d.kind === "added" ? "+ " : d.kind === "modified" ? "~ " : "- "}
-                  {d.path}
-                </span>
-                {typeof d.sizeDelta === "number" && d.entryType === "file" && (
-                  <span className="shrink-0 text-ui-caption text-ui-dim">
-                    {d.sizeDelta >= 0 ? `+${d.sizeDelta}B` : `${d.sizeDelta}B`}
-                  </span>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Chronological Event Stream */}
-      <div
-        ref={eventsScrollRef}
-        className="min-h-0 flex-1 overflow-y-auto font-mono text-ui-small"
-      >
-        {filteredEvents.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center font-sans text-ui-small text-ui-label-tertiary">
-            {_("Listening for logs, VFS, Shell and Window events…")}
-          </div>
-        ) : (
-          <div role="table" aria-label={_("Events")}>
-            {filteredEvents.map((ev) => (
-              <div
-                key={ev.id}
-                role="row"
-                className={cn(
-                  "grid grid-cols-[4.75rem_3.5rem_minmax(0,9rem)_minmax(0,1fr)_2.25rem] items-baseline gap-x-3 border-b border-ui-separator/50 px-4 py-1 select-text",
-                  ev.level === "error" && "bg-rose-500/8 text-rose-600 dark:text-rose-400",
-                  ev.level === "warn" && "bg-amber-500/8 text-amber-700 dark:text-amber-300",
-                  !ev.level || ev.level === "log" || ev.level === "info"
-                    ? "hover-fill:bg-black/3 dark:hover-fill:bg-white/4"
-                    : ""
-                )}
-              >
-                <span className="text-ui-caption text-ui-label-tertiary tabular-nums">{ev.time}</span>
-                <span
-                  className={cn(
-                    "justify-self-start rounded px-1.5 py-0.5 text-ui-caption leading-none font-semibold uppercase",
-                    ev.category === "log" && "bg-black/8 text-ui-label-secondary dark:bg-white/10",
-                    ev.category === "vfs" &&
-                      "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-                    ev.category === "window" && "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-                    ev.category === "shell" && "bg-ui-accent/15 text-ui-accent"
-                  )}
-                >
-                  {ev.category}
-                </span>
-                <span className="truncate font-semibold">{ev.type}</span>
-                <span
-                  className={cn(
-                    "min-w-0",
-                    ev.category === "log"
-                      ? "break-words whitespace-pre-wrap"
-                      : "truncate text-ui-label-secondary"
-                  )}
-                >
-                  {ev.detail}
-                </span>
-                <span className="justify-self-end text-ui-caption font-semibold text-ui-label-tertiary tabular-nums">
-                  {ev.count > 1 ? ev.count : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function StorageModule() {
   const settings = useDesktopSettings(["connectedWifi", "installedWebApps", "themeMode", "wifiEnabled"]);
   const [entries, setEntries] = React.useState<StorageEntry[]>(() =>
@@ -1670,22 +1287,20 @@ export function ConsoleApp({
 
   const DEVTOOLS_ACTIVE_MODULE_KEY = "piloti.devtools.activeModule.v1";
   const isModuleId = (v: string | null | undefined): v is ConsoleModuleId =>
-    v === "logs" || // legacy: merged into Events
     v === "inspector" ||
     v === "apps" ||
     v === "advanced" ||
-    (v === "storage" && vfsInspector() !== null) ||
-    v === "vfs-events";
+    (v === "storage" && vfsInspector() !== null);
 
   const [activeModule, setActiveModule] = React.useState<ConsoleModuleId>(
     () => {
-      if (isModuleId(initialModule)) return initialModule === "logs" ? "vfs-events" : initialModule;
+      if (isModuleId(initialModule)) return initialModule;
       try {
         const saved = readVfsStateString(
           VFS_STATE_PATHS.devtoolsModule,
           DEVTOOLS_ACTIVE_MODULE_KEY
         )?.trim();
-        if (isModuleId(saved)) return saved === "logs" ? "vfs-events" : saved;
+        if (isModuleId(saved)) return saved;
       } catch {
         // ignore storage errors
       }
@@ -1716,21 +1331,10 @@ export function ConsoleApp({
     }
   }, [activeModule]);
 
-  const consoleEntries = useConsoleEntries();
-  const errorCount = React.useMemo(
-    () => consoleEntries.filter((e) => e.level === "error").length,
-    [consoleEntries]
-  );
-
   const modules: { id: ConsoleModuleId; label: string; badge?: number }[] = [
     { id: "inspector", label: _("Infos") },
     { id: "apps", label: _("Apps") },
     { id: "advanced", label: _("Advanced") },
-    {
-      id: "vfs-events",
-      label: _("Events"),
-      badge: errorCount > 0 ? errorCount : undefined,
-    },
     ...(vfsInspector() ? [{ id: "storage" as const, label: "Storage" }] : []),
   ];
   useWindowTitle(modules.find((m) => m.id === activeModule)?.label ?? null);
@@ -1750,21 +1354,13 @@ export function ConsoleApp({
         </HeaderBar.End>
       </HeaderBar>
 
-      {/* Active module (Events stays mounted so its log persists across tab switches) */}
+      {/* Active module */}
       {activeModule === "inspector" && <InspectorModule />}
       {(activeModule === "apps" || activeModule === "advanced") && (
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {activeModule === "apps" ? <AppsModule /> : <AdvancedPane />}
         </div>
       )}
-      <div
-        className={cn(
-          "min-h-0 flex-1 overflow-hidden",
-          activeModule === "vfs-events" ? "flex" : "hidden"
-        )}
-      >
-        <VfsEventsModule active={activeModule === "vfs-events"} />
-      </div>
       {activeModule === "storage" && <StorageModule />}
     </div>
   );

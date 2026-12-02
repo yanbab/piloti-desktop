@@ -293,7 +293,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "View",
       items: [
-        { label: "Logs", actionId: "console:logs" },
+        { label: "Logs", actionId: "launch:logs" },
         { label: "State", actionId: "console:inspector" },
         { label: "Apps", actionId: "console:apps" },
         { label: "Advanced", actionId: "console:advanced" },
