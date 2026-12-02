@@ -75,6 +75,8 @@ export interface DevlogRead {
   entries: DevlogEntry[];
   /** The id of the newest line the shell has, to ask `after` next time. */
   lastId: number;
+  /** VFS watches started and not stopped yet (0 until a logged VFS reports). */
+  watchers?: number;
 }
 
 /** The lines newer than `after`, oldest first, at most `limit`. */

@@ -109,7 +109,7 @@ calls; the viewer polls `devlog.read(after)` once a second while it is open.
 
 | Category | What is written | Level |
 |---|---|---|
-| `vfs` | writes, moves, copies, trash, chmod… of `piloti.vfs` (with size and time); failures | `info`, `warn`; reads, listings, stat, watches are `debug` |
+| `vfs` | writes, moves, copies, trash, chmod… of `piloti.vfs` (with size and time); failures | `info`, `warn`; reads, listings, stat, `watch` and `unwatch` are `debug`; each watch line says how many are active (`devlog.read` also returns `watchers`, shown in Logs), so a missing unwatch shows as a number that only grows |
 | `api` | each call of the app contract, with arguments, time and failure | `info`, `warn` |
 | `window` | the shell's `[piloti:app]` lines: launch, window created, ready, closed | `info` |
 | `module` | a module's window became ready | `info` |

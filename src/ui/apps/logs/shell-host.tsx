@@ -1,5 +1,6 @@
 /** Logs in a shell window (when chosen), or in the demo's iframe. */
 import * as React from "react";
+import { activeVfsWatchers } from "@/core/devlog/logged-vfs";
 import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
@@ -10,7 +11,7 @@ import { LogsApp } from "@/ui/apps/logs/LogsApp";
 export const ShellLogsApp = () => {
   const host = React.useMemo<LogsHost>(
     () => ({
-      read: async (after, limit) => readDevlog(after, limit),
+      read: async (after, limit) => ({ ...readDevlog(after, limit), watchers: activeVfsWatchers() }),
       setVerbose: async (verbose) => setDevlogVerbose(verbose),
     }),
     [],

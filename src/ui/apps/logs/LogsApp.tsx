@@ -30,6 +30,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [text, setText] = React.useState("");
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
+  const [watchers, setWatchers] = React.useState<number | undefined>();
   const lastId = React.useRef(0);
 
   React.useEffect(() => {
@@ -38,8 +39,10 @@ export function LogsApp({ host }: { host: LogsHost }) {
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
-        const { entries: fresh, lastId: newest } = await host.read(lastId.current, 1000);
+        const result = await host.read(lastId.current, 1000);
+        const { entries: fresh, lastId: newest } = result;
         if (stopped) return;
+        setWatchers(result.watchers);
         // The shell restarted: its ids begin again.
         if (newest < lastId.current) {
           lastId.current = 0;
@@ -117,6 +120,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
           <Switch size="sm" checked={verbose} onCheckedChange={onVerbose} />
           {_("Verbose")}
         </label>
+        {watchers !== undefined && <span title={_("Open file watches")}>{_("Watchers")}: {watchers}</span>}
         <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
           {paused ? _("Resume") : _("Pause")}
         </Button>

@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { devlog, readDevlog, resetDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
-import { loggedVfs } from "@/core/devlog/logged-vfs";
+import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers } from "@/core/devlog/logged-vfs";
 import { runShellCall } from "@/core/ports/shell-calls";
 import type { Vfs } from "@/core/ports/vfs";
 import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
 
-beforeEach(resetDevlog);
+beforeEach(() => {
+  resetDevlog();
+  resetActiveVfsWatchers();
+});
 
 describe("devlog", () => {
   test("reads by id, oldest first", () => {
@@ -53,6 +56,25 @@ describe("logged vfs", () => {
     setDevlogVerbose(true);
     await vfs.readText("/a");
     expect(readDevlog().entries.at(-1)!.message).toBe("readText /a");
+  });
+
+  test("counts watches, and says when one is stopped (once)", () => {
+    setDevlogVerbose(true);
+    const vfs = loggedVfs(fake);
+    const stopA = vfs.watch("/a", () => undefined);
+    const stopB = vfs.watch("/b", () => undefined);
+    expect(activeVfsWatchers()).toBe(2);
+    stopA();
+    stopA();
+    expect(activeVfsWatchers()).toBe(1);
+    stopB();
+    expect(activeVfsWatchers()).toBe(0);
+    expect(readDevlog().entries.map((e) => e.message)).toEqual([
+      "watch /a (1 active)",
+      "watch /b (2 active)",
+      "unwatch /a (1 active)",
+      "unwatch /b (0 active)",
+    ]);
   });
 
   test("a failure is a warning, and still rejects", async () => {

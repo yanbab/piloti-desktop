@@ -40,19 +40,38 @@ const describe = (name: string, args: readonly unknown[]): string => {
   return typeof a === "string" ? `${name} ${a}` : name;
 };
 
+/** Watches started and not stopped yet, through any logged VFS: a leak shows as a number that only grows. */
+let activeWatchers = 0;
+export const activeVfsWatchers = (): number => activeWatchers;
+
+/** Test helper. */
+export const resetActiveVfsWatchers = (): void => void (activeWatchers = 0);
+
 export function loggedVfs(vfs: Vfs): Vfs {
   const wrapped: Record<string, unknown> = {};
   for (const name of Object.keys(vfs) as (keyof Vfs)[]) {
     const original = vfs[name] as unknown as (...args: unknown[]) => unknown;
     const level = LEVEL[name] ?? "debug";
     if (typeof original !== "function") continue;
+    const watch = (args: unknown[]) => {
+      // Counted even when not looking, so the number is right when someone does.
+      activeWatchers += 1;
+      devlog("vfs", "debug", () => `watch ${String(args[0])} (${activeWatchers} active)`);
+      const stop = original.apply(vfs, args) as () => void;
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          activeWatchers -= 1;
+          devlog("vfs", "debug", () => `unwatch ${String(args[0])} (${activeWatchers} active)`);
+        }
+        stop();
+      };
+    };
     wrapped[name] = (...args: unknown[]) => {
+      if (name === "watch") return watch(args);
       // Not looking: the call goes straight through.
       if (!devlogWants(level)) return original.apply(vfs, args);
-      if (name === "watch") {
-        devlog("vfs", level, () => describe(name, args));
-        return original.apply(vfs, args);
-      }
       const start = performance.now();
       const result = original.apply(vfs, args);
       if (!(result instanceof Promise)) return result;

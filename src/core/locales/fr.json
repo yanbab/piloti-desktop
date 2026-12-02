@@ -1217,5 +1217,7 @@
   "Modules": "Modules",
   "Startup": "Démarrage",
   "IPC": "IPC",
-  "Nothing logged yet.": "Rien dans le journal pour l’instant."
+  "Nothing logged yet.": "Rien dans le journal pour l’instant.",
+  "Open file watches": "Observateurs de fichiers ouverts",
+  "Watchers": "Observateurs"
 }

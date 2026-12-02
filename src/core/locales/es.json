@@ -1217,5 +1217,7 @@
   "Modules": "Módulos",
   "Startup": "Inicio",
   "IPC": "IPC",
-  "Nothing logged yet.": "Nada registrado todavía."
+  "Nothing logged yet.": "Nada registrado todavía.",
+  "Open file watches": "Observadores de archivos abiertos",
+  "Watchers": "Observadores"
 }
