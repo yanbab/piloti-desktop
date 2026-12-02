@@ -49,10 +49,10 @@ Duplicates to merge:
 
 ### VFS
 
-- [ ] install /etc/skel under /home/user on first start in webvfs
-- [ ] virtual protocols : piloti://protocol becomes protocol://
-- [ ] add virtual protocols in a modular way :
-  - [ ] apps:// if 2 or more apps have the same name add app command in parentheses, ex: Settings (qt6ct) or better Settings Qt6. We can add this info in /etc/skel/.local/share/applications/ desktop file to override similar names (Files, Settings) so they become Settings (GNOME) Settings (Domicile) etc
+- [x] install /etc/skel under /home/user on first start in webvfs
+- [x] virtual protocols : piloti://protocol becomes protocol://
+- [x] add virtual protocols in a modular way :
+  - [-] apps:// if 2 or more apps have the same name add app command in parentheses, ex: Settings (qt6ct) or better Settings Qt6. We can add this info in /etc/skel/.local/share/applications/ desktop file to override similar names (Files, Settings) so they become Settings (GNOME) Settings (Domicile) etc
   - [x] computer:// which lists mounts (Folders sidebar "Computer", `gio list computer://`; first step, no mounting yet)
     - Tests VM: open Computer in the sidebar: File System plus each mounted volume appear; double-click opens it; plug a USB stick and it shows up.
     - Tests VM: insert a CD: it is listed (not only mounted volumes); double-click mounts it (`gio mount computer:///<name>`) and opens its folder.
@@ -65,8 +65,8 @@ Duplicates to merge:
     - Tests VM: a server that wants a login shows an "Authentication Required" prompt (user, domain for smb, password); a wrong password asks again.
     - Tests VM: `network://` and `computer://` typed in the address bar open those listings.
     - Tests VM: double-click one: it mounts (a password may be needed, which is not asked yet: a failure is notified) and opens its folder under /run/user/1000/gvfs.
-  - [ ] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
-- [ ] Tracker/Sparql support for emblems
+  - [x] other I forgot, suggest. Also is there a de facto standard or something, I see pcmanfm has menu:applications and us apps: and they use gio like us, did I miss something
+- [-] Tracker/Sparql support for emblems
 
 ### Theme engine (piloti.themes)
 
@@ -97,9 +97,9 @@ Duplicates to merge:
 
 **VM tests:**
 
-- [ ] 💡 (needs the `.deb`) In a Texts, Folders or Terminal window, the tab bar has a + button and a chevron, both 24px, centred in the 36px bar.
-- [ ] 💡 The chevron lists Web Page, then Folders, Terminal, Texts and Images, each with its symbolic icon as in the window menu, and no greyed entries.
-- [ ] 💡 Calculator, App Store, Selfies and Monitor: no tab bar (the header has the window controls), no "New Window" in the Dock menu, and a second launch from the Launcher or the Dock focuses the open window.
+- [x] 💡 (needs the `.deb`) In a Texts, Folders or Terminal window, the tab bar has a + button and a chevron, both 24px, centred in the 36px bar.
+- [x] 💡 The chevron lists Web Page, then Folders, Terminal, Texts and Images, each with its symbolic icon as in the window menu, and no greyed entries.
+- [x] 💡 Calculator, App Store, Selfies and Monitor: no tab bar (the header has the window controls), no "New Window" in the Dock menu, and a second launch from the Launcher or the Dock focuses the open window.
 
 - [x] New Tab menu shows the symbolic app icon, like the window menu
 - [x] Single-window apps (Calculator, App Store, Selfies, Monitor): no tab bar, not in the New Tab menu, no "New Window" in the Dock menu, one instance. 💡 Images counts as a document app (tabs, several windows), like Texts.
