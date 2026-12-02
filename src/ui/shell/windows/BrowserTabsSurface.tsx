@@ -203,7 +203,7 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         }}
         onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
         trailing={
-          <BrowserNewTabButton windowId={win.id} className="px-1.5" compact />
+          <BrowserNewTabButton windowId={win.id} appId={win.appId} className="px-1.5" compact />
         }
       />
         {client && (

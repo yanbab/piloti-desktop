@@ -21,7 +21,7 @@ import { parentPath } from "@/core/ports/vfs";
 import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
-import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, RotateCwIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
+import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
@@ -101,6 +101,7 @@ import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
 import { useAddressField } from "@/ui/components/address-bar/use-address-field";
+import { EmblemBadges } from "@/ui/components/elements/emblem-badges";
 import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
@@ -1889,7 +1890,8 @@ export function FilesApp({
           <InfoPane pane={infoPane}>
             <InfoPaneHeader
               icon={
-                !inspectedItem || inspectedItem.kind === "directory" ? (
+                <div className="relative [&>:first-child]:size-full">
+                {!inspectedItem || inspectedItem.kind === "directory" ? (
                   <ThemeFolderIcon
                     accentColor={settings.accentColor}
                     opened={false}
@@ -1902,7 +1904,9 @@ export function FilesApp({
                     iconCandidates={inspectedItem.iconCandidates}
                     isEmpty={inspectedItem.isEmpty}
                   />
-                )
+                )}
+                <EmblemBadges emblems={inspectedEmblems} />
+                </div>
               }
               title={displayName}
               subtitle={
@@ -2033,13 +2037,6 @@ export function FilesApp({
               disabled={!canNavigate(nav, -1)}
               onClick={() => navigate(-1)}
             />
-            <HeaderButton
-              icon={ChevronRightIcon}
-              label={_("Forward")}
-              disabled={!canNavigate(nav, 1)}
-              onClick={() => navigate(1)}
-            />
-            <HeaderButton icon={RotateCwIcon} label={_("Reload")} onClick={reloadDir} />
             {/* Searching, the filter field takes the address bar's place. */}
             {searchOpen ? (
               <HeaderSearch

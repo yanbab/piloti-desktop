@@ -65,7 +65,7 @@ export function TopBarPane() {
       </GroupedFormSection>
 
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Control Panel & Status")}</GroupedFormSectionTitle>
+        <GroupedFormSectionTitle>{_("Menubar & Status")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>

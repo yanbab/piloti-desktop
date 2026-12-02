@@ -36,12 +36,15 @@ import { PILOTI_VERSION } from "@/core/util/version";
 import { runTop } from "@/ui/apps/terminal/piloti-top";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
+import { defineSettings } from "@/core/state/settings";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 
 /** `"piloti"` is the JavaScript REPL; anything else is a shell path from /etc/shells. */
 const PILOTI = "piloti";
 /** The mode of a window that runs one executable file. */
 const RUN = "run";
+/** The shell chosen last (a path from /etc/shells, or `piloti`): the next window starts with it. */
+const terminalSettings = defineSettings("org.piloti.terminal", { shell: "" });
 const AUTOEXEC = "~/.config/piloti-shell/autoexec.psh";
 
 /** The terminal colour tokens, as the page resolves them now. */
@@ -117,8 +120,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       if (cancelled) return;
       setShells(list);
       if (initial.run || initial.exec || !bashAvailable) return; // the web demo has no shells: they are listed, disabled
+      const last = terminalSettings.get("shell");
+      const remembered = last === PILOTI ? PILOTI : list.find((s) => s.available && s.path === last)?.path;
       const preferred = list.find((s) => s.available && s.path.endsWith("/bash")) ?? list.find((s) => s.available);
-      setMode(preferred?.path ?? PILOTI);
+      setMode(remembered ?? preferred?.path ?? PILOTI);
     });
     return () => {
       cancelled = true;
@@ -465,7 +470,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" className="min-w-[11rem]">
-              <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(String(value))}>
+              <DropdownMenuRadioGroup value={mode} onValueChange={(value) => {
+                  setMode(String(value));
+                  if (bashAvailable) terminalSettings.set("shell", String(value));
+                }}>
                 {menuEntries.map(({ value, label, available }) => (
                   <DropdownMenuRadioItem key={value} value={value} disabled={!available}>
                     {label}

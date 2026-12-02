@@ -282,7 +282,8 @@ export function resolveInitialSettings(
 
         const wallpaperColorMode: WallpaperColorMode =
           parsed.wallpaperColorMode === "linear" ||
-          parsed.wallpaperColorMode === "circular"
+          parsed.wallpaperColorMode === "circular" ||
+          parsed.wallpaperColorMode === "animated"
             ? parsed.wallpaperColorMode
             : "solid";
         const customWallpaperColors = Array.isArray(parsed.customWallpaperColors)
