@@ -138,11 +138,15 @@ Duplicates to merge:
 
 - [ ] support extending shell functionality via js/ts modules
   - [ ] &&, >> etc
-  - [ ] alias (stored in an alias section in .config/piloti-shell/piloti-shell.ini) defaults: ls la ll l . .deb package ship user defaults where ? add appname.ini files for apps or standard xdg location, also our global settings. Add info in GUIDE-ADMIN.md
-  - [ ] about command : prints same info as about computer window, neofetch style. add to shell startup in config
+  - [x] alias, saved in the `[alias]` section of `~/.config/piloti-shell/piloti-shell.ini`; defaults `l la ll less more` until the file has that section. (Still open: a system-wide default file shipped in the `.deb`, per-app `.ini` files, a GUIDE-ADMIN.md page.)
+  - [x] `about` command: the About Computer window's facts, neofetch style; `about=true` under `[startup]` in the same file prints it when a session starts.
   - [ ] Prompt support (ps1 in app ini file)
-  - [ ] history in config piloti-shell-history.ini
-  - [ ] piloti-shell-autoexec.psh
+  - [x] history in `~/.config/piloti-shell/piloti-shell-history.ini` (500 lines).
+  - [ ] piloti-shell-autoexec.psh (exists as `~/.config/piloti-shell/autoexec.psh`: rename or keep?)
+  - Tests VM: in Terminal ▸ Piloti Shell, run `about`: OS, host, kernel, CPU, GPU, memory and version match Settings ▸ About; add `[startup]` `about=true` to `~/.config/piloti-shell/piloti-shell.ini` and open a new Terminal: it is printed first.
+  - Tests VM: `alias gs='ls -la'`, close the window, open a new one: `gs` still works and `~/.config/piloti-shell/piloti-shell.ini` has `[alias]` with `gs`; `unalias ll` stays gone after a restart.
+  - Tests VM: type a few commands, close and reopen the Terminal: the up arrow brings them back, in order; `~/.config/piloti-shell/piloti-shell-history.ini` lists them.
+**Suggestions:** `history` command with `!n` / `!!` and Ctrl+R search; `export`/environment variables saved in the same ini; `[prompt]` section (the `ps1` item above) with `{cwd}`, `{git}`; ship `/etc/piloti-shell/piloti-shell.ini` defaults that the user file overrides; tab completion for alias names in `unalias`.
 
 ### Devtools
 
@@ -152,7 +156,7 @@ Duplicates to merge:
   - Tests VM: with Verbose on, open then leave several folders in Folders: each `watch` has its `unwatch`, and the Watchers count in Logs returns to its starting value after closing the Folders windows.
   - Tests VM: with Verbose on, open a folder: no `list ~/Templates` line; right-click the background ▸ New…: it is listed once, the templates appear, and its watch is released when the menu closes (Watchers back to its value; hover the count to list the watched paths).
   - Tests VM: open Monitor or Calculator from the launcher: Startup shows `begin`/`end` with the duration, API shows `apps.launch("…")`, Modules shows `<id> is ready`.
-- [ ] Move Infos, Storage and Apps of the Console into Logs' window too (they need window and storage inspection calls, `devtools.*`); then the Console app can go.
+- [ ] Move Infos, Storage and Apps of the Console into Logs' window too (they need window and storage inspection calls, `devtools.*`); then the Console app can go. Not done: ConsoleApp.tsx is ~1800 lines reading the shell's window manager, VFS backing storage and installed apps directly, so each panel needs a `devtools.*` contract call first (windows, storage keys, apps) and a port of its UI; best one panel per change, Apps first.
 - [ ] Log a module's own VFS operations (each module has its own `piloti.vfs`).
 **Suggestions:** Export the visible log to a file (`~/.local/state/piloti/logs/`) and "Copy as issue report" with version and build; a timeline view that groups one user action (click, API call, VFS writes, window events) by correlation id; per-window filter ("only what Folders did"); a slow-operation highlight (VFS or API call over 100 ms).
 

@@ -103,7 +103,7 @@ function detectBrowserGraphics(): string {
 }
 
 async function readTextSafe(
-  piloti: Piloti,
+  piloti: { files: Pick<Piloti["files"], "readText"> },
   path: string
 ): Promise<string | null> {
   try {
@@ -118,7 +118,7 @@ async function readTextSafe(
 }
 
 /** A command's trimmed output; `null` if it failed or said nothing. */
-const runTextSafe = async (piloti: Piloti, argv: string[]): Promise<string | null> =>
+const runTextSafe = async (piloti: { processes: Pick<Piloti["processes"], "run"> }, argv: string[]): Promise<string | null> =>
   (await runText(piloti, argv).catch(() => null))?.trim() || null;
 
 function getBrowserFallbackInfo(): ComputerInfo {
@@ -144,7 +144,7 @@ function getBrowserFallbackInfo(): ComputerInfo {
  * Probes host computer hardware & OS metadata for the About Computer dialog.
  */
 export async function probeComputerInfo(
-  piloti: Piloti,
+  piloti: { files: Pick<Piloti["files"], "readText">; processes: Pick<Piloti["processes"], "run"> },
   simulated: boolean
 ): Promise<ComputerInfo> {
   const fallback = getBrowserFallbackInfo();

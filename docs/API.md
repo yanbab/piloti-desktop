@@ -205,8 +205,18 @@ There are no pipes, redirections or `&&`: use `sh -c '…'`.
 `await ls()` returns). `-l` is a table of type, size, date and name: the VFS has
 no permissions or owners, so executables are not colored.
 
-**Aliases.** `alias name='value'`, `alias`, `unalias name`. Defaults: `ll`
-(`ls -la`), `la` (`ls -a`), `less` and `more` (`cat`). Kept for the window.
+**Aliases.** `alias name='value'`, `alias`, `unalias name`. They live in the
+`[alias]` section of `~/.config/piloti-shell/piloti-shell.ini` and are saved on
+each change. While the file has no such section the defaults apply: `l`
+(`ls -a`), `la` (`ls -a`), `ll` (`ls -la`), `less` and `more` (`cat`). Setting
+`about=true` under `[startup]` prints `about` when a session starts.
+
+**`about`** prints what the About Computer window shows (OS, host, kernel, CPU,
+GPU, memory, Piloti version), neofetch style.
+
+**History.** The commands typed are kept, 500 at most, in
+`~/.config/piloti-shell/piloti-shell-history.ini` (`[history]`, numbered, oldest
+first), and the up arrow reaches them in new windows.
 
 **Scripts** (`.psh`) run with `source file` or `./file.psh`. A script is one
 JavaScript program in which a line may be a command, so variables, `if` and
@@ -260,7 +270,7 @@ a program's `-a` is its own. `x.map(JSON.stringify)` avoids the table.
 | `open`, `clear`, `help` | open with its app; clear; list functions |
 | `windows`, `focus`, `close`, `settings`, `set`, `apps`, `launch`, `notify` | the desktop |
 | `chmod +x/-x file…` | make runnable (demo: a `#!` line) |
-| `alias`, `unalias`, `source`, `top` | see above |
+| `alias`, `unalias`, `about`, `source`, `top` | see above |
 | `run(cmd)` | a `sh -c` command, returns `{ code, stdout, stderr }` |
 | `files`, `piloti` | Domicile's files; the desktop |
 

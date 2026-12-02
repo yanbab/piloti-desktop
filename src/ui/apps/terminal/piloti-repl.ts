@@ -38,6 +38,9 @@ export interface ReplOptions {
   complete?: (text: string) => Promise<Completion>;
   /** Terminal width, to redraw lines that wrap. */
   columns?: () => number;
+  /** Commands typed before, oldest first; `onHistory` gets the list after each new one. */
+  history?: string[];
+  onHistory?: (history: readonly string[]) => void;
   /** Runs scripts line by line even where `eval` works (tests). */
   lineScripts?: boolean;
 }
@@ -268,10 +271,9 @@ export function formatValue(value: unknown, columns?: number, all?: boolean): st
 const KEY = /\x1b\[[0-9;]*[A-Za-z~]|\x1b.|[\s\S]/g;
 const CRLF = (s: string) => s.replace(/\r?\n/g, "\r\n");
 
-export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns, lineScripts }: ReplOptions) {
+export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns, lineScripts, history = [], onHistory }: ReplOptions) {
   let line = "";
   let cursor = 0;
-  const history: string[] = [];
   let historyIndex = -1;
   let busy = false;
   /** Takes the keys while a program runs. */
@@ -500,7 +502,9 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
     cursor = 0;
     historyIndex = -1;
     if (!code) return redraw();
-    history.push(code);
+    if (history[history.length - 1] !== code) history.push(code);
+    if (history.length > 500) history.splice(0, history.length - 500);
+    onHistory?.(history);
     await during(() => execute(code));
   };
 
