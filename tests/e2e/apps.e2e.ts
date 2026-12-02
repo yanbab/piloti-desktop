@@ -61,7 +61,7 @@ test.describe("Built-in Apps", () => {
     await searchInput.fill("");
   });
 
-  test("Desktop Console switches between Infos, Events, and Storage modules", async ({
+  test("Desktop Console switches between Infos and Advanced modules", async ({
     page,
   }) => {
     await bootDesktop(page);
@@ -73,13 +73,9 @@ test.describe("Built-in Apps", () => {
     await expect(infosTab).toBeVisible({ timeout: 15_000 });
     await expect(infosTab).toHaveAttribute("aria-pressed", "true");
 
-    const eventsTab = consoleWin.getByRole("button", { name: /^Events/ });
-    await eventsTab.click();
-    await expect(eventsTab).toHaveAttribute("aria-pressed", "true");
-
-    const storageTab = consoleWin.getByRole("button", { name: /^Storage$/ });
-    await storageTab.click();
-    await expect(storageTab).toHaveAttribute("aria-pressed", "true");
+    const advancedTab = consoleWin.getByRole("button", { name: /^Advanced$/ });
+    await advancedTab.click();
+    await expect(advancedTab).toHaveAttribute("aria-pressed", "true");
 
     await infosTab.click();
     await expect(infosTab).toHaveAttribute("aria-pressed", "true");
