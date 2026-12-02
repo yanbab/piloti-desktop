@@ -108,7 +108,9 @@ desktop.windows.workArea                what a maximized window fills
 plumbing), so the desktop's every window is `desktop.windows` in the shell.
 An app outside the shell (an app module, a demo iframe) sees a flat contract
 instead, with `windows` meaning `desktop.windows`: see
-[MODULE-PROTOCOL.md](./MODULE-PROTOCOL.md).
+[MODULE-PROTOCOL.md](./MODULE-PROTOCOL.md). That contract also has
+`devlog.read(after?, limit?)` and `devlog.setVerbose(on)`, the shell's trace
+for the Logs app (not on `window.piloti`).
 
 ## plugins
 

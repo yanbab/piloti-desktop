@@ -6,6 +6,7 @@ import {
   parseStateWords,
   type ShellMessage,
 } from "@/core/apps/module-channel";
+import { devlog } from "@/core/devlog/devlog";
 import type { Piloti } from "@/platform/shared/piloti";
 import { emitShellSignal } from "@/platform/shared/system-commands";
 
@@ -17,11 +18,15 @@ const requestListeners = new Set<(id: string, request: ModuleRequest) => void>()
 export function receiveModuleCommand(words: readonly string[]): boolean {
   const request = parseRequestWords(words);
   if (request) {
+    // Calls are traced with their result (category api).
+    if (request.request.do !== "call") devlog("ipc", "debug", () => `${request.id} → shell: ${request.request.do}`);
     requestListeners.forEach((l) => l(request.id, request.request));
     return true;
   }
   const message = parseStateWords(words);
   if (!message) return false;
+  devlog("ipc", "debug", () => `${message.id} → shell: state ${Object.keys(message.state).join(", ")}`);
+  if (message.state.ready && !states.get(message.id)?.ready) devlog("module", "info", `${message.id} is ready`);
   // Kept even before the module's window is listed.
   states.set(message.id, message.state);
   listeners.forEach((l) => l());
@@ -44,5 +49,6 @@ export function onModuleRequest(listener: (id: string, request: ModuleRequest) =
 }
 
 export function sendToModule(piloti: Pick<Piloti, "processes">, message: ShellMessage): void {
+  if (message.type !== "reply") devlog("ipc", "debug", () => `shell → ${message.to}: ${message.type}`);
   emitShellSignal(piloti, JSON.stringify(message));
 }

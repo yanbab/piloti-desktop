@@ -11,6 +11,8 @@
 /** Per the spec, a launch that maps no window is over after this long. */
 export const STARTUP_TIMEOUT_MS = 15_000;
 
+import { devlog } from "@/core/devlog/devlog";
+
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
@@ -38,6 +40,7 @@ export function subscribeLaunchingApps(listener: Listener): () => void {
 /** Starts (or restarts) the notification for `appId`; it ends on its own after the timeout. */
 export function beginStartupNotification(appId: string): void {
   if (!appId) return;
+  devlog("startup", "info", `begin ${appId}`);
   startedAt.set(appId, Date.now());
   const pending = timeouts.get(appId);
   if (pending) clearTimeout(pending);
@@ -50,6 +53,10 @@ export function beginStartupNotification(appId: string): void {
 
 /** Ends the notification for `appId`. */
 export function endStartupNotification(appId: string): void {
+  if (launching.includes(appId)) {
+    const ms = startupElapsed(appId);
+    devlog("startup", "info", `end ${appId}`, ms ?? undefined);
+  }
   const timer = timeouts.get(appId);
   if (timer) clearTimeout(timer);
   timeouts.delete(appId);

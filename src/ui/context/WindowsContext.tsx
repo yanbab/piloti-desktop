@@ -1652,6 +1652,7 @@ export function useWindowsValue(
         "piloti-demo": "piloti-demo",
         "piloti-selfies": "selfies",
         "piloti-monitor": "monitor",
+        "piloti-logs": "logs",
         "piloti-browser": "browser",
         "piloti-images": "images",
         "piloti-login": "login-screen",

@@ -234,6 +234,7 @@ export type BuiltinAppId =
   | "images"
   | "selfies"
   | "monitor"
+  | "logs"
   | "login-screen"
   | "piloti-demo";
 

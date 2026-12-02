@@ -3,6 +3,7 @@
  * The shell runs a call only if its path is here: the rest of its object is
  * not reachable from a module or an iframe. Arguments and results are JSON.
  */
+import { devlog, type DevlogRead } from "@/core/devlog/devlog";
 import type { PilotiShellApi } from "@/core/ports/shell-api";
 
 /**
@@ -24,6 +25,8 @@ export const SHELL_CALLS = [
   "windows.toggleMaximize",
   "openUrl",
   "notify",
+  "devlog.read",
+  "devlog.setVerbose",
 ] as const;
 
 type Async<F> = F extends (...args: infer A) => infer R ? (...args: A) => Promise<Awaited<R>> : never;
@@ -37,6 +40,13 @@ export interface ShellCalls {
   };
   openUrl: Async<PilotiShellApi["openUrl"]>;
   notify: Async<PilotiShellApi["notify"]>;
+  /** The shell's trace, for DevTools (`core/devlog/devlog.ts`). */
+  devlog: {
+    /** The lines newer than `after`, oldest first. */
+    read(after?: number, limit?: number): Promise<DevlogRead>;
+    /** Also record the chatty lines (VFS reads, focus, IPC). */
+    setVerbose(verbose: boolean): Promise<void>;
+  };
 }
 
 export type ShellCallPath = (typeof SHELL_CALLS)[number];
@@ -107,11 +117,23 @@ export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknow
       const options = pick(b, { title: isString, asApp: isBool });
       return isString(a) && /^[a-z][a-z0-9+.-]*:/i.test(a) && options !== null ? [a, options] : null;
     }
+    case "devlog.read":
+      return optional(a, isNumber) && optional(b, isNumber) ? [a, b] : null;
+    case "devlog.setVerbose":
+      return isBool(a) ? [a] : null;
     case "notify": {
       const note = pick(a, { summary: isString, body: isString, urgency: isUrgency, appName: isString });
       return note && isString(note.summary) ? [note] : null;
     }
   }
+}
+
+/** The arguments of a call, short enough for a log line. */
+function summarizeArgs(args: readonly unknown[]): string {
+  return args
+    .filter((a) => a !== undefined)
+    .map((a) => (typeof a === "string" ? JSON.stringify(a) : JSON.stringify(a) ?? String(a)))
+    .join(", ");
 }
 
 /**
@@ -130,11 +152,17 @@ export async function runShellCall(api: unknown, call: ShellCall): Promise<Shell
     fn = (owner as Record<string, unknown> | undefined)?.[part];
   }
   if (typeof fn !== "function") return { callId, ok: false, error: `not available: ${path}` };
+  // DevTools reads its own trace through this: not a line each time.
+  const traced = !path.startsWith("devlog.");
+  const start = traced ? performance.now() : 0;
   try {
     const value = await (fn as (...a: unknown[]) => unknown).apply(owner, args);
+    if (traced) devlog("api", "info", () => `${path}(${summarizeArgs(args)})`, performance.now() - start);
     return value === undefined ? { callId, ok: true } : { callId, ok: true, value };
   } catch (error) {
-    return { callId, ok: false, error: error instanceof Error ? error.message : String(error) };
+    const message = error instanceof Error ? error.message : String(error);
+    if (traced) devlog("api", "warn", () => `${path}(${summarizeArgs(args)}) failed: ${message}`, performance.now() - start);
+    return { callId, ok: false, error: message };
   }
 }
 
