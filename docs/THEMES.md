@@ -1,0 +1,66 @@
+# Theme support by toolkit
+
+What Piloti sets for each toolkit today, read from the code (not from tests on
+a running system). Status words:
+
+- **Works**: set by Piloti and checked on the VM (see `BUGS.md`, "Themes / GTK").
+- **Set**: Piloti writes the value; the effect on apps is not checked.
+- **Not set**: Piloti does nothing for this feature.
+- **Unknown**: not checked; do not rely on it.
+- **Broken**: reported as failing (see "Known issues").
+
+Piloti's session is `XDG_CURRENT_DESKTOP=Piloti:GNOME` (`piloti-session`,
+`piloti`), so GNOME-aware apps and portals treat it as GNOME. The sync code is
+`syncColorScheme` and the `sync*` functions in `src/platform/native/gsettings.ts`,
+called from `src/ui/context/SettingsContext.tsx` (at each startup and after each
+change, debounced). They run only on the native engine (`systemServices`).
+
+## Support table
+
+| Toolkit | Dark / light | High contrast | Accent colour | Icon theme | Cursor theme |
+|---------|--------------|---------------|---------------|------------|--------------|
+| **GTK 3** | **Set**: `gtk-application-prefer-dark-theme` in `~/.config/gtk-3.0/settings.ini` and `gtk-theme-name` (Adwaita, or the user's theme). Broken in some apps, see issues | **Set**: `HighContrast` / `HighContrastInverse` only when High Contrast is on, never otherwise | **Not set** | **Works**: `gtk-icon-theme-name` in `settings.ini` and gsettings `icon-theme`, written at each startup (when "sync GNOME settings" is on) | **Set**: `gtk-cursor-theme-name` in `settings.ini` on change (when sync is on); not written at startup |
+| **GTK 4 / libadwaita** | **Works**: `gtk-4.0/settings.ini` plus gsettings `color-scheme` (`prefer-dark`/`prefer-light`) | **Set**: as GTK 3 (theme name); libadwaita ignores `gtk-theme-name`, so its own high-contrast handling is **unknown** | **Not set** (libadwaita reads the portal accent on GNOME 47+: **unknown** here) | **Works**: as GTK 3 | **Set**: as GTK 3 |
+| **Qt 5** | **Set** if the style follows light/dark: `qt5ct.conf` `[Appearance] style` = `Adwaita` / `Adwaita-Dark`. Needs the Adwaita-Qt style installed; whether the `qt6ct` platform theme loads in Qt 5 apps is **unknown** | **Set**: `Adwaita-Highcontrast` / `…inverse` styles in `qt5ct.conf` (**unknown** if installed) | **Not set** | **Unknown** (qt5ct icon theme is not written) | **Unknown** |
+| **Qt 6** | **Set**: `qt6ct.conf` `[Appearance] style`, same values as Qt 5, with `QT_QPA_PLATFORMTHEME=qt6ct` | **Set**: as Qt 5 | **Not set** | **Unknown** (qt6ct icon theme is not written) | **Unknown** |
+| **Chromium / Electron** | **Set** indirectly: reads `color-scheme` through the portal or "use GTK" (**unknown**, not checked on the VM) | **Unknown** | **Unknown** | **Unknown** (Chromium uses the GTK icon theme on some builds) | **Unknown** |
+| **Firefox** | **Unknown** (follows GTK theme and `color-scheme`) | **Unknown** | **Unknown** | **Unknown** | **Unknown** |
+| **X11 apps (XWayland)** | **Not set** (GTK 3 apps there read `settings.ini`) | **Not set** | **Not set** | **Not set** | **Not set** (no `XCURSOR_THEME`) |
+| **Piloti shell and modules** | **Works**: own CSS (Adwaita tokens), `dark` class | **Works**: `highContrast` setting | **Works**: `accentColor` / `customAccentHex` (`--ui-active-accent`) | **Works** (Papirus, Piloti's own) | Not applicable |
+
+## How each value is set
+
+| Mechanism | What | Where in the repo |
+|-----------|------|-------------------|
+| `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` | `gtk-application-prefer-dark-theme`, `gtk-theme-name`, `gtk-icon-theme-name`, `gtk-cursor-theme-name` | `gsettings.ts` (`setIniKey`, `GTK_DIRS`) |
+| gsettings / dconf `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme`, `color-scheme` | `syncColorScheme` |
+| `~/.config/qt5ct/qt5ct.conf`, `qt6ct/qt6ct.conf` | `[Appearance] style` | `syncQtStyle` |
+| `QT_QPA_PLATFORMTHEME=qt6ct` | Makes Qt apps read qt6ct | `data/files/usr/bin/piloti-session`, `piloti` |
+| Portals (`xdg-desktop-portal`) | `color-scheme` read by GTK 4, libadwaita, Chromium | not written by Piloti directly; follows gsettings |
+| `GTK_THEME` env var | Overrides everything in GTK; Piloti neither sets nor checks it | none |
+
+Theme, icon, cursor and Qt style lists come from `src/core/xdg/xdg-themes.ts`.
+Light/dark names come from `src/core/config/color-scheme.ts`.
+
+## Known issues
+
+- **GTK 3 dark mode in synaptic and pcmanfm**: they do not follow dark mode
+  (cause not identified; both read `settings.ini`, so a hard-coded theme or a
+  missing dark variant is likely).
+- **qt6ct environment variable warning**: only `qt6ct` is exported, because
+  `QT_QPA_PLATFORMTHEME=qt5ct:qt6ct` makes qt6ct warn about a list. Qt 5 apps
+  therefore may not use `qt5ct`: **unknown**.
+- GNOME apps do not use Piloti's icon theme everywhere (falls back to high
+  contrast or hicolor): see "Upstream apps" in `BUGS.md`.
+- No accent colour for GTK or Qt. Ideas: generated `gtk.css` for GTK 4, a
+  palette file for Qt.
+- No "restart apps to apply" hint: running apps keep their old theme.
+
+## Tests VM
+
+1. Start synaptic and pcmanfm in dark mode: note which ones stay light, and
+   run `gsettings get org.gnome.desktop.interface color-scheme`.
+2. Start a Qt 5 app and a Qt 6 app (for example `qt5ct`, `qt6ct`): check the
+   style follows light/dark, and `echo $QT_QPA_PLATFORMTHEME` in the session.
+3. Start Chromium or an Electron app: check it follows light/dark and report
+   its icon and cursor themes, to replace the Unknown cells above.

@@ -17,7 +17,7 @@
 
 ### 2. Open features
 
-- **Theme engine:** `piloti.desktop.themes`; support table by toolkit; accent colour for GTK and for Qt (how?).
+- **Theme engine:** `piloti.desktop.themes`; accent colour for GTK and for Qt (how?). Support table by toolkit: done, see [THEMES.md](./THEMES.md) (known issues and VM tests there; fill its Unknown cells).
 - **Design:** fix Adwaita CSS window/content background (dark/light), add a Piloti demo section, use fewer background colours; Piloti colours change back to Adwaita.
 - **Tabs:** all apps that support our tabs in the browser can also manage their own tabs.
 - **Devtools:** log a module's own VFS operations. Ideas: export the log as a file; regex or `category:api` search syntax; a timeline of window and IPC events; copy a State file as JSON.
@@ -58,7 +58,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 ### 4. Suggestions kept (by domain)
 
 - **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers.
-- **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; support table by toolkit in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
+- **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (422 lines) like the Infos sections.
