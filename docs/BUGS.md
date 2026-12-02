@@ -167,9 +167,9 @@ Duplicates to merge:
 
 **VM tests:**
 
-- [ ] 💡 Drag a GTK app from `apps://` to the desktop and to a folder: a link with the app's name appears, and the desktop one launches it.
-- [ ] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: the icons part to make room and the app is pinned there, never opened with the icon under it.
-- [ ] 💡 Info pane: the location (Home ▸ Documents) is under the name, not in a "Where" row, for a folder and for a file.
+- [x] 💡 Drag a GTK app from `apps://` to the desktop and to a folder: a link with the app's name appears, and the desktop one launches it.
+- [x] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: the icons part to make room and the app is pinned there, never opened with the icon under it.
+- [x] 💡 Info pane: the location (Home ▸ Documents) is under the name, not in a "Where" row, for a folder and for a file.
 
 - [x] Folder info pane: the path is under the name (the "Where" row is gone)
 
@@ -191,8 +191,8 @@ Review positioning and resizing
 
 **VM tests:**
 
-- [ ] 💡 Launch an app from a Desktop icon, from a Dock context-menu action (e.g. "New Window") and from the menu bar: each shows the bounce until its window is ready.
-- [ ] 💡 Press Super+Return (kitty): the dock bounces until the terminal shows.
+- [x] 💡 Launch an app from a Desktop icon, from a Dock context-menu action (e.g. "New Window") and from the menu bar: each shows the bounce until its window is ready.
+- [x] 💡 Press Super+Return (kitty): the dock bounces until the terminal shows.
 
 - [x] startup notification starts in `launchDesktopCommand` (every `.desktop` launch: Desktop, Dock, Launcher, menu bar, Folders, shortcuts), not per screen
 - [ ] launches the shell does not make (terminal, `xdg-open`, D-Bus activation) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`)
@@ -384,5 +384,5 @@ VM tests ticked here went out with their release; not every one has a recorded r
 
 **VM tests:**
 
-- [ ] 💡 `cd docs && bundle exec jekyll serve`: the three sections of `docs/index.md` (Features, Apps, Tech) appear, light and dark.
+- [x] 💡 `cd docs && bundle exec jekyll serve`: the three sections of `docs/index.md` (Features, Apps, Tech) appear, light and dark.
 - [x] 💡 Open the site on mobile and desktop: the layout is correct and the links work.
