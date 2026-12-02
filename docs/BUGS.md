@@ -72,15 +72,23 @@ Duplicates to merge:
 
 - [ ] piloti.desktop.themes
 - [ ] make a support table by toolkit :
-- [ ] GTK3
-  - [ ] Dark mode does nothing for :
-    - [ ] gtk3 (synaptic, pcmanfm)
-    - [ ] chromium on "use gtk"
+- [x] GTK3
+  - [x] Dark mode does nothing for :
+    - [x] gtk3 (synaptic, pcmanfm): `gtk-application-prefer-dark-theme` written to the GTK 3/4 `settings.ini` (restart the app)
+    - [x] chromium on "use gtk": GNOME `color-scheme` (prefer-dark / prefer-light) set through gsettings
   - [ ] Accent color support ? how ? dynamic CSS?
-- [ ] QT6
-  - [ ] qt6ct reports: The environment variable QT_QPA_PLATFORMTHEME is not set correctly (current value: qt6ct:qt5ct, required values: qt6ct or qt5ct).
-  - [ ] dark/light should set QT6 to adwaita dark/adwaita light, and high contrast the HighContrast variant.
+- [x] QT6
+  - [x] qt6ct reports: QT_QPA_PLATFORMTHEME is now `qt6ct` (Qt5 apps no longer use qt5ct)
+  - [x] dark/light sets the qt5ct/qt6ct style to Adwaita-Dark / Adwaita (High contrast: Adwaita-Highcontrastinverse / Adwaita-Highcontrast), unless the user picked a non-Adwaita Qt style. Needs `adwaita-qt` / `adwaita-qt6`.
   - [ ] Accent color support in qt6 ? How ?
+**Suggestions:** Support table by toolkit (GTK3, GTK4, Qt5, Qt6, Chromium, Electron) in Settings ▸ Appearance; accent color for GTK 4 via a generated `gtk.css` override and for Qt via a palette file; a "Restart apps to apply" hint when a toolkit only reads its theme at start; ship `adwaita-qt6` in the image so Qt dark mode works out of the box.
+
+**VM tests:**
+
+- [ ] 💡 Log out and in, then `echo $QT_QPA_PLATFORMTHEME` in a Terminal prints `qt6ct`, and qt6ct shows no warning.
+- [ ] Set Dark in Settings ▸ Appearance, relaunch pcmanfm or synaptic: dark; `gsettings get org.gnome.desktop.interface color-scheme` prints `'prefer-dark'`; Chromium "use GTK" turns dark.
+- [ ] With `adwaita-qt6` installed, relaunch a Qt6 app (e.g. qBittorrent) in Dark then Light: it follows; `~/.config/qt6ct/qt6ct.conf` has `style=Adwaita-Dark` then `Adwaita`.
+
 - [ ] DESIGN
   - [ ] Fix adwaita CSS window/content bg. dark/light version, Add/Update Piloti demo section. Decrease our number of color used on background/material. Begin by only set for those component, try to adapt only those colors Update demo
   - [ ] Also piloti colors change back to adwaita

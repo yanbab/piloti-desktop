@@ -1,5 +1,11 @@
 import type { Piloti } from "@/platform/shared/piloti";
 import { runText } from "./exec";
+import {
+  adwaitaQtStyle,
+  gnomeColorScheme,
+  gtkPreferDark,
+  type ResolvedScheme,
+} from "@/core/config/color-scheme";
 
 export function parseGtk4HintFontMetrics(content: string): boolean {
   for (const rawLine of content.split(/\r?\n/)) {
@@ -114,6 +120,23 @@ export async function syncQtStyle(piloti: Piloti, style: string): Promise<boolea
   const a = await setIniKey(piloti, [".config/qt5ct"], "qt5ct.conf", "Appearance", "style", clean);
   const b = await setIniKey(piloti, [".config/qt6ct"], "qt6ct.conf", "Appearance", "style", clean);
   return a && b;
+}
+
+/**
+ * Light or dark for apps with their own toolkit: GTK 3/4 (`settings.ini`),
+ * GNOME's `color-scheme` (GTK 4, libadwaita, Chromium "use GTK" through the
+ * portal) and, when `qt` is set, the Adwaita-Qt style in qt5ct/qt6ct.
+ */
+export async function syncColorScheme(
+  piloti: Piloti,
+  scheme: ResolvedScheme,
+  opts: { highContrast: boolean; qt: boolean }
+): Promise<void> {
+  await setIniKey(piloti, GTK_DIRS, "settings.ini", "Settings", "gtk-application-prefer-dark-theme", gtkPreferDark(scheme));
+  await runText(piloti, [
+    "gsettings", "set", "org.gnome.desktop.interface", "color-scheme", gnomeColorScheme(scheme),
+  ]);
+  if (opts.qt) await syncQtStyle(piloti, adwaitaQtStyle(scheme, opts.highContrast));
 }
 
 export async function listInstalledFontFamilies(

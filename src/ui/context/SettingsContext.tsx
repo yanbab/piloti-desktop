@@ -1,3 +1,4 @@
+import { followsScheme } from "@/core/config/color-scheme";
 import { hostFiles } from "@/core/files/host-files";
 import * as React from "react";
 import { currentAppId, renameBoundsKeys } from "@/core/config/renamed-apps";
@@ -69,6 +70,7 @@ import {
   syncGtkTheme,
   syncGtkCursorTheme,
   syncQtStyle,
+  syncColorScheme,
   DEFAULT_HIDDEN_GNOME_PANELS,
 } from "@/platform/shared/desktop-integration";
 import { hardware } from "@/platform/shared/hardware";
@@ -875,6 +877,18 @@ export function useSettingsValue(options?: {
     settings.highContrast,
     piloti.theme,
   ]);
+
+  // GTK 3/4, Chromium "use GTK" and Qt6 read their own config: tell them (debounced).
+  React.useEffect(() => {
+    if (!systemServices) return;
+    const t = setTimeout(() => {
+      void syncColorScheme(piloti, resolvedTheme, {
+        highContrast: settings.highContrast,
+        qt: followsScheme(settings.qtStyle),
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [piloti, systemServices, resolvedTheme, settings.highContrast, settings.qtStyle]);
 
   React.useEffect(() => {
     if (!compositor) return;
