@@ -16,7 +16,6 @@ import { AppWindowIcon, BellIcon, LayoutGridIcon, MonitorIcon, SettingsIcon } fr
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
-import { InlineCompletionInput } from "@/ui/components/ui/inline-completion-input";
 import {
   Tooltip,
   TooltipContent,
@@ -34,8 +33,6 @@ import {
 } from "@/ui/context/DesktopStateContext";
 import {
   abbreviateDataImageUri,
-  evaluateReplCode,
-  formatInspectValue,
   clearConsoleEntries,
   type ConsoleLogLevel,
 } from "@/core/util/console-store";
