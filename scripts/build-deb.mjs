@@ -165,15 +165,25 @@ export function stagePackageRoot({
     for (const appId of fs.readdirSync(appsSrc)) {
       const appDir = path.join(appsSrc, appId);
       if (!fs.statSync(appDir).isDirectory()) continue;
-      for (const name of fs.readdirSync(appDir)) {
-        const rel = `usr/share/piloti-desktop/apps/${appId}/${name}`;
-        const dst = path.join(stageDir, rel);
-        fs.mkdirSync(path.dirname(dst), { recursive: true });
-        const bytes = fs.readFileSync(path.join(appDir, name));
-        fs.writeFileSync(dst, bytes, { mode: 0o644 });
-        fs.chmodSync(dst, 0o644);
-        stagedFiles.push({ rel, mode: 0o644, size: bytes.length });
-      }
+      const walk = (srcDir, relDir) => {
+        for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+          const srcPath = path.join(srcDir, entry.name);
+          const relPath = `${relDir}/${entry.name}`;
+          // Follow symlinks: they may point at files or directories.
+          const stat = fs.statSync(srcPath);
+          if (stat.isDirectory()) {
+            walk(srcPath, relPath);
+            continue;
+          }
+          const dst = path.join(stageDir, relPath);
+          fs.mkdirSync(path.dirname(dst), { recursive: true });
+          const bytes = fs.readFileSync(srcPath);
+          fs.writeFileSync(dst, bytes, { mode: 0o644 });
+          fs.chmodSync(dst, 0o644);
+          stagedFiles.push({ rel: relPath, mode: 0o644, size: bytes.length });
+        }
+      };
+      walk(appDir, `usr/share/piloti-desktop/apps/${appId}`);
     }
   }
 
