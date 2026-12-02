@@ -82,7 +82,7 @@ const PANES: {
   },
   {
     id: "topbar",
-    label: "Control Panel",
+    label: "Menubar",
     subtitle: "Clock, date, seconds, battery",
     icon: <SymbolicIcon name="preferences-system" fallback={SlidersHorizontalIcon} />,
   },

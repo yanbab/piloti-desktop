@@ -39,6 +39,14 @@
     }
   }
 
+  /* A submenu inside a blurred menu: its backdrop is the parent, so the blur
+     shows nothing and the translucent surface looks empty. Make it solid. */
+  .ui-menu .ui-menu {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: linear-gradient(var(--ui-overlay), var(--ui-overlay)), var(--background) !important;
+  }
+
   .ui-menu-item {
     position: relative;
     display: flex;

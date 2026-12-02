@@ -30,10 +30,13 @@ const COMPACT_BUTTON = `${headerButtonClass.replace("size-ui-toolbar", "size-6")
  */
 export function BrowserNewTabButton({
   windowId,
+  appId = "browser",
   className,
   compact,
 }: {
   windowId: string;
+  /** The window's app: only the Browser has the menu; any other app's + opens one more of itself. */
+  appId?: string;
   className?: string;
   /** Sized for the tab bar rather than the header bar. */
   compact?: boolean;
@@ -50,6 +53,25 @@ export function BrowserNewTabButton({
       }),
     []
   );
+  if (appId !== "browser") {
+    // Terminal, Texts, Images, Folders: a new tab is another one of the same app.
+    const own = APP_MODULES.find((m) => (m.appId ?? m.id) === appId);
+    if (!own) return null;
+    return (
+      <div data-slot="new-tab-split" className={cn("flex shrink-0 items-center gap-1", className)}>
+        <button
+          type="button"
+          title={_("New Tab")}
+          aria-label={_("New Tab")}
+          data-window-no-drag
+          onClick={() => openModuleTab(windowId, own.id)}
+          className={buttonClass}
+        >
+          <SymbolicIcon name="list-add" fallback={PlusIcon} className="size-4" />
+        </button>
+      </div>
+    );
+  }
   return (
     <div data-slot="new-tab-split" className={cn("flex shrink-0 items-center gap-1", className)}>
       <button

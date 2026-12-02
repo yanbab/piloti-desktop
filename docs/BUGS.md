@@ -47,6 +47,16 @@ Duplicates to merge:
 
 ### Settings
 
+- [x] Wallpaper: the gradients section is gone; the swatches start with the accent colour; the colour mode has a fourth choice, Animated (Aurora Drift's glow in the chosen colour)
+- [x] "Control Panel" is called "Menubar" in Settings
+
+**Suggestions:** Wallpaper that changes with the time of day (sunrise to night) from a colour pair; a speed slider for the Animated mode; a "Random colour each day" switch; per-display wallpapers in Settings ▸ Displays.
+
+**VM tests:**
+
+- [ ] 💡 Settings ▸ Wallpaper: no "Wallpapers" section; Colors starts with the accent colour; Unie, Linéaire, Circulaire and Animé switch the preview; Animé drifts slowly in light and dark, and the desktop shows it too.
+- [ ] 💡 Settings ▸ Menubar (was Control Panel): clock, date and battery options still apply.
+
 ### VFS
 
 - [x] install /etc/skel under /home/user on first start in webvfs
@@ -100,6 +110,8 @@ Duplicates to merge:
   - [ ] no shadow on gtk apps menus
 
 #### Tab manager
+
+- [x] Terminal, Texts, Images and Folders: the + in the tab bar opens another tab of the same app; only the Browser has "New Tab With…"
 
 **Suggestions:** Ctrl+Shift+T in any tabbed app reopens the last closed tab; a long press on the + button opens the same list as the chevron; "Move Tab to…" in the tab menu, listing the other windows of the app; a Tab Overview (grid of every tab of the window) like GNOME Web.
 
@@ -179,6 +191,10 @@ Duplicates to merge:
 
 ### Folders/Desktop
 
+- [x] "Open With" submenu: solid background (a blurred menu inside a blurred menu showed the desktop through it)
+- [x] Info pane: the big icon shows the tag emblems (favorite, important, work, personal)
+- [x] Folders and Browser: no Forward and Reload buttons in the toolbar (Alt+Left/Right, F5 and Ctrl+R still work)
+
 **Suggestions:** Per-folder sort and view memory; a find bar that filters the current folder as you type (Ctrl+F already searches); selection summary in a status bar ("3 items selected, 12 MB"); Redo in the snackbar after an Undo; a toast for copy and rename too.
 
 **VM tests:**
@@ -219,6 +235,20 @@ Review positioning and resizing
 ### Lock Screen
 
 **Suggestions:** Blurred wallpaper with clock and media controls; notification summary hiding contents; fingerprint or smartcard unlock via PAM; auto-lock after idle with a short dimming warning.
+
+### Terminal
+
+- [x] The Terminal starts with the shell used last (`~/.config/piloti/apps/terminal.ini`, key `shell`)
+
+**Suggestions:** Profiles (shell, folder, colours, font size) in the header menu; "Open in Terminal" from Folders keeps the last shell; a find bar (Ctrl+Shift+F) in the scrollback; a bell or finished-command notification when the window is in the background.
+
+**VM tests:**
+
+- [ ] 💡 Choose zsh (or Piloti Shell) in the header menu, close the window, open a new Terminal: it starts with that shell.
+
+### CI
+
+- [x] The image is no longer built on each release: start "Build image" by hand (tick `attach_to_release` to attach the ISO)
 
 ### Texts
 

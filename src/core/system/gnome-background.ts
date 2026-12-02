@@ -10,7 +10,7 @@ export type GnomePictureOptions =
   | "spanned";
 
 export type GnomeColorShadingType = "solid" | "horizontal" | "vertical";
-export type WallpaperColorMode = "solid" | "linear" | "circular";
+export type WallpaperColorMode = "solid" | "linear" | "circular" | "animated";
 
 export interface GnomeBackgroundSettings {
   pictureUri: string;
@@ -357,6 +357,7 @@ export function buildWallpaperColorCss(
   mode: WallpaperColorMode = "solid"
 ): string {
   if (mode === "solid") return color;
+  // "animated": the still frame under the animation looks like the circular one.
   const hex = toHexColorInputValue(color, "");
   if (!/^#[\da-f]{6}$/i.test(hex)) return color;
   const r = parseInt(hex.slice(1, 3), 16);
@@ -368,6 +369,37 @@ export function buildWallpaperColorCss(
     return `linear-gradient(145deg, ${lighter} 0%, ${hex} 52%, ${darker} 100%)`;
   }
   return `radial-gradient(circle at 50% 45%, ${lighter} 0%, ${hex} 58%, ${darker} 100%)`;
+}
+
+/**
+ * The "animated" colour mode: Aurora Drift's two glows (the plugin's
+ * `wallpaper.css`), tinted with the chosen colour instead of the accent.
+ */
+export function buildAnimatedColorWallpaper(
+  color: string,
+  resolvedTheme: "dark" | "light"
+): { baseCss: string; cssText: string } {
+  const dark = resolvedTheme === "dark";
+  const base = dark ? "#050811" : "#eef4ff";
+  const second = dark ? "#1d4ed8" : "#a855f7";
+  const name = dark ? "dark" : "light";
+  const tint = (percent: number, transparent = true) =>
+    `color-mix(in srgb, ${color} ${percent}%, ${transparent ? "transparent" : base})`;
+  const baseCss = `color-mix(in srgb, ${color} ${dark ? 10 : 14}%, ${base})`;
+  const cssText = `@keyframes piloti-color-drift-${name} {
+  0%, 100% { background-position: ${dark ? "10% 30%, 90% 70%" : "0% 40%, 100% 60%"}; filter: hue-rotate(0deg); }
+  50% { background-position: ${dark ? "45% 65%, 55% 35%" : "35% 65%, 65% 30%"}; filter: hue-rotate(${dark ? 14 : 12}deg); }
+}
+.piloti-wp-anim {
+  background-color: ${baseCss};
+  background-image:
+    radial-gradient(${dark ? "66% 58% at 25% 35%" : "68% 62% at 24% 32%"}, ${tint(dark ? 48 : 46)} 0%, transparent 65%),
+    radial-gradient(${dark ? "62% 56% at 76% 74%" : "62% 58% at 78% 72%"}, color-mix(in srgb, ${color} ${dark ? 32 : 34}%, ${second} 15%) 0%, transparent 67%);
+  background-size: ${dark ? "145% 145%, 145% 145%" : "140% 140%, 140% 140%"};
+  animation: piloti-color-drift-${name} 22s ease-in-out infinite;
+}
+`;
+  return { baseCss, cssText };
 }
 
 export interface BackgroundRenderSpec {
@@ -461,6 +493,25 @@ export function resolveBackgroundRenderSpec(options: {
         : presetBaseCss;
 
   const overlayCss = isGnomeOrCustom ? undefined : activeWallpaper.overlayCss;
+
+  if (
+    wallpaperColorMode === "animated" &&
+    isGnomeOrCustom &&
+    !hasPicture &&
+    !resolvedAnimatedCssText &&
+    !resolvedHtmlSrcDoc &&
+    gnomeBackground.colorShadingType === "solid"
+  ) {
+    const color =
+      wallpaperId.startsWith("#") && isUntouchedSolidDefault
+        ? wallpaperId
+        : gnomeBackground.primaryColor || DEFAULT_GNOME_BACKGROUND.primaryColor;
+    const animated = buildAnimatedColorWallpaper(color, resolvedTheme);
+    return {
+      baseCss: animated.baseCss,
+      animatedCss: { id: `color-${color}-${resolvedTheme}`, cssText: animated.cssText },
+    };
+  }
 
   if (resolvedAnimatedCssText) {
     return {

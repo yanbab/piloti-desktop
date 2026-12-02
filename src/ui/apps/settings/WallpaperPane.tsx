@@ -4,7 +4,7 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti } from "@/platform/shared/piloti";
 import { SunMoonIcon } from "lucide-react";
-import { ArrowUpIcon, FilmIcon, FolderIcon, ImageIcon, PlusIcon } from "@/ui/components/ui/symbols";
+import { ArrowUpIcon, FolderIcon, ImageIcon, PlusIcon } from "@/ui/components/ui/symbols";
 import { ComputerHardwareIllustration } from "@/ui/shell/dialogs/AboutComputerDialog";
 import {
   DesktopBackgroundLayers,
@@ -214,6 +214,8 @@ export function WallpaperPane() {
   const pluginsCtx = useOptionalPlugins();
   const gnomeBg = settings.gnomeBackground;
   const colorMode: WallpaperColorMode = settings.wallpaperColorMode ?? "solid";
+  const accentHex =
+    ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hex ?? "#3584e4";
 
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const [lightUriDraft, setLightUriDraft] = React.useState(
@@ -382,6 +384,7 @@ export function WallpaperPane() {
     const seen = new Set<string>();
     const out: string[] = [];
     for (const hex of [
+      accentHex,
       ...MACOS_COLOR_SWATCHES,
       ...(settings.customWallpaperColors ?? []),
     ]) {
@@ -391,7 +394,7 @@ export function WallpaperPane() {
       out.push(norm);
     }
     return out;
-  }, [settings.customWallpaperColors]);
+  }, [accentHex, settings.customWallpaperColors]);
 
   const galleryWallpapers = React.useMemo<WallpaperOption[]>(() => {
     const builtin = WALLPAPERS.filter((wp) => wp.category !== "Solid");
@@ -417,14 +420,6 @@ export function WallpaperPane() {
     }));
     return [...fromPlugins, ...builtin];
   }, [pluginsCtx?.pluginWallpapers]);
-
-  const dynamicWallpapers = React.useMemo(
-    () =>
-      galleryWallpapers.filter(
-        (wp) => wp.category !== "Pictures" && !(Boolean(wp.imageUrl) && !wp.kind)
-      ),
-    [galleryWallpapers]
-  );
 
   const pictureWallpapers = React.useMemo(
     () =>
@@ -552,9 +547,6 @@ export function WallpaperPane() {
     secondaryColorPicker.draft,
   ]);
 
-  const accentHex =
-    ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hex ?? "#3584e4";
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Fixed macOS-style headerbar-like preview strip */}
@@ -571,67 +563,6 @@ export function WallpaperPane() {
       {/* Scrollable wallpaper pickers below */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <GroupedForm>
-          <GroupedFormSection>
-            <GroupedFormSectionTitle>{_("Wallpapers")}</GroupedFormSectionTitle>
-            <GroupedFormGroup>
-              <div className="grid grid-cols-2 gap-3 p-3.5 sm:grid-cols-3">
-                {dynamicWallpapers.map((wp) => {
-                  const bareId = wp.id.includes(":")
-                    ? wp.id.split(":").slice(1).join(":")
-                    : wp.id;
-                  const selected =
-                    !activePictureUri &&
-                    (settings.wallpaperId === wp.id ||
-                      settings.wallpaperId === bareId);
-
-                  const isAnimated = wp.kind === "css" || wp.kind === "html";
-                  const isAdaptive = Boolean(
-                    wp.imageUrlDark || wp.cssAnimationDark || wp.htmlSrcDocDark
-                  );
-
-                  return (
-                    <button
-                      key={wp.id}
-                      type="button"
-                      title={`${wp.name}${wp.subtitle ? ` — ${wp.subtitle}` : ""}`}
-                      aria-label={wp.name}
-                      onClick={() => {
-                        updateSettings({
-                          wallpaperId: wp.id,
-                          customWallpaperUrl: wp.imageUrl ?? "",
-                          gnomeBackground: {
-                            ...gnomeBg,
-                            pictureUri: wp.imageUrl ?? "",
-                            pictureUriDark: wp.imageUrlDark ?? wp.imageUrl ?? "",
-                            pictureOptions: wp.imageUrl ? "zoom" : "none",
-                          },
-                        });
-                      }}
-                      className={cn(
-                        "group relative overflow-hidden rounded-[8px] transition-all outline-none",
-                        selected
-                          ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-group"
-                          : "opacity-90 hover:opacity-100"
-                      )}
-                    >
-                      <WallpaperThumbnail
-                        wp={wp}
-                        resolvedTheme={resolvedTheme}
-                        accentHex={accentHex}
-                      />
-                      {(isAnimated || isAdaptive) && (
-                        <span className="pointer-events-none absolute right-1.5 bottom-1.5 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-ui-small font-medium text-white backdrop-blur-xs">
-                          {isAnimated && <FilmIcon className="size-4" />}
-                          {isAdaptive && <SunMoonIcon className="size-4" />}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </GroupedFormGroup>
-          </GroupedFormSection>
-
           <GroupedFormSection>
             <div className="flex items-center justify-between gap-2">
               <GroupedFormSectionTitle>{_("Pictures")}</GroupedFormSectionTitle>
@@ -711,14 +642,16 @@ export function WallpaperPane() {
                 aria-label={_("Color Mode")}
                 className="inline-flex rounded-ui-control bg-black/8 p-0.5 dark:bg-white/10"
               >
-                {(["solid", "linear", "circular"] as const).map((mode) => {
+                {(["solid", "linear", "circular", "animated"] as const).map((mode) => {
                   const selected = colorMode === mode;
                   const label =
                     mode === "solid"
                       ? _("Solid")
                       : mode === "linear"
                         ? _("Linear")
-                        : _("Circular");
+                        : mode === "circular"
+                          ? _("Circular")
+                          : _("Animated");
                   return (
                     <button
                       key={mode}
