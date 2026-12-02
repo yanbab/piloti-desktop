@@ -32,17 +32,15 @@
 
 ### 3. Tests VM waiting
 
-- **Settings:** Wallpaper has no "Wallpapers" section; Colors starts with the accent; Unie/Linéaire/Circulaire/Animé switch the preview and Animé drifts, in light and dark, on the desktop too. Menubar (was Control Panel): clock, date, battery options apply.
-- **Themes:** after logout/login `QT_QPA_PLATFORMTHEME` is `qt6ct`; Dark makes pcmanfm/synaptic dark and sets `color-scheme` to `prefer-dark`, Chromium "use GTK" follows; with `adwaita-qt6`, a Qt6 app follows Dark/Light (`qt6ct.conf` `style=Adwaita-Dark` / `Adwaita`).
-- **VFS:** Computer in the sidebar lists File System and mounted volumes (USB, CD mounts on double-click, NVMe via `gio mount -d`); guest share `smb://localhost/` lists, opens, Guest button works, wrong password asks again once; `network://`, `smb://host/share`, `sftp://user@host/` open and ask for login when needed; with gvfs stopped, Computer still lists File System and Home.
-- **Session manager:** Browser with three tabs survives logout/login; Ctrl+Shift+T reopens a closed Folders/Editor tab; "restore windows on login" off restores nothing.
-- **Piloti shell:** `about` matches Settings ▸ About, `[startup] about=true` prints it first; `alias gs='ls -la'` persists, `unalias ll` stays gone; history survives closing the Terminal.
-- **Devtools:** `piloti-logs` / Console ▸ Logs opens its own process; window lines (`launch`, `window created`, `ready`, `closed`), Files `write`/`move`, Verbose `list`/`stat`, every `watch` has its `unwatch` and Watchers returns to its start (also for the templates menu); Startup, API and Modules lines on app launch. DevTools tabs are Infos, Apps, Advanced; View ▸ Logs opens Logs; window list follows open/close.
-- **Editor / Viewer:** both appear under these names in the dock, launcher, "Open With" and `.desktop` files (ids stay `texts` / `images`); a `.pdf` opens in the Viewer (pages scroll, zoom buttons work, Rotate and Crop are hidden); right-click ▸ Open With offers Browser too.
-- **Icons:** Browser, Settings (two toggles) and Monitor are rounded squares like the rest, in the dock, launcher and Alt-Tab, with the Papirus icon theme selected too.
-- **Folders:** the view button switches grid/list and its icon shows the other view; the arrow beside it opens the View menu; the address field reaches the search icon; the rename field is light in a light theme (also on the desktop).
-- **Folders/Desktop:** list view rubber band (Shift/Ctrl add); type-to-select cycles names; "Moved 1 item" snackbar with Undo in the focused Folders window.
-- **Terminal:** choose zsh or Piloti Shell, close, reopen: it starts with that shell.
+None. The last batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
+
+### 3b. On hold
+
+- **Devtools:** the next step is excluded for now.
+- **Menubar:** global search in menus (to verify).
+- **Idle CPU:** the gpu-process uses about 6 % at rest (needs a VM measurement).
+- **Retina:** waits for `displays.setScale` from Domicile.
+- **Qt portals:** architecture decision (Opus, user approval required).
 
 ### 4. Suggestions kept (by domain)
 
