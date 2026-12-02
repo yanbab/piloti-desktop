@@ -69,6 +69,7 @@ import { EMBLEM_META, loadEmblemsMap, subscribeEmblems, type EmblemId } from "@/
 import { importFsFiles } from "@/platform/shared/fs-bridge";
 import { recordCreated } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
+import { LazyThumbnail, ThumbnailFrame } from "@/ui/hooks/use-thumbnail";
 
 function splitFileNameExt(name: string, kind: IconGridItem["kind"]): [string, string] {
   if (kind !== "file") return [name, ""];
@@ -1128,19 +1129,9 @@ export function IconGrid({
                   "opacity-55 grayscale-[0.45] brightness-90"
               )}
             >
-              {(() => {
-                const thumbUrl = item.thumbnailUrl;
+              <LazyThumbnail item={item}>{(thumbUrl) => {
                 if (thumbUrl) {
-                  return (
-                    <div className="flex size-full scale-[1.12] items-center justify-center rounded-[2px] border border-black bg-white p-[2px] shadow-xs">
-                      <img
-                        src={thumbUrl}
-                        alt=""
-                        draggable={false}
-                        className="size-full rounded-[1px] object-cover"
-                      />
-                    </div>
-                  );
+                  return <ThumbnailFrame url={thumbUrl} />;
                 }
                 if (item.kind === "directory" && item.placeIcon && item.iconUrl) {
                   return (
@@ -1208,7 +1199,7 @@ export function IconGrid({
                     glyphClassName="size-7"
                   />
                 );
-              })()}
+              }}</LazyThumbnail>
               {item.isSymlink && (
                 <span
                   aria-hidden

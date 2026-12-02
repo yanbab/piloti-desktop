@@ -40,6 +40,8 @@ export interface MimeAppOption {
   entry?: XdgDesktopEntry;
   /** Built-in shell app id (`launchApp`) when this option is one of ours. */
   builtinAppId?: string;
+  /** The application chosen for this type (first `mimeapps.list` default); menus separate it from the rest. */
+  isDefault?: boolean;
 }
 
 /** Built-in shell apps, addressable by several desktop ids (legacy + `piloti-*.desktop`). */
@@ -91,6 +93,22 @@ const BUILTIN_MIME_DEFAULTS: ReadonlyArray<readonly [pattern: string, desktopIds
   ["x-scheme-handler/http", ["browser.desktop"]],
   ["x-scheme-handler/https", ["browser.desktop"]],
 ];
+
+/** XDG `alias`: other names of the same type. */
+const MIME_ALIASES: Record<string, string[]> = {
+  "application/pdf": ["application/x-pdf"],
+  "application/x-pdf": ["application/pdf"],
+  "text/javascript": ["application/javascript"],
+  "application/javascript": ["text/javascript"],
+  "image/jpeg": ["image/jpg", "image/pjpeg"],
+  "application/xml": ["text/xml"],
+  "text/xml": ["application/xml"],
+  "application/x-zip": ["application/zip"],
+};
+
+function mimeAliases(mime: string): string[] {
+  return MIME_ALIASES[mime] ?? [];
+}
 
 /** XDG `sub-class-of`: a type also inherits the apps of its parent types. */
 function mimeParents(mime: string): string[] {
@@ -218,23 +236,26 @@ export function resolveAppsForMime(
   config: MimeAppsConfig,
   installed?: readonly XdgDesktopEntry[],
 ): MimeAppOption[] {
-  const types = [mimeType, ...mimeParents(mimeType)];
-  const [category] = mimeType.split("/");
-  const genericMime = category ? `${category}/*` : "";
-  if (genericMime) types.push(genericMime);
+  const types = [mimeType, ...mimeAliases(mimeType)];
+  for (const t of [...types]) for (const p of mimeParents(t)) if (!types.includes(p)) types.push(p);
 
   const ordered: string[] = [];
+  const defaultIds = new Set<string>();
   const pushAll = (ids?: readonly string[]) => {
     for (const id of ids ?? []) if (!ordered.includes(id)) ordered.push(id);
   };
 
-  for (const t of types) pushAll(config.defaults[t]);
+  for (const t of types) {
+    for (const id of config.defaults[t] ?? []) defaultIds.add(id);
+    pushAll(config.defaults[t]);
+  }
   for (const t of types) pushAll(config.added[t]);
 
   if (installed) {
     for (const entry of installed) {
       if (entry.hidden || entry.noDisplay) continue;
-      if (entry.mimeTypes.some((p) => types.some((t) => mimeMatchesPattern(p, t) || mimeMatchesPattern(t, p)))) {
+      // Only what the entry declares: `image/png` alone does not open `image/jpeg`.
+      if (entry.mimeTypes.some((p) => types.some((t) => mimeMatchesPattern(p, t)))) {
         pushAll([entry.desktopId]);
       }
     }
@@ -254,9 +275,12 @@ export function resolveAppsForMime(
       seen.add(key);
       return true;
     });
-  if (!installed) return options;
   // Keep our built-in apps and anything actually installed; drop dangling ids.
-  return options.filter((o) => o.builtinAppId || o.entry);
+  const usable = installed ? options.filter((o) => o.builtinAppId || o.entry) : options;
+  // The default comes first; with no explicit default, the best match plays that part.
+  const first = usable.find((o) => defaultIds.has(o.desktopId)) ?? usable[0];
+  if (!first) return usable;
+  return [{ ...first, isDefault: true }, ...usable.filter((o) => o !== first)];
 }
 
 const readList = async (piloti: Piloti): Promise<string> =>

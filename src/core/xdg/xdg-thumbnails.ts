@@ -1,6 +1,3 @@
-import { hostFiles } from "@/core/files/host-files";
-import type { Piloti } from "@/core/ports/piloti";
-import { posixPathToFileUri } from "./xdg-recents";
 
 export type XdgThumbnailSize = "normal" | "large" | "x-large" | "xx-large";
 
@@ -96,9 +93,154 @@ export function getXdgThumbnailRelativePath(
   filePathOrUri: string,
   size: XdgThumbnailSize = "normal"
 ): string {
-  const uri = posixPathToFileUri(filePathOrUri);
+  const uri = thumbnailUri(filePathOrUri);
   const hash = md5Hex(uri);
   return `.cache/thumbnails/${size}/${hash}.png`;
+}
+
+/**
+ * The URI whose MD5 names the thumbnail: GLib's escaping (`g_filename_to_uri`),
+ * which leaves `!$&'()*+,;=:@` as they are, unlike `encodeURIComponent`.
+ */
+export function thumbnailUri(pathOrUri: string): string {
+  if (pathOrUri.startsWith("file://")) return pathOrUri;
+  const encoded = Array.from(new TextEncoder().encode(pathOrUri), (b) => {
+    const c = String.fromCharCode(b);
+    return /[A-Za-z0-9\-_.~!$&'()*+,;=:@/]/.test(c) ? c : `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
+  }).join("");
+  return `file://${encoded}`;
+}
+
+/** Longest side, in pixels, of each size's thumbnails. */
+export const THUMBNAIL_PIXELS: Record<XdgThumbnailSize, number> = {
+  normal: 128,
+  large: 256,
+  "x-large": 512,
+  "xx-large": 1024,
+};
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function isPng(bytes: Uint8Array): boolean {
+  return bytes.length > 33 && PNG_SIGNATURE.every((b, i) => bytes[i] === b);
+}
+
+/** The `tEXt` keywords of a PNG (`Thumb::URI`, `Thumb::MTime`…), up to its image data. */
+export function pngTextChunks(bytes: Uint8Array): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isPng(bytes)) return out;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const latin1 = new TextDecoder("latin1");
+  let at = 8;
+  while (at + 12 <= bytes.length) {
+    const length = view.getUint32(at);
+    const type = String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+    if (type === "IDAT" || type === "IEND") break;
+    if (type === "tEXt" && at + 12 + length <= bytes.length) {
+      const data = bytes.subarray(at + 8, at + 8 + length);
+      const nul = data.indexOf(0);
+      if (nul > 0) out[latin1.decode(data.subarray(0, nul))] = latin1.decode(data.subarray(nul + 1));
+    }
+    at += 12 + length;
+  }
+  return out;
+}
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** The PNG with `tEXt` chunks added after its header (`null` if it is no PNG). */
+export function addPngTextChunks(bytes: Uint8Array, entries: Record<string, string>): Uint8Array | null {
+  if (!isPng(bytes)) return null;
+  const chunks = Object.entries(entries).map(([key, value]) => {
+    const data = new TextEncoder().encode(`${key}\0${value}`);
+    const chunk = new Uint8Array(12 + data.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, data.length);
+    chunk.set([0x74, 0x45, 0x58, 0x74], 4);
+    chunk.set(data, 8);
+    view.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
+    return chunk;
+  });
+  const headerEnd = 8 + 12 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(8);
+  const out = new Uint8Array(bytes.length + chunks.reduce((n, c) => n + c.length, 0));
+  out.set(bytes.subarray(0, headerEnd));
+  let at = headerEnd;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  out.set(bytes.subarray(headerEnd), at);
+  return out;
+}
+
+/** Whether a cached thumbnail still matches the file: same URI, same modification second. */
+export function isThumbnailCurrent(png: Uint8Array, uri: string, modifiedMs: number | undefined): boolean {
+  const text = pngTextChunks(png);
+  if (text["Thumb::URI"] !== undefined && text["Thumb::URI"] !== uri) return false;
+  if (modifiedMs === undefined || text["Thumb::MTime"] === undefined) return true;
+  return Number(text["Thumb::MTime"]) === Math.floor(modifiedMs / 1000);
+}
+
+/** A `*.thumbnailer` file: the command and the types it handles. */
+export interface Thumbnailer {
+  exec: string;
+  mimeTypes: string[];
+}
+
+export function parseThumbnailer(content: string): Thumbnailer | null {
+  let inEntry = false;
+  let exec = "";
+  let mimeTypes: string[] = [];
+  for (const raw of content.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("[")) inEntry = line === "[Thumbnailer Entry]";
+    else if (inEntry && line.startsWith("Exec=")) exec = line.slice(5).trim();
+    else if (inEntry && line.startsWith("MimeType=")) mimeTypes = line.slice(9).split(";").map((m) => m.trim()).filter(Boolean);
+  }
+  return exec && mimeTypes.length > 0 ? { exec, mimeTypes } : null;
+}
+
+/** The thumbnailer for `mime`, the first listed (the caller sorts system ones after the user's). */
+export function findThumbnailer(thumbnailers: readonly Thumbnailer[], mime: string): Thumbnailer | undefined {
+  return thumbnailers.find((t) => t.mimeTypes.includes(mime));
+}
+
+/** Words of a Desktop Entry `Exec` line, quotes honoured. */
+function splitExec(exec: string): string[] {
+  const words = exec.match(/"(?:[^"\\]|\\.)*"|\S+/g) ?? [];
+  return words.map((w) => (w.startsWith('"') ? w.slice(1, -1).replace(/\\(.)/g, "$1") : w));
+}
+
+/** The command with `%u %i %o %s` filled in (`%%` is a percent sign). */
+export function thumbnailerArgv(
+  exec: string,
+  fields: { uri: string; input: string; output: string; size: number },
+): string[] {
+  return splitExec(exec).map((word) =>
+    word.replace(/%([uiosUIOS%])/g, (_all, code: string) => {
+      switch (code.toLowerCase()) {
+        case "u": return fields.uri;
+        case "i": return fields.input;
+        case "o": return fields.output;
+        case "s": return String(fields.size);
+        default: return "%";
+      }
+    }),
+  );
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -113,41 +255,35 @@ function bytesToBase64(bytes: Uint8Array): string {
 const thumbnailDataUrlCache = new Map<string, string | null>();
 
 /**
- * Looks up a cached FreeDesktop thumbnail PNG from `~/.cache/thumbnails/{large,normal}/<md5>.png`
- * on a native Domicile host and returns a `data:image/png;base64,...` URL when present.
+ * A cached FreeDesktop thumbnail (`<cacheDir>/<size>/<md5>.png`, largest size
+ * first) as a `data:` URL, if one exists and still matches the file. Answers
+ * are kept per path and modification time, so an edited file looks up again.
  */
 export async function lookupXdgThumbnailDataUrl(
-  piloti: { files: Pick<Piloti["files"], "read"> },
+  readBytes: (path: string) => Promise<Uint8Array | null>,
+  cacheDir: string,
   absolutePath: string,
-  preferredSizes: readonly XdgThumbnailSize[] = ["large", "normal"]
+  modifiedMs?: number,
+  preferredSizes: readonly XdgThumbnailSize[] = ["large", "normal"],
 ): Promise<string | null> {
   if (!absolutePath.startsWith("/")) return null;
-  if (thumbnailDataUrlCache.has(absolutePath)) {
-    return thumbnailDataUrlCache.get(absolutePath) ?? null;
-  }
-
+  const key = `${absolutePath}\0${modifiedMs ?? ""}`;
+  if (thumbnailDataUrlCache.has(key)) return thumbnailDataUrlCache.get(key) ?? null;
+  const uri = thumbnailUri(absolutePath);
+  const hash = md5Hex(uri);
+  let found: string | null = null;
   for (const size of preferredSizes) {
-    const relPath = getXdgThumbnailRelativePath(absolutePath, size);
-    try {
-      const res = await hostFiles(piloti).read(relPath);
-      const bytes = res.match({
-        Ok: (b) => (b && b.length > 8 ? b : null),
-        Err: () => null,
-      });
-      if (bytes) {
-        const dataUrl = `data:image/png;base64,${bytesToBase64(bytes)}`;
-        thumbnailDataUrlCache.set(absolutePath, dataUrl);
-        return dataUrl;
-      }
-    } catch {
-      // try next size
+    const bytes = await readBytes(`${cacheDir}/${size}/${hash}.png`).catch(() => null);
+    if (bytes && isPng(bytes) && isThumbnailCurrent(bytes, uri, modifiedMs)) {
+      found = `data:image/png;base64,${bytesToBase64(bytes)}`;
+      break;
     }
   }
-
-  thumbnailDataUrlCache.set(absolutePath, null);
-  return null;
+  thumbnailDataUrlCache.set(key, found);
+  return found;
 }
 
-export function clearXdgThumbnailCache(): void {
-  thumbnailDataUrlCache.clear();
+export function clearXdgThumbnailCache(path?: string): void {
+  if (!path) return thumbnailDataUrlCache.clear();
+  for (const key of thumbnailDataUrlCache.keys()) if (key.startsWith(`${path}\0`)) thumbnailDataUrlCache.delete(key);
 }

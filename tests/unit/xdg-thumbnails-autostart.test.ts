@@ -148,3 +148,46 @@ describe("polkit agent lookup", () => {
     ).toBe("");
   }, SHELL_TIMEOUT);
 });
+
+import {
+  addPngTextChunks,
+  findThumbnailer,
+  isThumbnailCurrent,
+  parseThumbnailer,
+  pngTextChunks,
+  thumbnailerArgv,
+  thumbnailUri,
+} from "@/core/xdg/xdg-thumbnails";
+
+const TINY_PNG = Uint8Array.from(
+  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAfbLI3wAAAABJRU5ErkJggg=="),
+  (c) => c.charCodeAt(0),
+);
+
+describe("XDG thumbnails: URI, validation and thumbnailers", () => {
+  test("builds the URI the way GLib does", () => {
+    expect(thumbnailUri("/home/a b/x+y:z@é.png")).toBe("file:///home/a%20b/x+y:z@%C3%A9.png");
+  });
+
+  test("writes and reads Thumb:: text chunks, and checks the modification second", () => {
+    const tagged = addPngTextChunks(TINY_PNG, { "Thumb::URI": "file:///a.png", "Thumb::MTime": "100" });
+    expect(tagged).not.toBeNull();
+    expect(pngTextChunks(tagged!)).toEqual({ "Thumb::URI": "file:///a.png", "Thumb::MTime": "100" });
+    expect(isThumbnailCurrent(tagged!, "file:///a.png", 100_500)).toBe(true);
+    expect(isThumbnailCurrent(tagged!, "file:///a.png", 101_000)).toBe(false);
+    expect(isThumbnailCurrent(tagged!, "file:///b.png", 100_000)).toBe(false);
+    expect(addPngTextChunks(new Uint8Array(40), {})).toBeNull();
+  });
+
+  test("parses a .thumbnailer file and fills the Exec fields", () => {
+    const t = parseThumbnailer(
+      "[Thumbnailer Entry]\nTryExec=evince-thumbnailer\nExec=evince-thumbnailer -s %s %u \"%o\"\nMimeType=application/pdf;application/x-pdf;\n",
+    );
+    expect(t?.mimeTypes).toEqual(["application/pdf", "application/x-pdf"]);
+    expect(findThumbnailer([t!], "application/pdf")).toBe(t);
+    expect(findThumbnailer([t!], "image/png")).toBeUndefined();
+    expect(thumbnailerArgv(t!.exec, { uri: "file:///a.pdf", input: "/a.pdf", output: "/tmp/o.png", size: 256 })).toEqual([
+      "evince-thumbnailer", "-s", "256", "file:///a.pdf", "/tmp/o.png",
+    ]);
+  });
+});

@@ -3,6 +3,7 @@ import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { hostFiles } from "@/core/files/host-files";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
+import { ThumbnailFrame, useThumbnail } from "@/ui/hooks/use-thumbnail";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/ui/apps/files/folder-view";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
 import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
@@ -1838,6 +1839,14 @@ export function FilesApp({
       : currentPath;
   const inspectedStat = useVfsStat(infoPaneOpen ? statPath : null).data;
   const inspectedInfo = useVfsFileInfo(infoPaneOpen ? statPath : null).data;
+  const inspectedThumbnail =
+    useThumbnail(
+      inspectedItem?.path ?? "",
+      inspectedItem?.name ?? "",
+      inspectedItem?.kind ?? "directory",
+      inspectedItem?.modifiedMs,
+      Boolean(inspectedItem) && !inspectedItem?.thumbnailUrl,
+    ) ?? inspectedItem?.thumbnailUrl;
   const inspectedChildren = useVfsList(
     inspectedItem?.kind === "directory" ? (inspectedItem.path ?? null) : null,
   ).data;
@@ -1890,7 +1899,9 @@ export function FilesApp({
             <InfoPaneHeader
               icon={
                 <div className="relative [&>:first-child]:size-full">
-                {!inspectedItem || inspectedItem.kind === "directory" ? (
+                {inspectedItem?.kind === "file" && inspectedThumbnail ? (
+                  <ThumbnailFrame url={inspectedThumbnail} />
+                ) : !inspectedItem || inspectedItem.kind === "directory" ? (
                   <ThemeFolderIcon
                     accentColor={settings.accentColor}
                     opened={false}

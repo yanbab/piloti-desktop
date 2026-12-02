@@ -80,9 +80,9 @@ async function statEntry(piloti: Piloti, path: string): Promise<WebVfsEntry | nu
 }
 
 /**
- * Lists a folder: from the disk on Linux (with sizes, thumbnails and emblems),
+ * Lists a folder: from the disk on Linux (with sizes and emblems),
  * from the browser VFS in the demo. `onNames` gets the entries as soon as names
- * and sizes are known, before the slower thumbnails and emblems.
+ * and sizes are known, before the slower emblems.
  */
 export async function listFsDir(
   piloti: Piloti,
@@ -105,27 +105,18 @@ export async function listFsDir(
       return { item, st, hidden };
     }),
   );
-  const toEntry = ({ item, st, hidden }: (typeof items)[number], thumbnail?: string) =>
+  const toEntry = ({ item, st, hidden }: (typeof items)[number]) =>
     entryFor(item.path, item.kind, {
       size: st?.size,
       updatedAt: st?.modifiedMs ?? Date.now(),
       ...(hidden !== null ? { content: hidden } : {}),
-      ...(thumbnail ? { metadata: { "metadata::thumbnail": thumbnail } } : {}),
       ...(item.isSymlink ? { isSymlink: true, symlinkTarget: st?.realPath } : {}),
     });
   options?.onNames?.(items.map((one) => toEntry(one)));
-  const [thumbnails] = await Promise.all([
-    Promise.all(
-      items.map(({ item, st }) =>
-        item.kind === "file" && st && mayHaveThumbnail(item.name)
-          ? piloti.vfs.thumbnail(item.path).catch(() => undefined)
-          : undefined,
-      ),
-    ),
-    syncEmblems(piloti, dir, listed).catch(() => undefined),
-  ]);
+  // Thumbnails are not read here: the views ask for those of the items they show.
+  await syncEmblems(piloti, dir, listed).catch(() => undefined);
   // New objects, so views also pick up the emblems.
-  return items.map((one, i) => toEntry(one, thumbnails[i]));
+  return items.map((one) => toEntry(one));
 }
 
 /** A file's text, or "" if there is none. */

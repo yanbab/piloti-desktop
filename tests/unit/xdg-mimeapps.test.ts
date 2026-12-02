@@ -52,3 +52,26 @@ describe("xdg-mimeapps", () => {
   });
 });
 
+
+describe("Open With list", () => {
+  const app = (desktopId: string, mimeTypes: string[]) =>
+    ({ desktopId, appId: desktopId, name: desktopId, mimeTypes, hidden: false, noDisplay: false }) as never;
+  const installed = [
+    app("png-only.desktop", ["image/png"]),
+    app("jpeg-viewer.desktop", ["image/jpeg", "image/jpg"]),
+    app("any-image.desktop", ["image/*"]),
+    app("pdf.desktop", ["application/pdf"]),
+  ];
+
+  test("offers only apps that declare the type, the default first and marked", () => {
+    const config = { defaults: { "image/jpeg": ["any-image.desktop"] }, added: {} };
+    const opts = resolveAppsForMime("image/jpeg", config, installed);
+    const ids = opts.map((o) => o.desktopId);
+    expect(ids[0]).toBe("any-image.desktop");
+    expect(opts[0]?.isDefault).toBe(true);
+    expect(opts.slice(1).some((o) => o.isDefault)).toBe(false);
+    expect(ids).toContain("jpeg-viewer.desktop");
+    expect(ids).not.toContain("png-only.desktop");
+    expect(ids).not.toContain("pdf.desktop");
+  });
+});

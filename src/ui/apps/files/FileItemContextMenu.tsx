@@ -425,7 +425,7 @@ export function FileItemContextMenu({
 
             {isSingle && onOpenWithApp && openWithApps.length > 0 && (
               <ContextSubmenu label={_("Open With")} className={itemBtnClass}>
-                {openWithApps.map((appOpt) => {
+                {openWithApps.map((appOpt, index) => {
                   const catApp = APP_CATALOG.find(
                     (a) => a.id === (appOpt.builtinAppId ?? appOpt.appId),
                   );
@@ -434,8 +434,9 @@ export function FileItemContextMenu({
                     catApp?.id ?? xdgApp?.appId ?? appOpt.appId,
                   );
                   return (
+                    <React.Fragment key={appOpt.desktopId}>
+                    {index === 1 && openWithApps[0]?.isDefault && <div className={MENU_SEPARATOR_CLASS} />}
                     <button
-                      key={appOpt.desktopId}
                       type="button"
                       role="menuitem"
                       onClick={() => {
@@ -456,6 +457,7 @@ export function FileItemContextMenu({
                         {_(catApp?.name ?? appOpt.label)}
                       </span>
                     </button>
+                    </React.Fragment>
                   );
                 })}
               </ContextSubmenu>
