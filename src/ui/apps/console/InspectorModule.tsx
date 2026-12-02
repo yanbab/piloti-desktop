@@ -1,30 +1,26 @@
 import * as React from "react";
 import { GaugeIcon, DatabaseIcon } from "lucide-react";
-import { AppWindowIcon, MonitorIcon } from "@/ui/components/ui/symbols";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/ui/components/ui/tooltip";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
 import { AppsModule } from "@/ui/apps/console/AppsModule";
-import { DisplaysSection } from "@/ui/apps/console/DisplaysSection";
 import { PerformanceSection } from "@/ui/apps/console/PerformanceSection";
 import { StateSection } from "@/ui/apps/console/StateSection";
 import { WindowsSection } from "@/ui/apps/console/WindowsSection";
 
-export type InspectorSectionId = "windows" | "displays" | "state" | "performance";
+export type InspectorSectionId = "state" | "performance";
 
 export function InspectorModule({ initialSection }: { initialSection?: InspectorSectionId }) {
   const [activeSection, setActiveSection] =
-    React.useState<InspectorSectionId>(initialSection ?? "windows");
+    React.useState<InspectorSectionId>(initialSection ?? "performance");
   const inspectorSidebarRef = React.useRef<HTMLElement | null>(null);
   const inspectorContentRef = React.useRef<HTMLDivElement | null>(null);
 
   const sections: { id: InspectorSectionId; label: string; icon: React.ReactNode }[] = [
-    { id: "windows", label: "Windows", icon: <AppWindowIcon className="size-4 shrink-0" /> },
-    { id: "displays", label: "Displays", icon: <MonitorIcon className="size-4 shrink-0" /> },
-    { id: "state", label: _("State"), icon: <DatabaseIcon className="size-4 shrink-0" /> },
     { id: "performance", label: _("Performance"), icon: <GaugeIcon className="size-4 shrink-0" /> },
+    { id: "state", label: _("State"), icon: <DatabaseIcon className="size-4 shrink-0" /> },
   ];
   const {
     highlightedId: highlightedSection,
@@ -100,12 +96,11 @@ export function InspectorModule({ initialSection }: { initialSection?: Inspector
         className="flex min-w-0 flex-1 flex-col overflow-hidden bg-black/2 dark:bg-white/2"
       >
         <div className="min-h-0 flex-1 overflow-auto p-4">
-          {activeSection === "windows" && <WindowsSection />}
-          {activeSection === "displays" && <DisplaysSection />}
           {activeSection === "state" && <StateSection />}
           {activeSection === "performance" && (
             <div className="space-y-6">
               <PerformanceSection />
+              <WindowsSection />
               <div>
                 <div className="mb-2 text-ui-body font-semibold text-ui-label">{_("Apps")}</div>
                 <AppsModule />

@@ -538,9 +538,7 @@
   "Browser Windows": "Ventanas del navegador",
   "No open windows.": "No hay ventanas abiertas.",
   "Displays": "Pantallas",
-  "No displays reported.": "No se detectaron pantallas.",
   "Primary": "Principal",
-  "Display Descriptors": "Descriptores de pantalla",
   "Runtime": "Entorno",
   "Icon Theme": "Tema de iconos",
   "Dock Icons": "Iconos del dock",
@@ -1231,5 +1229,6 @@
   "Moved 1 item to Trash": "1 elemento movido a la papelera",
   "Moved %s items to Trash": "%s elementos movidos a la papelera",
   "Moved 1 item": "1 elemento movido",
-  "Moved %s items": "%s elementos movidos"
+  "Moved %s items": "%s elementos movidos",
+  "Click: only this. Ctrl+click: all but this. Shift+click: add or remove.": "Clic: solo esta. Ctrl+clic: todas menos esta. Mayús+clic: añadir o quitar."
 }

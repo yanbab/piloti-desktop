@@ -1,4 +1,5 @@
 import * as React from "react";
+import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
 export interface LogViewRow {
@@ -53,7 +54,7 @@ export function LogView({ rows, empty }: { rows: readonly LogViewRow[]; empty: s
   );
 }
 
-/** Toggle chips, several on at once. */
+/** Chips, several on at once; the click says how (see `chipSelection`). */
 export function ChipToggles<T extends string>({
   options,
   active,
@@ -61,7 +62,7 @@ export function ChipToggles<T extends string>({
 }: {
   options: readonly { id: T; label: string }[];
   active: ReadonlySet<T>;
-  onToggle: (id: T) => void;
+  onToggle: (id: T, event: React.MouseEvent) => void;
 }) {
   return (
     <div className="flex flex-wrap gap-1" role="group">
@@ -70,7 +71,8 @@ export function ChipToggles<T extends string>({
           key={o.id}
           type="button"
           aria-pressed={active.has(o.id)}
-          onClick={() => onToggle(o.id)}
+          onClick={(event) => onToggle(o.id, event)}
+          title={_("Click: only this. Ctrl+click: all but this. Shift+click: add or remove.")}
           className={cn(
             "rounded-full px-2 py-0.5 text-ui-small outline-none",
             active.has(o.id) ? "bg-ui-accent text-white" : "bg-ui-fill-primary text-ui-label-secondary",

@@ -30,6 +30,9 @@ export function WindowAppChrome({
   return <AppChromeProvider value={chrome}>{children}</AppChromeProvider>;
 }
 
+/** Apps whose page colour runs under the header: the shell's titlebar has no fill for them. */
+const TRANSPARENT_HEADER_APPS = new Set(["monitor"]);
+
 /** The titlebar the shell draws for a window with server-side decorations. */
 export function ShellTitlebar({
   windowId,
@@ -42,7 +45,7 @@ export function ShellTitlebar({
 }) {
   return (
     <WindowAppChrome windowId={windowId} appId={appId} isCsd>
-      <HeaderBar>
+      <HeaderBar variant={TRANSPARENT_HEADER_APPS.has(appId) ? "transparent" : "default"}>
         <HeaderBar.Title>{title}</HeaderBar.Title>
       </HeaderBar>
     </WindowAppChrome>

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { devlog, readDevlog, resetDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers, vfsWatchInfo } from "@/core/devlog/logged-vfs";
+import { traceApi } from "@/core/devlog/trace-api";
 import { runShellCall } from "@/core/ports/shell-calls";
 import type { Vfs } from "@/core/ports/vfs";
 import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
@@ -91,7 +92,7 @@ describe("logged vfs", () => {
 });
 
 describe("api calls", () => {
-  const api = { apps: { launch: () => undefined }, devlog: { read: () => ({ entries: [], lastId: 0 }) } };
+  const api = { apps: traceApi("apps", { launch: (..._args: unknown[]) => undefined }), devlog: { read: () => ({ entries: [], lastId: 0 }) } };
 
   test("a call is traced with its arguments; reading the trace is not", async () => {
     await runShellCall(api, { callId: "1", path: "apps.launch", args: ["files", {}] });

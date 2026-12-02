@@ -3,7 +3,7 @@
  * The shell runs a call only if its path is here: the rest of its object is
  * not reachable from a module or an iframe. Arguments and results are JSON.
  */
-import { devlog, type DevlogRead } from "@/core/devlog/devlog";
+import type { DevlogRead } from "@/core/devlog/devlog";
 import type { PilotiShellApi } from "@/core/ports/shell-api";
 
 /**
@@ -128,14 +128,6 @@ export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknow
   }
 }
 
-/** The arguments of a call, short enough for a log line. */
-function summarizeArgs(args: readonly unknown[]): string {
-  return args
-    .filter((a) => a !== undefined)
-    .map((a) => (typeof a === "string" ? JSON.stringify(a) : JSON.stringify(a) ?? String(a)))
-    .join(", ");
-}
-
 /**
  * Runs `call` on `api` (the shell's own contract object) and says how it went.
  * A path outside `SHELL_CALLS`, or one that is not a function, is refused.
@@ -152,16 +144,12 @@ export async function runShellCall(api: unknown, call: ShellCall): Promise<Shell
     fn = (owner as Record<string, unknown> | undefined)?.[part];
   }
   if (typeof fn !== "function") return { callId, ok: false, error: `not available: ${path}` };
-  // DevTools reads its own trace through this: not a line each time.
-  const traced = !path.startsWith("devlog.");
-  const start = traced ? performance.now() : 0;
+  // The shell's API traces each call it runs (`traceApi`); DevTools' own reads stay out of it.
   try {
     const value = await (fn as (...a: unknown[]) => unknown).apply(owner, args);
-    if (traced) devlog("api", "info", () => `${path}(${summarizeArgs(args)})`, performance.now() - start);
     return value === undefined ? { callId, ok: true } : { callId, ok: true, value };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (traced) devlog("api", "warn", () => `${path}(${summarizeArgs(args)}) failed: ${message}`, performance.now() - start);
     return { callId, ok: false, error: message };
   }
 }
