@@ -20,7 +20,7 @@
 - **Theme engine:** `piloti.desktop.themes`; support table by toolkit; accent colour for GTK and for Qt (how?).
 - **Design:** fix Adwaita CSS window/content background (dark/light), add a Piloti demo section, use fewer background colours; Piloti colours change back to Adwaita.
 - **Tabs:** all apps that support our tabs in the browser can also manage their own tabs.
-- **Devtools:** move Infos, Storage and Apps from the Console into Logs (one panel per change, Apps first, each needs a `devtools.*` call; ConsoleApp.tsx is ~1800 lines); log a module's own VFS operations.
+- **Devtools:** log a module's own VFS operations.
 - **Devtools Advanced pane:** remove Restart piloti (in main menu); GTK Inspector button; GNOME Settings and QT settings buttons (`apps://`); drop GNOME settings panes support (keep the env var for XDG DESKTOP piloti).
 - **Editor:** session handling tests (multi-document tabbed window).
 
@@ -32,7 +32,11 @@
 
 ### 3. Tests VM waiting
 
-None. The last batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
+The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
+
+- **Devtools:** Infos has Windows, Displays, State and Performance; State shows settings, state files and (demo only) browser storage; Performance also lists the Apps start-time table; a saved `apps` or `storage` tab still opens the right section.
+- **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; the More menu holds Verbose, Watchers and DevTools.
+- **Devtools / Logs:** Infos ▸ Performance render counts still update, and Logs keeps polling after closing and reopening DevTools.
 
 ### 3b. On hold
 
@@ -48,7 +52,7 @@ None. The last batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-
 - **Themes:** support table by toolkit in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
-- **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms).
+- **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (422 lines) like the Infos sections.
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
 - **Folders/Desktop:** remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.

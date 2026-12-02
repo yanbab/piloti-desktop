@@ -6,7 +6,16 @@ import { Button } from "@/ui/components/ui/button";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
 import { FilterField } from "@/ui/components/ui/search-field";
 import { Segmented } from "@/ui/components/ui/segmented";
-import { Switch } from "@/ui/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/ui/components/ui/dropdown-menu";
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
 import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
 
@@ -70,6 +79,9 @@ export function LogsApp({ host }: { host: LogsHost }) {
   // Quiet again when the window closes, so nobody pays for a log nobody reads.
   React.useEffect(() => () => void host.setVerbose(false).catch(() => undefined), [host]);
 
+  const errorCount = React.useMemo(() => entries.filter((e) => e.level === "error").length, [entries]);
+  useWindowTitle(errorCount > 0 ? _("Logs (%s errors)", errorCount) : null);
+
   const filter = React.useMemo(() => ({ categories, level, text }), [categories, level, text]);
   const rows = React.useMemo(
     () =>
@@ -104,7 +116,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
               { id: "debug", label: _("All") },
               { id: "info", label: _("Info") },
               { id: "warn", label: _("Warnings") },
-              { id: "error", label: _("Errors") },
+              { id: "error", label: errorCount > 0 ? `${_("Errors")} (${errorCount})` : _("Errors") },
             ]}
           />
         </HeaderBar.Title>
@@ -116,18 +128,6 @@ export function LogsApp({ host }: { host: LogsHost }) {
           active={categories}
           onToggle={toggleCategory}
         />
-        <label className="flex items-center gap-1.5">
-          <Switch size="sm" checked={verbose} onCheckedChange={onVerbose} />
-          {_("Verbose")}
-        </label>
-        {watch && (
-          <span title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
-            {_("Watchers")}: {watch.count}
-          </span>
-        )}
-        <Button variant="ghost" size="sm" onClick={host.openDevtools}>
-          {_("DevTools")}
-        </Button>
         <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
           {paused ? _("Resume") : _("Pause")}
         </Button>
@@ -139,8 +139,23 @@ export function LogsApp({ host }: { host: LogsHost }) {
           size="sm"
           onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
         >
-          {_("Copy")}
+          {_("Copy visible")}
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>{_("More")}</DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-[12rem]">
+            <DropdownMenuCheckboxItem checked={verbose} onCheckedChange={onVerbose}>
+              {_("Verbose")}
+            </DropdownMenuCheckboxItem>
+            {watch && (
+              <DropdownMenuLabel title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
+                {_("Watchers")}: {watch.count}
+              </DropdownMenuLabel>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={host.openDevtools}>{_("DevTools")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <LogView rows={rows} empty={_("Nothing logged yet.")} />
     </div>
