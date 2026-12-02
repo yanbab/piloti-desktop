@@ -7,6 +7,7 @@ import type { Apps } from "@/core/ports/apps";
 import type { ShellHost } from "@/core/ports/shell-host";
 import type { Vfs } from "@/core/ports/vfs";
 import type { SystemSample } from "@/core/system/system-stats";
+import type { ComputerInfo } from "@/platform/shared/system-info";
 import type { Piloti } from "@/platform/shared/piloti";
 
 /** Programs, pseudo-terminals and `/etc/shells`. */
@@ -34,6 +35,8 @@ export interface TerminalHost {
     watch(listener: (settings: DesktopSettings) => void): () => void;
     update(patch: Partial<DesktopSettings>): void;
   };
+  /** What the About Computer window shows; `about` prints it. */
+  computerInfo(): Promise<ComputerInfo>;
   readSample(): Promise<SystemSample | null>;
   /** What `piloti` and `files` name in Piloti Shell. */
   globals: { piloti: unknown; files: unknown };

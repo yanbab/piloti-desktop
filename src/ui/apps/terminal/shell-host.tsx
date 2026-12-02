@@ -5,6 +5,7 @@ import { hostFiles } from "@/core/files/host-files";
 import { getEngine } from "@/core/ports/engine";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
+import { probeComputerInfo } from "@/platform/shared/system-info";
 import { readSystemSample } from "@/platform/shared/system-commands";
 import type { TerminalHost } from "@/ui/apps/terminal/host";
 import { XtermTerminalApp } from "@/ui/apps/terminal/XtermTerminalApp";
@@ -73,6 +74,7 @@ export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: st
       notify: ({ summary, body = "" }) =>
         live.current.pushNotification({ appName: "Piloti shell", summary, body }),
       desktop: { ...desktop, update: (patch) => live.current.updateSettings(patch) },
+      computerInfo: () => probeComputerInfo(piloti, !getEngine().capabilities.systemServices),
       readSample: () => readSystemSample(piloti),
       globals: { piloti, files: hostFiles(piloti) },
       watchFocus: focus.watch,
@@ -107,6 +109,7 @@ export const FrameTerminalApp = ({ windowId, initialPath }: { windowId: string; 
       open: (path, kind) => request({ do: "open", path, kind }),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
       desktop: frameDesktop(windowId),
+      computerInfo: () => probeComputerInfo(piloti, true),
       readSample: () => readSystemSample(piloti),
       globals: { piloti, files: hostFiles(piloti) },
       watchFocus: watchDocumentFocus,

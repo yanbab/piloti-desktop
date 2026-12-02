@@ -4,6 +4,7 @@
  */
 import { resolveVfsPath, WEB_VFS_HOME } from "@/core/files/vfs-paths";
 import { baseName, joinPath, parentPath, type Vfs } from "@/core/ports/vfs";
+import { DEFAULT_ALIASES } from "@/ui/apps/terminal/piloti-shell-config";
 import { formatTable } from "@/ui/apps/terminal/piloti-table";
 
 export interface ShellCommandOptions {
@@ -15,6 +16,8 @@ export interface ShellCommandOptions {
   color?: boolean;
   /** Terminal width, for `ls -l`. */
   columns?: () => number;
+  /** Called after `alias` or `unalias` changed the set, to save it. */
+  onAliases?: (aliases: ReadonlyMap<string, string>) => void;
 }
 
 export const SHELL_COMMAND_HELP = [
@@ -36,7 +39,6 @@ export const SHELL_COMMAND_HELP = [
   "unalias name...    remove aliases",
 ].join("\n");
 
-const DEFAULT_ALIASES = { ll: "ls -la", la: "ls -a", less: "cat", more: "cat" };
 
 /** The usual `LS_COLORS` by extension. Modes are not in the VFS: no executables. */
 const FILE_COLORS: [RegExp, string][] = [
@@ -86,7 +88,7 @@ function parseFlags(command: string, args: string[], allowed: string) {
   return { flags, rest };
 }
 
-export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, columns }: ShellCommandOptions) {
+export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, columns, onAliases }: ShellCommandOptions) {
   let cwd = home;
   let previous = home;
   const aliases = new Map<string, string>(Object.entries(DEFAULT_ALIASES));
@@ -234,14 +236,17 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
       const name = equals === -1 ? first : first.slice(0, equals);
       const value = [...(equals === -1 ? [] : [first.slice(equals + 1)]), ...more].join(" ");
       if (!/^[\w.-]+$/.test(name)) throw new Error(`alias: ${name}: not a name`);
-      if (value) aliases.set(name, value);
-      else if (aliases.has(name)) return show(name);
+      if (value) {
+        aliases.set(name, value);
+        onAliases?.(aliases);
+      } else if (aliases.has(name)) return show(name);
       else throw new Error(`alias: ${name}: not found`);
     },
     unalias(...names: string[]) {
       for (const name of need("unalias", names)) {
         if (!aliases.delete(name)) throw new Error(`unalias: ${name}: not found`);
       }
+      onAliases?.(aliases);
     },
     async cat(...paths: string[]) {
       const texts: string[] = [];
@@ -343,6 +348,11 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
     resolve,
     cwd: () => cwd,
     aliases: aliases as ReadonlyMap<string, string>,
+    /** Replaces the aliases (those of the config file). */
+    setAliases(next: ReadonlyMap<string, string>) {
+      aliases.clear();
+      next.forEach((value, name) => aliases.set(name, value));
+    },
     /** The current folder: from home inside it (empty for home itself), else absolute. */
     shortCwd: () => (cwd === home ? "" : cwd.startsWith(`${home}/`) ? cwd.slice(home.length + 1) : cwd),
   };

@@ -22,6 +22,17 @@ import type { TerminalHost } from "@/ui/apps/terminal/host";
 import { complete } from "@/ui/apps/terminal/piloti-completion";
 import { createProgramIndex } from "@/ui/apps/terminal/piloti-programs";
 import { runInTerminal } from "@/ui/apps/terminal/piloti-run";
+import {
+  formatAbout,
+  parseHistory,
+  parseShellConfig,
+  readShellConfig,
+  saveAliases,
+  saveHistory,
+  SHELL_CONFIG,
+  SHELL_HISTORY,
+} from "@/ui/apps/terminal/piloti-shell-config";
+import { PILOTI_VERSION } from "@/core/util/version";
 import { runTop } from "@/ui/apps/terminal/piloti-top";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
@@ -143,12 +154,17 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const appHost = React.useRef(host);
   appHost.current = host;
   // Keeps the current folder for the window's life.
+  const resolveRef = React.useRef<(path: string) => string>((path) => path);
   const [shellCommands] = React.useState(() =>
     createShellCommands({ vfs: () => appHost.current.vfs, open: (path, kind) => appHost.current.open(path, kind),
       color: true,
       columns: () => termRef.current?.cols ?? 80,
+      onAliases: (aliases) => {
+        void saveAliases(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), aliases).catch(() => undefined);
+      },
     }),
   );
+  resolveRef.current = shellCommands.resolve;
   const [programIndex] = React.useState(() => (bashAvailable ? createProgramIndex(system) : null));
   const replRef = React.useRef<ReturnType<typeof createRepl> | null>(null);
   const scope = React.useCallback(
@@ -160,6 +176,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         if (text === null) throw new Error(`source: ${path}: no such file`);
         await replRef.current?.runScript(text, String(path));
       },
+      about: async () => formatAbout(await host.computerInfo(), PILOTI_VERSION),
       top: async () => {
         const term = termRef.current;
         const repl = replRef.current;
@@ -225,6 +242,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           "launch(appId, p?)  open an app, e.g. launch('nautilus', '/home')",
           "notify(title, b?)  show a notification",
           "apps()             installed applications",
+          "about              this computer, neofetch style (about on start: [startup] in piloti-shell.ini)",
           "run(cmd)           run a Linux command, returns { code, stdout, stderr }",
           "files              Domicile's files",
           "piloti             Domicile's desktop plus vfs, desktop, settings, plugins",
@@ -315,7 +333,11 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     let input: { dispose(): void } | null = null;
 
     if (mode === PILOTI) {
+      const history: string[] = [];
+      const historyPath = shellCommands.resolve(SHELL_HISTORY);
       const repl = createRepl({
+        history,
+        onHistory: (list) => void saveHistory(vfs, historyPath, list).catch(() => undefined),
         write: (t) => term.write(t),
         scope: () => scopeRef.current(),
         prompt: () => {
@@ -367,6 +389,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       replRef.current = repl;
       input = term.onData((d) => repl.onData(d));
       repl.start(async () => {
+        const config = parseShellConfig(await readShellConfig(vfs, shellCommands.resolve(SHELL_CONFIG)));
+        shellCommands.setAliases(config.aliases);
+        history.push(...parseHistory(await readShellConfig(vfs, historyPath)));
+        if (config.aboutAtStart) await repl.runCommand("about");
         if (initial.dir) await shellCommands.commands.cd(initial.dir).catch(() => undefined);
         const text = await vfs.readText(shellCommands.resolve(AUTOEXEC));
         if (text !== null) await repl.runScript(text, "autoexec.psh", { keepGoing: true });

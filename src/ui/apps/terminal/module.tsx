@@ -2,6 +2,7 @@
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import * as React from "react";
 import { openWithDefaultApp, readSystemSample } from "@/platform/shared/system-commands";
+import { probeComputerInfo } from "@/platform/shared/system-info";
 import { mountModuleApp } from "@/ui/apps/module-app";
 import { watchDocumentFocus } from "@/ui/apps/document-focus";
 import type { TerminalHost } from "@/ui/apps/terminal/host";
@@ -32,6 +33,7 @@ export const start: AppMain = mountModuleApp(
           if (!desktop.update(patch)) console.warn("[piloti] settings: no dconf, nothing changed");
         },
       },
+      computerInfo: () => probeComputerInfo({ files, processes }, false),
       readSample: () => readSystemSample({ vfs: app.vfs, processes }),
       // A module has only its own Domicile: files, processes, dbus.
       globals: { piloti: { vfs: app.vfs, files, processes }, files },
