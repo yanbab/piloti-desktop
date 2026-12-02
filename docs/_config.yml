@@ -1,0 +1,17 @@
+# Piloti Desktop website. The page content is docs/index.md.
+title: Piloti Desktop
+description: A Linux desktop. Built with the web. Runs on Wayland.
+repo: https://github.com/yanbab/piloti-desktop
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+# docs/demo/ is the browser demo (npm run build); Jekyll copies it as is.
+# The other .md files here are plain documentation, served as downloads.
+# Jekyll skips names starting with an underscore: demo/__fs (the demo's files) must stay.
+include:
+  - __fs
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor

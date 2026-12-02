@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page.title }}</title>
+  <meta name="description" content="{{ page.description }}" />
+  <link rel="icon" href="assets/piloti-icon.svg" />
+  <script>
+    try {
+      var t = localStorage.getItem("piloti-theme");
+      if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img src="assets/piloti-icon.svg" alt="" width="28" height="28" />{{ page.title }}</a>
+      <nav>
+        <a class="opt" href="#features">Features</a>
+        <a class="opt" href="#apps">Apps</a>
+        <a class="opt" href="#tech">Tech</a>
+        <a href="demo/">Live Demo</a>
+        <a href="{{ site.repo }}" rel="noopener">GitHub</a>
+      </nav>
+      <button id="theme" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="wrap">
+        <img class="hero-logo" src="assets/piloti-icon.svg" alt="" width="88" height="88" />
+        {% if page.status %}<p class="status">{{ page.status }}</p>{% endif %}
+        <h1>{{ page.title }}</h1>
+        <p class="lead">{{ page.tagline }}</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="demo/">Live Demo</a>
+          <a class="btn btn-plain" href="#tech">Install</a>
+        </div>
+        <div class="shot">
+          <picture>
+            <source srcset="assets/screenshot-dark.png" media="(prefers-color-scheme: dark)" />
+            <img id="shot" src="assets/screenshot-light.png" data-light="assets/screenshot-light.png" data-dark="assets/screenshot-dark.png" alt="Piloti Desktop with Dock, menu bar and windows" width="1360" height="850" />
+          </picture>
+        </div>
+      </div>
+    </div>
+
+    {% if page.intro %}<div class="wrap intro"><p>{{ page.intro }}</p></div>{% endif %}
+
+    {% assign parts = content | split: '<h2' %}
+    {% for part in parts offset: 1 %}
+    <section class="{% cycle 'plain', 'alt' %}">
+      <div class="wrap"><h2{{ part }}</div>
+    </section>
+    {% endfor %}
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>{{ page.title }}, powered by <a href="https://domicile-desktop.com/" rel="noopener">Domicile</a>.</span>
+      <span><a href="{{ site.repo }}" rel="noopener">Source</a> · <a href="{{ site.repo }}/releases" rel="noopener">Releases</a></span>
+    </div>
+  </footer>
+  <script src="assets/site.js"></script>
+</body>
+</html>

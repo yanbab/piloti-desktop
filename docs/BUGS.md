@@ -380,11 +380,9 @@ VM tests ticked here went out with their release; not every one has a recorded r
 [PR 6](https://github.com/yanbab/piloti-desktop/pull/6) (0.11.2).
 
 - [x] rename Piloti to Pilôti or Piløti or Pilöti? (just a test on the site/logo)
-- [x] Web site
-  - [x] build content from readme.md
-  - [x] template is docs/index.template.html, it builds from readme.md with a simple (both syntax and feature) js like tpl language
+- [x] Web site: Jekyll one-pager, content in `docs/index.md` (replaces the custom template parser)
 
 **VM tests:**
 
-- [x] 💡 Regenerate the site from README.md: the README content appears in the page, with no raw template tags.
+- [ ] 💡 `cd docs && bundle exec jekyll serve`: the three sections of `docs/index.md` (Features, Apps, Tech) appear, light and dark.
 - [x] 💡 Open the site on mobile and desktop: the layout is correct and the links work.

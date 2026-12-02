@@ -119,8 +119,8 @@ describe("package.json is the one source for the .deb and the website text", () 
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
 
   test("the website description is the package description", () => {
-    const html = fs.readFileSync(path.join(REPO_ROOT, "docs", "index.html"), "utf8");
-    expect(html).toContain(`<meta name="description" content="${pkg.description}" />`);
+    const page = fs.readFileSync(path.join(REPO_ROOT, "docs", "index.md"), "utf8");
+    expect(page).toContain(`\ndescription: ${pkg.description}\n`);
   });
 
   test("AppStream metadata carries name, summary, details and the website screenshots", () => {

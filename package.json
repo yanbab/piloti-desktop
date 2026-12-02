@@ -20,8 +20,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/build-site.mjs && vite build && vite build --config vite.shell.config.ts",
-    "build:site": "node scripts/build-site.mjs",
+    "build": "vite build && vite build --config vite.shell.config.ts",
     "build:web": "vite build",
     "build:shell": "vite build --config vite.shell.config.ts",
     "build:apps": "rm -rf dist/apps && for a in app-store calculator files images selfies logs monitor terminal texts; do APP=$a vite build -c vite.apps.config.ts || exit 1; done",
