@@ -10,6 +10,7 @@ import { publicWindowKind } from "@/core/windows/window-kind";
 import { createInstalledApps } from "@/core/apps/installed-apps";
 import { getEngine } from "@/core/ports/engine";
 import { getAppSetting, setAppSetting } from "@/core/config/app-settings";
+import { devlog } from "@/core/devlog/devlog";
 import { usePiloti } from "@/platform/shared/piloti";
 import { listSettingsSchemas, settingsFor } from "@/core/state/settings";
 import { bindShellApi, publishPlugins, publishWindows } from "@/platform/shared/shell-api";
@@ -84,10 +85,23 @@ export function useShellApi(plugins: readonly DiscoveredPlugin[]): void {
   React.useLayoutEffect(() => {
     if (!store) return;
     let last: DesktopWindowInstance[] | undefined;
+    const known = new Map<string, string>();
     const publish = () => {
       const { windows } = store.get();
       if (windows === last) return;
       last = windows;
+      // Windows opening and closing, for Logs (category window).
+      const now = new Set(windows.map((w) => w.id));
+      for (const w of windows) {
+        if (!known.has(w.id)) devlog("window", "info", `open ${w.appId} (${w.id})`);
+        known.set(w.id, w.appId);
+      }
+      for (const [id, appId] of known) {
+        if (!now.has(id)) {
+          devlog("window", "info", `close ${appId} (${id})`);
+          known.delete(id);
+        }
+      }
       publishWindows(windows.map(toPilotiWindow));
     };
     publish();

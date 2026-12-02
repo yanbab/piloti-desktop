@@ -538,9 +538,7 @@
   "Browser Windows": "Fenêtres du navigateur",
   "No open windows.": "Aucune fenêtre ouverte.",
   "Displays": "Écrans",
-  "No displays reported.": "Aucun écran détecté.",
   "Primary": "Principal",
-  "Display Descriptors": "Descripteurs d'écran",
   "Runtime": "Environnement",
   "Icon Theme": "Thème d'icônes",
   "Dock Icons": "Icônes du dock",
@@ -1231,5 +1229,6 @@
   "Moved 1 item to Trash": "1 élément placé dans la corbeille",
   "Moved %s items to Trash": "%s éléments placés dans la corbeille",
   "Moved 1 item": "1 élément déplacé",
-  "Moved %s items": "%s éléments déplacés"
+  "Moved %s items": "%s éléments déplacés",
+  "Click: only this. Ctrl+click: all but this. Shift+click: add or remove.": "Clic : seulement celle-ci. Ctrl+clic : toutes sauf celle-ci. Maj+clic : ajouter ou retirer."
 }

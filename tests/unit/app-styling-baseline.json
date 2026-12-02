@@ -3,7 +3,6 @@
   "app-store/store-data.tsx": 5,
   "calculator/CalculatorApp.tsx": 244,
   "console/ConsoleApp.tsx": 2,
-  "console/DisplaysSection.tsx": 29,
   "console/InspectorJsonCard.tsx": 15,
   "console/InspectorModule.tsx": 28,
   "console/PerformanceSection.tsx": 19,

@@ -6,6 +6,7 @@
  *
  * No VFS import here: this loads before the native entry knows `$HOME`.
  */
+import { traceApi } from "@/core/devlog/trace-api";
 import type {
   OnChange,
   PilotiPlugin,
@@ -58,7 +59,13 @@ const plugins = liveList<PilotiPlugin>();
 let actions: ShellApiActions | null = null;
 
 export function bindShellApi(next: ShellApiActions): void {
-  actions = next;
+  // Every call is traced (Logs, category api), whoever makes it.
+  actions = {
+    windows: traceApi("windows", next.windows),
+    apps: traceApi("apps", next.apps),
+    desktop: traceApi("desktop", next.desktop),
+    settings: traceApi("settings", next.settings),
+  };
 }
 
 export const publishWindows = windows.publish;

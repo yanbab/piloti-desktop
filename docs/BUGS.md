@@ -20,7 +20,7 @@
 - **Theme engine:** `piloti.desktop.themes`; support table by toolkit; accent colour for GTK and for Qt (how?).
 - **Design:** fix Adwaita CSS window/content background (dark/light), add a Piloti demo section, use fewer background colours; Piloti colours change back to Adwaita.
 - **Tabs:** all apps that support our tabs in the browser can also manage their own tabs.
-- **Devtools:** log a module's own VFS operations.
+- **Devtools:** log a module's own VFS operations. Ideas: export the log as a file; regex or `category:api` search syntax; a timeline of window and IPC events; copy a State file as JSON.
 - **Devtools Advanced pane:** remove Restart piloti (in main menu); GTK Inspector button; GNOME Settings and QT settings buttons (`apps://`); drop GNOME settings panes support (keep the env var for XDG DESKTOP piloti).
 - **Editor:** session handling tests (multi-document tabbed window).
 
@@ -34,8 +34,11 @@
 
 The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
 
-- **Devtools:** Infos has Windows, Displays, State and Performance; State shows settings, state files and (demo only) browser storage; Performance also lists the Apps start-time table; a saved `apps` or `storage` tab still opens the right section.
+- **Devtools:** Infos has State and Performance (Windows is inside Performance; Displays is gone); State shows settings, state files and (demo only) browser storage; Performance also lists the Apps start-time table; a saved `apps` or `storage` tab still opens the right section.
 - **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; the More menu holds Verbose, Watchers and DevTools.
+- **Monitor:** the window's titlebar has no fill (the page colour shows under it), light and dark.
+- **Logs:** no All/Info/Errors bar; Search filters as you type; click a badge = only it, Ctrl+click = all but it, Shift+click = add or remove; API (shell calls from any app), IPC (module requests, state changes, messages to modules) and Windows (open/close) lines appear without Verbose.
+- **Devtools / Infos:** Performance now shows the Windows list; no Displays section; State: open `.ini` files one by one (several can stay open).
 - **Devtools / Logs:** Infos ▸ Performance render counts still update, and Logs keeps polling after closing and reopening DevTools.
 
 - **Folders / thumbnails:** icons, list and info pane show the XDG thumbnail (`~/.cache/thumbnails/large|normal`, matched by URI and modification second); missing ones for images, video and PDF are made on demand for the visible items with the system's `*.thumbnailer` programs (failures in `fail/piloti/`).

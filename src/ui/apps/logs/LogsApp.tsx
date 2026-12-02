@@ -1,11 +1,10 @@
 import * as React from "react";
-import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
+import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Button } from "@/ui/components/ui/button";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
-import { FilterField } from "@/ui/components/ui/search-field";
-import { Segmented } from "@/ui/components/ui/segmented";
+import { SearchField } from "@/ui/components/ui/search-field";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -17,7 +16,7 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
-import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
+import { appendLogEntries, chipSelection, matchesLogFilter } from "@/ui/apps/logs/filter";
 
 /** How often the shell is asked for new lines while the window is open. */
 const POLL_MS = 1000;
@@ -35,7 +34,6 @@ const CATEGORY_LABELS: Record<DevlogCategory, string> = {
 export function LogsApp({ host }: { host: LogsHost }) {
   const [entries, setEntries] = React.useState<DevlogEntry[]>([]);
   const [categories, setCategories] = React.useState<ReadonlySet<DevlogCategory>>(() => new Set(DEVLOG_CATEGORIES));
-  const [level, setLevel] = React.useState<DevlogLevel>("info");
   const [text, setText] = React.useState("");
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
@@ -82,7 +80,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const errorCount = React.useMemo(() => entries.filter((e) => e.level === "error").length, [entries]);
   useWindowTitle(errorCount > 0 ? _("Logs (%s errors)", errorCount) : null);
 
-  const filter = React.useMemo(() => ({ categories, level, text }), [categories, level, text]);
+  const filter = React.useMemo(() => ({ categories, level: "debug" as const, text }), [categories, text]);
   const rows = React.useMemo(
     () =>
       entries
@@ -98,35 +96,22 @@ export function LogsApp({ host }: { host: LogsHost }) {
     [entries, filter],
   );
 
-  const toggleCategory = (id: DevlogCategory) =>
-    setCategories((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const onChip = (id: DevlogCategory, event: React.MouseEvent) =>
+    setCategories((current) =>
+      chipSelection(DEVLOG_CATEGORIES, current, id, event.shiftKey ? "toggle" : event.ctrlKey || event.metaKey ? "except" : "only"),
+    );
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <HeaderBar>
-        <HeaderBar.Title interactive>
-          <Segmented
-            value={level}
-            onChange={setLevel}
-            options={[
-              { id: "debug", label: _("All") },
-              { id: "info", label: _("Info") },
-              { id: "warn", label: _("Warnings") },
-              { id: "error", label: errorCount > 0 ? `${_("Errors")} (${errorCount})` : _("Errors") },
-            ]}
-          />
-        </HeaderBar.Title>
+        <HeaderBar.Title>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderBar.Title>
       </HeaderBar>
       <div className="flex flex-wrap items-center gap-2 p-2">
-        <FilterField value={text} onChange={(e) => setText(e.target.value)} placeholder={_("Filter")} />
+        <SearchField value={text} onChange={(e) => setText(e.target.value)} placeholder={_("Search")} className="w-48" />
         <ChipToggles
           options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
           active={categories}
-          onToggle={toggleCategory}
+          onToggle={onChip}
         />
         <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
           {paused ? _("Resume") : _("Pause")}
