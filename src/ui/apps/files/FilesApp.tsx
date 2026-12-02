@@ -490,8 +490,9 @@ export function FilesApp({
   usePopupSurface(Boolean(columnsMenu), () => setColumnsMenu(null));
   usePopupSurface(Boolean(bgMenu), () => setBgMenu(null));
   const templatesDir = useTemplatesDirPath(xdgUserDirs);
+  // Listed when the background menu opens, not with every folder (and watched only while it is open).
   const templates =
-    useVfsQuery(vfsKeys.templates(templatesDir), templatesDir, () =>
+    useVfsQuery(vfsKeys.templates(templatesDir), bgMenu ? templatesDir : null, () =>
       listFsTemplates(piloti, templatesDir),
     ).data ?? NO_ENTRIES;
   const refreshVfs = useVfsRefresh();
