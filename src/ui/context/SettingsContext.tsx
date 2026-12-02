@@ -66,8 +66,6 @@ import {
 import { clampHistoryLimit } from "@/core/system/notifications";
 import {
   readGnomeBackgroundBlob,
-  syncGtkIconTheme,
-  syncGtkTheme,
   syncGtkCursorTheme,
   syncQtStyle,
   syncColorScheme,
@@ -464,12 +462,6 @@ export function useSettingsValue(options?: {
     ) => {
       if (systemServices) {
         // GNOME keys follow through the settings links; GTK 3/4 files don't.
-        if (next.syncGnomeSettings && changed.iconTheme !== undefined) {
-          void syncGtkIconTheme(piloti, next.iconTheme);
-        }
-        if (next.syncGnomeSettings && changed.gtkTheme !== undefined) {
-          void syncGtkTheme(piloti, next.gtkTheme);
-        }
         if (next.syncGnomeSettings && changed.cursorTheme !== undefined) {
           void syncGtkCursorTheme(piloti, next.cursorTheme);
         }
@@ -886,10 +878,21 @@ export function useSettingsValue(options?: {
       void syncColorScheme(piloti, resolvedTheme, {
         highContrast: settings.highContrast,
         qt: followsScheme(settings.qtStyle),
+        gtkTheme: settings.syncGnomeSettings ? settings.gtkTheme : "",
+        iconTheme: settings.syncGnomeSettings ? settings.iconTheme : "",
       });
     }, 300);
     return () => clearTimeout(t);
-  }, [piloti, systemServices, resolvedTheme, settings.highContrast, settings.qtStyle]);
+  }, [
+    piloti,
+    systemServices,
+    resolvedTheme,
+    settings.highContrast,
+    settings.qtStyle,
+    settings.gtkTheme,
+    settings.iconTheme,
+    settings.syncGnomeSettings,
+  ]);
 
   React.useEffect(() => {
     if (!compositor) return;

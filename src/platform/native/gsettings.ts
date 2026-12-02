@@ -3,6 +3,7 @@ import { runText } from "./exec";
 import {
   adwaitaQtStyle,
   gnomeColorScheme,
+  gtkThemeName,
   gtkPreferDark,
   type ResolvedScheme,
 } from "@/core/config/color-scheme";
@@ -130,9 +131,19 @@ export async function syncQtStyle(piloti: Piloti, style: string): Promise<boolea
 export async function syncColorScheme(
   piloti: Piloti,
   scheme: ResolvedScheme,
-  opts: { highContrast: boolean; qt: boolean }
+  opts: { highContrast: boolean; qt: boolean; gtkTheme?: string; iconTheme?: string }
 ): Promise<void> {
   await setIniKey(piloti, GTK_DIRS, "settings.ini", "Settings", "gtk-application-prefer-dark-theme", gtkPreferDark(scheme));
+  // Name the GTK and icon themes every time (not only when changed), so apps
+  // started later never fall back to high contrast or a missing icon theme.
+  const gtkTheme = gtkThemeName(scheme, opts.highContrast, opts.gtkTheme ?? "");
+  await setIniKey(piloti, GTK_DIRS, "settings.ini", "Settings", "gtk-theme-name", gtkTheme);
+  await runText(piloti, ["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtkTheme]);
+  const iconTheme = opts.iconTheme?.trim();
+  if (iconTheme) {
+    await setIniKey(piloti, GTK_DIRS, "settings.ini", "Settings", "gtk-icon-theme-name", iconTheme);
+    await runText(piloti, ["gsettings", "set", "org.gnome.desktop.interface", "icon-theme", iconTheme]);
+  }
   await runText(piloti, [
     "gsettings", "set", "org.gnome.desktop.interface", "color-scheme", gnomeColorScheme(scheme),
   ]);

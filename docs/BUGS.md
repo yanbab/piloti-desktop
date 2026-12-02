@@ -41,6 +41,9 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Folders / thumbnails:** icons, list and info pane show the XDG thumbnail (`~/.cache/thumbnails/large|normal`, matched by URI and modification second); missing ones for images, video and PDF are made on demand for the visible items with the system's `*.thumbnailer` programs (failures in `fail/piloti/`).
 - **Folders / Open With:** the list only holds apps whose `.desktop` declares the file's type (or an alias or parent), the default comes first and a separator follows it.
 
+- **Themes / GTK:** after a login, `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` hold `gtk-theme-name` (Adwaita, never HighContrast unless High Contrast is on) and `gtk-icon-theme-name`; `gsettings get org.gnome.desktop.interface icon-theme` and `gtk-theme` match; a GTK 3 and a GTK 4 app (gedit, Nautilus) follow light/dark and use the Piloti icons.
+- **Settings / Wallpapers:** Pictures also lists the wallpapers of GNOME and Debian packages (`/usr/share/gnome-background-properties/*.xml`, `/usr/share/backgrounds`, `/usr/share/desktop-base`), loaded when they scroll into view; light/dark pairs show the sun/moon badge; a slideshow `.xml` shows its first image and applies.
+
 ### 3b. On hold
 
 - **Devtools:** the next step is excluded for now.
@@ -51,8 +54,8 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 
 ### 4. Suggestions kept (by domain)
 
-- **Settings:** wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers.
-- **Themes:** support table by toolkit in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
+- **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers.
+- **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; support table by toolkit in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (422 lines) like the Infos sections.
