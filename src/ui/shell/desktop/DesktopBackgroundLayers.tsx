@@ -6,6 +6,7 @@ import {
   type BackgroundRenderSpec,
 } from "@/core/system/gnome-background";
 import type { WallpaperOption } from "@/core/data/catalog";
+import { isSoftwareRendering } from "@/ui/fx/software-rendering";
 
 /** Plain base shown while a plugin wallpaper loads (Aurora Drift's base tones). */
 const PLUGIN_WALLPAPER_PLACEHOLDER: WallpaperOption = {
@@ -103,6 +104,8 @@ export function DesktopBackgroundLayers({
 }) {
   const effectiveSpec = useResolvedDesktopBackgroundSpec();
   const reducedMotion = useSettingsSelector((v) => v.reducedMotion);
+  // Without a GPU the drifting wallpaper costs a full core: show it still.
+  const pauseAnimation = reducedMotion || isSoftwareRendering();
   // Debug mode has no entrances: the wallpaper is there with the first frame.
   const { debugMode } = useDesktopSettings(["debugMode"]);
   const active = spec ?? effectiveSpec;
@@ -188,7 +191,7 @@ export function DesktopBackgroundLayers({
           <style>{scopeWallpaperCss(scopeId, active.animatedCss.cssText)}</style>
           <div
             className="piloti-wp-anim pointer-events-none absolute inset-0"
-            style={reducedMotion ? { animationPlayState: "paused" } : undefined}
+            style={pauseAnimation ? { animationPlayState: "paused" } : undefined}
           />
         </div>
       )}
