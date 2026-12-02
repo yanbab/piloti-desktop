@@ -54,6 +54,7 @@ import {
 } from "@/core/data/catalog";
 import { WEB_VFS_HOME, type WebVfsEntry } from "@/core/files/vfs-paths";
 import { listFsDir, toDomicilePath } from "@/platform/shared/fs-bridge";
+import { listSystemWallpapers, readGnomeBackgroundBlob } from "@/platform/shared/desktop-integration";
 import { demoFiles } from "@/core/ports/demo-files";
 import {
   GNOME_PICTURE_OPTIONS,
@@ -116,8 +117,27 @@ function WallpaperThumbnail({
   const [resolvedUrl, setResolvedUrl] = React.useState<string>(() =>
     localPath ? "" : rawUri ?? ""
   );
+  // System wallpapers are many and large: load a thumbnail only once visible.
+  const lazy = wp.id.startsWith("system:");
+  const [visible, setVisible] = React.useState(!lazy);
+  const boxRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (visible || !boxRef.current || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setVisible(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    io.observe(boxRef.current);
+    return () => io.disconnect();
+  }, [visible]);
 
   React.useEffect(() => {
+    if (!visible) return;
     if (!rawUri) {
       setResolvedUrl("");
       return;
@@ -128,6 +148,18 @@ function WallpaperThumbnail({
     }
     let cancelled = false;
     let objectUrl = "";
+    if (lazy) {
+      // Slideshow XML, JXL and big photos: the cached, display-sized copy.
+      void readGnomeBackgroundBlob(piloti, rawUri).then((blob) => {
+        if (cancelled || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResolvedUrl(objectUrl);
+      });
+      return () => {
+        cancelled = true;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+      };
+    }
     void hostFiles(piloti).read(localPath).then((res) => {
       if (cancelled) return;
       res.match({
@@ -154,7 +186,7 @@ function WallpaperThumbnail({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [piloti, localPath, rawUri]);
+  }, [piloti, localPath, rawUri, visible, lazy]);
 
   const thumbSpec = React.useMemo(() => {
     const resolvedBgCss =
@@ -182,7 +214,10 @@ function WallpaperThumbnail({
   }, [accentHex, resolvedTheme, resolvedUrl, wp]);
 
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 group-hover:scale-[1.02]">
+    <div
+      ref={boxRef}
+      className="relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 group-hover:scale-[1.02]"
+    >
       {wp.kind === "html" ? (
         <div
           className="absolute inset-0"
@@ -421,12 +456,26 @@ export function WallpaperPane() {
     return [...fromPlugins, ...builtin];
   }, [pluginsCtx?.pluginWallpapers]);
 
+  const [systemWallpapers, setSystemWallpapers] = React.useState<WallpaperOption[]>([]);
+  React.useEffect(() => {
+    if (!realFilesystem) return;
+    let active = true;
+    void listSystemWallpapers(piloti)
+      .then((list) => active && setSystemWallpapers(list))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [piloti, realFilesystem]);
+
   const pictureWallpapers = React.useMemo(
-    () =>
-      galleryWallpapers.filter(
+    () => [
+      ...galleryWallpapers.filter(
         (wp) => wp.category === "Pictures" || (Boolean(wp.imageUrl) && !wp.kind)
       ),
-    [galleryWallpapers]
+      ...systemWallpapers,
+    ],
+    [galleryWallpapers, systemWallpapers]
   );
 
   const activePictureUri =
@@ -598,7 +647,7 @@ export function WallpaperPane() {
                       aria-label={wp.name}
                       onClick={() => {
                         updateSettings({
-                          wallpaperId: wp.id.startsWith("custom-picture:")
+                          wallpaperId: wp.id.startsWith("custom-picture:") || wp.id.startsWith("system:")
                             ? "gnome"
                             : wp.id,
                           customWallpaperUrl: wp.imageUrl ?? "",

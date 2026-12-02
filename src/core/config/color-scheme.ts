@@ -26,3 +26,15 @@ export function followsScheme(qtStyle: string): boolean {
   const s = qtStyle.trim().toLowerCase();
   return s === "" || s.startsWith("adwaita");
 }
+
+/**
+ * GTK theme name for the scheme. GTK 3/4 apps fall back to a high-contrast
+ * theme when nothing names one, so a name is always given: the user's choice
+ * (never a high-contrast one unless High Contrast is on), else Adwaita, which
+ * follows light/dark through `prefer-dark` and `color-scheme`.
+ */
+export function gtkThemeName(scheme: ResolvedScheme, highContrast: boolean, chosen: string): string {
+  if (highContrast) return scheme === "dark" ? "HighContrastInverse" : "HighContrast";
+  const name = chosen.trim();
+  return name && !/^highcontrast/i.test(name) ? name : "Adwaita";
+}
