@@ -169,6 +169,10 @@ Duplicates to merge:
   - Tests VM: with Verbose on, open a folder: no `list ~/Templates` line; right-click the background ▸ New…: it is listed once, the templates appear, and its watch is released when the menu closes (Watchers back to its value; hover the count to list the watched paths).
   - Tests VM: open Monitor or Calculator from the launcher: Startup shows `begin`/`end` with the duration, API shows `apps.launch("…")`, Modules shows `<id> is ready`.
 - [ ] Move Infos, Storage and Apps of the Console into Logs' window too (they need window and storage inspection calls, `devtools.*`); then the Console app can go. Not done: ConsoleApp.tsx is ~1800 lines reading the shell's window manager, VFS backing storage and installed apps directly, so each panel needs a `devtools.*` contract call first (windows, storage keys, apps) and a port of its UI; best one panel per change, Apps first.
+- [x] 💡 DevTools simplified (plan: `docs/LOGS-DEVTOOLS-PLAN.md`, steps 1 to 3): unused REPL code removed; the Events tab is gone (Logs is the one log, the menu entry "Logs" opens it); the Infos sections System Backends, Installed Apps and Notifications are gone (Monitor, About this computer and Settings cover them).
+  - Tests VM: open DevTools (`piloti-devtools`): the tabs are Infos, Apps, Advanced; Infos lists Windows, Displays, Settings, State, Performance only.
+  - Tests VM: menubar of DevTools ▸ View ▸ Logs opens the Logs app in its own window; a saved tab id of the old Events tab opens Infos.
+  - Tests VM: open and close a Folders window with DevTools open: the window list updates, and Logs shows the matching `window` lines.
 - [ ] Log a module's own VFS operations (each module has its own `piloti.vfs`).
 **Suggestions:** Export the visible log to a file (`~/.local/state/piloti/logs/`) and "Copy as issue report" with version and build; a timeline view that groups one user action (click, API call, VFS writes, window events) by correlation id; per-window filter ("only what Folders did"); a slow-operation highlight (VFS or API call over 100 ms).
 

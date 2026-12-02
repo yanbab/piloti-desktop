@@ -11,8 +11,8 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useWatch } from "@domicile-desktop/react/use-watch";
-import { GaugeIcon, CpuIcon, DatabaseIcon } from "lucide-react";
-import { AppWindowIcon, BellIcon, LayoutGridIcon, MonitorIcon, SettingsIcon } from "@/ui/components/ui/symbols";
+import { GaugeIcon, DatabaseIcon } from "lucide-react";
+import { AppWindowIcon, MonitorIcon, SettingsIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
@@ -22,19 +22,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/ui/components/ui/tooltip";
-import { getWebAppFaviconUrl } from "@/core/data/web-apps";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import {
   useApps,
-  useSystemBackends,
   useWindowManager,
   useDesktopSettings,
-  useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
 import {
   abbreviateDataImageUri,
-  clearConsoleEntries,
-  type ConsoleLogLevel,
 } from "@/core/util/console-store";
 import { parseIniText } from "@/core/config/piloti-ini";
 import { _ } from "@/core/util/i18n";
@@ -44,7 +39,6 @@ import type { DesktopWindowInstance } from "@/core/windows/types";
 import { windowKind, windowKindHint, windowKindLabel } from "@/core/windows/window-kind";
 import { readProcessNames } from "@/platform/shared/system-commands";
 import { vfsInspector, type WebVfsPerfStats } from "@/core/ports/vfs-inspector";
-import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import {
   parseVfsStateString,
   readVfsStateString,
@@ -59,11 +53,8 @@ export type ConsoleModuleId = "inspector" | "apps" | "advanced" | "storage";
 type InspectorSectionId =
   | "windows"
   | "displays"
-  | "system"
-  | "apps"
   | "settings"
   | "state"
-  | "notifications"
   | "performance";
 
 /** Component renders, and the demo's VFS persistence counters (writes, coalesced flushes, listener fan-out). */
@@ -214,22 +205,8 @@ function InspectorModule() {
   const piloti = usePiloti();
   const displays = useDisplays() ?? [];
   const settings = useDesktopSettings(["connectedWifi", "installedWebApps", "themeMode", "wifiEnabled"]);
-  const { systemServices, compositor } = useCapabilities();
-  const {
-    installedXdgApps,
-    xdgUserDirs,
-    activeIconTheme,
-    dockIconsReady,
-    getAppIconUrl,
-  } = useApps();
-  const {
-    availableGnomePanels,
-    audioSinks,
-    batteryInfo,
-    gnomeCapabilities,
-    mprisMedia,
-    notifications,
-  } = useSystemBackends();
+  const { compositor } = useCapabilities();
+  const { getAppIconUrl } = useApps();
   const { windows, focusedWindowId, waylandPopups } = useWindowManager();
   const browserWindows =
     useWatch(piloti.browser, "change", () => piloti.browser.windows) ?? [];
@@ -248,11 +225,8 @@ function InspectorModule() {
   const sections: { id: InspectorSectionId; label: string; icon: React.ReactNode }[] = [
     { id: "windows", label: "Windows", icon: <AppWindowIcon className="size-4 shrink-0" /> },
     { id: "displays", label: "Displays", icon: <MonitorIcon className="size-4 shrink-0" /> },
-    { id: "system", label: "System Backends", icon: <CpuIcon className="size-4 shrink-0" /> },
-    { id: "apps", label: "Installed Apps", icon: <LayoutGridIcon className="size-4 shrink-0" /> },
     { id: "settings", label: "Settings", icon: <SettingsIcon className="size-4 shrink-0" /> },
     { id: "state", label: "State", icon: <DatabaseIcon className="size-4 shrink-0" /> },
-    { id: "notifications", label: "Notifications", icon: <BellIcon className="size-4 shrink-0" /> },
     { id: "performance", label: _("Performance"), icon: <GaugeIcon className="size-4 shrink-0" /> },
   ];
 
@@ -465,200 +439,6 @@ function InspectorModule() {
             )}
           </div>
         );
-      case "system":
-        return (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {[
-                {
-                  label: _("Runtime"),
-                  value: !systemServices ? "Browser Harness" : "Domicile Wayland",
-                },
-                { label: _("Icon Theme"), value: activeIconTheme },
-                {
-                  label: _("Dock Icons"),
-                  value: dockIconsReady ? _("Ready") : _("Loading"),
-                },
-                {
-                  label: _("Wi-Fi"),
-                  value: settings.wifiEnabled
-                    ? settings.connectedWifi || _("Enabled")
-                    : _("Disabled"),
-                },
-                { label: _("Audio Sinks"), value: audioSinks.length },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-ui-box bg-ui-group px-3.5 py-2.5"
-                >
-                  <div className="text-ui-small font-medium text-ui-label-secondary">
-                    {item.label}
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-ui-body font-semibold text-ui-label">
-                    {String(item.value)}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {gnomeCapabilities && (
-              <InspectorJsonCard
-                title={_("GNOME Capabilities")}
-                data={gnomeCapabilities}
-                themeMode={settings.themeMode}
-                expandLevel={2}
-              />
-            )}
-            <InspectorJsonCard
-              title={_("Battery & Power")}
-              data={batteryInfo}
-              themeMode={settings.themeMode}
-              expandLevel={2}
-            />
-            <InspectorJsonCard
-              title={_("MPRIS Media")}
-              data={mprisMedia}
-              themeMode={settings.themeMode}
-              expandLevel={2}
-            />
-            <InspectorJsonCard
-              title={_("Audio Sinks")}
-              data={audioSinks}
-              themeMode={settings.themeMode}
-              count={audioSinks.length}
-            />
-          </div>
-        );
-      case "apps":
-        return (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-ui-box bg-ui-group">
-              <div className="flex items-center justify-between border-b border-ui-separator px-3.5 py-2">
-                <span className="text-ui-body font-semibold text-ui-label">
-                  {_("Installed XDG Apps")}
-                </span>
-                <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">
-                  {installedXdgApps.length}
-                </span>
-              </div>
-              {installedXdgApps.length === 0 ? (
-                <div className="px-3.5 py-6 text-center text-ui-body text-ui-label-tertiary">
-                  {_("No XDG apps indexed.")}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 divide-y divide-ui-separator sm:grid-cols-2 sm:divide-y-0">
-                  {installedXdgApps.map((a) => (
-                    <div
-                      key={a.desktopId}
-                      className="flex items-center gap-3 border-b border-ui-separator/50 px-3.5 py-2.5 transition-colors hover-fill:bg-black/3 dark:hover-fill:bg-white/4"
-                    >
-                      <AppSquircleIcon
-                        iconUrl={getAppIconUrl(a.desktopId)}
-                        className="size-7 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-ui-body font-semibold text-ui-label">
-                          {a.name}
-                        </div>
-                        <div className="truncate font-mono text-ui-caption text-ui-label-tertiary">
-                          {a.desktopId}
-                        </div>
-                        {a.exec && (
-                          <div className="truncate font-mono text-ui-caption text-ui-label-secondary">
-                            {a.exec}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="overflow-hidden rounded-ui-box bg-ui-group">
-              <div className="flex items-center justify-between border-b border-ui-separator px-3.5 py-2">
-                <span className="text-ui-body font-semibold text-ui-label">
-                  {_("Installed Web Apps")}
-                </span>
-                <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">
-                  {settings.installedWebApps.length}
-                </span>
-              </div>
-              {settings.installedWebApps.length === 0 ? (
-                <div className="px-3.5 py-6 text-center text-ui-body text-ui-label-tertiary">
-                  {_("No installed web apps.")}
-                </div>
-              ) : (
-                <div className="divide-y divide-ui-separator">
-                  {settings.installedWebApps.map((a) => {
-                    const iconUrl =
-                      (a.iconUrl && /^(https?:|data:|blob:|\/)/i.test(a.iconUrl)
-                        ? a.iconUrl
-                        : undefined) || getWebAppFaviconUrl(a.url);
-                    return (
-                      <div
-                        key={a.id}
-                        className="flex items-center gap-3 px-3.5 py-2.5 transition-colors hover-fill:bg-black/3 dark:hover-fill:bg-white/4"
-                      >
-                        <AppSquircleIcon
-                          iconUrl={iconUrl}
-                          fallbackIconUrl={getAppIconUrl("browser")}
-                          className="size-7 shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-ui-body font-semibold text-ui-label">
-                              {a.title}
-                            </span>
-                            <span className="rounded bg-black/6 px-1.5 py-0.5 font-mono text-ui-caption text-ui-label-secondary dark:bg-white/10">
-                              {a.id}
-                            </span>
-                          </div>
-                          <div className="truncate font-mono text-ui-small text-ui-label-tertiary">
-                            {a.url}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <InspectorJsonCard
-              title={_("XDG User Dirs")}
-              data={xdgUserDirs}
-              themeMode={settings.themeMode}
-              expandLevel={2}
-            />
-
-            <div className="overflow-hidden rounded-ui-box bg-ui-group">
-              <div className="flex items-center justify-between border-b border-ui-separator px-3.5 py-2">
-                <span className="text-ui-body font-semibold text-ui-label">
-                  {_("Available GNOME Panels")}
-                </span>
-                <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">
-                  {availableGnomePanels.length}
-                </span>
-              </div>
-              {availableGnomePanels.length === 0 ? (
-                <div className="px-3.5 py-4 text-ui-body text-ui-label-tertiary">
-                  {_("No GNOME panels detected.")}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-1.5 p-3">
-                  {availableGnomePanels.map((panel) => (
-                    <span
-                      key={panel.desktopId || panel.panelId}
-                      className="rounded-ui-control bg-black/6 px-2 py-0.5 font-mono text-ui-small text-ui-label dark:bg-white/10"
-                    >
-                      {panel.name || panel.panelId}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        );
       case "settings":
         return (
           <InspectorJsonCard
@@ -788,85 +568,6 @@ function InspectorModule() {
       }
       case "performance":
         return <PerformanceSection />;
-      case "notifications":
-        return (
-          <div className="space-y-4">
-            <div className="overflow-hidden rounded-ui-box bg-ui-group">
-              <div className="flex items-center justify-between border-b border-ui-separator px-3.5 py-2">
-                <span className="text-ui-body font-semibold text-ui-label">
-                  {_("Notifications")}
-                </span>
-                <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">
-                  {notifications.length}
-                </span>
-              </div>
-              {notifications.length === 0 ? (
-                <div className="px-3.5 py-6 text-center text-ui-body text-ui-label-tertiary">
-                  {_("No notifications.")}
-                </div>
-              ) : (
-                <div className="divide-y divide-ui-separator">
-                  {notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className="flex items-start gap-3 px-3.5 py-2.5"
-                    >
-                      <AppSquircleIcon
-                        iconUrl={
-                          n.icon ||
-                          (n.appName ? getAppIconUrl(n.appName.toLowerCase()) : undefined)
-                        }
-                        className="size-7 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="truncate text-ui-body font-semibold text-ui-label">
-                              {n.summary}
-                            </span>
-                            {n.appName && (
-                              <span className="rounded bg-black/6 px-1.5 py-0.5 text-ui-caption text-ui-label-secondary dark:bg-white/10">
-                                {n.appName}
-                              </span>
-                            )}
-                            {n.urgency && (
-                              <span
-                                className={cn(
-                                  "rounded-full px-1.5 py-0.5 text-ui-caption font-medium",
-                                  n.urgency === "critical"
-                                    ? "bg-rose-500/15 text-rose-500"
-                                    : "bg-black/6 text-ui-label-secondary dark:bg-white/10"
-                                )}
-                              >
-                                {n.urgency}
-                              </span>
-                            )}
-                          </div>
-                          <span className="shrink-0 font-mono text-ui-caption text-ui-label-tertiary">
-                            {new Date(n.time).toLocaleTimeString()}
-                          </span>
-                        </div>
-                        {n.body && (
-                          <div className="mt-0.5 text-ui-body text-ui-label-secondary">
-                            {n.body}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            {notifications.length > 0 && (
-              <InspectorJsonCard
-                title={_("Raw Notifications")}
-                data={notifications}
-                themeMode={settings.themeMode}
-                count={notifications.length}
-              />
-            )}
-          </div>
-        );
     }
   };
 
@@ -1258,29 +959,7 @@ export function ConsoleApp({
 }: {
   initialModule?: string;
 }) {
-  const piloti = usePiloti();
-  const settings = useDesktopSettings(["connectedWifi", "installedWebApps", "themeMode", "wifiEnabled"]);
-  const updateSettings = useUpdateSettings();
-  const { systemServices } = useCapabilities();
-  const { installedXdgApps } = useApps();
-  const {
-    availableGnomePanels,
-    gnomeCapabilities,
-    notifications,
-    pushNotification,
-  } = useSystemBackends();
-  const {
-    windows,
-    focusedWindow,
-    waylandPopups,
-    launchApp,
-    focusWindow,
-    closeWindow,
-    minimizeWindow,
-    toggleMaximizeWindow,
-    openGnomeSettings,
-    openWebUrl,
-  } = useWindowManager();
+  const { launchApp } = useWindowManager();
 
   const DEVTOOLS_ACTIVE_MODULE_KEY = "piloti.devtools.activeModule.v1";
   const isModuleId = (v: string | null | undefined): v is ConsoleModuleId =>
