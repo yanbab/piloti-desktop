@@ -1220,5 +1220,9 @@
   "Nothing logged yet.": "Nada registrado todavía.",
   "Open file watches": "Observadores de archivos abiertos",
   "Watchers": "Observadores",
-  "DevTools": "DevTools"
+  "DevTools": "DevTools",
+  "Moved 1 item to Trash": "1 elemento movido a la papelera",
+  "Moved %s items to Trash": "%s elementos movidos a la papelera",
+  "Moved 1 item": "1 elemento movido",
+  "Moved %s items": "%s elementos movidos"
 }

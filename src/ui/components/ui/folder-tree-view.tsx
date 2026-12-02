@@ -1,4 +1,12 @@
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
+import { trackDrag } from "@/ui/dnd/drag-session";
+import {
+  appendTypeAhead,
+  isTypeAheadKey,
+  matchTypeAhead,
+  rowsInBand,
+  type TypeAheadState,
+} from "@/core/files/type-ahead";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import {
@@ -451,10 +459,67 @@ export function FolderTreeView({
     } else if ((e.key === "Enter" || e.key === " ") && row) {
       onActivateItem(row.original.item, rowNodes.current.get(row.id) ?? scrollRef.current!);
     } else if (e.key === "Escape" && selectedIds.length > 0) onSelectIds([]);
-    else return;
+    else if (isTypeAheadKey(e)) {
+      const state = appendTypeAhead(typeAheadRef.current, e.key, e.timeStamp);
+      typeAheadRef.current = state;
+      const found = matchTypeAhead(
+        rows.map((r) => r.original.item.name),
+        cursorIndex,
+        state.buffer,
+      );
+      if (found < 0) return;
+      go(found);
+    } else return;
     e.preventDefault();
     e.stopPropagation();
   };
+
+  // ── Rubber-band selection, started on the empty space below the rows ──
+  const typeAheadRef = React.useRef<TypeAheadState | null>(null);
+  const [band, setBand] = React.useState<{
+    pointerId: number;
+    startY: number;
+    currentY: number;
+    active: boolean;
+    base: readonly string[];
+    additive: boolean;
+  } | null>(null);
+  const suppressBandClickRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!band) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const yOf = (e: PointerEvent) => e.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    const apply = (e: PointerEvent, finish: boolean) => {
+      const currentY = Math.max(0, Math.min(scroller.scrollHeight, yOf(e)));
+      const active = band.active || Math.abs(currentY - band.startY) >= 4;
+      if (active) {
+        const hit = rowsInBand(band.startY, currentY, HEADER_PX, rowHeight, rows.length);
+        const ids = hit ? rows.slice(hit.from, hit.to + 1).map((r) => r.id) : [];
+        onSelectIds(band.additive ? [...new Set([...band.base, ...ids])] : ids);
+        const last = hit ? rows[hit.to]?.id : undefined;
+        if (last !== undefined) setCursorId(last);
+      }
+      if (finish) {
+        if (active) suppressBandClickRef.current = true;
+        setBand(null);
+      } else setBand((prev) => (prev ? { ...prev, currentY, active } : prev));
+    };
+    const onMove = (e: PointerEvent) => e.pointerId === band.pointerId && apply(e, false);
+    const onUp = (e: PointerEvent) => e.pointerId === band.pointerId && apply(e, true);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    // Escape or a missed release: the selection stays as drawn.
+    const untrack = trackDrag(() => setBand(null));
+    return () => {
+      untrack();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [band, rowHeight, rows, onSelectIds]);
 
   // Enter and Escape remove the rename field: keep the keyboard in the tree.
   const refocus = () => scrollRef.current?.focus({ preventScroll: true });
@@ -629,11 +694,46 @@ export function FolderTreeView({
         aria-rowcount={rows.length + 1}
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        onClick={(e) => {
-          if (!(e.target as HTMLElement).closest('[role="row"]')) onSelectIds([]);
+        onPointerDown={(e) => {
+          const target = e.target as HTMLElement;
+          if (e.button !== 0 || target.closest('[role="row"], input, textarea, button')) return;
+          const scroller = scrollRef.current;
+          if (!scroller) return;
+          const rect = scroller.getBoundingClientRect();
+          // Not on the scroll bar.
+          if (e.clientX - rect.left >= scroller.clientWidth) return;
+          const startY = e.clientY - rect.top + scroller.scrollTop;
+          const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+          setBand({
+            pointerId: e.pointerId,
+            startY,
+            currentY: startY,
+            active: false,
+            base: additive ? selectedIds : [],
+            additive,
+          });
         }}
-        className="group/tree h-full select-none overflow-auto text-ui-body outline-none"
+        onClick={(e) => {
+          if (suppressBandClickRef.current) {
+            suppressBandClickRef.current = false;
+            return;
+          }
+          if (!(e.target as HTMLElement).closest('[role="row"]') && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+            onSelectIds([]);
+          }
+        }}
+        className="group/tree relative h-full select-none overflow-auto text-ui-body outline-none"
       >
+        {band?.active && (
+          <div
+            aria-hidden="true"
+            style={{
+              top: Math.min(band.startY, band.currentY),
+              height: Math.abs(band.currentY - band.startY),
+            }}
+            className="pointer-events-none absolute inset-x-2 z-20 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
+          />
+        )}
         <div
           ref={headerRef}
           role="row"

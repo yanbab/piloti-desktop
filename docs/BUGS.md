@@ -171,10 +171,13 @@ Duplicates to merge:
 
 ### Folders/Desktop
 
-**Suggestions:** Rubber-band selection with Shift/Ctrl modifiers; type-ahead find that jumps to a file as you type; undo/redo toast ("Moved 3 items — Undo"); per-folder sort and view memory.
+**Suggestions:** Per-folder sort and view memory; a find bar that filters the current folder as you type (Ctrl+F already searches); selection summary in a status bar ("3 items selected, 12 MB"); Redo in the snackbar after an Undo; a toast for copy and rename too.
 
 **VM tests:**
 
+- [ ] 💡 List view: press on the empty space under the rows and drag up: a band appears and the rows it touches are selected; with Shift or Ctrl held, they are added to the selection.
+- [ ] 💡 Type `pro` quickly in the icon view and in the list view: the selection jumps to the first name starting with `pro`; pause, then type `p` twice: it cycles through the names starting with `p`.
+- [ ] 💡 Move a file to the Trash, then drag one into a folder: "Moved 1 item to Trash" / "Moved 1 item" with an Undo button shows at the bottom of that Folders window for a few seconds; Undo puts it back. Only the focused Folders window shows it.
 - [x] 💡 Drag a GTK app from `apps://` to the desktop and to a folder: a link with the app's name appears, and the desktop one launches it.
 - [x] 💡 Drag an app between two Dock icons, with Folders in the shell then in its own window: the icons part to make room and the app is pinned there, never opened with the icon under it.
 - [x] 💡 Info pane: the location (Home ▸ Documents) is under the name, not in a "Where" row, for a folder and for a file.

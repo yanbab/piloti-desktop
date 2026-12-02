@@ -1220,5 +1220,9 @@
   "Nothing logged yet.": "Rien dans le journal pour l’instant.",
   "Open file watches": "Observateurs de fichiers ouverts",
   "Watchers": "Observateurs",
-  "DevTools": "DevTools"
+  "DevTools": "DevTools",
+  "Moved 1 item to Trash": "1 élément placé dans la corbeille",
+  "Moved %s items to Trash": "%s éléments placés dans la corbeille",
+  "Moved 1 item": "1 élément déplacé",
+  "Moved %s items": "%s éléments déplacés"
 }

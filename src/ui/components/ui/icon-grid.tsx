@@ -1,5 +1,11 @@
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { trackDrag } from "@/ui/dnd/drag-session";
+import {
+  appendTypeAhead,
+  isTypeAheadKey,
+  matchTypeAhead,
+  type TypeAheadState,
+} from "@/core/files/type-ahead";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { createPortal } from "react-dom";
@@ -50,7 +56,6 @@ import {
   type DesktopIconAlign,
   findItemsInRect,
   findNextKeyboardItemId,
-  findTypeAheadItemId,
   type GridCoord,
   type GridMetrics,
   type IconGridItem,
@@ -307,6 +312,7 @@ export function IconGrid({
     dropDy: number;
   } | null>(null);
   const [marquee, setMarquee] = React.useState<MarqueeState | null>(null);
+  const typeAheadRef = React.useRef<TypeAheadState | null>(null);
 
   const selectedSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
   const primarySelectedId =
@@ -854,14 +860,16 @@ export function IconGrid({
       return;
     }
 
-    if (
-      e.key.length === 1 &&
-      !e.metaKey &&
-      !e.ctrlKey &&
-      !e.altKey &&
-      /^[a-z0-9._-]$/i.test(e.key)
-    ) {
-      const nextId = findTypeAheadItemId(items, primarySelectedId, e.key);
+    if (isTypeAheadKey(e)) {
+      const state = appendTypeAhead(typeAheadRef.current, e.key, e.timeStamp);
+      typeAheadRef.current = state;
+      const current = items.findIndex((item) => item.id === primarySelectedId);
+      const index = matchTypeAhead(
+        items.map((item) => item.name),
+        current,
+        state.buffer,
+      );
+      const nextId = index >= 0 ? items[index]!.id : null;
       if (nextId) {
         e.preventDefault();
         onSelectIds([nextId]);
