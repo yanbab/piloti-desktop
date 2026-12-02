@@ -4,7 +4,6 @@ import { hostFiles } from "@/core/files/host-files";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/ui/apps/files/folder-view";
-import { Segmented } from "@/ui/components/ui/segmented";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
 import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
 import { useFolderTree } from "@/ui/hooks/use-folder-tree";
@@ -44,7 +43,7 @@ import {
 } from "@/core/files/list-columns";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { formatFileSize } from "@/core/files/file-size";
-import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import { useExternalFileDrop } from "@/ui/hooks/use-external-file-drop";
@@ -2096,7 +2095,7 @@ export function FilesApp({
             )}
             {/* Room to take the window by: the address bar is a button over the
                 whole header, so in its own process nothing else would drag it. */}
-            <span aria-hidden className="w-6 shrink-0 self-stretch" />
+            <span aria-hidden className="w-1.5 shrink-0 self-stretch" />
           </HeaderBar.Start>
           <HeaderBar.End>
             <HeaderSearch
@@ -2132,19 +2131,18 @@ export function FilesApp({
               </Button>
             )}
             <>
-                <Segmented
-                  iconOnly
-                  value={viewMode}
-                  onChange={setViewMode}
-                  options={[
-                    { id: "grid", label: _("Grid view"), icon: <LayoutGridIcon className="size-4" /> },
-                    { id: "list", label: _("List view"), icon: <ListIcon className="size-4" /> },
-                  ]}
+                {/* Split button, as in Nautilus: the first half switches between the
+                    list and the grid (its icon is the view it switches to), the
+                    second half opens the same View menu as the menu bar. */}
+                <HeaderSplitButton>
+                <HeaderSplitMain
+                  icon={viewMode === "grid" ? ListIcon : LayoutGridIcon}
+                  label={viewMode === "grid" ? _("List view") : _("Grid view")}
+                  onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")}
                 />
-                {/* The same View menu as the menu bar. */}
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    render={<HeaderButton icon={ChevronDownIcon} label={_("View")} />}
+                    render={<HeaderSplitArrow icon={ChevronDownIcon} label={_("View")} />}
                   />
                   <DropdownMenuContent align="end" className="min-w-56">
                     <AppMenuItems
@@ -2162,6 +2160,7 @@ export function FilesApp({
                     />
                   </DropdownMenuContent>
                 </DropdownMenu>
+                </HeaderSplitButton>
               </>
             <InfoPaneToggle pane={infoPane} />
           </HeaderBar.End>

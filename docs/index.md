@@ -38,10 +38,10 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
 
 - ![](assets/icons/system-file-manager.svg) **Folders**<br>Grid and List views, sort and emblem filtering, zoom slider, GIO/GVfs metadata
 - ![](assets/icons/utilities-terminal.svg) **Terminal**<br>Pipes, redirects, `Ctrl+R` history and the `piloti` CLI
-- ![](assets/icons/accessories-text-editor.svg) **Texts**<br>Edit plain text and Markdown, with preview
+- ![](assets/icons/accessories-text-editor.svg) **Editor**<br>Edit plain text and Markdown, with preview
 - ![](assets/icons/internet-web-browser.svg) **Browser**<br>Same windows and extensions as web apps
 - ![](assets/icons/accessories-calculator.svg) **Calculator**<br>Standard and Scientific
-- ![](assets/icons/org.gnome.Loupe.svg) **Images**<br>Fast image viewer and crop/rotate editor
+- ![](assets/icons/org.gnome.Loupe.svg) **Viewer**<br>Fast image viewer and crop/rotate editor
 - ![](assets/icons/org.gnome.Snapshot.svg) **Selfies**<br>Photos, video and audio from the camera and microphone
 - ![](assets/icons/system-software-install.svg) **App Store**<br>Browse and install apps and web apps
 - ![](assets/icons/preferences-desktop.svg) **Settings**<br>Appearance, fonts, dock and wallpaper

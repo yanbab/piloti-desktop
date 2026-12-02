@@ -1,4 +1,4 @@
-/** Plain-text find, as Texts' search field does it: case-insensitive, no patterns. */
+/** Plain-text find, as Editor' search field does it: case-insensitive, no patterns. */
 export interface TextRange {
   from: number;
   to: number;

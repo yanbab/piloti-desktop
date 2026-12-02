@@ -139,7 +139,7 @@ function loadSeparatedRecord<T>(
 
 export const WEB_DEFAULTS_VERSION = 7;
 
-// All our apps except Piloti Devtools and Images (and the Login Screen preview).
+// All our apps except Piloti Devtools and Viewer (and the Login Screen preview).
 const DEFAULT_WEB_PINNED_APP_IDS = [
   "nautilus",
   "browser",
@@ -516,7 +516,7 @@ export function useSettingsValue(options?: {
   const applySystemSettingsRef = React.useRef(applySystemSettings);
   applySystemSettingsRef.current = applySystemSettings;
 
-  // Seed settings.ini in VFS on first run so users can inspect/edit it in Files or Texts,
+  // Seed settings.ini in VFS on first run so users can inspect/edit it in Files or Editor,
   // and subscribe to live VFS edits on settings.ini, window-bounds.json, and desktop-icons.json.
   React.useEffect(() => {
     try {

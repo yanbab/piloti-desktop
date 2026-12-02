@@ -1,4 +1,4 @@
-/** What the Images needs from whoever runs it. */
+/** What the Viewer needs from whoever runs it. */
 import type { DocumentHost } from "@/core/ports/app-host";
 
 export interface ImagesHost extends DocumentHost {

@@ -11,6 +11,7 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { pathAfterRename } from "@/core/ports/vfs";
 import type { ImagesHost } from "@/ui/apps/images/host";
+import { PdfView } from "@/ui/components/elements/pdf-view";
 
 export interface ImagesAppProps {
   host: ImagesHost;
@@ -98,6 +99,8 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     }
     return "";
   });
+  const isPdf = activePath.toLowerCase().endsWith(".pdf");
+  const [pdfSource, setPdfSource] = React.useState<Uint8Array | string | null>(null);
   const [zoom, setZoom] = React.useState(1);
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = React.useState(false);
@@ -154,6 +157,19 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     }
     let cancelled = false;
     let objectUrl: string | null = null;
+    setPdfSource(null);
+    if (isPdf) {
+      // pdf.js draws it: real files are bytes, the demo keeps a data URL or an asset URL.
+      const showPdf = async () => {
+        const source = binaryFiles ? await host.vfs.read(activePath) : await host.vfs.readText(activePath);
+        if (!cancelled && source?.length) setPdfSource(source);
+      };
+      const stop = retainVfsWatch(host.vfs, activePath, () => void showPdf().catch(() => undefined));
+      return () => {
+        cancelled = true;
+        stop();
+      };
+    }
     const isSvg = activePath.toLowerCase().endsWith(".svg");
     const showBytes = async () => {
       // On a real disk images are binary files: load the bytes into a Blob URL.
@@ -190,11 +206,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       unwatch();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [activePath, host.vfs, binaryFiles]);
+  }, [activePath, host.vfs, binaryFiles, isPdf]);
 
-  const activeSrc = croppedDataUrl ?? imageSrc;
+  const activeSrc = isPdf ? (pdfSource ? "pdf" : "") : (croppedDataUrl ?? imageSrc);
 
   const handleWheel = (e: React.WheelEvent) => {
+    if (isPdf) return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
     setZoom((prev) =>
@@ -415,8 +432,8 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   }, [canSave, cropping, handleSave, resetView]);
 
   const fileName = activePath
-    ? (activePath.split("/").filter(Boolean).pop() ?? _("Images"))
-    : _("Images");
+    ? (activePath.split("/").filter(Boolean).pop() ?? _("Viewer"))
+    : _("Viewer");
 
   const isRenameableVfsFile =
     Boolean(activePath) &&
@@ -528,7 +545,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       <div
         onWheel={handleWheel}
         onPointerDown={(e) => {
-          if (cropping || !activeSrc || e.button !== 0) return;
+          if (isPdf || cropping || !activeSrc || e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           panDragRef.current = {
             startX: e.clientX,
@@ -556,10 +573,14 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
         }}
         className={cn(
           "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 dark:bg-black/45",
-          !cropping && activeSrc && (isPanning ? "cursor-grabbing" : "cursor-grab"),
+          !isPdf && !cropping && activeSrc && (isPanning ? "cursor-grabbing" : "cursor-grab"),
         )}
       >
-        {activeSrc ? (
+        {isPdf && pdfSource ? (
+          <div className="absolute inset-0 overflow-auto">
+            <PdfView source={pdfSource} zoom={zoom} />
+          </div>
+        ) : activeSrc ? (
           <div
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotate(${rotation}deg)`,
@@ -690,6 +711,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           >
             <Maximize2Icon className="size-3.5" />
           </button>
+          {!isPdf && (<>
           <div className="mx-0.5 h-4 w-px bg-white/15" />
           <button
             type="button"
@@ -733,6 +755,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               </button>
             </>
           )}
+          </>)}
           <div className="mx-0.5 h-4 w-px bg-white/15" />
           <button
             type="button"

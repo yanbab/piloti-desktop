@@ -1,15 +1,17 @@
 [Desktop Entry]
 Type=Application
-Name=Images
-Comment=Fast image viewer and crop/rotate editor (Isolated App)
+Name=Viewer
+Name[fr]=Visionneuse
+Name[es]=Visor
+Comment=Fast image and PDF viewer with crop/rotate (Isolated App)
 Exec=piloti-images %F
 Icon=org.gnome.Loupe
 Categories=Graphics;Viewer;
-MimeType=image/png;image/jpeg;image/webp;image/gif;image/svg+xml;image/bmp;image/avif;image/vnd.microsoft.icon;
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/svg+xml;image/bmp;image/avif;image/vnd.microsoft.icon;application/pdf;
 OnlyShowIn=Piloti;
 X-Piloti-AppId=images
 X-Piloti-Component=images
-X-Piloti-ShortName=Images
+X-Piloti-ShortName=Viewer
 X-Piloti-Category=Utilities
 X-Piloti-Order=110
 X-Piloti-Pinned=false

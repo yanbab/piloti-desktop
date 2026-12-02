@@ -616,7 +616,7 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
       data-slot="monitor"
       className="flex h-full w-full flex-col overflow-hidden bg-[color-mix(in_srgb,var(--ui-accent)_10%,var(--ui-window))] text-ui-label select-none"
     >
-      <HeaderBar className="border-transparent bg-transparent">
+      <HeaderBar variant="transparent">
         <HeaderBar.Title>{_("Monitor")}</HeaderBar.Title>
       </HeaderBar>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-2.5 pb-2">

@@ -40,8 +40,11 @@ function HeaderBarRoot({
   className,
   style,
   onClose,
+  variant = "default",
   ...props
 }: React.ComponentProps<"div"> & {
+  /** `transparent`: no fill and no separator, the page colour shows through. */
+  variant?: "default" | "transparent";
   /** Replaces closing the window, e.g. to ask about unsaved changes first. */
   onClose?: () => void;
 }) {
@@ -74,7 +77,9 @@ function HeaderBarRoot({
       data-window-drag-region={client ? "" : undefined}
       data-decorations={decorations}
       className={cn(
-        "border-b border-ui-separator bg-ui-window",
+        variant === "transparent"
+          ? "border-b border-transparent bg-transparent"
+          : "border-b border-ui-separator bg-ui-window",
         title && "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]",
         server && "rounded-t-none",
         (!atStart || inset) && "rounded-tl-none",
@@ -181,4 +186,26 @@ export function HeaderButton({
       <Icon className="size-4" />
     </Button>
   );
+}
+
+/**
+ * A split button, as in Nautilus: `Main` acts on click, `Arrow` opens a menu.
+ * Both are header buttons joined in one rounded fill.
+ */
+export function HeaderSplitButton({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="header-split-button"
+      className={cn("flex items-center rounded-ui-control bg-black/6 dark:bg-white/10", className)}
+      {...props}
+    />
+  );
+}
+
+export function HeaderSplitMain({ className, ...props }: React.ComponentProps<typeof HeaderButton>) {
+  return <HeaderButton className={cn("rounded-r-none", className)} {...props} />;
+}
+
+export function HeaderSplitArrow({ className, ...props }: React.ComponentProps<typeof HeaderButton>) {
+  return <HeaderButton className={cn("w-6! rounded-l-none", className)} {...props} />;
 }

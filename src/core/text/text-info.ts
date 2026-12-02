@@ -1,4 +1,4 @@
-/** What the Texts info pane tells about a document. */
+/** What the Editor info pane tells about a document. */
 export type LineBreak = "lf" | "crlf" | "cr" | "mixed";
 
 /** The line ending the text uses; LF for a text with none. */

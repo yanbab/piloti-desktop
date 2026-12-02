@@ -2,7 +2,7 @@ import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { findMatches, stepMatch } from "@/core/text/find-matches";
 
-/** Sets the text Texts is searching for; its matches are marked in the document. */
+/** Sets the text Editor is searching for; its matches are marked in the document. */
 export const setFindQuery = StateEffect.define<string>();
 
 const findQuery = StateField.define<string>({

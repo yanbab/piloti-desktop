@@ -1,4 +1,4 @@
-// Domicile app module: the Images in its own process. See docs/ARCHITECTURE.md.
+// Domicile app module: the Viewer in its own process. See docs/ARCHITECTURE.md.
 import * as React from "react";
 import { _ } from "@/core/util/i18n";
 import { createModuleDocumentHost } from "@/platform/shared/app-module-host";
@@ -8,11 +8,11 @@ import { mountModuleApp } from "@/ui/apps/module-app";
 
 // The shell draws this module's titlebar (`csd: false` in core/data/app-modules.ts).
 export const main = mountModuleApp(
-  { appId: "images", title: "Images", stateKeys: ["images-state"], decorations: "server" },
+  { appId: "images", title: "Viewer", stateKeys: ["images-state"], decorations: "server" },
   async (module) => {
     const path = await module.takeOpenFile();
     const host: ImagesHost = {
-      ...(await createModuleDocumentHost(module, module.files, () => _("Images"))),
+      ...(await createModuleDocumentHost(module, module.files, () => _("Viewer"))),
       binaryFiles: true,
     };
     return () => (
