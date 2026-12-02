@@ -1,16 +1,5 @@
 # Bugs
 
-Finished work lives in `piloti-docs/_ARCHIVES/BUGS-2026-12-02.md`. This file holds only what is left.
-
-## Working rules
-
-- Per domain: a **Suggestions:** line (3 or 4 short ideas, Adwaita/GNOME first, then macOS) and **Tests VM** lines.
-- Tick a task when it is committed, put the ones in progress in **bold**. Mark Claude's suggestions with `💡`; the cheaper, the better.
-- Fixed side bugs are added already ticked, prefixed `FIXED:`. At the end of a batch, move ticked items to the archive.
-- Do not keep a task that needs clarifying: ask, or delete it.
-- One thread per domain, Sonnet medium by default (Opus only for architecture, with approval). One VM test pass per batch, one release per batch.
-
----
 
 ## To do / Open
 
@@ -23,21 +12,22 @@ Finished work lives in `piloti-docs/_ARCHIVES/BUGS-2026-12-02.md`. This file hol
 | Portals | Launching synaptic (or another app) shows a Qt6 dialog, not a Piloti one; review our support |
 | Upstream apps | yelp: content so small it is unreadable |
 | Upstream apps | GNOME apps: no icon theme support in Piloti (falls back to high contrast / hicolor) |
-| Chrome rendering | Check native tooltips and selects in GNOME and Chromium |
 | Startup notification | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) |
-| Shell: Alt-Tab | Ensure it only hides/shows, like the other core components (control panel, launcher) |
 | Shell: Launcher | Review positioning and resizing |
 
 ### 2. Open features
 
 - **Theme engine:** `piloti.desktop.themes`; support table by toolkit; accent colour for GTK and for Qt (how?).
 - **Design:** fix Adwaita CSS window/content background (dark/light), add a Piloti demo section, use fewer background colours; Piloti colours change back to Adwaita.
-- **VFS:** `apps://` with duplicate names: add the command in parentheses (e.g. Settings (qt6ct)), overridable in `/etc/skel/.local/share/applications/`; Tracker/Sparql support for emblems (parked).
 - **Tabs:** all apps that support our tabs in the browser can also manage their own tabs.
-- **Piloti shell:** `&&`, `>>`; prompt support (ps1); rename or keep `autoexec.psh`; system-wide default ini in the `.deb`, per-app ini files, GUIDE-ADMIN.md page.
 - **Devtools:** move Infos, Storage and Apps from the Console into Logs (one panel per change, Apps first, each needs a `devtools.*` call; ConsoleApp.tsx is ~1800 lines); log a module's own VFS operations.
 - **Devtools Advanced pane:** remove Restart piloti (in main menu); GTK Inspector button; GNOME Settings and QT settings buttons (`apps://`); drop GNOME settings panes support (keep the env var for XDG DESKTOP piloti).
 - **Texts:** session handling tests (multi-document tabbed window).
+
+#### DO NOT DO : 
+
+- **VFS:** `apps://` with duplicate names: add the command in parentheses (e.g. Settings (qt6ct)), overridable in `/etc/skel/.local/share/applications/`; Tracker/Sparql support for emblems (parked).
+- **Piloti shell:** `&&`, `>>`; prompt support (ps1); rename or keep `autoexec.psh`; system-wide default ini in the `.deb`, per-app ini files, GUIDE-ADMIN.md page.
 - **Session manager limits:** tab order is active-first after restore; pinned state and closed-tab list not kept; a frame whose active tab is an app module returns as a separate window.
 
 ### 3. Tests VM waiting
