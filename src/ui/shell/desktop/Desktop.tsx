@@ -160,8 +160,10 @@ function DesktopSurface() {
 
   const { xdgUserDirs } = useApps();
   const templatesDir = useTemplatesDirPath(xdgUserDirs);
+  // Listed when the menu opens, not at every start (and watched only while it is open).
+  const [desktopMenuOpen, setDesktopMenuOpen] = React.useState(false);
   const templates =
-    useVfsQuery(vfsKeys.templates(templatesDir), templatesDir, () =>
+    useVfsQuery(vfsKeys.templates(templatesDir), desktopMenuOpen ? templatesDir : null, () =>
       listFsTemplates(piloti, templatesDir),
     ).data ?? NO_TEMPLATES;
 
@@ -200,7 +202,7 @@ function DesktopSurface() {
       <MenuBar />
 
       {/* Desktop Canvas + Right-Click Context Menu + Floating Windows */}
-      <ContextMenu>
+      <ContextMenu onOpenChange={setDesktopMenuOpen}>
         <ContextMenuTrigger className="flex min-h-0 flex-1 flex-col">
           <WindowManager />
         </ContextMenuTrigger>

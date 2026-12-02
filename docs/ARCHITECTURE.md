@@ -107,7 +107,7 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   Launcher, menu bar, Folders, shortcuts); `use-startup-notifications.ts` ends it
   when a ready window of the app appears. Launches the shell does not make need
   Domicile's launch tokens (`_docs/domicile-startup-notification.md`).
-- Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor) have no tab bar, no
+- Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor, Logs) have no tab bar, no
   "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
 - Windows keep their DOM order and are hidden with CSS, so iframes don't reload.
 - A window's view, and each web tab's, is rendered once in a flat list and
@@ -172,7 +172,7 @@ Domicile app module:
   animated icons). Its stylesheet holds only the Tailwind classes of the files
   it imports (`moduleCssSources` in `vite.plugins.ts`). Shared components reach the shell only through small
   contexts (`ui/components/app-icons.ts`, `files-host.ts`), never `ui/context/`.
-- Built with `npm run build:apps` → `dist/apps/<id>/` (`app-store`, `calculator`, `files`, `images`, `selfies`, `monitor`, `terminal`, `texts`).
+- Built with `npm run build:apps` → `dist/apps/<id>/` (`app-store`, `calculator`, `files`, `images`, `selfies`, `monitor`, `logs`, `terminal`, `texts`).
 
 A module and the shell talk as in Electron (`core/apps/module-channel.ts`):
 

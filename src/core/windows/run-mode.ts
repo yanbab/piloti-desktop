@@ -16,6 +16,7 @@ export const ISOLATABLE_APPS: readonly string[] = [
   "files",
   "images",
   "selfies",
+  "logs",
   "monitor",
   "terminal",
   "texts",
@@ -24,6 +25,9 @@ const ISOLATABLE = new Set(ISOLATABLE_APPS);
 
 /** Apps heavy enough to run on their own unless chosen otherwise, on Linux. */
 const SEPARATE_BY_DEFAULT = new Set(["app-store", "images", "monitor", "terminal", "texts"]);
+
+/** Apps that run on their own by default everywhere, the demo's frames too. */
+const ALWAYS_SEPARATE = new Set(["logs"]);
 
 export const RUN_SEPARATELY_ACTION = "shell:run-separately";
 
@@ -39,6 +43,8 @@ export function getRunIn(windowAppId: string): RunIn {
     getAppSetting(appId, "run-in") ?? (former ? getAppSetting(former, "run-in") : undefined);
   if (!canRunIsolated(appId)) return "shell";
   if (chosen) return chosen === "isolated" ? "isolated" : "shell";
+  // DevTools stays out of the shell, the demo included, so the shell does not carry it.
+  if (ALWAYS_SEPARATE.has(appId)) return "isolated";
   // The demo's frames are not processes: nothing to gain there.
   return getEngine().capabilities.systemServices && SEPARATE_BY_DEFAULT.has(appId) ? "isolated" : "shell";
 }

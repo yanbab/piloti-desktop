@@ -3,6 +3,7 @@ import { AdvancedPane } from "@/ui/apps/console/AdvancedPane";
 import { AppsModule } from "@/ui/apps/console/AppsModule";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Badge } from "@/ui/components/ui/badge";
+import { Button } from "@/ui/components/ui/button";
 import { Segmented } from "@/ui/components/ui/segmented";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import * as React from "react";
@@ -1741,6 +1742,12 @@ export function ConsoleApp({
         <HeaderBar.Title interactive>
           <Segmented value={activeModule} onChange={setActiveModule} options={modules} />
         </HeaderBar.Title>
+        <HeaderBar.End>
+          {/* The trace of the shell lives in its own app, out of the shell. */}
+          <Button variant="ghost" size="sm" onClick={() => launchApp("logs")}>
+            {_("Logs")}
+          </Button>
+        </HeaderBar.End>
       </HeaderBar>
 
       {/* Active module (Events stays mounted so its log persists across tab switches) */}

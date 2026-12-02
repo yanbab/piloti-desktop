@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Logs
+Comment=What the shell does: files, API calls, windows, modules
+Exec=piloti-logs
+Icon=piloti-devtools
+Categories=Development;Debugger;
+OnlyShowIn=Piloti;
+X-Piloti-AppId=logs
+X-Piloti-Component=logs
+X-Piloti-ShortName=Logs
+X-Piloti-Category=Development
+X-Piloti-Order=21
+X-Piloti-Pinned=false
+X-Piloti-IconName=code
+X-Piloti-XdgIcons=piloti-devtools;
+X-Piloti-Size=760x480
+X-Piloti-MinSize=420x280

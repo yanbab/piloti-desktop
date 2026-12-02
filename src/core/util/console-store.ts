@@ -1,4 +1,6 @@
 
+import { devlog } from "@/core/devlog/devlog";
+
 export type ConsoleLogLevel = "log" | "info" | "warn" | "error";
 
 export interface ConsoleLogEntry {
@@ -186,6 +188,9 @@ export function formatInspectValue(
 
 function appendLog(level: ConsoleLogLevel, args: unknown[]) {
   const message = args.map((arg) => formatInspectValue(arg)).join(" ");
+  // The shell's own app and boot traces have their own categories.
+  const category = message.startsWith("[piloti:app]") ? "window" : message.startsWith("[piloti:boot]") ? "startup" : "console";
+  devlog(category, level === "log" ? "info" : level, message);
   const last = entries[entries.length - 1];
   if (last && last.level === level && last.message === message) {
     entries = [
