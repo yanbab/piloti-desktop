@@ -82,6 +82,7 @@ import {
   sortDesktopItems,
 } from "@/core/files/desktop-icons";
 import { _, getLocale } from "@/core/util/i18n";
+import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
@@ -2437,6 +2438,7 @@ export function FilesApp({
           onCancel={() => setLoginFor(null)}
         />
       )}
+      <UndoSnackbar active={!windowId || focusedWindowId === windowId} />
     </AppSplitView>
   );
 }

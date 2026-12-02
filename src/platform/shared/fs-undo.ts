@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
 import { appLinkName } from "@/core/files/app-items";
+import { _ } from "@/core/util/i18n";
 import { normalizeVfsPath } from "@/core/files/vfs-paths";
 import { getEngine } from "@/core/ports/engine";
 import {
@@ -24,6 +25,8 @@ export interface FileUndoContext {
 
 interface FileUndoEntry {
   label: string;
+  /** Said to the person right after the operation, with an Undo button. */
+  message?: string;
   undo: () => void | Promise<void>;
   redo: () => void | Promise<void>;
 }
@@ -34,6 +37,7 @@ let future: FileUndoEntry[] = [];
 let snapshot = { undoLabel: null as string | null, redoLabel: null as string | null };
 const stateListeners = new Set<() => void>();
 const appliedListeners = new Set<() => void>();
+const recordedListeners = new Set<(message: string) => void>();
 
 function publish(): void {
   snapshot = {
@@ -47,6 +51,13 @@ function record(entry: FileUndoEntry): void {
   past = [...past.slice(-(MAX_HISTORY - 1)), entry];
   future = [];
   publish();
+  if (entry.message) for (const l of recordedListeners) l(entry.message);
+}
+
+/** Calls `listener` with a sentence ("Moved 3 items to Trash") when an operation that can be undone is done. */
+export function onFileOperationRecorded(listener: (message: string) => void): () => void {
+  recordedListeners.add(listener);
+  return () => recordedListeners.delete(listener);
 }
 
 export async function undoFileOperation(): Promise<boolean> {
@@ -132,6 +143,7 @@ export async function trashWithUndo(ctx: FileUndoContext, paths: readonly string
   if (!trashed.some(Boolean)) return;
   record({
     label: "Move to Trash",
+    message: originals.length === 1 ? _("Moved 1 item to Trash") : _("Moved %s items to Trash", originals.length),
     undo: () => restoreAll(ctx, trashed),
     redo: async () => {
       trashed = await trashAll(ctx, originals);
@@ -195,6 +207,7 @@ export async function moveWithUndo(
   if (moves.length > 0) {
     record({
       label: "Move",
+      message: moves.length === 1 ? _("Moved 1 item") : _("Moved %s items", moves.length),
       undo: async () => {
         for (const m of moves) {
           const back = await moveFsEntry(ctx.piloti, m.to, parentDir(m.from), { name: baseName(m.from) });
