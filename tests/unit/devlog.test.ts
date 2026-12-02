@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { devlog, readDevlog, resetDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
-import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers } from "@/core/devlog/logged-vfs";
+import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers, vfsWatchInfo } from "@/core/devlog/logged-vfs";
 import { runShellCall } from "@/core/ports/shell-calls";
 import type { Vfs } from "@/core/ports/vfs";
 import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
@@ -64,6 +64,9 @@ describe("logged vfs", () => {
     const stopA = vfs.watch("/a", () => undefined);
     const stopB = vfs.watch("/b", () => undefined);
     expect(activeVfsWatchers()).toBe(2);
+    const stopA2 = vfs.watch("/a", () => undefined);
+    expect(vfsWatchInfo().watchedPaths).toEqual(["/a ×2", "/b"]);
+    stopA2();
     stopA();
     stopA();
     expect(activeVfsWatchers()).toBe(1);
@@ -72,6 +75,8 @@ describe("logged vfs", () => {
     expect(readDevlog().entries.map((e) => e.message)).toEqual([
       "watch /a (1 active)",
       "watch /b (2 active)",
+      "watch /a (3 active)",
+      "unwatch /a (2 active)",
       "unwatch /a (1 active)",
       "unwatch /b (0 active)",
     ]);

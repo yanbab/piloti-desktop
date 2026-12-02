@@ -6,4 +6,6 @@ export interface LogsHost {
   read(after: number, limit?: number): Promise<DevlogRead>;
   /** Also record the chatty lines (VFS reads, focus changes, IPC). */
   setVerbose(verbose: boolean): Promise<void>;
+  /** Opens DevTools (the Console), which stays in the shell for now. */
+  openDevtools(): void;
 }

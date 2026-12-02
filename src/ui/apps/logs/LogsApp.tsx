@@ -30,7 +30,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [text, setText] = React.useState("");
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
-  const [watchers, setWatchers] = React.useState<number | undefined>();
+  const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
   const lastId = React.useRef(0);
 
   React.useEffect(() => {
@@ -42,7 +42,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
         const result = await host.read(lastId.current, 1000);
         const { entries: fresh, lastId: newest } = result;
         if (stopped) return;
-        setWatchers(result.watchers);
+        setWatch(result.watchers === undefined ? undefined : { count: result.watchers, paths: result.watchedPaths ?? [] });
         // The shell restarted: its ids begin again.
         if (newest < lastId.current) {
           lastId.current = 0;
@@ -120,7 +120,14 @@ export function LogsApp({ host }: { host: LogsHost }) {
           <Switch size="sm" checked={verbose} onCheckedChange={onVerbose} />
           {_("Verbose")}
         </label>
-        {watchers !== undefined && <span title={_("Open file watches")}>{_("Watchers")}: {watchers}</span>}
+        {watch && (
+          <span title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
+            {_("Watchers")}: {watch.count}
+          </span>
+        )}
+        <Button variant="ghost" size="sm" onClick={host.openDevtools}>
+          {_("DevTools")}
+        </Button>
         <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
           {paused ? _("Resume") : _("Pause")}
         </Button>

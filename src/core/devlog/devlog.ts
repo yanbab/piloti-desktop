@@ -77,6 +77,8 @@ export interface DevlogRead {
   lastId: number;
   /** VFS watches started and not stopped yet (0 until a logged VFS reports). */
   watchers?: number;
+  /** Where they are (`path`, or `path ×n`). */
+  watchedPaths?: string[];
 }
 
 /** The lines newer than `after`, oldest first, at most `limit`. */

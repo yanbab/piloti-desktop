@@ -42,10 +42,22 @@ const describe = (name: string, args: readonly unknown[]): string => {
 
 /** Watches started and not stopped yet, through any logged VFS: a leak shows as a number that only grows. */
 let activeWatchers = 0;
+const watchedPaths = new Map<string, number>();
 export const activeVfsWatchers = (): number => activeWatchers;
 
+/** The count and the paths behind it (`path` or `path ×n`), for DevTools. */
+export function vfsWatchInfo(): { watchers: number; watchedPaths: string[] } {
+  return {
+    watchers: activeWatchers,
+    watchedPaths: [...watchedPaths].map(([path, n]) => (n > 1 ? `${path} ×${n}` : path)).sort(),
+  };
+}
+
 /** Test helper. */
-export const resetActiveVfsWatchers = (): void => void (activeWatchers = 0);
+export const resetActiveVfsWatchers = (): void => {
+  activeWatchers = 0;
+  watchedPaths.clear();
+};
 
 export function loggedVfs(vfs: Vfs): Vfs {
   const wrapped: Record<string, unknown> = {};
@@ -56,6 +68,8 @@ export function loggedVfs(vfs: Vfs): Vfs {
     const watch = (args: unknown[]) => {
       // Counted even when not looking, so the number is right when someone does.
       activeWatchers += 1;
+      const watched = String(args[0]);
+      watchedPaths.set(watched, (watchedPaths.get(watched) ?? 0) + 1);
       devlog("vfs", "debug", () => `watch ${String(args[0])} (${activeWatchers} active)`);
       const stop = original.apply(vfs, args) as () => void;
       let stopped = false;
@@ -63,6 +77,9 @@ export function loggedVfs(vfs: Vfs): Vfs {
         if (!stopped) {
           stopped = true;
           activeWatchers -= 1;
+          const left = (watchedPaths.get(watched) ?? 1) - 1;
+          if (left > 0) watchedPaths.set(watched, left);
+          else watchedPaths.delete(watched);
           devlog("vfs", "debug", () => `unwatch ${String(args[0])} (${activeWatchers} active)`);
         }
         stop();

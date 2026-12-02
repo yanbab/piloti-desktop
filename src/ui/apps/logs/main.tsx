@@ -11,6 +11,7 @@ export const main = mountModuleApp(
     const host: LogsHost = {
       read: (after, limit) => module.calls.devlog.read(after, limit),
       setVerbose: (verbose) => module.calls.devlog.setVerbose(verbose),
+      openDevtools: () => void module.calls.apps.launch("console"),
     };
     return () => <LogsApp host={host} />;
   },

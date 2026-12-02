@@ -1,20 +1,23 @@
 /** Logs in a shell window (when chosen), or in the demo's iframe. */
 import * as React from "react";
-import { activeVfsWatchers } from "@/core/devlog/logged-vfs";
+import { vfsWatchInfo } from "@/core/devlog/logged-vfs";
 import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
+import { usePiloti } from "@/platform/shared/piloti";
 import type { LogsHost } from "@/ui/apps/logs/host";
 import { LogsApp } from "@/ui/apps/logs/LogsApp";
 
 /** In the shell: its own trace, read directly. */
 export const ShellLogsApp = () => {
+  const piloti = usePiloti();
   const host = React.useMemo<LogsHost>(
     () => ({
-      read: async (after, limit) => ({ ...readDevlog(after, limit), watchers: activeVfsWatchers() }),
+      read: async (after, limit) => ({ ...readDevlog(after, limit), ...vfsWatchInfo() }),
       setVerbose: async (verbose) => setDevlogVerbose(verbose),
+      openDevtools: () => piloti.apps.launch("console"),
     }),
-    [],
+    [piloti],
   );
   return <LogsApp host={host} />;
 };
@@ -27,6 +30,7 @@ export const FrameLogsApp = ({ windowId }: { windowId: string }) => {
     return {
       read: (after, limit) => calls.devlog.read(after, limit),
       setVerbose: (verbose) => calls.devlog.setVerbose(verbose),
+      openDevtools: () => void calls.apps.launch("console"),
     };
   }, [windowId]);
   return <LogsApp host={host} />;

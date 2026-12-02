@@ -1219,5 +1219,6 @@
   "IPC": "IPC",
   "Nothing logged yet.": "Nada registrado todavía.",
   "Open file watches": "Observadores de archivos abiertos",
-  "Watchers": "Observadores"
+  "Watchers": "Observadores",
+  "DevTools": "DevTools"
 }
