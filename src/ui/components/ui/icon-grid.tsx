@@ -1312,7 +1312,7 @@ export function IconGrid({
                   onCommitRename?.(item, e.currentTarget.value);
                 }}
                 className={cn(
-                  "w-auto min-w-[3.5rem] max-w-full rounded bg-ui-hud-dark px-1.5 py-0.5 text-ui-body leading-tight font-medium text-ui-hud-dark-label ring-1 ring-ui-accent outline-none",
+                  "w-auto min-w-[3.5rem] max-w-full rounded-ui-control border border-ui-accent bg-ui-window px-1.5 py-0.5 text-ui-body leading-tight font-medium text-ui-label outline-none",
                   compactHorizontal ? "text-left" : "text-center",
                 )}
               />

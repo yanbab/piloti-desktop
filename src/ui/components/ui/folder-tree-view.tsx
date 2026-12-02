@@ -964,7 +964,7 @@ function RenameField({
       onBlur={(e) => {
         if (!done.current) onCommit(item, e.currentTarget.value);
       }}
-      className="min-w-28 rounded bg-ui-hud-dark px-1.5 py-0.5 text-ui-body font-medium text-ui-hud-dark-label ring-1 ring-ui-accent outline-none"
+      className="min-w-28 rounded-ui-control border border-ui-accent bg-ui-window px-1.5 py-0.5 text-ui-body font-medium text-ui-label outline-none"
     />
   );
 }
