@@ -2,6 +2,19 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.4 — 2026-12-02
+
+Changes since v0.11.3.
+
+- Logs app: a shared trace of the shell, with unwatch logging, a watched-paths tooltip and a DevTools button.
+- Folders and Desktop: Templates are listed when the New menu opens.
+- Folders: Computer and Network places (gvfs); path shown under the name in the info pane.
+- Desktop menu bar and app drops onto folders, the desktop and the Dock.
+- Startup notification begins in `launchDesktopCommand`.
+- Single-window apps; New Tab menu with symbolic icons.
+- Website rebuilt with Jekyll from `docs/index.md`.
+- Debian live image configuration (live-build).
+
 ## 0.11.3 — 2026-12-01
 
 Changes since v0.11.2.
