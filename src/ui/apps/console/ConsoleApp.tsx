@@ -12,7 +12,7 @@ import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import { GaugeIcon, DatabaseIcon } from "lucide-react";
-import { AppWindowIcon, MonitorIcon, SettingsIcon } from "@/ui/components/ui/symbols";
+import { AppWindowIcon, MonitorIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
@@ -48,14 +48,26 @@ import {
   listVfsStateFiles,
 } from "@/core/state/vfs-state";
 
-export type ConsoleModuleId = "inspector" | "apps" | "advanced" | "storage";
+export type ConsoleModuleId = "inspector" | "advanced";
 
-type InspectorSectionId =
-  | "windows"
-  | "displays"
-  | "settings"
-  | "state"
-  | "performance";
+type InspectorSectionId = "windows" | "displays" | "state" | "performance";
+
+/** Tab ids saved by older versions: Apps and Storage are now sections of Infos. */
+function resolveLegacyModule(
+  id: string | null | undefined,
+): { module: ConsoleModuleId; section?: InspectorSectionId } | null {
+  switch (id) {
+    case "inspector":
+    case "advanced":
+      return { module: id };
+    case "apps":
+      return { module: "inspector", section: "performance" };
+    case "storage":
+      return { module: "inspector", section: "state" };
+    default:
+      return null;
+  }
+}
 
 /** Component renders, and the demo's VFS persistence counters (writes, coalesced flushes, listener fan-out). */
 function PerformanceSection() {
@@ -201,7 +213,7 @@ function useWindowProcessNames(windows: readonly DesktopWindowInstance[]): Map<n
   return names;
 }
 
-function InspectorModule() {
+function InspectorModule({ initialSection }: { initialSection?: InspectorSectionId }) {
   const piloti = usePiloti();
   const displays = useDisplays() ?? [];
   const settings = useDesktopSettings(["connectedWifi", "installedWebApps", "themeMode", "wifiEnabled"]);
@@ -212,7 +224,7 @@ function InspectorModule() {
     useWatch(piloti.browser, "change", () => piloti.browser.windows) ?? [];
 
   const [activeSection, setActiveSection] =
-    React.useState<InspectorSectionId>("windows");
+    React.useState<InspectorSectionId>(initialSection ?? "windows");
   const processNames = useWindowProcessNames(
     compositor && activeSection === "windows" ? windows : [],
   );
@@ -225,8 +237,7 @@ function InspectorModule() {
   const sections: { id: InspectorSectionId; label: string; icon: React.ReactNode }[] = [
     { id: "windows", label: "Windows", icon: <AppWindowIcon className="size-4 shrink-0" /> },
     { id: "displays", label: "Displays", icon: <MonitorIcon className="size-4 shrink-0" /> },
-    { id: "settings", label: "Settings", icon: <SettingsIcon className="size-4 shrink-0" /> },
-    { id: "state", label: "State", icon: <DatabaseIcon className="size-4 shrink-0" /> },
+    { id: "state", label: _("State"), icon: <DatabaseIcon className="size-4 shrink-0" /> },
     { id: "performance", label: _("Performance"), icon: <GaugeIcon className="size-4 shrink-0" /> },
   ];
 
@@ -439,15 +450,6 @@ function InspectorModule() {
             )}
           </div>
         );
-      case "settings":
-        return (
-          <InspectorJsonCard
-            title={_("Settings")}
-            data={settings}
-            themeMode={settings.themeMode}
-            expandLevel={2}
-          />
-        );
       case "state": {
         const stateRoots = [
           { label: "~/.config/piloti", prefix: `${VFS_HOME}/.config/piloti` },
@@ -458,6 +460,12 @@ function InspectorModule() {
         const allFiles = listVfsStateFiles().sort((a, b) => a.path.localeCompare(b.path));
         return (
           <div className="space-y-4">
+            <InspectorJsonCard
+              title={_("Settings")}
+              data={settings}
+              themeMode={settings.themeMode}
+              expandLevel={2}
+            />
             {stateRoots.map((group) => {
               const groupFiles = allFiles.filter(
                 (f) =>
@@ -563,11 +571,27 @@ function InspectorModule() {
                 </div>
               );
             })}
+            {vfsInspector() && (
+              <div className="overflow-hidden rounded-ui-box bg-ui-group">
+                <div className="border-b border-ui-separator px-3.5 py-2 text-ui-body font-semibold text-ui-label">
+                  {_("Browser storage")}
+                </div>
+                <StorageModule className="h-[28rem]" />
+              </div>
+            )}
           </div>
         );
       }
       case "performance":
-        return <PerformanceSection />;
+        return (
+          <div className="space-y-6">
+            <PerformanceSection />
+            <div>
+              <div className="mb-2 text-ui-body font-semibold text-ui-label">{_("Apps")}</div>
+              <AppsModule />
+            </div>
+          </div>
+        );
     }
   };
 
@@ -733,7 +757,7 @@ function readLocalStorageEntries(): StorageEntry[] {
   return entries;
 }
 
-function StorageModule() {
+function StorageModule({ className }: { className?: string }) {
   const settings = useDesktopSettings(["connectedWifi", "installedWebApps", "themeMode", "wifiEnabled"]);
   const [entries, setEntries] = React.useState<StorageEntry[]>(() =>
     readLocalStorageEntries()
@@ -832,7 +856,7 @@ function StorageModule() {
   }, [entries]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
       {/* Split Explorer */}
       {entries.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-ui-label-secondary">
@@ -962,21 +986,21 @@ export function ConsoleApp({
   const { launchApp } = useWindowManager();
 
   const DEVTOOLS_ACTIVE_MODULE_KEY = "piloti.devtools.activeModule.v1";
-  const isModuleId = (v: string | null | undefined): v is ConsoleModuleId =>
-    v === "inspector" ||
-    v === "apps" ||
-    v === "advanced" ||
-    (v === "storage" && vfsInspector() !== null);
+  const [initialSection, setInitialSection] = React.useState<InspectorSectionId | undefined>(
+    () => resolveLegacyModule(initialModule)?.section,
+  );
 
   const [activeModule, setActiveModule] = React.useState<ConsoleModuleId>(
     () => {
-      if (isModuleId(initialModule)) return initialModule;
+      const fromPayload = resolveLegacyModule(initialModule);
+      if (fromPayload) return fromPayload.module;
       try {
         const saved = readVfsStateString(
           VFS_STATE_PATHS.devtoolsModule,
           DEVTOOLS_ACTIVE_MODULE_KEY
         )?.trim();
-        if (isModuleId(saved)) return saved;
+        const resolved = resolveLegacyModule(saved);
+        if (resolved) return resolved.module;
       } catch {
         // ignore storage errors
       }
@@ -985,16 +1009,18 @@ export function ConsoleApp({
   );
 
   React.useEffect(() => {
-    if (isModuleId(initialModule)) {
-      setActiveModule(initialModule);
+    const resolved = resolveLegacyModule(initialModule);
+    if (resolved) {
+      setActiveModule(resolved.module);
+      setInitialSection(resolved.section);
     }
   }, [initialModule]);
 
   React.useEffect(() => {
     return subscribeVfsPath(VFS_STATE_PATHS.devtoolsModule, (raw) => {
-      const mod = parseVfsStateString(raw);
-      if (isModuleId(mod)) {
-        setActiveModule(mod);
+      const resolved = resolveLegacyModule(parseVfsStateString(raw));
+      if (resolved) {
+        setActiveModule(resolved.module);
       }
     });
   }, []);
@@ -1009,9 +1035,7 @@ export function ConsoleApp({
 
   const modules: { id: ConsoleModuleId; label: string; badge?: number }[] = [
     { id: "inspector", label: _("Infos") },
-    { id: "apps", label: _("Apps") },
     { id: "advanced", label: _("Advanced") },
-    ...(vfsInspector() ? [{ id: "storage" as const, label: "Storage" }] : []),
   ];
   useWindowTitle(modules.find((m) => m.id === activeModule)?.label ?? null);
 
@@ -1031,13 +1055,14 @@ export function ConsoleApp({
       </HeaderBar>
 
       {/* Active module */}
-      {activeModule === "inspector" && <InspectorModule />}
-      {(activeModule === "apps" || activeModule === "advanced") && (
+      {activeModule === "inspector" && (
+        <InspectorModule key={initialSection ?? "default"} initialSection={initialSection} />
+      )}
+      {activeModule === "advanced" && (
         <div className="min-h-0 flex-1 overflow-auto p-4">
-          {activeModule === "apps" ? <AppsModule /> : <AdvancedPane />}
+          <AdvancedPane />
         </div>
       )}
-      {activeModule === "storage" && <StorageModule />}
     </div>
   );
 }
