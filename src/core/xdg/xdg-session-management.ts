@@ -26,6 +26,12 @@ interface XdgSessionWindow {
   fullscreen: boolean;
   pinned: boolean;
   payload?: string;
+  /** Tabs of a Browser frame, in bar order (`id` is the active one's `web:` URL). */
+  tabs?: SessionTab[];
+}
+
+interface SessionTab {
+  url: string;
 }
 
 interface SessionWindowInput {
@@ -42,6 +48,18 @@ interface SessionWindowInput {
   fullscreen?: boolean;
   pinned?: boolean;
   payload?: string;
+  /** Pages open in the frame, in bar order. */
+  tabs?: readonly SessionTab[];
+}
+
+function parseTabs(raw: unknown): SessionTab[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const tabs: SessionTab[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry) || typeof entry.url !== "string" || !entry.url) continue;
+    tabs.push({ url: entry.url });
+  }
+  return tabs.length > 0 ? tabs : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -66,6 +84,7 @@ function parseSessionWindow(raw: unknown): XdgSessionWindow | null {
     fullscreen: Boolean(raw.fullscreen),
     pinned: Boolean(raw.pinned),
     ...(typeof raw.payload === "string" && raw.payload ? { payload: raw.payload } : {}),
+    ...(parseTabs(raw.tabs) ? { tabs: parseTabs(raw.tabs) } : {}),
   };
 }
 
@@ -88,6 +107,8 @@ function serializeWindowToXdgSession(
     fullscreen: Boolean(win.fullscreen),
     pinned: Boolean(win.pinned),
     ...(typeof win.payload === "string" && win.payload ? { payload: win.payload } : {}),
+    // One tab is the window's own page: nothing more to keep.
+    ...(win.tabs && win.tabs.length > 1 ? { tabs: win.tabs.map((t) => ({ url: t.url })) } : {}),
   };
 }
 
@@ -151,5 +172,5 @@ export {
   saveXdgSession,
   serializeWindowToXdgSession,
 };
-export type { SessionWindowInput, XdgSessionWindow };
+export type { SessionTab, SessionWindowInput, XdgSessionWindow };
 

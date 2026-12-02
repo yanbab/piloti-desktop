@@ -134,6 +134,8 @@ export function useWindowsValue(
     new Map()
   );
   const sessionHydratedRef = React.useRef(false);
+  /** Tabs of a restored Browser window still to open, by its first tab's id. */
+  const pendingRestoreTabsRef = React.useRef<Map<string, string[]>>(new Map());
   const clientWindowRequestListenersRef = React.useRef(
     new Set<(req: WindowRequest) => void>()
   );
@@ -462,6 +464,13 @@ export function useWindowsValue(
             : clampWorkspace(settings.activeWorkspace, settings.workspaceCount);
         const pinned = restored?.pinned ?? false;
         const restoredAsBrowser = restored?.payload === "browser";
+        if (restoredAsBrowser && restored?.tabs && restored.tabs.length > 1) {
+          // The window's own page is the active tab; the others follow it.
+          const others = restored.tabs.map((t) => t.url);
+          const at = others.indexOf(bw.url);
+          if (at >= 0) others.splice(at, 1);
+          pendingRestoreTabsRef.current.set(bw.id, others);
+        }
         const browserApp =
           !bw.isApp && !isModule && (restoredAsBrowser || pendingBrowserAppRef.current > 0);
         if (browserApp && !restoredAsBrowser) pendingBrowserAppRef.current -= 1;
@@ -1099,6 +1108,22 @@ export function useWindowsValue(
     },
     [piloti]
   );
+
+  // The other tabs of a restored Browser window open once it exists.
+  React.useEffect(() => {
+    const pending = pendingRestoreTabsRef.current;
+    if (pending.size === 0) return;
+    const live = new Set(browserWindows.map((bw) => bw.id));
+    for (const [id, urls] of [...pending]) {
+      if (!live.has(id)) continue;
+      pending.delete(id);
+      for (const url of urls) {
+        const mod = resolveAppModuleByUrl(url);
+        if (mod) openModuleTab(`browser:${id}`, mod.id);
+        else openBrowserTab(`browser:${id}`, url);
+      }
+    }
+  }, [browserWindows, openBrowserTab, openModuleTab]);
 
   const selectBrowserTab = React.useCallback((windowId: string, tabId: string) => {
     const tab = `browser:${tabId}`;
@@ -1906,6 +1931,7 @@ export function useWindowsValue(
     focusedWindowId,
     launchApp,
     closeWindow,
+    reopenClosedBrowserTab,
     toggleMinimizeWindow,
     toggleMaximizeWindow,
     tileWindow,
@@ -1949,8 +1975,14 @@ export function useWindowsValue(
     }
     const records = combinedWindows.map((w) =>
       serializeWindowToXdgSession(
-        // Browser windows come back as Browser windows, not web apps.
-        w.browserWindowId && w.appId === "browser" ? { ...w, payload: "browser" } : w,
+        // Browser windows come back as Browser windows, not web apps, with their tabs.
+        w.browserWindowId && w.appId === "browser"
+          ? {
+              ...w,
+              payload: "browser",
+              tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
+            }
+          : w,
         primaryMonitorName
       )
     );

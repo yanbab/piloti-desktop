@@ -23,6 +23,7 @@ export interface UseGlobalShortcutsParams {
     options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean },
   ) => void;
   closeWindow: (id: string) => void;
+  reopenClosedBrowserTab: (windowId: string) => void;
   toggleMinimizeWindow: (id: string) => void;
   toggleMaximizeWindow: (id: string) => void;
   tileWindow: (id: string, side: "left" | "right") => void;
@@ -44,6 +45,7 @@ export function useGlobalShortcuts({
   focusedWindowId,
   launchApp,
   closeWindow,
+  reopenClosedBrowserTab,
   toggleMinimizeWindow,
   toggleMaximizeWindow,
   tileWindow,
@@ -210,6 +212,19 @@ export function useGlobalShortcuts({
           return;
         }
       }
+      // Browser pages handle it themselves (and prevent it); this covers app tabs.
+      if (
+        !e.defaultPrevented &&
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "t" &&
+        focusedWindowId?.startsWith("browser:")
+      ) {
+        e.preventDefault();
+        reopenClosedBrowserTab(focusedWindowId);
+        return;
+      }
       if (e.altKey && e.key === ",") {
         e.preventDefault();
         launchApp("settings");
@@ -276,6 +291,7 @@ export function useGlobalShortcuts({
     focusedWindowId,
     compositor,
     launchApp,
+    reopenClosedBrowserTab,
     overviewOpen,
     setControlPanelOpen,
     setLauncherOpen,

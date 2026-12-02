@@ -115,11 +115,19 @@ Duplicates to merge:
 - [x] Disabled entries (Folders, Terminal) removed from the New Tab menu: they are listed once the modules are installed
 - [x] + and chevron are smaller (24px) in the tab bar
 - [ ] all apps that support our tabs in browser can also manage their own tabs.
-- [ ] session manage application restoring their tabs and URI, like we save windows position
+- [x] session manage application restoring their tabs and URI, like we save windows position. 💡 A Browser window saves all its tabs (in `session.json`, `tabs`) and brings them back after a restart; the active tab is opened first, the others follow. Ctrl+Shift+T now also works when an app tab (not only a web page) has focus.
 
 ### Session manager
 
-- [ ] Store app opened tabs and window positions and urls, workspace, size etc (we do some already)
+- [x] Store app opened tabs and window positions and urls, workspace, size etc (we do some already): see the tabs item above. Limits: tab order is active-first after a restore, pinned state and the closed-tab list are not kept, and a frame whose active tab is an app module comes back as a separate module window.
+
+**Suggestions:** keep the closed-tab list across restarts (Ctrl+Shift+T after login); restore the tab order and pinned tabs exactly; save the scroll position and zoom of each page; a "Reopen Closed Window" command (Ctrl+Shift+N) for whole frames.
+
+**VM tests:**
+
+- [ ] 💡 Open a Browser window with three tabs, log out and back in: the window returns at the same place with the three pages.
+- [ ] 💡 With a Folders or Texts tab focused, close a tab and press Ctrl+Shift+T: it comes back.
+- [ ] 💡 Turn off "restore windows on login" in Settings, restart: no window or tab returns.
 
 ### Portals
 
