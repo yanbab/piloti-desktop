@@ -2,7 +2,7 @@ import * as React from "react";
 import type { DocumentHost } from "@/core/ports/app-host";
 
 /**
- * Everything the Texts needs from the host it runs in: the shell, or a
+ * Everything the Editor needs from the host it runs in: the shell, or a
  * Domicile app module (see docs/ARCHITECTURE.md). TextsApp itself never imports
  * shell modules.
  */

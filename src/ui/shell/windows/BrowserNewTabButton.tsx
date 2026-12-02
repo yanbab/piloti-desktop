@@ -54,7 +54,7 @@ export function BrowserNewTabButton({
     []
   );
   if (appId !== "browser") {
-    // Terminal, Texts, Images, Folders: a new tab is another one of the same app.
+    // Terminal, Editor, Viewer, Folders: a new tab is another one of the same app.
     const own = APP_MODULES.find((m) => (m.appId ?? m.id) === appId);
     if (!own) return null;
     return (

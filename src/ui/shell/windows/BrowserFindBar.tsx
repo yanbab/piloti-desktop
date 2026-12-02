@@ -8,7 +8,7 @@ const iconButton =
   "flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary transition-colors hover-fill:bg-black/8 hover-fill:text-ui-label disabled:pointer-events-none disabled:opacity-35 dark:hover-fill:bg-white/10";
 
 /**
- * Find in page (Ctrl+F): floats at the top right of the page, as in Texts.
+ * Find in page (Ctrl+F): floats at the top right of the page, as in Editor.
  * Enter steps to the next match, Shift+Enter to the previous one.
  */
 export function BrowserFindBar({

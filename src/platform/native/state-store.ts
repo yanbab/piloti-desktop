@@ -28,7 +28,7 @@ export interface NativeStateStore extends StateSource {
 
 export async function createNativeStateStore(vfs: Vfs, home: string): Promise<NativeStateStore> {
   const configRoot = `${home}/.config/piloti`;
-  /** Texts has its own folder, read by the shell too. */
+  /** Editor has its own folder, read by the shell too. */
   const textsRoot = `${home}/.config/piloti-texts`;
   const values = new Map<string, string>();
   const listeners = new Map<string, Set<() => void>>();

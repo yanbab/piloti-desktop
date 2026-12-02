@@ -61,7 +61,7 @@ const subscribe = (onChange: () => void) => {
 };
 const getSnapshot = () => (cache ??= readBrowserBookmarks());
 
-/** Live bookmarks (also follows edits of the file in Files / Texts). */
+/** Live bookmarks (also follows edits of the file in Files / Editor). */
 export function useBrowserBookmarks(): BrowserBookmark[] {
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

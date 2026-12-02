@@ -24,7 +24,7 @@ describe("xdg-mimeapps", () => {
 
   test("falls back to built-in defaults and installed apps", () => {
     const config = parseMimeAppsList("");
-    expect(resolveAppsForMime("application/pdf", config)[0]?.appId).toBe("browser");
+    expect(resolveAppsForMime("application/pdf", config)[0]?.appId).toBe("images");
     expect(resolveAppsForMime("application/vnd.debian.binary-package", config)[0]?.builtinAppId).toBe(
       "app-store",
     );

@@ -1,6 +1,6 @@
 /**
  * Apps renamed after users had them pinned, saved or chosen: Text Editor is
- * Texts, Camera is Selfies. Old ids are read as the new ones.
+ * Editor, Camera is Selfies. Old ids are read as the new ones.
  */
 const RENAMED: Record<string, string> = { "text-editor": "texts", camera: "selfies" };
 

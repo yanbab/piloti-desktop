@@ -1,4 +1,4 @@
-/** The Images in a shell window, or its demo iframe. */
+/** The Viewer in a shell window, or its demo iframe. */
 import * as React from "react";
 import { getEngine } from "@/core/ports/engine";
 import { createShellDocumentHost } from "@/platform/shared/app-shell-host";

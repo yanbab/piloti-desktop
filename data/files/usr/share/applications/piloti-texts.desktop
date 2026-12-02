@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Texts
-Name[fr]=Textes
-Name[es]=Textos
+Name=Editor
+Name[fr]=Éditeur
+Name[es]=Editor
 Comment=Edit plain text and Markdown files
 Exec=piloti-texts %F
 Icon=accessories-text-editor
@@ -11,7 +11,7 @@ MimeType=text/plain;text/markdown;text/css;text/csv;application/json;application
 OnlyShowIn=Piloti;
 X-Piloti-AppId=texts
 X-Piloti-Component=texts
-X-Piloti-ShortName=Texts
+X-Piloti-ShortName=Editor
 X-Piloti-Category=Utilities
 X-Piloti-Order=50
 X-Piloti-Pinned=true
