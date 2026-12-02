@@ -73,8 +73,11 @@ export interface Vfs {
   /** The `metadata::*` values that are set, among `keys`. */
   metadata(path: string, keys: readonly string[]): Promise<Record<string, string>>;
   setMetadata(path: string, patch: Record<string, string | number>): Promise<void>;
-  /** A thumbnail data URL, if there is one. */
-  thumbnail(path: string): Promise<string | undefined>;
+  /**
+   * A thumbnail data URL, if there is one. With `generate`, a missing one is made
+   * (on Linux, by the system's thumbnailers, into `~/.cache/thumbnails`).
+   */
+  thumbnail(path: string, options?: { generate?: boolean }): Promise<string | undefined>;
   /** Owner, permissions and dates, or `null` if there is no such file. */
   fileInfo(path: string): Promise<VfsFileInfo | null>;
   /** The opened and created dates of a folder's entries, by name, in one call. */

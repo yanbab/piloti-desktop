@@ -38,6 +38,9 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; the More menu holds Verbose, Watchers and DevTools.
 - **Devtools / Logs:** Infos ▸ Performance render counts still update, and Logs keeps polling after closing and reopening DevTools.
 
+- **Folders / thumbnails:** icons, list and info pane show the XDG thumbnail (`~/.cache/thumbnails/large|normal`, matched by URI and modification second); missing ones for images, video and PDF are made on demand for the visible items with the system's `*.thumbnailer` programs (failures in `fail/piloti/`).
+- **Folders / Open With:** the list only holds apps whose `.desktop` declares the file's type (or an alias or parent), the default comes first and a separator follows it.
+
 ### 3b. On hold
 
 - **Devtools:** the next step is excluded for now.
@@ -54,7 +57,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (422 lines) like the Infos sections.
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
-- **Folders/Desktop:** remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
+- **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.
 - **Startup notification:** spinner on the dock icon; timeout with "Failed to start" toast and "Show log"; cancel button; compositor launch tokens.

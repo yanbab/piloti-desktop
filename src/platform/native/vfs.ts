@@ -17,7 +17,7 @@ import {
   type VfsStat,
 } from "@/core/ports/vfs";
 import { parseTrashInfo } from "@/core/xdg/xdg-trash";
-import { lookupXdgThumbnailDataUrl } from "@/core/xdg/xdg-thumbnails";
+import { createThumbnails } from "@/platform/native/thumbnailer";
 
 /** Domicile's `FileType` and `SystemErrorKind` values. */
 const DIRECTORY = 1;
@@ -143,6 +143,20 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
     watchOptions,
   );
 
+  const thumbnails = createThumbnails({
+    run,
+    read: (path) => found(files.read(path), path),
+    write: async (path, data) => {
+      const result = await files.write(path, data);
+      result.match({
+        Ok: () => undefined,
+        Err: (error) => {
+          throw new VfsError("failed", `${path}: ${error.message}`);
+        },
+      });
+    },
+  });
+
   return {
     readText: (path) => found(files.readText(path), path),
     read: (path) => found(files.read(path), path),
@@ -228,10 +242,10 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
         await run(["chmod", mode.toString(8).padStart(4, "0"), "--", path]);
         if (options?.recursive) await run(["chmod", "-R", recursiveChmodSpec(mode), "--", path]);
       }),
-    async thumbnail(path) {
-      const realPath = (await stat(path))?.realPath;
-      if (!realPath) return undefined;
-      return (await lookupXdgThumbnailDataUrl(domicile, realPath)) ?? undefined;
+    async thumbnail(path, options) {
+      const st = await stat(path);
+      if (!st || st.kind !== "file") return undefined;
+      return thumbnails.thumbnail(st.realPath, st.modifiedMs, options?.generate === true);
     },
   };
 }
