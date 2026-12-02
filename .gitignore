@@ -33,7 +33,7 @@ coverage/
 test-results/
 playwright-report/
 
-_*
+/_docs/
 # Root dot files (keep CI config and this file)
 /.*
 !/.gitignore
@@ -42,3 +42,5 @@ _*
 
 # Local settings of scripts/try.sh
 scripts/try.local.conf
+docs/_site/
+docs/.jekyll-cache/
