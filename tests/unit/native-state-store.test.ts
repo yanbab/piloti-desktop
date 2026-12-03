@@ -1,23 +1,23 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { createNativeStateStore, type NativeStateStore } from "@/platform/native/state-store";
+import { createNativeStateStore, type NativeStateStore, type NativeStateStoreOptions } from "@/platform/native/state-store";
 import { createNativeVfs, type NativeVfsHost } from "@/platform/native/vfs";
 import { createFakeDomicile } from "../helpers/fake-domicile";
 
 const HOME = "/home/user";
 const CONFIG = `${HOME}/.config/piloti`;
-const settle = () => new Promise((r) => setTimeout(r, 60));
+const settle = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
 const stores: NativeStateStore[] = [];
 afterEach(() => stores.splice(0).forEach((s) => s.dispose()));
 
-async function start(seed: Record<string, string> = {}) {
+async function start(seed: Record<string, string> = {}, options?: NativeStateStoreOptions) {
   const fake = createFakeDomicile();
   const vfs = createNativeVfs(fake.domicile as unknown as NativeVfsHost, { debounceMs: 5 });
   for (const [path, text] of Object.entries(seed)) {
     await vfs.createDir(path.slice(0, path.lastIndexOf("/")));
     await vfs.write(path, text);
   }
-  const store = await createNativeStateStore(vfs, HOME);
+  const store = await createNativeStateStore(vfs, HOME, options);
   stores.push(store);
   await settle();
   /** What another program does: write the disk, not through the store. */
@@ -130,5 +130,62 @@ describe("native state store", () => {
     const { fake } = await start(seed);
     await settle();
     expect(fake.watchCount()).toBeLessThanOrEqual(3);
+  });
+
+  it("watches existing nested config files immediately at startup", async () => {
+    const nested = `${CONFIG}/apps/existing.ini`;
+    const { store, edit } = await start({ [nested]: "a=1" });
+    const values = heard(store, nested);
+    await edit(nested, "a=2");
+    expect(store.read(nested)).toBe("a=2");
+    expect(values).toEqual(["a=2"]);
+  });
+
+  it("commits a genuinely emptied file after emptyConfirmMs without breaking truncation", async () => {
+    const path = `${CONFIG}/settings.ini`;
+    const { store, edit } = await start({ [path]: "initial" }, { emptyConfirmMs: 120 });
+    const values = heard(store, path);
+
+    // Quick truncate followed by rewrite within emptyConfirmMs should not flash "".
+    await edit(path, "");
+    expect(store.read(path)).toBe("initial");
+    await edit(path, "rewritten");
+    await settle(150);
+    expect(values).toEqual(["rewritten"]);
+
+    // Genuinely emptied file stays empty past emptyConfirmMs -> updates cached value and notifies.
+    await edit(path, "");
+    await settle(150);
+    expect(store.read(path)).toBe("");
+    expect(values).toEqual(["rewritten", ""]);
+  });
+
+  it("surfaces write errors via options, listeners, and lastError(), and clears on retry", async () => {
+    const optErrors: Array<{ path: string; error: unknown }> = [];
+    const { vfs, store } = await start({}, { onWriteError: (path, error) => optErrors.push({ path, error }) });
+    const listenerErrors: Array<{ path: string; error: unknown }> = [];
+    const unsub = store.onWriteError((path, error) => listenerErrors.push({ path, error }));
+
+    const path = `${CONFIG}/failing.ini`;
+    const origWrite = vfs.write;
+    let shouldFail = true;
+    vfs.write = async (p, data) => {
+      if (shouldFail && p === path) throw new Error("disk full");
+      return origWrite(p, data);
+    };
+
+    store.write(path, "x=1");
+    await store.settled();
+
+    expect(optErrors).toHaveLength(1);
+    expect(optErrors[0]?.path).toBe(path);
+    expect(listenerErrors).toHaveLength(1);
+    expect(store.lastError()?.path).toBe(path);
+
+    shouldFail = false;
+    store.write(path, "x=2");
+    await store.settled();
+    expect(store.lastError()).toBeNull();
+    unsub();
   });
 });

@@ -2,16 +2,37 @@ import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
 import { CropIcon } from "lucide-react";
-import { CheckIcon, Maximize2Icon, RotateCcwIcon, RotateCwIcon, SaveIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "@/ui/components/ui/symbols";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  Maximize2Icon,
+  RotateCcwIcon,
+  RotateCwIcon,
+  SaveIcon,
+  XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "@/ui/components/ui/symbols";
+import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
+import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { Banner } from "@/ui/components/ui/banner";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
-import { HeaderBar } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { pathAfterRename } from "@/core/ports/vfs";
+import { joinPath, parentPath, pathAfterRename, type VfsStat } from "@/core/ports/vfs";
 import type { ImagesHost } from "@/ui/apps/images/host";
+import { ImagesInfoPane } from "@/ui/apps/images/ImagesInfoPane";
+import {
+  decodeBase64DataUrlBytes,
+  parseJpegExif,
+  sortImageSiblings,
+  type ImageExifInfo,
+} from "@/ui/apps/images/image-utils";
 import { PdfView } from "@/ui/components/elements/pdf-view";
 
 export interface ImagesAppProps {
@@ -92,9 +113,19 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     setActivePath(resolvedPath);
   }, [resolvedPath]);
 
+  const menuHandlersRef = React.useRef({
+    save: () => {},
+    saveAs: () => {},
+    toggleInfo: () => {},
+  });
+
   const handleShellAction = React.useCallback((actionId: string) => {
     if (actionId === "piloti:header-enter") setDragRegionHovered(true);
     else if (actionId === "piloti:header-leave") setDragRegionHovered(false);
+    else if (actionId === "images:save") menuHandlersRef.current.save();
+    else if (actionId === "images:save-as") menuHandlersRef.current.saveAs();
+    else if (actionId === "images:toggle-info") menuHandlersRef.current.toggleInfo();
+    else if (actionId === "file:print" || actionId === "piloti:print-focused") window.print();
     else if (actionId.startsWith("piloti:open-path:")) {
       setActivePath(actionId.slice("piloti:open-path:".length));
     }
@@ -130,6 +161,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   const [isPanning, setIsPanning] = React.useState(false);
   const [rotation, setRotation] = React.useState(0);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [saveAsOpen, setSaveAsOpen] = React.useState(false);
+  const [dimensions, setDimensions] = React.useState<{ width: number; height: number } | null>(null);
+  const [fileStat, setFileStat] = React.useState<VfsStat | null>(null);
+  const [exif, setExif] = React.useState<ImageExifInfo | null>(null);
+  const [siblings, setSiblings] = React.useState<string[]>([]);
+  const infoPane = useInfoPane("images-info");
   const [cropping, setCropping] = React.useState(false);
   const [cropRect, setCropRect] = React.useState({
     x: 15,
@@ -167,8 +204,36 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     setRotation(persisted?.rotation ?? 0);
     setCroppedDataUrl(persisted?.unsavedCrop ?? null);
     setSaveError(null);
+    setDimensions(null);
+    setExif(null);
     restoredPathRef.current = activePath;
   }, [activePath, host]);
+
+  // Sibling images in the containing folder for Prev/Next navigation.
+  React.useEffect(() => {
+    if (!isLocalImagePath(activePath) || isPdf) {
+      setSiblings([]);
+      return;
+    }
+    const dir = parentPath(activePath);
+    let cancelled = false;
+    const refreshSiblings = () => {
+      void host.vfs
+        .list(dir)
+        .then((entries) => {
+          if (cancelled || !entries) return;
+          setSiblings(sortImageSiblings(entries).map((p) => host.normalizePath(p)));
+        })
+        .catch(() => {
+          if (!cancelled) setSiblings([]);
+        });
+    };
+    const stop = retainVfsWatch(host.vfs, dir, refreshSiblings);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [activePath, host, isPdf]);
 
   React.useEffect(() => {
     if (!activePath) return;
@@ -197,11 +262,23 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       };
     }
     const isSvg = activePath.toLowerCase().endsWith(".svg");
+    const refreshStat = () => {
+      void host.vfs
+        .stat(activePath)
+        .then((st) => {
+          if (!cancelled) setFileStat(st);
+        })
+        .catch(() => {
+          if (!cancelled) setFileStat(null);
+        });
+    };
     const showBytes = async () => {
+      refreshStat();
       // On a real disk images are binary files: load the bytes into a Blob URL.
       const bytes = await host.vfs.read(activePath);
       if (cancelled || !bytes?.length) return;
       const ext = activePath.split(".").pop()?.toLowerCase() ?? "png";
+      setExif(ext === "jpg" || ext === "jpeg" ? parseJpegExif(bytes) : null);
       const mime =
         ext === "jpg" || ext === "jpeg"
           ? "image/jpeg"
@@ -216,13 +293,17 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       if (previous) URL.revokeObjectURL(previous);
     };
     const showText = async () => {
+      refreshStat();
       // SVG sources, and the demo's pictures (kept as data or asset URLs).
       const content = await host.vfs.readText(activePath);
       if (cancelled || !content) return;
+      const decoded = content.startsWith("data:image/jpeg") ? decodeBase64DataUrlBytes(content) : null;
+      setExif(decoded ? parseJpegExif(decoded) : null);
       if (content.startsWith("data:image/")) setImageSrc(content);
       else if (isSvg) setImageSrc(`data:image/svg+xml;utf8,${encodeURIComponent(content)}`);
       else setImageSrc(content);
     };
+    if (!isLocalImagePath(activePath)) setFileStat(null);
     // Calls once when in place, then when the file changes. Not cached: bytes.
     const unwatch = retainVfsWatch(host.vfs, activePath, () => {
       void (binaryFiles && !isSvg ? showBytes() : showText()).catch(() => undefined);
@@ -288,10 +369,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       saveMimeForPath(activePath) !== null,
   );
 
-  const handleSave = React.useCallback(async (): Promise<boolean> => {
+  const handleSave = React.useCallback(async (overridePath?: string): Promise<boolean> => {
     const img = imgRef.current;
-    if (!img || !activePath.startsWith("/")) return false;
-    const fmt = saveMimeForPath(activePath);
+    const rawDest = overridePath ?? activePath;
+    if (!img || !rawDest.startsWith("/")) return false;
+    const destPath = host.normalizePath(rawDest);
+    const fmt = saveMimeForPath(destPath);
     if (!fmt) {
       setSaveError(_("Cannot overwrite this image format."));
       return false;
@@ -317,18 +400,19 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       const data = binaryFiles
         ? Uint8Array.from(atob(nextDataUrl.split(",")[1] ?? ""), (c) => c.charCodeAt(0))
         : nextDataUrl;
-      await host.vfs.write(activePath, data);
+      await host.vfs.write(destPath, data);
       setImageSrc(nextDataUrl);
       setCroppedDataUrl(null);
       setRotation(0);
       setSaveError(null);
+      if (overridePath && destPath !== activePath) setActivePath(destPath);
       return true;
     } catch (err) {
       console.warn("[piloti] failed to save image", err);
       setSaveError(err instanceof Error && err.message ? err.message : _("Failed to save image."));
       return false;
     }
-  }, [activePath, host.vfs, binaryFiles, rotation]);
+  }, [activePath, host, binaryFiles, rotation]);
 
   const viewStateRef = React.useRef({ activePath, zoom, pan, rotation, croppedDataUrl });
   viewStateRef.current = { activePath, zoom, pan, rotation, croppedDataUrl };
@@ -380,7 +464,9 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     };
   }, [persistViewStateNow]);
 
-  const [confirmCloseOpen, setConfirmCloseOpen] = React.useState(false);
+  const [pendingDiscardTarget, setPendingDiscardTarget] = React.useState<
+    { kind: "close" } | { kind: "navigate"; path: string } | null
+  >(null);
   const dirtyRef = React.useRef(false);
   dirtyRef.current = canSave;
   const forceCloseRef = React.useRef(false);
@@ -394,11 +480,38 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   }, [bridge, host, persistViewStateNow, windowId]);
   const requestClose = React.useCallback(() => {
     if (dirtyRef.current && !forceCloseRef.current && host.confirmUnsavedOnClose()) {
-      setConfirmCloseOpen(true);
+      setPendingDiscardTarget({ kind: "close" });
       return;
     }
     performClose();
   }, [host, performClose]);
+
+  const normalizedActivePath = isLocalImagePath(activePath) ? host.normalizePath(activePath) : "";
+  const siblingIndex = normalizedActivePath ? siblings.indexOf(normalizedActivePath) : -1;
+  const prevPath = siblingIndex > 0 ? siblings[siblingIndex - 1] : null;
+  const nextPath = siblingIndex >= 0 && siblingIndex < siblings.length - 1 ? siblings[siblingIndex + 1] : null;
+
+  const navigateToPath = React.useCallback(
+    (targetPath: string) => {
+      if (dirtyRef.current && host.confirmUnsavedOnClose()) {
+        setPendingDiscardTarget({ kind: "navigate", path: targetPath });
+        return;
+      }
+      persistViewStateNow();
+      setActivePath(targetPath);
+    },
+    [host, persistViewStateNow],
+  );
+
+  menuHandlersRef.current = {
+    save: () => {
+      if (canSave) void handleSave();
+    },
+    saveAs: () => {
+      if (activeSrc && !isPdf) setSaveAsOpen(true);
+    },
+    toggleInfo: () => infoPane.setOpen((v) => !v),
+  };
 
   React.useEffect(() => {
     if (!windowId) return;
@@ -409,7 +522,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       if (detail?.windowId !== windowId) return;
       if (dirtyRef.current && !forceCloseRef.current && host.confirmUnsavedOnClose()) {
         e.preventDefault();
-        setConfirmCloseOpen(true);
+        setPendingDiscardTarget({ kind: "close" });
         return;
       }
       persistViewStateNow();
@@ -425,7 +538,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           persistViewStateNow();
           return dirtyRef.current && !forceCloseRef.current && host.confirmUnsavedOnClose();
         },
-        () => setConfirmCloseOpen(true),
+        () => setPendingDiscardTarget({ kind: "close" }),
       ),
     [host, persistViewStateNow],
   );
@@ -435,14 +548,36 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+        if (activeSrc && !isPdf) {
+          e.preventDefault();
+          setSaveAsOpen(true);
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         if (canSave) {
           e.preventDefault();
           void handleSave();
         }
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        infoPane.setOpen((v) => !v);
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!cropping && e.key === "ArrowLeft" && prevPath) {
+        e.preventDefault();
+        navigateToPath(prevPath);
+        return;
+      }
+      if (!cropping && e.key === "ArrowRight" && nextPath) {
+        e.preventDefault();
+        navigateToPath(nextPath);
+        return;
+      }
       if (e.key === "+" || e.key === "=") {
         e.preventDefault();
         setZoom((z) => Math.min(12, Number((z * 1.25).toFixed(2))));
@@ -466,7 +601,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [canSave, cropping, handleSave, resetView]);
+  }, [activeSrc, canSave, cropping, handleSave, infoPane, isPdf, navigateToPath, nextPath, prevPath, resetView]);
 
   const fileName = activePath
     ? (activePath.split("/").filter(Boolean).pop() ?? _("Viewer"))
@@ -525,6 +660,22 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     >
       {/* Headerbar */}
       <HeaderBar onClose={requestClose}>
+        {siblings.length > 1 && (
+          <HeaderBar.Start>
+            <HeaderButton
+              icon={ChevronLeftIcon}
+              label={_("Previous Image")}
+              disabled={!prevPath}
+              onClick={() => prevPath && navigateToPath(prevPath)}
+            />
+            <HeaderButton
+              icon={ChevronRightIcon}
+              label={_("Next Image")}
+              disabled={!nextPath}
+              onClick={() => nextPath && navigateToPath(nextPath)}
+            />
+          </HeaderBar.Start>
+        )}
         <HeaderBar.Title interactive={isRenameableVfsFile}>
           {editingTitle && isRenameableVfsFile ? (
             <input
@@ -565,16 +716,23 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           )}
         </HeaderBar.Title>
         <HeaderBar.End>
-            {canSave && (
-              <button
-                type="button"
-                aria-label={_("Save Changes")}
-                onClick={() => void handleSave()}
-                className="flex size-7 items-center justify-center rounded-ui-control bg-ui-accent text-white transition-opacity hover-fill:opacity-90"
-              >
-                <SaveIcon className="size-4" />
-              </button>
-            )}
+          {canSave && (
+            <button
+              type="button"
+              aria-label={_("Save Changes")}
+              onClick={() => void handleSave()}
+              className="flex size-7 items-center justify-center rounded-ui-control bg-ui-accent text-white transition-opacity hover-fill:opacity-90"
+            >
+              <SaveIcon className="size-4" />
+            </button>
+          )}
+          <HeaderButton
+            icon={DownloadIcon}
+            label={_("Save As…")}
+            disabled={!activeSrc || isPdf}
+            onClick={() => setSaveAsOpen(true)}
+          />
+          <InfoPaneToggle pane={infoPane} />
         </HeaderBar.End>
       </HeaderBar>
 
@@ -592,7 +750,8 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
         </Banner>
       )}
 
-      {/* Canvas */}
+      {/* Canvas + Info Pane */}
+      <div className="flex min-h-0 flex-1">
       <div
         onWheel={handleWheel}
         onPointerDown={(e) => {
@@ -646,6 +805,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               src={activeSrc}
               alt={fileName}
               draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                if (el.naturalWidth && el.naturalHeight) {
+                  setDimensions({ width: el.naturalWidth, height: el.naturalHeight });
+                }
+              }}
               className="max-h-[82vh] max-w-[90vw] object-contain shadow-xl"
             />
             {cropping && (
@@ -802,23 +967,59 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           </button>
         </div>
       </div>
-      {confirmCloseOpen && (
+      <ImagesInfoPane
+        pane={infoPane}
+        filePath={activePath}
+        fileName={fileName}
+        dimensions={dimensions}
+        stat={fileStat}
+        exif={exif}
+        position={siblingIndex}
+        total={siblings.length}
+      />
+      </div>
+      {pendingDiscardTarget && (
         <UnsavedChangesDialog
-          onCancel={() => setConfirmCloseOpen(false)}
+          onCancel={() => setPendingDiscardTarget(null)}
           onDiscard={() => {
-            setConfirmCloseOpen(false);
-            forceCloseRef.current = true;
-            performClose();
+            const target = pendingDiscardTarget;
+            setPendingDiscardTarget(null);
+            if (target.kind === "close") {
+              forceCloseRef.current = true;
+              performClose();
+            } else {
+              persistViewStateNow();
+              setActivePath(target.path);
+            }
           }}
           onSave={async () => {
             const ok = await handleSave();
-            setConfirmCloseOpen(false);
+            const target = pendingDiscardTarget;
+            setPendingDiscardTarget(null);
             if (!ok) return;
-            forceCloseRef.current = true;
-            performClose();
+            if (target.kind === "close") {
+              forceCloseRef.current = true;
+              performClose();
+            } else {
+              setActivePath(target.path);
+            }
           }}
         />
       )}
+      <FilePathDialog
+        open={saveAsOpen}
+        onOpenChange={setSaveAsOpen}
+        mode="save"
+        vfs={host.vfs}
+        initialPath={
+          isLocalImagePath(activePath)
+            ? activePath
+            : joinPath(host.userDir("DESKTOP"), "Image.png")
+        }
+        title={_("Save As…")}
+        confirmLabel={_("Save")}
+        onConfirm={(target) => handleSave(target)}
+      />
     </div>
   );
 };

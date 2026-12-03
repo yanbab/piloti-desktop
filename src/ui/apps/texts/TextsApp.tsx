@@ -32,7 +32,7 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { CodeIcon, EyeIcon, PencilRulerIcon, SaveIcon, SlidersHorizontalIcon } from "@/ui/components/ui/symbols";
+import { CodeIcon, EyeIcon, PencilRulerIcon, SaveIcon, SlidersHorizontalIcon, XIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import {
@@ -47,9 +47,14 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { Banner } from "@/ui/components/ui/banner";
+import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
+import { ReplaceBar } from "@/ui/components/ui/replace-bar";
 import { FileChangedDialog, UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { publishWindowMenuState, useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { pathAfterRename, uniqueName } from "@/core/ports/vfs";
@@ -64,7 +69,13 @@ import { TextsInfoPane, type IndentPrefs } from "@/ui/apps/texts/TextsInfoPane";
 import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { clampWidth } from "@/core/text/text-info";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { findExtension, setFindQuery as findQueryEffect, stepFind } from "@/ui/apps/texts/find-extension";
+import {
+  findExtension,
+  replaceAllMatches,
+  replaceCurrentMatch,
+  setFindQuery as findQueryEffect,
+  stepFind,
+} from "@/ui/apps/texts/find-extension";
 
 export interface TextsAppProps {
   initialPath?: string;
@@ -332,6 +343,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     window.print();
   }, []);
 
+  const menuHandlersRef = React.useRef({
+    newDoc: () => {},
+    openDoc: () => {},
+    save: () => {},
+    saveAs: () => {},
+    findReplace: () => {},
+  });
+
   const handleMenuAction = React.useCallback((actionId: string) => {
     if (actionId === "texts:toggle-line-numbers") {
       setShowLineNumbers((v) => !v);
@@ -343,6 +362,16 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       setHighlightLine((v) => !v);
     } else if (actionId === "texts:toggle-cursor-position") {
       setShowCursorPos((v) => !v);
+    } else if (actionId === "texts:new") {
+      menuHandlersRef.current.newDoc();
+    } else if (actionId === "texts:open") {
+      menuHandlersRef.current.openDoc();
+    } else if (actionId === "texts:save") {
+      menuHandlersRef.current.save();
+    } else if (actionId === "texts:save-as") {
+      menuHandlersRef.current.saveAs();
+    } else if (actionId === "texts:find-replace") {
+      menuHandlersRef.current.findReplace();
     } else if (actionId === "file:print" || actionId === "piloti:print-focused") {
       handlePrint();
     } else if (actionId.startsWith("piloti:open-path:")) {
@@ -382,7 +411,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     return persisted?.unsavedContent ?? "";
   });
   const [savedContent, setSavedContent] = React.useState("");
-  const [confirmCloseOpen, setConfirmCloseOpen] = React.useState(false);
+  const [pendingDiscardAction, setPendingDiscardAction] = React.useState<"close" | "new" | "open" | null>(null);
+  const [fileDialogMode, setFileDialogMode] = React.useState<"open" | "save" | null>(null);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const filePathRef = React.useRef(filePath);
   filePathRef.current = filePath;
   const isDirty = content !== savedContent;
@@ -397,7 +428,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const [viewMode, setViewMode] = React.useState<EditorViewMode>("code");
   viewModeRef.current = viewMode;
   const [findOpen, setFindOpen] = React.useState(false);
+  const [replaceOpen, setReplaceOpen] = React.useState(false);
   const [findQuery, setFindQuery] = React.useState("");
+  const [replaceValue, setReplaceValue] = React.useState("");
   const [cursorPos, setCursorPos] = React.useState<{ ln: number; col: number }>({
     ln: 1,
     col: 1,
@@ -555,8 +588,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         () => {
           host.moved?.(filePath, renamed);
           followRename(filePath, renamed);
+          setSaveError(null);
         },
-        (error) => console.warn("Could not rename", filePath, error),
+        (error) => {
+          console.warn("Could not rename", filePath, error);
+          setSaveError(error instanceof Error && error.message ? error.message : _("Failed to rename file."));
+        },
       );
     },
     [filePath, followRename, host],
@@ -624,6 +661,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const editorHostRef = React.useRef<HTMLDivElement | null>(null);
   const viewRef = React.useRef<EditorView | null>(null);
   const findInputRef = React.useRef<HTMLInputElement | null>(null);
+  const replaceInputRef = React.useRef<HTMLInputElement | null>(null);
   const contentRef = React.useRef(content);
   contentRef.current = content;
 
@@ -842,7 +880,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             onDisk !== textToSave &&
             (staleEditsRef.current || onDisk !== savedContentRef.current)
           ) {
-            setConfirmCloseOpen(false);
+            setPendingDiscardAction(null);
             setConflictOpen(true);
             return false;
           }
@@ -850,10 +888,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         await host.vfs.write(targetPath, textToSave);
       } catch (error) {
         console.warn("Could not save", targetPath, error);
+        setSaveError(error instanceof Error && error.message ? error.message : _("Failed to save file."));
         return false;
       }
       staleEditsRef.current = false;
       setFileGone(false);
+      setSaveError(null);
       setSavedContent(textToSave);
       savedContentRef.current = textToSave;
       if (!current) keepAt(targetPath);
@@ -865,6 +905,96 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     });
     return savingRef.current;
   }, [host, keepAt, persistEditorStateNow]);
+
+  const handleSaveAs = React.useCallback(
+    async (rawPath: string): Promise<boolean> => {
+      const targetPath = host.normalizePath(rawPath);
+      const textToSave = contentRef.current;
+      try {
+        await host.vfs.write(targetPath, textToSave);
+      } catch (error) {
+        console.warn("Could not save", targetPath, error);
+        setSaveError(error instanceof Error && error.message ? error.message : _("Failed to save file."));
+        return false;
+      }
+      staleEditsRef.current = false;
+      setFileGone(false);
+      setSaveError(null);
+      setSavedContent(textToSave);
+      savedContentRef.current = textToSave;
+      keepAt(targetPath);
+      persistEditorStateNow(targetPath, { clearUnsaved: true });
+      return true;
+    },
+    [host, keepAt, persistEditorStateNow],
+  );
+
+  const resetToNewDocument = React.useCallback(() => {
+    keptPathRef.current = null;
+    restoredFilePathRef.current = null;
+    filePathRef.current = null;
+    staleEditsRef.current = false;
+    setFileGone(false);
+    setSaveError(null);
+    setFilePath(null);
+    setSavedContent("");
+    savedContentRef.current = "";
+    setContent("");
+    contentRef.current = "";
+    const view = viewRef.current;
+    if (view && view.state.doc.length > 0) {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: "" },
+        annotations: Transaction.addToHistory.of(false),
+      });
+    }
+    requestAnimationFrame(() => viewRef.current?.focus());
+  }, []);
+
+  const requestNew = React.useCallback(() => {
+    if (isDirtyRef.current) {
+      setPendingDiscardAction("new");
+      return;
+    }
+    resetToNewDocument();
+  }, [resetToNewDocument]);
+
+  const requestOpen = React.useCallback(() => {
+    if (isDirtyRef.current) {
+      setPendingDiscardAction("open");
+      return;
+    }
+    setFileDialogMode("open");
+  }, []);
+
+  const handleOpenFile = React.useCallback(
+    (targetPath: string) => {
+      keptPathRef.current = null;
+      restoredFilePathRef.current = null;
+      staleEditsRef.current = false;
+      setSaveError(null);
+      setFilePath(host.normalizePath(targetPath));
+    },
+    [host],
+  );
+
+  const openFindReplace = React.useCallback(() => {
+    setFindOpen(true);
+    setReplaceOpen(true);
+    requestAnimationFrame(() => {
+      const target = findQuery ? replaceInputRef.current : findInputRef.current;
+      target?.focus();
+      target?.select();
+    });
+  }, [findQuery]);
+
+  menuHandlersRef.current = {
+    newDoc: requestNew,
+    openDoc: requestOpen,
+    save: () => void handleSave(),
+    saveAs: () => setFileDialogMode("save"),
+    findReplace: openFindReplace,
+  };
 
   /** Drops the edits for what is on disk; Undo brings them back. */
   const reloadFromDisk = React.useCallback(async () => {
@@ -917,14 +1047,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           persistEditorStateNow(filePathRef.current);
           return mustConfirmClose();
         },
-        () => setConfirmCloseOpen(true),
+        () => setPendingDiscardAction("close"),
       ),
     [host, mustConfirmClose, persistEditorStateNow],
   );
 
   const requestClose = React.useCallback(() => {
     if (mustConfirmClose()) {
-      setConfirmCloseOpen(true);
+      setPendingDiscardAction("close");
       return;
     }
     performClose();
@@ -939,7 +1069,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       if (detail?.windowId !== windowId) return;
       if (mustConfirmClose()) {
         e.preventDefault();
-        setConfirmCloseOpen(true);
+        setPendingDiscardAction("close");
         return;
       }
       // Spatial: unsaved text is kept in editor-state.json and restored on reopen.
@@ -1130,10 +1260,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     wordWrap,
   ]);
 
-  // The matches are marked in the document while the search field is open.
+  // The matches are marked in the document while the search or replace field is open.
   React.useEffect(() => {
-    viewRef.current?.dispatch({ effects: findQueryEffect.of(findOpen ? findQuery : "") });
-  }, [findOpen, findQuery]);
+    viewRef.current?.dispatch({ effects: findQueryEffect.of(findOpen || replaceOpen ? findQuery : "") });
+  }, [findOpen, replaceOpen, findQuery]);
 
   const findMatchCount = React.useMemo(() => {
     const q = findQuery.trim().toLowerCase();
@@ -1198,11 +1328,29 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   }, [content, isHtmlFile, persistText, viewMode]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (mod && e.shiftKey && key === "s") {
+      e.preventDefault();
+      e.stopPropagation();
+      setFileDialogMode("save");
+    } else if (mod && !e.shiftKey && key === "s") {
       e.preventDefault();
       e.stopPropagation();
       void handleSave();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+    } else if (mod && key === "n") {
+      e.preventDefault();
+      e.stopPropagation();
+      requestNew();
+    } else if (mod && key === "o") {
+      e.preventDefault();
+      e.stopPropagation();
+      requestOpen();
+    } else if (mod && key === "h") {
+      e.preventDefault();
+      e.stopPropagation();
+      openFindReplace();
+    } else if (mod && key === "f") {
       e.preventDefault();
       e.stopPropagation();
       setFindOpen(true);
@@ -1211,10 +1359,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         findInputRef.current?.focus();
         findInputRef.current?.select();
       });
-    } else if (e.key === "Escape" && findOpen) {
+    } else if (e.key === "Escape" && (findOpen || replaceOpen)) {
       e.preventDefault();
       e.stopPropagation();
-      if (findQuery.length > 0) {
+      if (replaceOpen) {
+        setReplaceOpen(false);
+        if (!findQuery.length) setFindOpen(false);
+        viewRef.current?.focus();
+      } else if (findQuery.length > 0) {
         setFindQuery("");
       } else {
         setFindOpen(false);
@@ -1287,7 +1439,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             open={findOpen}
             onOpenChange={(open) => {
               setFindOpen(open);
-              if (!open) viewRef.current?.focus();
+              if (!open) {
+                setReplaceOpen(false);
+                viewRef.current?.focus();
+              }
             }}
             query={findQuery}
             onQueryChange={setFindQuery}
@@ -1307,7 +1462,24 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             <DropdownMenuTrigger
               render={<HeaderButton icon={SlidersHorizontalIcon} label={_("Editor Preferences")} />}
             />
-            <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={requestNew}>
+                {_("New")}
+                <DropdownMenuShortcut>Ctrl+N</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={requestOpen}>
+                {_("Open…")}
+                <DropdownMenuShortcut>Ctrl+O</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setFileDialogMode("save")}>
+                {_("Save As…")}
+                <DropdownMenuShortcut>Ctrl+Shift+S</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openFindReplace}>
+                {_("Find & Replace…")}
+                <DropdownMenuShortcut>Ctrl+H</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuCheckboxItem
                 checked={showLineNumbers}
                 onClick={() => setShowLineNumbers((v) => !v)}
@@ -1342,6 +1514,47 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           </DropdownMenu>
         </HeaderBar.End>
       </HeaderBar>
+
+      <ReplaceBar
+        open={replaceOpen}
+        findQuery={findQuery}
+        onFindQueryChange={setFindQuery}
+        replaceValue={replaceValue}
+        onReplaceValueChange={setReplaceValue}
+        matchCount={findMatchCount}
+        findInputRef={findInputRef}
+        replaceInputRef={replaceInputRef}
+        onStepFind={(backwards) => {
+          const view = viewRef.current;
+          if (view) stepFind(view, findQuery, !backwards);
+        }}
+        onReplace={() => {
+          const view = viewRef.current;
+          if (view) replaceCurrentMatch(view, findQuery, replaceValue);
+        }}
+        onReplaceAll={() => {
+          const view = viewRef.current;
+          if (view) replaceAllMatches(view, findQuery, replaceValue);
+        }}
+        onClose={() => {
+          setReplaceOpen(false);
+          viewRef.current?.focus();
+        }}
+      />
+
+      {saveError && (
+        <Banner>
+          <span role="alert">{saveError}</span>
+          <button
+            type="button"
+            aria-label={_("Close")}
+            onClick={() => setSaveError(null)}
+            className="ml-2 inline-flex align-middle"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </Banner>
+      )}
 
       {fileGone && <Banner>{_("This file was trashed or deleted. Saving creates it again.")}</Banner>}
 
@@ -1426,25 +1639,53 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           </div>
         )}
 
-        {confirmCloseOpen && (
+        {pendingDiscardAction && (
           <UnsavedChangesDialog
-            onCancel={() => setConfirmCloseOpen(false)}
+            onCancel={() => setPendingDiscardAction(null)}
             onDiscard={() => {
-              setConfirmCloseOpen(false);
+              const action = pendingDiscardAction;
+              setPendingDiscardAction(null);
               persistEditorStateNow(filePathRef.current, { clearUnsaved: true });
-              forceCloseRef.current = true;
-              performClose();
+              if (action === "close") {
+                forceCloseRef.current = true;
+                performClose();
+              } else if (action === "new") {
+                resetToNewDocument();
+              } else {
+                setFileDialogMode("open");
+              }
             }}
             onSave={async () => {
               const ok = await handleSave();
-              if (ok) {
-                setConfirmCloseOpen(false);
+              if (!ok) return;
+              const action = pendingDiscardAction;
+              setPendingDiscardAction(null);
+              if (action === "close") {
                 forceCloseRef.current = true;
                 performClose();
+              } else if (action === "new") {
+                resetToNewDocument();
+              } else {
+                setFileDialogMode("open");
               }
             }}
           />
         )}
+
+        <FilePathDialog
+          open={fileDialogMode !== null}
+          onOpenChange={(open) => {
+            if (!open) setFileDialogMode(null);
+          }}
+          mode={fileDialogMode ?? "open"}
+          vfs={host.vfs}
+          initialPath={filePath ?? host.defaultNewFilePath("Untitled.txt")}
+          title={fileDialogMode === "save" ? _("Save As…") : _("Open…")}
+          confirmLabel={fileDialogMode === "save" ? _("Save") : _("Open")}
+          onConfirm={(target) =>
+            fileDialogMode === "save" ? handleSaveAs(target) : handleOpenFile(target)
+          }
+        />
 
         {conflictOpen && (
           <FileChangedDialog
