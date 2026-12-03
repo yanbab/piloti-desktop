@@ -109,6 +109,7 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.system", "dark-reader-web-enabled", "darkReaderWebEnabled", "boolean"],
   ["org.piloti.desktop.system", "debug-mode", "debugMode", "boolean"],
   ["org.piloti.desktop.system", "remote-devtools", "remoteDevtools", "boolean"],
+  ["org.piloti.desktop.system", "display-scale", "displayScale", "string"],
   ["org.piloti.desktop.system", "enabled-plugins", "enabledPluginIds", "string[]"],
   ["org.piloti.desktop.system", "web-apps-seeded", "webAppsSeeded", "boolean"],
   ["org.piloti.desktop.system", "web-defaults-version", "webDefaultsVersion", "number"],

@@ -59,12 +59,16 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Devtools:** the next step is excluded for now.
 - **Menubar:** global search in menus (to verify).
 - **Idle CPU:** the gpu-process uses about 6 % at rest (needs a VM measurement).
-- **Retina:** waits for `displays.setScale` from Domicile.
+- **Retina:** the real fix waits for `displays.setScale` from Domicile; until then Settings ▸ Displays ▸ Interface scale is a temporary workaround (see HIDPI.md).
 - **Qt portals:** architecture decision (Opus, user approval required).
+- **Retina workaround (VM):** Settings ▸ Displays ▸ Interface scale = 200%, log out and in: the shell, windows and text are twice as big and sharp (`ps aux | grep chrome` shows `--force-device-scale-factor=2`); 100% restores the original look.
+- **Retina workaround (VM):** with 200%, open Folders, Browser, Terminal and a GTK app (`gnome-text-editor`): none is blurry or cut off, pointer clicks land on the right widgets, window drag and resize follow the pointer.
+- **Retina workaround (VM):** 150% and `PILOTI_SCALE=2 piloti` from a text console also work; no scale in the ini and no `PILOTI_SCALE` leaves the session unchanged.
 
 ### 4. Suggestions kept (by domain)
 
 - **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
+- **HiDPI:** per-display scale in Displays once Domicile has `setScale`; auto-pick 200% when the output is above 3000 px wide; live preview of the scale without logging out; scale XWayland apps natively instead of `GDK_SCALE`.
 - **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.

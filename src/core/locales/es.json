@@ -1234,5 +1234,8 @@
   "Network is not available": "La red no está disponible",
   "Install gvfs and gvfs-backends to browse the network.": "Instale gvfs y gvfs-backends para explorar la red.",
   "Could not list %s": "No se pudo listar %s",
-  "Check that the server is reachable and that you are logged in.": "Compruebe que el servidor está accesible y que ha iniciado sesión."
+  "Check that the server is reachable and that you are logged in.": "Compruebe que el servidor está accesible y que ha iniciado sesión.",
+  "HiDPI (temporary)": "HiDPI (temporal)",
+  "Interface scale": "Escala de la interfaz",
+  "Workaround until Domicile can scale displays. Takes effect on next login.": "Solución provisional hasta que Domicile escale las pantallas. Se aplica al iniciar sesión de nuevo."
 }
