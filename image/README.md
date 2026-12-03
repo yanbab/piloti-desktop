@@ -137,6 +137,14 @@ Piloti runs X11 apps through `xwayland-satellite` (which needs Debian's
 for your suite: `--check` prints which of the optional packages exist.
 Add the ones that do to `custom/packages.list`.
 
+## Live login
+
+The live user is `user`, password `live` (live-config's default). SDDM logs it in
+by itself: `piloti-live-autologin.service` runs at every boot after live-config
+and before SDDM, creates the user if it is missing and writes
+`/etc/sddm.conf.d/zz-piloti-autologin.conf`. If SDDM still asks for a login, use
+`user` / `live`, then read `journalctl -b -u piloti-live-autologin -u sddm`.
+
 ## Caveats
 
 - Written without access to Debian's mirrors, so the build itself has **not been

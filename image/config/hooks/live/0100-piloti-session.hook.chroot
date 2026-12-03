@@ -6,3 +6,4 @@ systemctl enable sddm.service || true
 systemctl enable NetworkManager.service || true
 # Piloti's session must exist, or the autologin falls back to the greeter.
 test -f /usr/share/wayland-sessions/piloti.desktop
+systemctl enable piloti-live-autologin.service

@@ -30,3 +30,7 @@ qml6-module-qtquick-window
 qml6-module-qtquick-templates
 qml6-module-qtqml-workerscript
 qt6-svg-plugins
+# Create the live user and its session at boot (login: user / password: live).
+live-boot
+live-config
+live-config-systemd
