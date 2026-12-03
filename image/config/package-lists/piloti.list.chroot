@@ -20,3 +20,13 @@ libgl1-mesa-dri
 mesa-vulkan-drivers
 locales
 keyboard-configuration
+# SDDM's greeter theme (Maldives) is QML: with --apt-recommends false its Qt 6
+# modules are not pulled in and the greeter shows up broken.
+sddm-theme-maldives
+qml6-module-qtquick
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-window
+qml6-module-qtquick-templates
+qml6-module-qtqml-workerscript
+qt6-svg-plugins
