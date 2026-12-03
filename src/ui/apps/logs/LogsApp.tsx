@@ -1,19 +1,12 @@
 import * as React from "react";
+import { CopyIcon, EraserIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Button } from "@/ui/components/ui/button";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
 import { SearchField } from "@/ui/components/ui/search-field";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
+import { Switch } from "@/ui/components/ui/switch";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
 import { appendLogEntries, chipSelection, matchesLogFilter } from "@/ui/apps/logs/filter";
@@ -113,34 +106,39 @@ export function LogsApp({ host }: { host: LogsHost }) {
           active={categories}
           onToggle={onChip}
         />
-        <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
-          {paused ? _("Resume") : _("Pause")}
+        <Button
+          variant="ghost"
+          size="icon"
+          title={paused ? _("Resume") : _("Pause")}
+          aria-label={paused ? _("Resume") : _("Pause")}
+          onClick={() => setPaused((p) => !p)}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setEntries([])}>
-          {_("Clear")}
+        <Button variant="ghost" size="icon" title={_("Clear")} aria-label={_("Clear")} onClick={() => setEntries([])}>
+          <EraserIcon />
         </Button>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
+          title={_("Copy visible")}
+          aria-label={_("Copy visible")}
           onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
         >
-          {_("Copy visible")}
+          <CopyIcon />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>{_("More")}</DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[12rem]">
-            <DropdownMenuCheckboxItem checked={verbose} onCheckedChange={onVerbose}>
-              {_("Verbose")}
-            </DropdownMenuCheckboxItem>
-            {watch && (
-              <DropdownMenuLabel title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
-                {_("Watchers")}: {watch.count}
-              </DropdownMenuLabel>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={host.openDevtools}>{_("DevTools")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <label className="ml-auto flex items-center gap-2 text-ui-body">
+          <Switch checked={verbose} onCheckedChange={(on) => onVerbose(Boolean(on))} aria-label={_("Verbose")} />
+          {_("Verbose")}
+        </label>
+        {watch && (
+          <span className="text-ui-caption text-ui-label-secondary" title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
+            {_("Watchers")}: {watch.count}
+          </span>
+        )}
+        <Button variant="ghost" size="sm" onClick={host.openDevtools}>
+          {_("DevTools")}
+        </Button>
       </div>
       <LogView rows={rows} empty={_("Nothing logged yet.")} />
     </div>

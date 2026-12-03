@@ -19,12 +19,10 @@ export interface AppInfo {
 
 /** The icon themes to look in, as the shell chooses them (without the portal's). */
 export function appIconThemes(settings: { interfaceTheme: string; iconTheme: string }): string[] {
-  if (settings.interfaceTheme === "adwaita") return ["Adwaita", "hicolor"];
-  const chosen =
-    settings.iconTheme && settings.iconTheme !== "Papirus" && settings.iconTheme !== "Adwaita"
-      ? settings.iconTheme
-      : "Piloti";
-  return [chosen, "Adwaita", "hicolor"];
+  // The chosen icon theme wins over the interface theme ("Papirus" is the old name of Piloti's).
+  const fallback = settings.interfaceTheme === "adwaita" ? "Adwaita" : "Piloti";
+  const chosen = settings.iconTheme && settings.iconTheme !== "Papirus" ? settings.iconTheme : fallback;
+  return [...new Set([chosen, "Adwaita", "hicolor"])];
 }
 
 /** The entry of a window's app: its Piloti id, desktop id, or app id. */
