@@ -6,6 +6,7 @@ import {
   type BackgroundRenderSpec,
 } from "@/core/system/gnome-background";
 import type { WallpaperOption } from "@/core/data/catalog";
+import { _ } from "@/core/util/i18n";
 import { isSoftwareRendering } from "@/ui/fx/software-rendering";
 
 /** Plain base shown while a plugin wallpaper loads (Aurora Drift's base tones). */
@@ -29,9 +30,11 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const backgroundSpec = useSettingsSelector((v) => v.backgroundSpec);
   const pluginsCtx = useOptionalPlugins();
+  const pluginWallpapers = pluginsCtx?.pluginWallpapers;
+  const pluginsLoading = Boolean(pluginsCtx && !pluginsCtx.ready);
 
   return React.useMemo(() => {
-    const pluginWp = pluginsCtx?.pluginWallpapers.find(
+    const pluginWp = pluginWallpapers?.find(
       (w) => w.fullId === settings.wallpaperId || w.id === settings.wallpaperId
     );
     if (!pluginWp) {
@@ -39,7 +42,7 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
       // (the shell's own wallpaper would flash first, then switch), and fade
       // into the plugin's wallpaper once it registers.
       const isPluginWallpaper = settings.wallpaperId.includes(":");
-      if (isPluginWallpaper && pluginsCtx && !pluginsCtx.ready) {
+      if (isPluginWallpaper && pluginsLoading) {
         return resolveBackgroundRenderSpec({
           wallpaperId: settings.wallpaperId,
           wallpaperColorMode: "solid",
@@ -79,7 +82,8 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
     });
   }, [
     backgroundSpec,
-    pluginsCtx?.pluginWallpapers,
+    pluginWallpapers,
+    pluginsLoading,
     resolvedTheme,
     settings.gnomeBackground,
     settings.wallpaperColorMode,
@@ -198,7 +202,7 @@ export function DesktopBackgroundLayers({
       {active.htmlLayer && (
         <iframe
           key={`html-${htmlSrcDoc ? active.htmlLayer.srcDoc?.slice(0, 64) : active.htmlLayer.src}`}
-          title="Live Wallpaper"
+          title={_("Live Wallpaper")}
           sandbox="allow-scripts"
           srcDoc={htmlSrcDoc}
           src={!htmlSrcDoc ? active.htmlLayer.src : undefined}

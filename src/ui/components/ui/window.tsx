@@ -7,6 +7,7 @@ import * as React from "react"
 import { MinusIcon, XIcon } from "lucide-react"
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 
+import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"
 
 type WindowPosition = { x: number; y: number }
@@ -415,6 +416,8 @@ function Window({
     clientX: number
     clientY: number
   } | null>(null)
+  const resumeDragHandlersRef = React.useRef({ move, beginDrag })
+  resumeDragHandlersRef.current = { move, beginDrag }
 
   React.useLayoutEffect(() => {
     const node = element.current
@@ -438,8 +441,8 @@ function Window({
           ),
         }
         node.style.translate = `${nextPos.x}px ${nextPos.y}px`
-        move(nextPos)
-        beginDrag(node, resume.clientX, resume.clientY)
+        resumeDragHandlersRef.current.move(nextPos)
+        resumeDragHandlersRef.current.beginDrag(node, resume.clientX, resume.clientY)
       }
       return
     }
@@ -1273,14 +1276,14 @@ function WindowControls({
       {buttons.map((kind) => {
         if (kind === "minimize") {
           return (
-            <WindowControlButton key={kind} data-control="minimize" aria-label="Minimize" onClick={onMinimize}>
+            <WindowControlButton key={kind} data-control="minimize" aria-label={_("Minimize")} onClick={onMinimize}>
               <SymbolicIcon name="window-minimize" fallback={MinusIcon} strokeWidth={2.25} />
             </WindowControlButton>
           )
         }
         if (kind === "maximize") {
           return (
-            <WindowControlButton key={kind} data-control="maximize" aria-label="Maximize" onClick={onZoom}>
+            <WindowControlButton key={kind} data-control="maximize" aria-label={_("Maximize")} onClick={onZoom}>
               <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                 <rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1.2" />
               </svg>
@@ -1288,7 +1291,7 @@ function WindowControls({
           )
         }
         return (
-          <WindowControlButton key={kind} data-control="close" aria-label="Close" onClick={onClose}>
+          <WindowControlButton key={kind} data-control="close" aria-label={_("Close")} onClick={onClose}>
             <SymbolicIcon name="window-close" fallback={XIcon} strokeWidth={2.25} />
           </WindowControlButton>
         )

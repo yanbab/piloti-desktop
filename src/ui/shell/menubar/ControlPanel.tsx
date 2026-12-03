@@ -144,7 +144,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 
   return (
     <div
-      aria-label="Notifications and Quick Settings"
+      aria-label={_("Notifications and Quick Settings")}
       style={{
         maxHeight: `calc(100vh - ${44 + bottomDockClearance}px)`,
       }}
@@ -224,7 +224,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         <div className="flex items-center gap-2 text-ui-label dark:text-white">
           <div className="relative flex flex-1 items-center">
             <Slider
-              aria-label="Sound Output"
+              aria-label={_("Sound Output")}
               variant="capsule"
               icon={<SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-3.5" />}
               className="flex-1"
@@ -240,8 +240,8 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             />
             <button
               type="button"
-              aria-label="Toggle Mute"
-              title="Toggle Mute"
+              aria-label={_("Toggle Mute")}
+              title={_("Toggle Mute")}
               onClick={() => {
                 const next = !settings.muted;
                 console.info("[Piloti] control-panel: mute", next ? "on" : "off");
@@ -257,7 +257,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
                 ? `Output: ${activeSink.description || activeSink.name}`
                 : "Choose audio output device"
             }
-            aria-label="Choose audio output device"
+            aria-label={_("Choose audio output device")}
             aria-expanded={expandedPicker === "audio"}
             onClick={() => togglePicker("audio")}
             className={cn(
@@ -330,7 +330,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         {/* Display Brightness */}
         <div className="flex items-center text-ui-label dark:text-white">
           <Slider
-            aria-label="Display Brightness"
+            aria-label={_("Display Brightness")}
             variant="capsule"
             icon={<SymbolicIcon name="display-brightness" fallback={SunIcon} className="size-3.5" />}
             className="flex-1"
@@ -382,7 +382,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             type="button"
             disabled={!wifiPresent}
             title={wifiPresent ? undefined : _("No Wi-Fi adapter")}
-            aria-label="Choose Wi-Fi network"
+            aria-label={_("Choose Wi-Fi network")}
             aria-expanded={expandedPicker === "wifi"}
             onClick={() => togglePicker("wifi")}
             className={cn(
@@ -439,7 +439,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             type="button"
             disabled={!bluetoothPresent}
             title={bluetoothPresent ? undefined : _("No Bluetooth adapter")}
-            aria-label="Choose Bluetooth device"
+            aria-label={_("Choose Bluetooth device")}
             aria-expanded={expandedPicker === "bluetooth"}
             onClick={() => togglePicker("bluetooth")}
             className={cn(
@@ -719,7 +719,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              aria-label="Previous track"
+              aria-label={_("Previous track")}
               onClick={() => void controlMpris("previous")}
               className="flex size-7 items-center justify-center rounded-full text-ui-label active:bg-black/14 dark:active:bg-white/18"
             >
@@ -739,7 +739,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             </button>
             <button
               type="button"
-              aria-label="Next track"
+              aria-label={_("Next track")}
               onClick={() => void controlMpris("next")}
               className="flex size-7 items-center justify-center rounded-full text-ui-label active:bg-black/14 dark:active:bg-white/18"
             >

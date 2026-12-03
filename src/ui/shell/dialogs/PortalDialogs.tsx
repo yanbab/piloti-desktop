@@ -1106,7 +1106,7 @@ function PrintPortalDialog({
               ]}
               onValueChange={(val) => setSelectedPrinter(String(val))}
             >
-              <SelectTrigger size="lg" aria-label="Printer" className="mt-1 w-full">
+              <SelectTrigger size="lg" aria-label={_("Printer")} className="mt-1 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

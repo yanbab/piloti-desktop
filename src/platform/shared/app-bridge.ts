@@ -153,7 +153,7 @@ export function useIsolatedAppBridge(
 ): IsolatedAppBridge {
   const [windowId, setWindowId] = React.useState(defaultWindowId);
   const [isCsd, setIsCsd] = React.useState(defaultIsCsd);
-  const [localeTick, setLocaleTick] = React.useState(0);
+  const [, setLocaleTick] = React.useState(0);
   React.useEffect(
     () => subscribeLocale(() => setLocaleTick((t) => t + 1)),
     [],
@@ -238,7 +238,7 @@ export function useIsolatedAppBridge(
       notify: (summary: string, body?: string) =>
         postToShell({ type: "piloti:notify", windowId, summary, body }),
     }),
-    [isCsd, localeTick, windowId],
+    [isCsd, windowId],
   );
 }
 

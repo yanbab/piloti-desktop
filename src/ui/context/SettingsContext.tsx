@@ -689,9 +689,10 @@ export function useSettingsValue(options?: {
 
     void syncFromXdg(true);
 
+    const timers = sliderTimersRef.current;
     const onXdgChanged = () => {
-      clearTimeout(sliderTimersRef.current.xdgWebApps);
-      sliderTimersRef.current.xdgWebApps = setTimeout(() => {
+      clearTimeout(timers.xdgWebApps);
+      timers.xdgWebApps = setTimeout(() => {
         void syncFromXdg(false);
       }, 150);
     };
@@ -702,7 +703,7 @@ export function useSettingsValue(options?: {
       : undefined;
     return () => {
       cancelled = true;
-      clearTimeout(sliderTimersRef.current.xdgWebApps);
+      clearTimeout(timers.xdgWebApps);
       window.removeEventListener(XDG_WEBAPPS_CHANGED_EVENT, onXdgChanged);
       unsubVfs?.();
     };
@@ -1080,15 +1081,18 @@ export function useSettingsValue(options?: {
   );
 
   return React.useMemo<SettingsContextValue>(
-    () => ({
-      settings,
-      updateSettings,
-      applySettingsState,
-      resolvedTheme,
-      reducedMotion,
-      activeWallpaper,
-      backgroundSpec,
-    }),
+    () => {
+      void localeTick;
+      return {
+        settings,
+        updateSettings,
+        applySettingsState,
+        resolvedTheme,
+        reducedMotion,
+        activeWallpaper,
+        backgroundSpec,
+      };
+    },
     [
       settings,
       updateSettings,

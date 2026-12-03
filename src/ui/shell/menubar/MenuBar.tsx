@@ -760,7 +760,7 @@ export const MenuBar = React.memo(function MenuBar() {
           <MenubarMenu>
             <MenubarTrigger
               ref={pilotiTriggerRef}
-              aria-label="Piloti Menu"
+              aria-label={_("Piloti Menu")}
               className="gap-1.5 rounded-none rounded-r-ui-control pl-2.5 pr-2 font-semibold tracking-tight"
             >
               <PilotiLogo className="size-4.5" />
@@ -1190,8 +1190,8 @@ export const MenuBar = React.memo(function MenuBar() {
       <button
         type="button"
         data-menubar-nav="workspace"
-        aria-label="Toggle Overview"
-        title="Overview (Meta+↑ / F3)"
+        aria-label={_("Toggle Overview")}
+        title={`${_("Overview")} (Meta+↑ / F3)`}
         aria-pressed={overviewOpen}
         onClick={() => toggleOverview()}
         className={cn(
@@ -1278,7 +1278,7 @@ export const MenuBar = React.memo(function MenuBar() {
               )}
               <button
                 type="button"
-                aria-label="Stop Capture"
+                aria-label={_("Stop Capture")}
                 onClick={() => stopCapturing(cap.id)}
                 className="rounded-full p-0.5 hover-fill:bg-white/20"
               >
@@ -1345,7 +1345,7 @@ export const MenuBar = React.memo(function MenuBar() {
         >
           <DropdownMenuTrigger
             data-menubar-nav="launcher"
-            aria-label="Launcher (Alt+Space)"
+            aria-label={`${_("Launcher")} (Alt+Space)`}
             className="flex h-full shrink-0 cursor-default items-center rounded-ui-control px-2 outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
             <SymbolicIcon name="view-app-grid" fallback={LayoutGridIcon} className="size-4 text-ui-label/90 dark:text-white/90" />
@@ -1377,7 +1377,7 @@ export const MenuBar = React.memo(function MenuBar() {
         >
           <DropdownMenuTrigger
             data-menubar-nav="control-panel"
-            aria-label="Control panel and Notifications"
+            aria-label={_("Control panel and Notifications")}
             data-control-panel-trigger
             onWheel={(e) => {
               if (e.deltaY === 0) return;

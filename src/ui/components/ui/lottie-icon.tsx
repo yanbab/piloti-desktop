@@ -173,6 +173,10 @@ export function LottieIcon({
   dropRangeRef.current = dropRange;
   const prevPlayingRef = React.useRef(playing);
   const prevPlayNonceRef = React.useRef(playNonce);
+  const playingRef = React.useRef(playing);
+  playingRef.current = playing;
+  const playNonceRef = React.useRef(playNonce);
+  playNonceRef.current = playNonce;
   const initialMountPlayNonceRef = React.useRef(playNonce);
   const desiredOpenRef = React.useRef(Boolean(open));
   desiredOpenRef.current = Boolean(open) || (open !== undefined && hoveredRef.current);
@@ -291,15 +295,15 @@ export function LottieIcon({
       } else {
         anim.goToAndStop(initOpen ? openFrameRef.current : 0, true);
       }
-      if (playNonce > initialMountPlayNonceRef.current && !isReducedMotionActive()) {
-        initialMountPlayNonceRef.current = playNonce;
+      if (playNonceRef.current > initialMountPlayNonceRef.current && !isReducedMotionActive()) {
+        initialMountPlayNonceRef.current = playNonceRef.current;
         const [dStart, dEnd] = dropRangeRef.current;
         anim.playSegments([dStart, dEnd], true);
       }
     } else {
       anim.goToAndStop(0, true);
       if (
-        (playing || hoveredRef.current || playNonce > 0) &&
+        (playingRef.current || hoveredRef.current || playNonceRef.current > 0) &&
         !isReducedMotionActive()
       ) {
         anim.goToAndPlay(0, true);
@@ -356,7 +360,7 @@ export function LottieIcon({
         animRef.current = null;
       }
     };
-  }, [engaged, lottie, loadedData, loop, syncStatefulAnimation]);
+  }, [engaged, lottie, loadedData, loop, overflowing, syncStatefulAnimation]);
 
   React.useEffect(() => {
     if (open === undefined) return;

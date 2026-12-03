@@ -49,6 +49,8 @@ export interface IconGridItem {
   isBrokenSymlink?: boolean;
   /** Absolute path a symbolic link points to. */
   symlinkTarget?: string;
+  /** Original path of an item currently in Trash. */
+  trashedFromPath?: string;
   accessCount?: number;
   /** A file's size in bytes. */
   size?: number;

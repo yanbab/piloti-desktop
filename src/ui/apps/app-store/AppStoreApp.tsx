@@ -1,5 +1,5 @@
 import { appIdKey, parseStoreLink } from "@/core/apps/app-link";
-import { listInstalledFontFamilies } from "@/platform/shared/system-commands";
+import { useDetectedFonts } from "@/ui/apps/app-store/use-detected-fonts";
 import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import * as React from "react";
@@ -223,85 +223,7 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
     };
   });
 
-  const [detectedFontFamilies, setDetectedFontFamilies] = React.useState<
-    Array<{ family: string; source: "Document" | "System" }>
-  >([]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    const found = new Map<string, "Document" | "System">();
-
-    if (typeof document !== "undefined" && "fonts" in document) {
-      try {
-        for (const face of document.fonts) {
-          const family = face.family.replace(/^["']|["']$/g, "").trim();
-          if (family && !found.has(family.toLowerCase())) {
-            found.set(family.toLowerCase(), "Document");
-            // Keep original casing by storing in a second pass or array
-          }
-        }
-      } catch {
-        // ignore document.fonts errors
-      }
-    }
-
-    const collectDocumentFonts = (): Array<{
-      family: string;
-      source: "Document" | "System";
-    }> => {
-      const byLower = new Map<
-        string,
-        { family: string; source: "Document" | "System" }
-      >();
-      if (typeof document !== "undefined" && "fonts" in document) {
-        try {
-          for (const face of document.fonts) {
-            const family = face.family.replace(/^["']|["']$/g, "").trim();
-            if (family && !byLower.has(family.toLowerCase())) {
-              byLower.set(family.toLowerCase(), { family, source: "Document" });
-            }
-          }
-        } catch {
-          // ignore
-        }
-      }
-      return Array.from(byLower.values());
-    };
-
-    const initial = collectDocumentFonts();
-    if (!cancelled) {
-      setDetectedFontFamilies(initial);
-    }
-
-    if (systemServices) {
-      void (async () => {
-        try {
-          const families = await listInstalledFontFamilies(piloti);
-          if (cancelled || families.length === 0) return;
-          const byLower = new Map<
-            string,
-            { family: string; source: "Document" | "System" }
-          >();
-          for (const item of collectDocumentFonts()) {
-            byLower.set(item.family.toLowerCase(), item);
-          }
-          for (const family of families) {
-            const key = family.toLowerCase();
-            if (!byLower.has(key)) byLower.set(key, { family, source: "System" });
-          }
-          if (!cancelled) {
-            setDetectedFontFamilies(Array.from(byLower.values()));
-          }
-        } catch {
-          // ignore fc-list failures
-        }
-      })();
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [piloti, systemServices]);
+  const detectedFontFamilies = useDetectedFonts(piloti, systemServices);
   const updateSources = React.useCallback(
     (patch: Partial<SoftwareSourcesState>) => {
       setSources((prev) => {
@@ -605,7 +527,7 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
       flatpak: fp,
       faviconUrl: fp.iconUrl || getAppIconUrl(fp.appId),
     }));
-  }, [flathubEntries, getAppIconUrl, installedFlatpakIds, installedFlatpaks, popularLoaded]);
+  }, [flathubEntries, getAppIconUrl, installedFlatpakIds, installedFlatpaks]);
 
   const installedChromeExtensions = React.useMemo<ChromeExtensionEntry[]>(() => {
     const raw = (

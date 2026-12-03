@@ -528,8 +528,9 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
   }, [enabledKey, pluginTheme, requestSync]);
 
   React.useEffect(() => {
+    const disposables = disposablesRef.current;
     return () => {
-      for (const id of Array.from(disposablesRef.current.keys())) {
+      for (const id of Array.from(disposables.keys())) {
         disposePlugin(id);
       }
     };

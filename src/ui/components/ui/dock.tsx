@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { _ } from "@/core/util/i18n"
 import {
   Tooltip,
   TooltipContent,
@@ -137,11 +138,11 @@ function Dock({
 
   // Magnification: icons grow with their distance to the pointer. Centers are
   // measured once when the pointer enters, so growing icons don't feed back.
-  function items() {
+  const items = React.useCallback(() => {
     return Array.from(
       element.current?.querySelectorAll<HTMLElement>('[data-slot="dock-item"]') ?? []
     )
-  }
+  }, [])
 
   function magnify(pointerCoord: number) {
     const node = element.current
@@ -167,7 +168,7 @@ function Dock({
     })
   }
 
-  function reset() {
+  const reset = React.useCallback(() => {
     if (magnifyRafRef.current) {
       cancelAnimationFrame(magnifyRafRef.current)
       magnifyRafRef.current = 0
@@ -177,7 +178,7 @@ function Dock({
     cachedItemsRef.current = null
     cachedScaleRef.current = null
     for (const item of list) item.style.removeProperty("--dock-item-size")
-  }
+  }, [items])
 
   React.useEffect(() => {
     return () => {
@@ -189,7 +190,7 @@ function Dock({
     if (resizing) {
       reset()
     }
-  }, [resizing])
+  }, [resizing, reset])
 
   const positionClass =
     position === "left"
@@ -233,7 +234,7 @@ function Dock({
           data-state={shown ? "visible" : "hidden"}
           data-resizing={resizing || undefined}
           role="toolbar"
-          aria-label="Dock"
+          aria-label={_("Dock")}
           className={cn(
             "group/dock flex gap-2 border-black/10 text-ui-label shadow-ui-dock ui-material-dock transition-[translate,opacity] duration-300 ease-out data-[state=hidden]:pointer-events-none data-[state=hidden]:opacity-0 dark:border-white/10",
             positionClass,
@@ -544,7 +545,7 @@ function DockSeparator({
       data-resizing={dragging || undefined}
       role="separator"
       aria-orientation={isVertical ? "horizontal" : "vertical"}
-      aria-label="Drag to resize Dock"
+      aria-label={_("Drag to resize Dock")}
       aria-valuemin={minSize}
       aria-valuemax={maxSize}
       aria-valuenow={resizeSize}
