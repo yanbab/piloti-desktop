@@ -10,9 +10,10 @@ export XDG_SESSION_TYPE="wayland"
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
 # Workaround until Domicile's settings portal publishes icon-theme (report
 # domicile-settings-portal-icon-theme.md): GTK 4 apps ask the portal first, get no icon theme and fall
-# back to hicolor. Without portals they read gsettings (Settings > Icon Theme).
+# back to hicolor. Without portals they read ~/.config/gtk-4.0/settings.ini (written by
+# Settings > Icon Theme, with gsettings).
 # Costs GTK 4 apps the portal file chooser and the portal's colour scheme (they
-# read gsettings, which Piloti keeps in step). Remove with the Domicile fix.
+# read settings.ini and gsettings, which Piloti keeps in step). Remove with the Domicile fix.
 case ",${GDK_DEBUG:-}," in *,no-portals,*) ;; *) export GDK_DEBUG="${GDK_DEBUG:+${GDK_DEBUG},}no-portals" ;; esac
 
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
