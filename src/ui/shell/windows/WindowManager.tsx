@@ -809,7 +809,7 @@ export function WindowManager() {
           overviewOpen && "opacity-0",
         )}
       >
-        <DesktopIconsApp bottomInset={0} />
+        <DesktopIconsApp bottomInset={bottomDockClearance} />
       </div>
 
       {/* Edge Snapping Drop Zone Preview */}

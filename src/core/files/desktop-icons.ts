@@ -45,6 +45,8 @@ export interface IconGridItem {
   isHidden?: boolean;
   /** Symbolic link (shown with an arrow emblem). */
   isSymlink?: boolean;
+  /** True when the symbolic link target is missing. */
+  isBrokenSymlink?: boolean;
   /** Absolute path a symbolic link points to. */
   symlinkTarget?: string;
   accessCount?: number;

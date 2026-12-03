@@ -1244,5 +1244,18 @@
   "All items in the Trash will be permanently deleted. This action cannot be undone.": "Todos los elementos de la papelera se eliminarán de forma permanente. Esta acción no se puede deshacer.",
   "Delete \"%s\" permanently?": "¿Eliminar «%s» de forma permanente?",
   "Delete %d items permanently?": "¿Eliminar %d elementos de forma permanente?",
-  "This action cannot be undone.": "Esta acción no se puede deshacer."
+  "This action cannot be undone.": "Esta acción no se puede deshacer.",
+  "File Already Exists": "El archivo ya existe",
+  "Files Already Exist": "Algunos archivos ya existen",
+  "\"%s\" already exists in this folder.": "«%s» ya existe en esta carpeta.",
+  "%d items already exist in this folder.": "%d elementos ya existen en esta carpeta.",
+  "Skip": "Omitir",
+  "Keep Both": "Conservar ambos",
+  "Replace": "Reemplazar",
+  "Symbolic link": "Enlace simbólico",
+  "Broken symbolic link": "Enlace simbólico roto",
+  "%d items selected": "%d elementos seleccionados",
+  "%d files": "%d archivos",
+  "%d folders": "%d carpetas",
+  "%d files, %d folders": "%d archivos, %d carpetas"
 }

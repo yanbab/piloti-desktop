@@ -5,6 +5,8 @@ import {
 } from "@/ui/apps/files/FileItemContextMenu";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
+import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
+import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import {
   useApps,
   useSystemActions,
@@ -170,7 +172,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         const template = (e as CustomEvent<WebVfsEntry | undefined>).detail;
         if (template) {
           void createFsFileFromTemplate(piloti, desktopDirPath, template).then((c) =>
-            editCreated(c),
+            editCreated(c, "New File"),
           );
         }
       },
@@ -234,6 +236,10 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
     [realFilesystem, launchApp, launchXdgApp, reload, openPath]
   );
 
+  const cutPaths = React.useMemo(
+    () => (clipboard?.mode === "cut" ? new Set(clipboard.paths) : undefined),
+    [clipboard],
+  );
   const selectedIdSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
   if (!settings.desktopIconsEnabled) return null;
 
@@ -339,6 +345,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         onCancelRename={() => setRenamingId(null)}
         selectedIds={selectedIds}
         onSelectIds={setSelectedIds}
+        cutPaths={cutPaths}
         ariaLabel="Desktop Icons"
       />
 
@@ -365,7 +372,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         onShowOriginal={(target) => {
           const dest = target.symlinkTarget;
           if (!dest) return;
-          launchApp("nautilus", { payload: dest.replace(/\/[^/]*$/, "") || "/", forceNew: true });
+          launchApp("nautilus", { payload: `reveal:${dest}`, forceNew: true });
         }}
         onOpenInNewWindow={(target) =>
           launchApp("nautilus", { payload: target.path, forceNew: true })
@@ -396,6 +403,15 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         onTrash={(target) => trashItems([target])}
         onTrashItems={trashItems}
       />
+      {ops.pendingConflict && (
+        <FileConflictDialog
+          fixed
+          conflictNames={ops.pendingConflict.conflictNames}
+          action={ops.pendingConflict.action}
+          onResolve={ops.resolveConflict}
+          onCancel={ops.cancelConflict}
+        />
+      )}
       {confirmPermanentDelete && (
         <ConfirmDialog
           fixed
@@ -415,6 +431,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           onCancel={() => setConfirmPermanentDelete(null)}
         />
       )}
+      <UndoSnackbar active={focusedWindowId === null} />
     </div>
   );
 });

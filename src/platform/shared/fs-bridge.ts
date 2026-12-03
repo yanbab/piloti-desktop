@@ -45,6 +45,49 @@ const entryFor = (path: string, kind: WebVfsEntry["kind"], more: Partial<WebVfsE
   ...more,
 });
 
+/** Conflict policy when copying or moving to an existing name. */
+export type FsConflictPolicy = "rename" | "replace" | "skip";
+
+/** Lists names colliding in `targetDirPath` for `paths` (skips same-folder or invalid self moves). */
+export async function detectFsConflicts(
+  piloti: Piloti,
+  paths: readonly string[],
+  targetDirPath: string,
+): Promise<string[]> {
+  const dir = normalizeVfsPath(targetDirPath);
+  const existing = new Set(((await piloti.vfs.list(dir).catch(() => null)) ?? []).map((e) => e.name));
+  const conflicts: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of paths) {
+    const src = normalizeVfsPath(raw);
+    if (parentPath(src) === dir || dir === src || dir.startsWith(`${src}/`)) continue;
+    const name = baseName(src);
+    if (!name || seen.has(name)) continue;
+    if (existing.has(name)) {
+      seen.add(name);
+      conflicts.push(name);
+    }
+  }
+  return conflicts;
+}
+
+async function resolveConflictDest(
+  piloti: Piloti,
+  dir: string,
+  desired: string,
+  conflict: FsConflictPolicy = "rename",
+): Promise<string | null> {
+  const listed = (await piloti.vfs.list(dir)) ?? [];
+  const collides = listed.some((e) => e.name === desired);
+  if (collides && conflict === "skip") return null;
+  if (conflict === "replace") {
+    const target = joinPath(dir, desired);
+    if (collides) await piloti.vfs.remove(target);
+    return target;
+  }
+  return joinPath(dir, uniqueName(new Set(listed.map((e) => e.name.toLowerCase())), desired));
+}
+
 /** The names in use in a folder, lower case. */
 async function namesIn(piloti: Piloti, dir: string): Promise<Set<string>> {
   return new Set(((await piloti.vfs.list(dir)) ?? []).map((e) => e.name.toLowerCase()));
@@ -140,7 +183,9 @@ export async function listFsDir(
       size: st?.size,
       updatedAt: st?.modifiedMs ?? Date.now(),
       ...(hidden !== null ? { content: hidden } : {}),
-      ...(item.isSymlink ? { isSymlink: true, symlinkTarget: st?.realPath } : {}),
+      ...(item.isSymlink
+        ? { isSymlink: true, symlinkTarget: st?.realPath, isBrokenSymlink: !st }
+        : {}),
     });
   options?.onNames?.(items.map((one) => toEntry(one)));
   // Thumbnails are not read here: the views ask for those of the items they show.
@@ -322,7 +367,7 @@ export async function moveFsEntry(
   piloti: Piloti,
   path: string,
   targetDirPath: string,
-  options: { name?: string } = {},
+  options: { name?: string; conflict?: FsConflictPolicy } = {},
 ): Promise<WebVfsEntry | null> {
   const from = normalizeVfsPath(path);
   const dir = normalizeVfsPath(targetDirPath);
@@ -333,7 +378,13 @@ export async function moveFsEntry(
   if (parentPath(from) === dir || dir === from || dir.startsWith(`${from}/`)) return null;
   try {
     const kind = (await piloti.vfs.stat(from))?.kind ?? "file";
-    const to = joinPath(dir, uniqueName(await namesIn(piloti, dir), options.name ?? baseName(from)));
+    const to = await resolveConflictDest(
+      piloti,
+      dir,
+      options.name ?? baseName(from),
+      options.conflict ?? "rename",
+    );
+    if (!to) return null;
     await moveKeepingEmblems(piloti, from, to);
     announceRename(from, to);
     const entry = entryFor(to, kind);
@@ -352,13 +403,19 @@ export async function copyFsEntry(
   piloti: Piloti,
   srcPath: string,
   targetDirPath: string,
-  options: { symlink?: boolean; name?: string } = {},
+  options: { symlink?: boolean; name?: string; conflict?: FsConflictPolicy } = {},
 ): Promise<string | null> {
   const src = normalizeVfsPath(srcPath);
   const dir = normalizeVfsPath(targetDirPath);
   if (!options.symlink && (dir === src || dir.startsWith(`${src}/`))) return null;
   try {
-    const dest = joinPath(dir, uniqueName(await namesIn(piloti, dir), options.name ?? (baseName(src) || "item")));
+    const dest = await resolveConflictDest(
+      piloti,
+      dir,
+      options.name ?? (baseName(src) || "item"),
+      options.conflict ?? "rename",
+    );
+    if (!dest) return null;
     if (options.symlink) {
       await piloti.vfs.symlink((await piloti.vfs.stat(src))?.realPath ?? src, dest);
     } else {

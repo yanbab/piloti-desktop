@@ -1,5 +1,12 @@
 import * as React from "react";
-import { copyFsEntry, removeFsFile, reportFsError, trashFsEntry } from "@/platform/shared/fs-bridge";
+import {
+  copyFsEntry,
+  detectFsConflicts,
+  removeFsFile,
+  reportFsError,
+  trashFsEntry,
+  type FsConflictPolicy,
+} from "@/platform/shared/fs-bridge";
 import {
   linkAppsWithUndo,
   moveWithUndo,
@@ -15,6 +22,12 @@ import { parentPath } from "@/core/ports/vfs";
 import { topmostItems } from "@/core/files/folder-tree";
 
 type Target = { id: string; path: string; name?: string; appFile?: string };
+
+export interface PendingFileConflict {
+  conflictNames: string[];
+  action: "copy" | "move";
+  run: (policy: FsConflictPolicy) => void;
+}
 
 /**
  * File operations of a folder view: drop (move, copy, trash), paste,
@@ -36,8 +49,9 @@ export function useFolderOps({
   readOnly?: boolean;
 }) {
   const piloti = usePiloti();
+  const [pendingConflict, setPendingConflict] = React.useState<PendingFileConflict | null>(null);
 
-  return React.useMemo(() => {
+  const actions = React.useMemo(() => {
     const ctx = { piloti };
     const select = (paths: string[]) => {
       if (paths.length > 0) setSelectedIds(paths);
@@ -49,7 +63,7 @@ export function useFolderOps({
       list: readonly Target[],
       destPath: string,
       label: string,
-      options: (target: Target) => { name?: string; symlink?: boolean } = () => ({}),
+      options: (target: Target) => { name?: string; symlink?: boolean; conflict?: FsConflictPolicy } = () => ({}),
       /** Each copy next to its source: the tree shows subfolders' items. */
       beside = false,
     ) => {
@@ -63,6 +77,21 @@ export function useFolderOps({
       recordCreated(ctx, created, label);
       reload();
       return created;
+    };
+
+    const runWithConflictCheck = (
+      action: "copy" | "move",
+      paths: readonly string[],
+      destPath: string,
+      execute: (policy: FsConflictPolicy) => void,
+    ) => {
+      void detectFsConflicts(piloti, paths, destPath).then((conflictNames) => {
+        if (conflictNames.length === 0) {
+          execute("rename");
+          return;
+        }
+        setPendingConflict({ conflictNames, action, run: execute });
+      });
     };
 
     const trashItems = (selection: readonly Target[]) => {
@@ -109,7 +138,16 @@ export function useFolderOps({
           return;
         }
         if (opts?.copy) {
-          void copyAll(list, destPath, "Copy");
+          const top = topmostItems(list);
+          if (top.length === 0) return;
+          runWithConflictCheck(
+            "copy",
+            top.map((i) => i.path),
+            destPath,
+            (conflict) => {
+              void copyAll(top, destPath, "Copy", () => ({ conflict }));
+            },
+          );
           return;
         }
         const moving = topmostItems(list).filter(
@@ -119,20 +157,37 @@ export function useFolderOps({
             !destPath.startsWith(`${item.path}/`),
         );
         if (moving.length === 0) return;
-        void moveWithUndo(ctx, moving.map((i) => i.path), destPath).then(reload);
-        deselect(new Set(moving.map((i) => i.id)));
+        runWithConflictCheck(
+          "move",
+          moving.map((i) => i.path),
+          destPath,
+          (conflict) => {
+            void moveWithUndo(ctx, moving.map((i) => i.path), destPath, { conflict }).then(reload);
+            deselect(new Set(moving.map((i) => i.id)));
+          },
+        );
       },
 
       pasteClipboard() {
         const clip = getVfsClipboard();
         if (!clip || clip.paths.length === 0 || readOnly) return;
+        const paths = topmostItems(clip.paths.map((path) => ({ path }))).map((i) => i.path);
+        if (paths.length === 0) return;
         if (clip.mode === "cut") {
-          const paths = topmostItems(clip.paths.map((path) => ({ path }))).map((i) => i.path);
-          void moveWithUndo(ctx, paths, dirPath).then(reload);
-          setVfsClipboard(null);
+          runWithConflictCheck("move", paths, dirPath, (conflict) => {
+            void moveWithUndo(ctx, paths, dirPath, { conflict }).then(reload);
+            setVfsClipboard(null);
+          });
           return;
         }
-        void copyAll(clip.paths.map((path) => ({ id: path, path })), dirPath, "Paste");
+        runWithConflictCheck("copy", paths, dirPath, (conflict) => {
+          void copyAll(
+            paths.map((path) => ({ id: path, path })),
+            dirPath,
+            "Paste",
+            () => ({ conflict }),
+          );
+        });
       },
 
       duplicateItems(list: readonly Target[]) {
@@ -167,4 +222,27 @@ export function useFolderOps({
       },
     };
   }, [dirPath, isTrash, piloti, readOnly, reload, setSelectedIds]);
+
+  const resolveConflict = React.useCallback((policy: FsConflictPolicy) => {
+    setPendingConflict((current) => {
+      if (current) {
+        queueMicrotask(() => current.run(policy));
+      }
+      return null;
+    });
+  }, []);
+
+  const cancelConflict = React.useCallback(() => {
+    setPendingConflict(null);
+  }, []);
+
+  return React.useMemo(
+    () => ({
+      ...actions,
+      pendingConflict,
+      resolveConflict,
+      cancelConflict,
+    }),
+    [actions, cancelConflict, pendingConflict, resolveConflict],
+  );
 }

@@ -44,6 +44,7 @@ import {
 } from "@/core/files/list-columns";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { formatFileSize } from "@/core/files/file-size";
+import { computeFolderSize } from "@/core/files/folder-size";
 import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
@@ -85,6 +86,7 @@ import { _, getLocale } from "@/core/util/i18n";
 import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
+import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
@@ -345,6 +347,9 @@ export function FilesApp({
   const openFolderPaths = useOpenFolderPaths();
 
   const [currentPath, setCurrentPath] = React.useState<string>(() => {
+    if (initialPath?.startsWith("reveal:")) {
+      return parentPath(normalizeVfsPath(initialPath.slice("reveal:".length)));
+    }
     if (parseAppsLocation(initialPath)) return WEB_VFS_APPS_URI;
     return initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME;
   });
@@ -962,6 +967,12 @@ export function FilesApp({
   // path that isn't there.
   React.useEffect(() => {
     if (!initialPath) return;
+    if (initialPath.startsWith("reveal:")) {
+      const target = normalizeVfsPath(initialPath.slice("reveal:".length));
+      setCurrentPath(parentPath(target));
+      setSelectedIds([target]);
+      return;
+    }
     const appsLocation = parseAppsLocation(initialPath);
     if (appsLocation) {
       setCurrentPath(WEB_VFS_APPS_URI);
@@ -976,8 +987,12 @@ export function FilesApp({
       .catch(() => null)
       .then((stat) => {
         if (!current) return;
-        if (stat?.kind === "file") setCurrentPath(parentPath(normalized));
-        else if (!stat && !realFilesystem) setCurrentPath(WEB_VFS_HOME);
+        if (stat?.kind === "file") {
+          setCurrentPath(parentPath(normalized));
+          setSelectedIds([normalized]);
+        } else if (!stat && !realFilesystem) {
+          setCurrentPath(WEB_VFS_HOME);
+        }
       });
     return () => {
       current = false;
@@ -1359,6 +1374,7 @@ export function FilesApp({
     void createFsFileFromTemplate(piloti, currentPath,
       template
     ).then((created) => {
+      recordCreated(undoCtx, [created.path], "New File");
       reloadDir();
       setSelectedIds([created.path]);
       setRenamingId(created.path);
@@ -1924,13 +1940,51 @@ export function FilesApp({
     </div>
   ) : null;
 
+  const cutPaths = React.useMemo(
+    () => (clipboard?.mode === "cut" ? new Set(clipboard.paths) : undefined),
+    [clipboard],
+  );
+  const isMultiSelection = infoPaneOpen && selectedItems.length > 1;
   const inspectedItem =
-    infoPaneOpen && selectedIds.length > 0
+    infoPaneOpen && selectedIds.length === 1
       ? shownItems.find((i) => i.id === selectedIds[0])
       : null;
+  const inspectedDirTarget =
+    infoPaneOpen &&
+      !isMultiSelection &&
+      !isVirtualListing &&
+      !isTrashView &&
+      (!inspectedItem || inspectedItem.kind === "directory")
+      ? (inspectedItem ? inspectedItem.path : currentPath)
+      : null;
+  const [dirSize, setDirSize] = React.useState<{
+    path: string;
+    bytes: number;
+    truncated: boolean;
+  } | null>(null);
+  React.useEffect(() => {
+    if (!inspectedDirTarget) {
+      setDirSize(null);
+      return;
+    }
+    const controller = new AbortController();
+    setDirSize(null);
+    void computeFolderSize(piloti.vfs, inspectedDirTarget, {
+      signal: controller.signal,
+    }).then((res) => {
+      if (!controller.signal.aborted) {
+        setDirSize({
+          path: inspectedDirTarget,
+          bytes: res.bytes,
+          truncated: res.truncated,
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [inspectedDirTarget, piloti.vfs]);
   const statPath = inspectedItem
     ? (inspectedItem.path ?? inspectedItem.id)
-    : isVirtualListing
+    : isVirtualListing || isMultiSelection
       ? null
       : currentPath;
   const inspectedStat = useVfsStat(infoPaneOpen ? statPath : null).data;
@@ -1949,6 +2003,52 @@ export function FilesApp({
 
   const infoPaneNode = infoPaneOpen
     ? (() => {
+      if (isMultiSelection) {
+        let fileCount = 0;
+        let folderCount = 0;
+        let knownBytes = 0;
+        for (const item of selectedItems) {
+          if (item.kind === "directory") {
+            folderCount += 1;
+          } else {
+            fileCount += 1;
+            if (typeof item.size === "number") knownBytes += item.size;
+          }
+        }
+        const multiKind =
+          fileCount > 0 && folderCount > 0
+            ? _("%d files, %d folders", fileCount, folderCount)
+            : folderCount > 0
+              ? _("%d folders", folderCount)
+              : _("%d files", fileCount);
+        const multiSize =
+          folderCount === 0
+            ? formatFileSize(knownBytes)
+            : fileCount > 0
+              ? `${formatFileSize(knownBytes)} (+)`
+              : "—";
+        return (
+          <InfoPane pane={infoPane}>
+            <InfoPaneHeader
+              icon={
+                <ThemeFolderIcon
+                  accentColor={settings.accentColor}
+                  opened={false}
+                  pathOrName={currentPath}
+                />
+              }
+              title={_("%d items selected", selectedItems.length)}
+              subtitle={
+                <NicePathLabel path={currentPath} className="justify-center" />
+              }
+              detail={multiSize !== "—" ? `${multiKind} · ${multiSize}` : multiKind}
+            />
+            <InfoPaneRows>
+              <InfoPaneRow label={_("Size")} value={multiSize} />
+            </InfoPaneRows>
+          </InfoPane>
+        );
+      }
       const inspectedPath =
         inspectedItem?.path ??
         (!isVirtualView && !isTrashView ? currentPath : undefined);
@@ -1966,11 +2066,17 @@ export function FilesApp({
       const childCount = inspectedItem
         ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
         : shownItems.length;
+      const folderBytesLabel =
+        dirSize && dirSize.path === inspectedDirTarget
+          ? `${formatFileSize(dirSize.bytes)}${dirSize.truncated ? "+" : ""}`
+          : null;
       const displaySize =
         !inspectedItem || inspectedItem.kind === "directory"
           ? childCount !== undefined
-            ? _("%d items", childCount)
-            : "—"
+            ? folderBytesLabel
+              ? `${folderBytesLabel} (${_("%d items", childCount)})`
+              : _("%d items", childCount)
+            : (folderBytesLabel ?? "—")
           : inspectedStat?.size !== undefined
             ? formatFileSize(inspectedStat.size)
             : "—";
@@ -2230,10 +2336,20 @@ export function FilesApp({
             />
 
             {isTrashView && (
-              <EmptyTrashButton
-                disabled={items.length === 0}
-                onRequestEmpty={() => setConfirmAction({ kind: "empty-trash" })}
-              />
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={items.length === 0}
+                  onClick={() => handleRestoreItems(items)}
+                >
+                  {_("Restore All")}
+                </Button>
+                <EmptyTrashButton
+                  disabled={items.length === 0}
+                  onRequestEmpty={() => setConfirmAction({ kind: "empty-trash" })}
+                />
+              </>
             )}
             <>
               {/* Split button, as in Nautilus: the first half switches between the
@@ -2351,6 +2467,7 @@ export function FilesApp({
               accentColor={settings.accentColor}
               selectedIds={selectedIds}
               onSelectIds={setSelectedIds}
+              cutPaths={cutPaths}
               openFilePaths={openFilePaths}
               emblemsOf={(item) => getEmblems(item.path)}
               renamingId={renamingId}
@@ -2393,6 +2510,7 @@ export function FilesApp({
               onCancelRename={() => setRenamingId(null)}
               selectedIds={selectedIds}
               onSelectIds={setSelectedIds}
+              cutPaths={cutPaths}
               ariaLabel={currentTitle}
               className="[&_button[aria-selected=false]_span]:text-ui-label [&_button_span]:drop-shadow-none"
             />
@@ -2465,8 +2583,7 @@ export function FilesApp({
         onShowOriginal={(target) => {
           const dest = target.symlinkTarget;
           if (!dest) return;
-          const parent = dest.replace(/\/[^/]*$/, "") || "/";
-          launchApp("nautilus", { payload: parent, forceNew: true });
+          launchApp("nautilus", { payload: `reveal:${dest}`, forceNew: true });
         }}
         onRestoreItems={handleRestoreItems}
         onOpenInTerminal={(target) =>
@@ -2556,6 +2673,14 @@ export function FilesApp({
           message={loginFor.rejected ? _("Wrong user name or password") : undefined}
           onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
           onCancel={() => setLoginFor(null)}
+        />
+      )}
+      {ops.pendingConflict && (
+        <FileConflictDialog
+          conflictNames={ops.pendingConflict.conflictNames}
+          action={ops.pendingConflict.action}
+          onResolve={ops.resolveConflict}
+          onCancel={ops.cancelConflict}
         />
       )}
       {confirmAction && (

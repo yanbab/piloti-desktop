@@ -1244,5 +1244,18 @@
   "All items in the Trash will be permanently deleted. This action cannot be undone.": "Tous les éléments de la corbeille seront supprimés définitivement. Cette action est irréversible.",
   "Delete \"%s\" permanently?": "Supprimer « %s » définitivement ?",
   "Delete %d items permanently?": "Supprimer %d éléments définitivement ?",
-  "This action cannot be undone.": "Cette action est irréversible."
+  "This action cannot be undone.": "Cette action est irréversible.",
+  "File Already Exists": "Le fichier existe déjà",
+  "Files Already Exist": "Des fichiers existent déjà",
+  "\"%s\" already exists in this folder.": "« %s » existe déjà dans ce dossier.",
+  "%d items already exist in this folder.": "%d éléments existent déjà dans ce dossier.",
+  "Skip": "Ignorer",
+  "Keep Both": "Conserver les deux",
+  "Replace": "Remplacer",
+  "Symbolic link": "Lien symbolique",
+  "Broken symbolic link": "Lien symbolique cassé",
+  "%d items selected": "%d éléments sélectionnés",
+  "%d files": "%d fichiers",
+  "%d folders": "%d dossiers",
+  "%d files, %d folders": "%d fichiers, %d dossiers"
 }

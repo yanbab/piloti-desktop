@@ -48,6 +48,7 @@ export function vfsEntryToGridItem(
     isEmpty: isVfsEntryEmpty(entry),
     isHidden,
     isSymlink: entry.isSymlink,
+    isBrokenSymlink: entry.isBrokenSymlink,
     symlinkTarget: entry.symlinkTarget,
     accessCount: entry.kind === "file" ? (entry.accessCount ?? 0) : undefined,
     size: entry.kind === "file" ? (entry.size ?? entry.content?.length) : undefined,

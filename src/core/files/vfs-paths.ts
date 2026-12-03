@@ -14,6 +14,8 @@ export interface WebVfsEntry {
   trashedFromPath?: string;
   /** True for a symbolic link; `kind` is then the kind of the link target. */
   isSymlink?: boolean;
+  /** True when a symbolic link points to a missing target. */
+  isBrokenSymlink?: boolean;
   /** Absolute path a symbolic link points to. */
   symlinkTarget?: string;
   metadata?: {

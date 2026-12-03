@@ -128,6 +128,8 @@ export interface FolderTreeViewProps {
   accentColor: React.ComponentProps<typeof ThemeFolderIcon>["accentColor"];
   selectedIds: readonly string[];
   onSelectIds: (ids: string[]) => void;
+  /** File paths currently on the clipboard in "cut" mode (rendered dimmed). */
+  cutPaths?: ReadonlySet<string>;
   /** Files open in a window are dimmed. */
   openFilePaths: ReadonlySet<string>;
   emblemsOf: (item: IconGridItem) => readonly VfsEmblemId[];
@@ -163,6 +165,7 @@ export function FolderTreeView({
   accentColor,
   selectedIds,
   onSelectIds,
+  cutPaths,
   openFilePaths,
   emblemsOf,
   renamingId,
@@ -661,7 +664,7 @@ export function FolderTreeView({
           <span
             style={{ width: iconSize, height: iconSize }}
             className={cn(
-              "inline-flex shrink-0",
+              "relative inline-flex shrink-0",
               item.kind === "file" &&
               openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
               "opacity-55 grayscale-[0.45] brightness-90",
@@ -692,6 +695,22 @@ export function FolderTreeView({
                 isEmpty={item.isEmpty}
                 className="size-full"
               />
+            )}
+            {item.isSymlink && (
+              <span
+                aria-hidden
+                title={item.isBrokenSymlink ? _("Broken symbolic link") : _("Symbolic link")}
+                className={cn(
+                  "pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-3.5 items-center justify-center rounded-full shadow ring-1 ring-black/25",
+                  item.isBrokenSymlink
+                    ? "bg-red-500 text-white"
+                    : "bg-ui-emblem text-ui-emblem-label",
+                )}
+              >
+                <svg viewBox="0 0 16 16" className="size-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 12 12 4M6 4h6v6" />
+                </svg>
+              </span>
             )}
           </span>
           {renamingId === item.id ? (
@@ -874,7 +893,11 @@ export function FolderTreeView({
                   top: virtualRow.start - HEADER_PX,
                   height: rowHeight,
                   gridTemplateColumns,
-                  opacity: item.isHidden || item.name.startsWith(".") ? 0.55 : undefined,
+                  opacity: cutPaths?.has(item.path)
+                    ? 0.45
+                    : item.isHidden || item.name.startsWith(".")
+                      ? 0.55
+                      : undefined,
                   animationDuration: `${DRAG_DURATION.reveal}ms`,
                   animationTimingFunction: DRAG_EASE_SETTLE,
                 }}
