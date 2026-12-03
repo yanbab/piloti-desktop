@@ -4,7 +4,7 @@ import { keyfileSettingsBackend, setSettingsBackend } from "@/core/state/setting
 import { createDconfSettingsBackend, dconfChangedPaths, routeSettingsBackend, type DconfHost } from "@/core/config/dconf-settings-backend";
 import { GSETTINGS_LINKS_PATH, linkSettingsBackend, parseGSettingsLinks } from "@/core/config/gsettings-links";
 import { desktopSchemaKeys } from "@/core/config/piloti-settings-ini";
-import type { SettingChange, SettingsBackend } from "@/core/ports/settings";
+import type { SettingsBackend } from "@/core/ports/settings";
 import { runText } from "./exec";
 
 /** What the shell's `piloti` and an app module both have. */
@@ -159,10 +159,9 @@ async function installedDconf(piloti: DconfSystem, options: Options) {
 }
 
 /**
- * When Piloti's schema is installed, the desktop
- * settings live in dconf, seen by `gsettings` and dconf-editor; the first time,
- * settings.ini's values are copied there. Otherwise (dev build, no dconf),
- * null: everything stays in the keyfiles.
+ * When Piloti's schema is installed, the desktop settings live in dconf, seen
+ * by `gsettings` and dconf-editor. Otherwise (dev build, no dconf), null:
+ * everything stays in the keyfiles.
  */
 async function desktopBackend(
   piloti: DconfSystem,
@@ -170,20 +169,9 @@ async function desktopBackend(
 ): Promise<SettingsBackend | null> {
   const dconf = await installedDconf(piloti, options);
   if (!dconf) return null;
-
-  const keyfile = keyfileSettingsBackend();
-  const nothingSet = desktopSchemaKeys().every(({ schema, key }) => dconf.read(schema, key) === undefined);
-  if (nothingSet) {
-    const fromFile: SettingChange[] = [];
-    for (const { schema, key } of desktopSchemaKeys()) {
-      const value = keyfile.read(schema, key);
-      if (value !== undefined) fromFile.push({ schema, key, value });
-    }
-    if (fromFile.length > 0) {
-      dconf.writeBatch(fromFile);
-      await dconf.flushNow();
-      console.info(`[piloti] settings: copied ${fromFile.length} keys from settings.ini to dconf`);
-    }
-  }
-  return routeSettingsBackend((schema) => (isDesktopSchema(schema) ? "primary" : "fallback"), dconf, keyfile);
+  return routeSettingsBackend(
+    (schema) => (isDesktopSchema(schema) ? "primary" : "fallback"),
+    dconf,
+    keyfileSettingsBackend(),
+  );
 }

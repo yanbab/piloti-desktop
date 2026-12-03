@@ -23,9 +23,8 @@ export const ShellCalculatorApp = ({ windowId = "" }: { windowId?: string }) => 
   const host = React.useMemo<CalculatorHost>(() => {
     const app = createShellAppHost(piloti);
     return {
-      // Carries over what was kept in localStorage before.
       readState: (_key, isValid) =>
-        readVfsStateJson(VFS_STATE_PATHS.calculator, "piloti.calculator.state.v1", isValid),
+        readVfsStateJson(VFS_STATE_PATHS.calculator, isValid),
       writeState: app.writeState,
       close: app.close,
       resize: (id, size) => updateWindowGeometry(id, { size }),

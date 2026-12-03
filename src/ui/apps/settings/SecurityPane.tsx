@@ -106,7 +106,6 @@ export function SecurityPane() {
     if (!systemServices) {
       const meta = readVfsStateJson<{ installedFlatpakIds?: string[] }>(
         VFS_STATE_PATHS.appStoreMeta,
-        "piloti.appstore.meta.v1"
       );
       const ids = Array.isArray(meta?.installedFlatpakIds)
         ? meta.installedFlatpakIds

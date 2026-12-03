@@ -18,7 +18,7 @@ describe("tiling", () => {
 
   test("tiling and maximizing show the window", () => {
     expect(tiled("left", desktop)).toMatchObject({ tiled: "left", maximized: false, minimized: false });
-    expect(toggledMaximize({ maximized: true } as WindowPlacement)).toEqual({ maximized: false, minimized: false });
+    expect(toggledMaximize({ maximized: true } as WindowPlacement)).toEqual({ maximized: false, fullscreen: false, minimized: false });
     expect(canResize("calculator")).toBe(false);
     expect(canResize("texts")).toBe(true);
   });

@@ -10,6 +10,7 @@ import {
   moveItemsToCells,
   moveItemToCell,
   normalizeRect,
+  selectIdRange,
   sortDesktopItems,
 } from "@/core/files/desktop-icons";
 
@@ -184,6 +185,39 @@ describe("desktop-icons spatial grid helpers", () => {
     expect(positions["item-4"]).toEqual({ col: 0, row: 2 });
     expect(positions["item-5"]).toEqual({ col: 1, row: 2 });
     expect(positions["item-6"]).toEqual({ col: 0, row: 3 });
+  });
+
+  test("navigates row-major flow grids with wrap and incomplete last row", () => {
+    const items = [
+      { id: "a" },
+      { id: "b" },
+      { id: "c" },
+      { id: "d" },
+      { id: "e" },
+    ];
+    // 3 columns: row 0 = [a, b, c], row 1 = [d, e]
+    const positions = {
+      a: { col: 0, row: 0 },
+      b: { col: 1, row: 0 },
+      c: { col: 2, row: 0 },
+      d: { col: 0, row: 1 },
+      e: { col: 1, row: 1 },
+    };
+
+    expect(findNextKeyboardItemId(items, positions, "c", "ArrowRight", "row-major")).toBe("d");
+    expect(findNextKeyboardItemId(items, positions, "d", "ArrowLeft", "row-major")).toBe("c");
+    expect(findNextKeyboardItemId(items, positions, "c", "ArrowDown", "row-major")).toBe("e");
+    expect(findNextKeyboardItemId(items, positions, "e", "ArrowUp", "row-major")).toBe("b");
+    expect(findNextKeyboardItemId(items, positions, "c", "Home", "row-major")).toBe("a");
+    expect(findNextKeyboardItemId(items, positions, "a", "End", "row-major")).toBe("e");
+  });
+
+  test("selectIdRange selects contiguous forward/backward slices ending on targetId", () => {
+    const ordered = ["a", "b", "c", "d", "e"];
+    expect(selectIdRange(ordered, "b", "d")).toEqual(["b", "c", "d"]);
+    expect(selectIdRange(ordered, "d", "b")).toEqual(["d", "c", "b"]);
+    expect(selectIdRange(ordered, null, "c")).toEqual(["c"]);
+    expect(selectIdRange(ordered, "missing", "c")).toEqual(["c"]);
   });
 });
 

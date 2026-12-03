@@ -1,7 +1,6 @@
 import { parseIniText, serializeIniText } from "@/core/config/ini";
 import {
   readVfsStateText,
-  removeVfsStateFile,
   subscribeVfsPath,
   VFS_STATE_PATHS,
   writeVfsStateText,
@@ -51,7 +50,6 @@ function announceLocale(): void {
   );
 }
 
-export const LOCALE_STORAGE_KEY = "piloti.locale.v1";
 export const LOCALE_CHANGED_EVENT = "piloti:locale-changed";
 
 function normalizeLocale(raw: string | null | undefined): SupportedLocale {
@@ -111,19 +109,7 @@ function detectInitialState(): {
   locale: SupportedLocale;
 } {
   try {
-    let raw = readVfsStateText(VFS_STATE_PATHS.locale, LOCALE_STORAGE_KEY);
-    if (raw === null) {
-      const legacyText = readVfsStateText(VFS_STATE_PATHS.legacyLocale);
-      if (legacyText !== null) {
-        raw = legacyText;
-        removeVfsStateFile(VFS_STATE_PATHS.legacyLocale);
-        const migrated = normalizeLocalePrefValue(parseLocaleIniValue(legacyText));
-        writeVfsStateText(
-          VFS_STATE_PATHS.locale,
-          serializeLocaleIniValue(migrated),
-        );
-      }
-    }
+    const raw = readVfsStateText(VFS_STATE_PATHS.locale);
     const saved = parseLocaleIniValue(raw)?.trim();
     if (saved === "en" || saved === "fr" || saved === "es") {
       return { preference: saved, locale: saved };
@@ -213,19 +199,9 @@ if (typeof window !== "undefined") {
 
 export function subscribeLocale(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === LOCALE_STORAGE_KEY) {
-      const next = detectInitialState();
-      activePreference = next.preference;
-      activeLocale = next.locale;
-      void ensureLocale().then(listener);
-    }
-  };
   window.addEventListener(LOCALE_CHANGED_EVENT, listener);
-  window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener(LOCALE_CHANGED_EVENT, listener);
-    window.removeEventListener("storage", onStorage);
   };
 }
 

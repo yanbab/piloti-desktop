@@ -139,11 +139,6 @@ export async function setExecutable(piloti: Runner, paths: readonly string[], on
   });
 }
 
-/** Moves what is left of `~/.config/Piloti` (capital P) into `~/.config/piloti`. */
-export async function mergeConfigDirs(piloti: Host, from: string, into: string): Promise<void> {
-  await piloti.processes.run(["sh", "-c", 'mkdir -p "$2" && cp -rn "$1"/. "$2"/ && rm -rf "$1"', "sh", from, into]);
-}
-
 // Relative folders are in `$HOME`; theme folders that are links are followed too.
 const FOLDERS_STAMP = `n=$#
 while [ $n -gt 0 ]; do d=$1; shift; n=$((n-1)); case $d in /*) ;; *) d=$HOME/$d ;; esac; set -- "$@" "$d"; done

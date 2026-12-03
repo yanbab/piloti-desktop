@@ -7,22 +7,13 @@ export {
   syncGtkCursorTheme,
   syncQtStyle,
   syncColorScheme,
-  DEFAULT_HIDDEN_GNOME_PANELS,
-  DEFAULT_GNOME_PANELS,
-  discoverGnomeControlCenterPanels,
-  probeGnomeCapabilities,
-  syncGnomePanelOverrides,
   runXdgAutostartOnce,
   ensurePolkitAgent,
   openAppModule,
   tellModulesMoved,
-  openGnomeControlCenter,
 } from "@/platform/native";
 export type {
   GtkFontAntialiasing,
   GtkFontHinting,
   GtkFontRgbaOrder,
-  GnomeControlCenterPanelInfo,
-  GnomeSystemCapabilities,
-  GnomeSettingsPanel,
 } from "@/platform/native";

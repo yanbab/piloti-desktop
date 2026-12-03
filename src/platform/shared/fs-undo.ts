@@ -10,8 +10,10 @@ import {
   moveFsEntry,
   readFsTextFile,
   renameFsEntry,
+  reportFsError,
   restoreFsEntry,
   trashFsEntry,
+  type FsConflictPolicy,
 } from "@/platform/shared/fs-bridge";
 
 /**
@@ -66,11 +68,15 @@ export async function undoFileOperation(): Promise<boolean> {
   past = past.slice(0, -1);
   try {
     await entry.undo();
-  } finally {
-    future = [...future, entry];
+  } catch (error) {
+    past = [...past, entry];
     publish();
-    for (const l of appliedListeners) l();
+    reportFsError("undo", entry.label, error);
+    return false;
   }
+  future = [...future, entry];
+  publish();
+  for (const l of appliedListeners) l();
   return true;
 }
 
@@ -80,11 +86,15 @@ export async function redoFileOperation(): Promise<boolean> {
   future = future.slice(0, -1);
   try {
     await entry.redo();
-  } finally {
-    past = [...past, entry];
+  } catch (error) {
+    future = [...future, entry];
     publish();
-    for (const l of appliedListeners) l();
+    reportFsError("redo", entry.label, error);
+    return false;
   }
+  past = [...past, entry];
+  publish();
+  for (const l of appliedListeners) l();
   return true;
 }
 
@@ -196,11 +206,12 @@ export async function moveWithUndo(
   ctx: FileUndoContext,
   paths: readonly string[],
   destDir: string,
+  options: { conflict?: FsConflictPolicy } = {},
 ): Promise<string[]> {
   // `from` and `to` follow where the item really is: a taken name gets a number.
   const moves: Array<{ from: string; to: string }> = [];
   for (const from of paths) {
-    const moved = await moveFsEntry(ctx.piloti, from, destDir);
+    const moved = await moveFsEntry(ctx.piloti, from, destDir, options);
     if (moved) moves.push({ from: normalizeVfsPath(from), to: moved.path });
   }
   const moved = moves.map((m) => m.to);

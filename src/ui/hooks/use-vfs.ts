@@ -15,7 +15,7 @@ import type { VfsEntryDates, VfsFileInfo, VfsStat } from "@/core/ports/vfs";
 export function useVfsQuery<T>(key: QueryKey, watchPath: string | null, load: () => Promise<T>) {
   const piloti = usePiloti();
   const client = useQueryClient();
-  const query = useQuery({ queryKey: key, queryFn: load, enabled: watchPath !== null });
+  const query = useQuery({ queryKey: key, queryFn: load, enabled: watchPath !== null, retry: false });
 
   const keyHash = JSON.stringify(key);
   React.useEffect(() => {

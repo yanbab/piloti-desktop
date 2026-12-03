@@ -102,8 +102,6 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.system", "computer-model", "computerModel", "string"],
   ["org.piloti.desktop.system", "keyboard-layout", "keyboardLayout", "string"],
   ["org.piloti.desktop.system", "sync-gnome-settings", "syncGnomeSettings", "boolean"],
-  ["org.piloti.desktop.system", "prefer-gnome-control-center", "preferGnomeControlCenter", "boolean"],
-  ["org.piloti.desktop.system", "hidden-gnome-panels", "hiddenGnomePanels", "string[]"],
   ["org.piloti.desktop.system", "demo-extension-enabled", "demoExtensionEnabled", "boolean"],
   ["org.piloti.desktop.system", "pinned-extensions", "pinnedExtensionIds", "string[]"],
   ["org.piloti.desktop.system", "dark-reader-web-enabled", "darkReaderWebEnabled", "boolean"],

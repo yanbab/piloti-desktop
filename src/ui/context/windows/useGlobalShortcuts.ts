@@ -1,12 +1,12 @@
 import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
-import { launchDesktopCommand } from "@/platform/shared/system-commands";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 export interface UseGlobalShortcutsParams {
   piloti: Piloti;
   locked: boolean;
+  lockSession: () => void;
   overviewOpen: boolean;
   setOverviewOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleOverview: () => void;
@@ -17,6 +17,8 @@ export interface UseGlobalShortcutsParams {
   commitAltTab: () => void;
   closeAltTab: () => void;
   switchWorkspace: (delta: -1 | 1) => void;
+  switchToWorkspace: (workspace: number) => void;
+  moveWindowByWorkspaceDelta: (delta: -1 | 1) => void;
   takeScreenshot: () => Promise<void>;
   focusedWindowId: string | null;
   launchApp: (
@@ -27,12 +29,14 @@ export interface UseGlobalShortcutsParams {
   reopenClosedBrowserTab: (windowId: string) => void;
   toggleMinimizeWindow: (id: string) => void;
   toggleMaximizeWindow: (id: string) => void;
+  toggleFullscreenWindow: (id: string) => void;
   tileWindow: (id: string, side: "left" | "right") => void;
 }
 
 export function useGlobalShortcuts({
   piloti,
   locked,
+  lockSession,
   overviewOpen,
   setOverviewOpen,
   toggleOverview,
@@ -43,6 +47,8 @@ export function useGlobalShortcuts({
   commitAltTab,
   closeAltTab,
   switchWorkspace,
+  switchToWorkspace,
+  moveWindowByWorkspaceDelta,
   takeScreenshot,
   focusedWindowId,
   launchApp,
@@ -50,6 +56,7 @@ export function useGlobalShortcuts({
   reopenClosedBrowserTab,
   toggleMinimizeWindow,
   toggleMaximizeWindow,
+  toggleFullscreenWindow,
   tileWindow,
 }: UseGlobalShortcutsParams) {
   const { compositor } = useCapabilities();
@@ -61,13 +68,32 @@ export function useGlobalShortcuts({
       "Alt+space",
       "Alt+Tab",
       "Alt+Shift+Tab",
+      "Alt+F4",
+      "Alt+w",
+      "Alt+m",
+      "Alt+f",
+      "Alt+bracketleft",
+      "Alt+bracketright",
+      "F3",
+      "F11",
+      "Print",
       "Meta+Return",
       "Meta+Left",
       "Meta+Right",
+      "Meta+Shift+Left",
+      "Meta+Shift+Right",
       "Meta+Up",
-      "F3",
-      "Print",
       "Meta+k",
+      "Meta+l",
+      "Meta+1",
+      "Meta+2",
+      "Meta+3",
+      "Meta+4",
+      "Meta+5",
+      "Meta+6",
+      "Meta+7",
+      "Meta+8",
+      "Meta+9",
     ];
     for (const c of chords) {
       try {
@@ -80,6 +106,8 @@ export function useGlobalShortcuts({
       if (chord === "Meta+k" || chord === "Meta+K") {
         piloti.windows.focusShell();
         emitShellEvent("piloti:open-command-hud");
+      } else if (chord === "Meta+l" || chord === "Meta+L") {
+        lockSession();
       } else if (chord === "Alt+Space" || chord === "Alt+space") {
         piloti.windows.focusShell();
         setLauncherOpen((v) => !v);
@@ -89,8 +117,24 @@ export function useGlobalShortcuts({
       } else if (chord === "Alt+Shift+Tab") {
         piloti.windows.focusShell();
         cycleAltTab(-1);
+      } else if (chord === "Alt+F4" || chord === "Alt+w") {
+        if (focusedWindowId) closeWindow(focusedWindowId);
+      } else if (chord === "Alt+m") {
+        if (focusedWindowId) toggleMinimizeWindow(focusedWindowId);
+      } else if (chord === "Alt+f") {
+        if (focusedWindowId) toggleMaximizeWindow(focusedWindowId);
+      } else if (chord === "Alt+bracketleft") {
+        if (focusedWindowId) tileWindow(focusedWindowId, "left");
+      } else if (chord === "Alt+bracketright") {
+        if (focusedWindowId) tileWindow(focusedWindowId, "right");
+      } else if (chord === "F11") {
+        if (focusedWindowId) toggleFullscreenWindow(focusedWindowId);
       } else if (chord === "Meta+Return") {
-        launchDesktopCommand(piloti, ["kitty"], { startup: "kitty" });
+        launchApp("terminal", { forceNew: true });
+      } else if (chord === "Meta+Shift+Left") {
+        moveWindowByWorkspaceDelta(-1);
+      } else if (chord === "Meta+Shift+Right") {
+        moveWindowByWorkspaceDelta(1);
       } else if (chord === "Meta+Left") {
         switchWorkspace(-1);
       } else if (chord === "Meta+Right") {
@@ -99,6 +143,9 @@ export function useGlobalShortcuts({
         toggleOverview();
       } else if (chord === "Print") {
         void takeScreenshot();
+      } else {
+        const wsMatch = /^Meta\+([1-9])$/.exec(chord);
+        if (wsMatch) switchToWorkspace(Number(wsMatch[1]));
       }
     });
     const unlistenRelease = piloti.keyboard.on(
@@ -132,13 +179,23 @@ export function useGlobalShortcuts({
     };
   }, [
     altTabOpen,
+    closeWindow,
     commitAltTab,
     cycleAltTab,
+    focusedWindowId,
+    launchApp,
+    lockSession,
     locked,
+    moveWindowByWorkspaceDelta,
     piloti,
     setLauncherOpen,
+    switchToWorkspace,
     switchWorkspace,
     takeScreenshot,
+    tileWindow,
+    toggleFullscreenWindow,
+    toggleMaximizeWindow,
+    toggleMinimizeWindow,
     toggleOverview,
   ]);
 
@@ -205,16 +262,38 @@ export function useGlobalShortcuts({
           return;
         }
       }
-      if (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey) {
-        if (e.key === "ArrowLeft") {
+      if (e.metaKey && !e.altKey && !e.ctrlKey) {
+        if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
           e.preventDefault();
-          switchWorkspace(-1);
+          moveWindowByWorkspaceDelta(e.key === "ArrowLeft" ? -1 : 1);
           return;
         }
-        if (e.key === "ArrowRight") {
-          e.preventDefault();
-          switchWorkspace(1);
-          return;
+        if (!e.shiftKey) {
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            switchWorkspace(-1);
+            return;
+          }
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            switchWorkspace(1);
+            return;
+          }
+          if (e.key.toLowerCase() === "l") {
+            e.preventDefault();
+            lockSession();
+            return;
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            launchApp("terminal", { forceNew: true });
+            return;
+          }
+          if (/^[1-9]$/.test(e.key)) {
+            e.preventDefault();
+            switchToWorkspace(Number(e.key));
+            return;
+          }
         }
       }
       // Browser pages handle it themselves (and prevent it); this covers app tabs.
@@ -240,7 +319,19 @@ export function useGlobalShortcuts({
         setControlPanelOpen((v) => !v);
         return;
       }
-      if (e.altKey && e.key.toLowerCase() === "w" && focusedWindowId) {
+      if (
+        (e.key === "F11" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) &&
+        focusedWindowId
+      ) {
+        e.preventDefault();
+        toggleFullscreenWindow(focusedWindowId);
+        return;
+      }
+      if (
+        ((e.altKey && !e.ctrlKey && !e.metaKey && e.key === "F4") ||
+          (e.altKey && e.key.toLowerCase() === "w")) &&
+        focusedWindowId
+      ) {
         e.preventDefault();
         closeWindow(focusedWindowId);
         return;
@@ -296,14 +387,18 @@ export function useGlobalShortcuts({
     focusedWindowId,
     compositor,
     launchApp,
+    lockSession,
     locked,
+    moveWindowByWorkspaceDelta,
     reopenClosedBrowserTab,
     overviewOpen,
     setControlPanelOpen,
     setLauncherOpen,
     setOverviewOpen,
+    switchToWorkspace,
     switchWorkspace,
     tileWindow,
+    toggleFullscreenWindow,
     toggleMaximizeWindow,
     toggleMinimizeWindow,
     toggleOverview,

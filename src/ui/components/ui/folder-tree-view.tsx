@@ -24,6 +24,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { formatFileSize } from "@/core/files/file-size";
 import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
 import {
   AlertCircleIcon,
@@ -110,13 +111,13 @@ const sizeLabel = (item: IconGridItem): string =>
       ? _("Folder")
       : item.size === undefined
         ? "—"
-        : `${item.size} B`;
+        : formatFileSize(item.size);
 
 const dateLabel = (ms: number | undefined): string =>
   ms
     ? new Date(ms).toLocaleDateString(
-        getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
-      )
+      getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+    )
     : "—";
 
 export interface FolderTreeViewProps {
@@ -127,6 +128,8 @@ export interface FolderTreeViewProps {
   accentColor: React.ComponentProps<typeof ThemeFolderIcon>["accentColor"];
   selectedIds: readonly string[];
   onSelectIds: (ids: string[]) => void;
+  /** File paths currently on the clipboard in "cut" mode (rendered dimmed). */
+  cutPaths?: ReadonlySet<string>;
   /** Files open in a window are dimmed. */
   openFilePaths: ReadonlySet<string>;
   emblemsOf: (item: IconGridItem) => readonly VfsEmblemId[];
@@ -162,6 +165,7 @@ export function FolderTreeView({
   accentColor,
   selectedIds,
   onSelectIds,
+  cutPaths,
   openFilePaths,
   emblemsOf,
   renamingId,
@@ -599,12 +603,12 @@ export function FolderTreeView({
         column === "size"
           ? sizeLabel(item)
           : dateLabel(
-              column === "modified"
-                ? item.modifiedMs
-                : column === "opened"
-                  ? dates?.accessedMs
-                  : dates?.createdMs,
-            );
+            column === "modified"
+              ? item.modifiedMs
+              : column === "opened"
+                ? dates?.accessedMs
+                : dates?.createdMs,
+          );
       return (
         <span className="truncate px-3 text-right font-mono text-ui-small text-ui-label-secondary">
           {text}
@@ -660,10 +664,10 @@ export function FolderTreeView({
           <span
             style={{ width: iconSize, height: iconSize }}
             className={cn(
-              "inline-flex shrink-0",
+              "relative inline-flex shrink-0",
               item.kind === "file" &&
-                openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
-                "opacity-55 grayscale-[0.45] brightness-90",
+              openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
+              "opacity-55 grayscale-[0.45] brightness-90",
             )}
           >
             {item.kind === "desktop-entry" ? (
@@ -691,6 +695,22 @@ export function FolderTreeView({
                 isEmpty={item.isEmpty}
                 className="size-full"
               />
+            )}
+            {item.isSymlink && (
+              <span
+                aria-hidden
+                title={item.isBrokenSymlink ? _("Broken symbolic link") : _("Symbolic link")}
+                className={cn(
+                  "pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-3.5 items-center justify-center rounded-full shadow ring-1 ring-black/25",
+                  item.isBrokenSymlink
+                    ? "bg-red-500 text-white"
+                    : "bg-ui-emblem text-ui-emblem-label",
+                )}
+              >
+                <svg viewBox="0 0 16 16" className="size-2.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 12 12 4M6 4h6v6" />
+                </svg>
+              </span>
             )}
           </span>
           {renamingId === item.id ? (
@@ -873,7 +893,11 @@ export function FolderTreeView({
                   top: virtualRow.start - HEADER_PX,
                   height: rowHeight,
                   gridTemplateColumns,
-                  opacity: item.isHidden || item.name.startsWith(".") ? 0.55 : undefined,
+                  opacity: cutPaths?.has(item.path)
+                    ? 0.45
+                    : item.isHidden || item.name.startsWith(".")
+                      ? 0.55
+                      : undefined,
                   animationDuration: `${DRAG_DURATION.reveal}ms`,
                   animationTimingFunction: DRAG_EASE_SETTLE,
                 }}
@@ -883,10 +907,10 @@ export function FolderTreeView({
                     ? "bg-ui-accent/20 text-ui-label"
                     : "hover-fill:bg-black/4 dark:hover-fill:bg-white/5",
                   virtualRow.index === cursorIndex &&
-                    "group-focus-visible/tree:ring-1 group-focus-visible/tree:ring-ui-accent/70 group-focus-visible/tree:ring-inset",
+                  "group-focus-visible/tree:ring-1 group-focus-visible/tree:ring-ui-accent/70 group-focus-visible/tree:ring-inset",
                   revealing !== null &&
-                    row.id.startsWith(`${revealing}/`) &&
-                    "animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none",
+                  row.id.startsWith(`${revealing}/`) &&
+                  "animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none",
                 )}
                 onPress={(e) => {
                   scrollRef.current?.focus({ preventScroll: true });
@@ -895,8 +919,8 @@ export function FolderTreeView({
                   else if (!isSelected) select(virtualRow.index, "one");
                   pendingDragRef.current = isSelected
                     ? topmostItems(
-                        rows.filter((r) => selected.has(r.id)).map((r) => r.original.item),
-                      )
+                      rows.filter((r) => selected.has(r.id)).map((r) => r.original.item),
+                    )
                     : [item];
                 }}
                 onClick={(e) => {

@@ -32,6 +32,10 @@
 
 ### 3. Tests VM waiting
 
+- **Image / boot:** boot the live ISO (UEFI and BIOS): no kernel or systemd text between the firmware logo and the desktop, only the Piloti splash (logo, name, spinner on dark blue; the firmware logo stays on machines that have one); `journalctl -b -u plymouth-start` shows no error and `plymouth-set-default-theme` prints `piloti`.
+- **Image / greeter:** the live ISO logs `user` straight into Piloti through greetd (`initial_session`); Log Out shows Piloti's own login screen (`piloti-greeter`), and logging in again works with `user` / `live`; `journalctl -b -u greetd` shows no error.
+- **Image / autologin:** after Log Out and log in, Piloti starts again and the session exits with code 0 so greetd does not loop; `--check` for trixie and sid still passes with `greetd`, `plymouth`, `plymouth-label` and `fonts-cantarell`.
+
 The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
 
 - **Settings / Wallpapers:** open Pictures with the system wallpapers (GNOME and Debian): the window stays responsive while thumbnails fill in; `~/.cache/thumbnails/large` gains PNGs for them (same as Folders); reopening is instant.
@@ -67,6 +71,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 
 ### 4. Suggestions kept (by domain)
 
+- **Image / greeter:** wallpaper and accent from the default Piloti theme on the greeter; a boot-menu entry "Install Piloti" next to the live entry; a hidden GRUB/isolinux menu (Shift to show it); a Plymouth progress ring tinted with the user's accent colour; a shutdown/reboot splash with the same theme.
 - **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
 - **HiDPI:** per-display scale in Displays once Domicile has `setScale`; auto-pick 200% when the output is above 3000 px wide; live preview of the scale without logging out; scale XWayland apps natively instead of `GDK_SCALE`.
 - **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.

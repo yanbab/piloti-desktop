@@ -1,0 +1,12 @@
+[Unit]
+Description=Piloti live session: configure greetd autologin for the live user
+After=live-config.service
+Wants=live-config.service
+Before=display-manager.service greetd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/piloti-image/live-autologin.sh
+
+[Install]
+WantedBy=multi-user.target

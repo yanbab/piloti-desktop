@@ -44,7 +44,6 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
         { createNativeStateStore },
         { setStateSource },
         emblems,
-        { clearOldBrowserCache },
       ] = await Promise.all([
         import("@/platform/native/vfs"),
         import("@/platform/native/gio"),
@@ -52,19 +51,12 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
         import("@/platform/native/state-store"),
         import("@/core/state/vfs-state"),
         import("@/platform/shared/emblems"),
-        import("@/platform/native/clear-old-browser-cache"),
       ]);
-      clearOldBrowserCache();
       nativeVfs = createNativeVfs(piloti);
       // Emblems (favorites included) live in the file's gio `metadata::emblems`, like other file managers.
       emblems.setEmblemPersist((path, names) =>
         setEmblems(piloti.processes, path, names, emblems.MANAGED_GNOME_EMBLEMS),
       );
-      const { mergeConfigDirs } = await import("@/platform/shared/system-commands");
-      const config = `${home}/.config`;
-      if ((await hostFiles(piloti).stat(`${config}/Piloti`)).isOk()) {
-        await mergeConfigDirs(piloti, `${config}/Piloti`, `${config}/piloti`).catch(() => undefined);
-      }
       const statVfs = nativeVfs;
       const loadState = async () => {
         const finishPreload = startBootPhase("saved state files");
@@ -84,9 +76,7 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
         }).catch(() => "keyfile");
         finishSettings(backend);
       };
-      // The settings come after the state files (they may copy settings.ini to
-      // dconf); the app descriptions need neither.
-      await Promise.all([loadState().then(loadSettings), loadApps()]);
+      await Promise.all([loadState(), loadSettings(), loadApps()]);
     }
   } catch (error) {
     console.error("Could not resolve $HOME; using the virtual /home/user", error);

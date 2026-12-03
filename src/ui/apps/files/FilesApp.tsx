@@ -44,6 +44,7 @@ import {
 } from "@/core/files/list-columns";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { formatFileSize } from "@/core/files/file-size";
+import { computeFolderSize } from "@/core/files/folder-size";
 import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
@@ -83,6 +84,9 @@ import {
 } from "@/core/files/desktop-icons";
 import { _, getLocale } from "@/core/util/i18n";
 import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
+import { EmptyState } from "@/ui/components/ui/empty-state";
+import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
@@ -125,6 +129,7 @@ import {
   writeFsTextFile,
   renameFsEntry,
   restoreFsEntry,
+  subscribeFsErrors,
   trashFsEntry,
 } from "@/platform/shared/fs-bridge";
 import {
@@ -290,27 +295,21 @@ const FILES_SETTINGS = [
 
 const SOUND_SETTINGS = ["muted", "volume"] as const;
 
+const lastFsErrorNotified = { key: "", time: 0 };
+
 function EmptyTrashButton({
   disabled,
-  onEmptied,
+  onRequestEmpty,
 }: {
   disabled: boolean;
-  onEmptied: () => void;
+  onRequestEmpty: () => void;
 }) {
-  const piloti = usePiloti();
-  const host = useFilesHost();
-  const sound = host.useDesktopSettings(SOUND_SETTINGS);
   return (
     <Button
       size="sm"
       variant="secondary"
       disabled={disabled}
-      onClick={() => {
-        void emptyFsTrash(piloti).then(() => {
-          void playSoundThemeEvent("trash-empty", sound.volume, sound.muted);
-          onEmptied();
-        });
-      }}
+      onClick={onRequestEmpty}
     >
       {_("Empty Trash")}
     </Button>
@@ -331,6 +330,7 @@ export function FilesApp({
   const piloti = usePiloti();
   const host = useFilesHost();
   const settings = host.useDesktopSettings(FILES_SETTINGS);
+  const sound = host.useDesktopSettings(SOUND_SETTINGS);
   const { realFilesystem } = useCapabilities();
   const { installedXdgApps, getAppIconUrl, ensureWaylandIcons, xdgUserDirs } = host.useApps();
   const { windows, focusedWindowId } = host.useWindows();
@@ -347,6 +347,9 @@ export function FilesApp({
   const openFolderPaths = useOpenFolderPaths();
 
   const [currentPath, setCurrentPath] = React.useState<string>(() => {
+    if (initialPath?.startsWith("reveal:")) {
+      return parentPath(normalizeVfsPath(initialPath.slice("reveal:".length)));
+    }
     if (parseAppsLocation(initialPath)) return WEB_VFS_APPS_URI;
     return initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME;
   });
@@ -501,7 +504,9 @@ export function FilesApp({
     );
   const listColumns = React.useMemo(() => parseListColumns(listColumnsRaw), [listColumnsRaw]);
   const [virtualEntries, setVirtualEntries] = React.useState<WebVfsEntry[]>([]);
-  const folderListing = useVfsList(isVirtualListing ? null : currentPath).data;
+  const folderQuery = useVfsList(isVirtualListing ? null : currentPath);
+  const folderListing = folderQuery.data;
+  const folderError = folderQuery.error;
   // Opened and created dates cost a process: read them only while a column shows them.
   const wantsDates =
     viewMode === "list" && (listColumns.includes("opened") || listColumns.includes("created"));
@@ -613,6 +618,24 @@ export function FilesApp({
   // Recents also lists what other programs opened.
   // A volume mounted or ejected changes what `computer://` lists.
   React.useEffect(() => {
+    return subscribeFsErrors((event) => {
+      if (windowId && focusedWindowId !== windowId) return;
+      const key = `${event.action}:${event.path}:${event.message}`;
+      const now = Date.now();
+      if (lastFsErrorNotified.key === key && now - lastFsErrorNotified.time < 250) {
+        return;
+      }
+      lastFsErrorNotified.key = key;
+      lastFsErrorNotified.time = now;
+      notify({
+        appName: _("Folders"),
+        summary: _("File operation failed"),
+        body: event.message,
+      });
+    });
+  }, [focusedWindowId, notify, windowId]);
+
+  React.useEffect(() => {
     if (isComputerView) reloadDir();
   }, [isComputerView, drives, reloadDir]);
   useVfsWatch(isRecentsView ? RECENTLY_USED_XBEL_PATH : null, reloadDir);
@@ -621,6 +644,15 @@ export function FilesApp({
 
   const undoCtx = React.useMemo(() => ({ piloti }), [piloti]);
   const { undoLabel, redoLabel } = useFileUndoState();
+
+  const [confirmAction, setConfirmAction] = React.useState<
+    | null
+    | { kind: "empty-trash" }
+    | {
+        kind: "permanent-delete";
+        items: readonly { id: string; path: string; name?: string }[];
+      }
+  >(null);
 
   const ops = useFolderOps({
     dirPath: currentPath,
@@ -632,8 +664,20 @@ export function FilesApp({
   const {
     pasteClipboard: handlePasteItems,
     duplicateItems: handleDuplicateItems,
-    trashItems: handleTrashItems,
+    trashItems: runTrashItems,
+    permanentDeleteItems,
   } = ops;
+  const handleTrashItems = React.useCallback(
+    (list: readonly { id: string; path: string; name?: string }[]) => {
+      if (list.length === 0) return;
+      if (isTrashView) {
+        setConfirmAction({ kind: "permanent-delete", items: list });
+        return;
+      }
+      runTrashItems(list);
+    },
+    [isTrashView, runTrashItems],
+  );
   const externalDrop = useExternalFileDrop(
     currentPath,
     !isTrashView && !isVirtualView,
@@ -653,6 +697,7 @@ export function FilesApp({
   const latestActionsRef = React.useRef<{
     canGoUp: boolean;
     handleGoUp: () => void;
+    navigate: (delta: number) => void;
     handleNewFolder: () => void;
     handleNewTextFile: () => void;
     stepZoom: (delta: number) => void;
@@ -665,6 +710,7 @@ export function FilesApp({
     compressSelected: () => void;
     renameSelected: () => void;
     trashSelected: () => void;
+    requestPermanentDeleteSelected: () => void;
     ejectCurrentDrive: () => void;
     /** Files dropped on this window from elsewhere (it runs on its own). */
     dropPaths: (paths: readonly string[], copy: boolean, dest?: string, appNames?: readonly string[]) => void;
@@ -672,6 +718,7 @@ export function FilesApp({
     dropPaths: () => {},
     canGoUp: false,
     handleGoUp: () => {},
+    navigate: () => {},
     handleNewFolder: () => {},
     handleNewTextFile: () => {},
     stepZoom: () => {},
@@ -684,6 +731,7 @@ export function FilesApp({
     compressSelected: () => {},
     renameSelected: () => {},
     trashSelected: () => {},
+    requestPermanentDeleteSelected: () => {},
     ejectCurrentDrive: () => {},
   });
 
@@ -790,11 +838,23 @@ export function FilesApp({
       ) {
         if (latestActionsRef.current.openShown(selectedIds[0])) e.preventDefault();
       } else if (
-        (e.key === "Delete" || e.key === "Backspace") &&
+        e.key === "Delete" &&
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        selectedIds.length > 0 &&
+        !isVirtualView
+      ) {
+        e.preventDefault();
+        latestActionsRef.current.requestPermanentDeleteSelected();
+      } else if (
+        ((e.key === "Delete" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+          (e.key === "Backspace" && e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey)) &&
         selectedIds.length > 0
       ) {
         e.preventDefault();
-        handleTrashItems(selectedIds.map((p) => ({ id: p, path: p })));
+        latestActionsRef.current.trashSelected();
       } else if (
         (e.ctrlKey || e.metaKey) &&
         e.shiftKey &&
@@ -805,15 +865,17 @@ export function FilesApp({
       ) {
         e.preventDefault();
         latestActionsRef.current.handleNewFolder();
-      } else if (
-        e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        (e.key === "ArrowLeft" || e.key === "ArrowUp") &&
-        latestActionsRef.current.canGoUp
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.handleGoUp();
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.key === "ArrowUp" && latestActionsRef.current.canGoUp) {
+          e.preventDefault();
+          latestActionsRef.current.handleGoUp();
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          latestActionsRef.current.navigate(-1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          latestActionsRef.current.navigate(1);
+        }
       } else if (
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
@@ -867,7 +929,6 @@ export function FilesApp({
     focusedWindowId,
     handleDuplicateItems,
     handlePasteItems,
-    handleTrashItems,
     isTrashView,
     isVirtualView,
     renamingId,
@@ -906,6 +967,12 @@ export function FilesApp({
   // path that isn't there.
   React.useEffect(() => {
     if (!initialPath) return;
+    if (initialPath.startsWith("reveal:")) {
+      const target = normalizeVfsPath(initialPath.slice("reveal:".length));
+      setCurrentPath(parentPath(target));
+      setSelectedIds([target]);
+      return;
+    }
     const appsLocation = parseAppsLocation(initialPath);
     if (appsLocation) {
       setCurrentPath(WEB_VFS_APPS_URI);
@@ -920,8 +987,12 @@ export function FilesApp({
       .catch(() => null)
       .then((stat) => {
         if (!current) return;
-        if (stat?.kind === "file") setCurrentPath(parentPath(normalized));
-        else if (!stat && !realFilesystem) setCurrentPath(WEB_VFS_HOME);
+        if (stat?.kind === "file") {
+          setCurrentPath(parentPath(normalized));
+          setSelectedIds([normalized]);
+        } else if (!stat && !realFilesystem) {
+          setCurrentPath(WEB_VFS_HOME);
+        }
       });
     return () => {
       current = false;
@@ -1196,9 +1267,8 @@ export function FilesApp({
   const canGoUp =
     !isTrashView &&
     !isVirtualView &&
-    ((currentPath !== WEB_VFS_HOME &&
-      currentPath.startsWith(`${WEB_VFS_HOME}/`)) ||
-      drives.some((d) => isOnDrive(currentPath, d) && currentPath !== d.mountPath));
+    currentPath.startsWith("/") &&
+    currentPath !== "/";
 
   const {
     onSidebarKeyDown,
@@ -1275,8 +1345,8 @@ export function FilesApp({
 
   const handleGoUp = () => {
     if (!canGoUp) return;
-    const idx = currentPath.lastIndexOf("/");
-    const parent = idx <= 0 ? WEB_VFS_HOME : currentPath.slice(0, idx);
+    const parent = parentPath(currentPath);
+    if (parent === currentPath) return;
     setCurrentPath(parent);
     setSelectedIds([]);
   };
@@ -1304,6 +1374,7 @@ export function FilesApp({
     void createFsFileFromTemplate(piloti, currentPath,
       template
     ).then((created) => {
+      recordCreated(undoCtx, [created.path], "New File");
       reloadDir();
       setSelectedIds([created.path]);
       setRenamingId(created.path);
@@ -1456,6 +1527,7 @@ export function FilesApp({
     },
     canGoUp,
     handleGoUp,
+    navigate,
     handleNewFolder,
     handleNewTextFile,
     stepZoom,
@@ -1498,6 +1570,11 @@ export function FilesApp({
     trashSelected: () => {
       if (selectedItems.length > 0) {
         handleTrashItems(selectedItems);
+      }
+    },
+    requestPermanentDeleteSelected: () => {
+      if (selectedItems.length > 0 && !isVirtualView) {
+        setConfirmAction({ kind: "permanent-delete", items: selectedItems });
       }
     },
   };
@@ -1639,9 +1716,7 @@ export function FilesApp({
           break;
         case "files:empty-trash":
           if (isTrashView && items.length > 0) {
-            void emptyFsTrash(piloti).then(() =>
-              reloadDir(),
-            );
+            setConfirmAction({ kind: "empty-trash" });
           }
           break;
         case "files:view-grid":
@@ -1865,13 +1940,51 @@ export function FilesApp({
     </div>
   ) : null;
 
+  const cutPaths = React.useMemo(
+    () => (clipboard?.mode === "cut" ? new Set(clipboard.paths) : undefined),
+    [clipboard],
+  );
+  const isMultiSelection = infoPaneOpen && selectedItems.length > 1;
   const inspectedItem =
-    infoPaneOpen && selectedIds.length > 0
+    infoPaneOpen && selectedIds.length === 1
       ? shownItems.find((i) => i.id === selectedIds[0])
       : null;
+  const inspectedDirTarget =
+    infoPaneOpen &&
+    !isMultiSelection &&
+    !isVirtualListing &&
+    !isTrashView &&
+    (!inspectedItem || inspectedItem.kind === "directory")
+      ? (inspectedItem ? inspectedItem.path : currentPath)
+      : null;
+  const [dirSize, setDirSize] = React.useState<{
+    path: string;
+    bytes: number;
+    truncated: boolean;
+  } | null>(null);
+  React.useEffect(() => {
+    if (!inspectedDirTarget) {
+      setDirSize(null);
+      return;
+    }
+    const controller = new AbortController();
+    setDirSize(null);
+    void computeFolderSize(piloti.vfs, inspectedDirTarget, {
+      signal: controller.signal,
+    }).then((res) => {
+      if (!controller.signal.aborted) {
+        setDirSize({
+          path: inspectedDirTarget,
+          bytes: res.bytes,
+          truncated: res.truncated,
+        });
+      }
+    });
+    return () => controller.abort();
+  }, [inspectedDirTarget, piloti.vfs]);
   const statPath = inspectedItem
     ? (inspectedItem.path ?? inspectedItem.id)
-    : isVirtualListing
+    : isVirtualListing || isMultiSelection
       ? null
       : currentPath;
   const inspectedStat = useVfsStat(infoPaneOpen ? statPath : null).data;
@@ -1890,6 +2003,52 @@ export function FilesApp({
 
   const infoPaneNode = infoPaneOpen
     ? (() => {
+        if (isMultiSelection) {
+          let fileCount = 0;
+          let folderCount = 0;
+          let knownBytes = 0;
+          for (const item of selectedItems) {
+            if (item.kind === "directory") {
+              folderCount += 1;
+            } else {
+              fileCount += 1;
+              if (typeof item.size === "number") knownBytes += item.size;
+            }
+          }
+          const multiKind =
+            fileCount > 0 && folderCount > 0
+              ? _("%d files, %d folders", fileCount, folderCount)
+              : folderCount > 0
+                ? _("%d folders", folderCount)
+                : _("%d files", fileCount);
+          const multiSize =
+            folderCount === 0
+              ? formatFileSize(knownBytes)
+              : fileCount > 0
+                ? `${formatFileSize(knownBytes)} (+)`
+                : "—";
+          return (
+            <InfoPane pane={infoPane}>
+              <InfoPaneHeader
+                icon={
+                  <ThemeFolderIcon
+                    accentColor={settings.accentColor}
+                    opened={false}
+                    pathOrName={currentPath}
+                  />
+                }
+                title={_("%d items selected", selectedItems.length)}
+                subtitle={
+                  <NicePathLabel path={currentPath} className="justify-center" />
+                }
+                detail={multiSize !== "—" ? `${multiKind} · ${multiSize}` : multiKind}
+              />
+              <InfoPaneRows>
+                <InfoPaneRow label={_("Size")} value={multiSize} />
+              </InfoPaneRows>
+            </InfoPane>
+          );
+        }
         const inspectedPath =
           inspectedItem?.path ??
           (!isVirtualView && !isTrashView ? currentPath : undefined);
@@ -1907,11 +2066,17 @@ export function FilesApp({
         const childCount = inspectedItem
           ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
           : shownItems.length;
+        const folderBytesLabel =
+          dirSize && dirSize.path === inspectedDirTarget
+            ? `${formatFileSize(dirSize.bytes)}${dirSize.truncated ? "+" : ""}`
+            : null;
         const displaySize =
           !inspectedItem || inspectedItem.kind === "directory"
             ? childCount !== undefined
-              ? _("%d items", childCount)
-              : "—"
+              ? folderBytesLabel
+                ? `${folderBytesLabel} (${_("%d items", childCount)})`
+                : _("%d items", childCount)
+              : (folderBytesLabel ?? "—")
             : inspectedStat?.size !== undefined
               ? formatFileSize(inspectedStat.size)
               : "—";
@@ -2055,10 +2220,15 @@ export function FilesApp({
           return;
         }
         if (
+          e.defaultPrevented ||
           editingLocation ||
           renamingId ||
           e.target instanceof HTMLInputElement ||
-          e.target instanceof HTMLTextAreaElement
+          e.target instanceof HTMLTextAreaElement ||
+          (!searchOpen &&
+            Boolean(
+              (e.target as HTMLElement | null)?.closest('[role="grid"], [role="treegrid"]'),
+            ))
         ) {
           return;
         }
@@ -2083,6 +2253,12 @@ export function FilesApp({
               label={_("Back")}
               disabled={!canNavigate(nav, -1)}
               onClick={() => navigate(-1)}
+            />
+            <HeaderButton
+              icon={ChevronRightIcon}
+              label={_("Forward")}
+              disabled={!canNavigate(nav, 1)}
+              onClick={() => navigate(1)}
             />
             {/* Searching, the filter field takes the address bar's place. */}
             {searchOpen ? (
@@ -2160,7 +2336,20 @@ export function FilesApp({
             />
 
             {isTrashView && (
-              <EmptyTrashButton disabled={items.length === 0} onEmptied={reloadDir} />
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={items.length === 0}
+                  onClick={() => handleRestoreItems(items)}
+                >
+                  {_("Restore All")}
+                </Button>
+                <EmptyTrashButton
+                  disabled={items.length === 0}
+                  onRequestEmpty={() => setConfirmAction({ kind: "empty-trash" })}
+                />
+              </>
             )}
             <>
                 {/* Split button, as in Nautilus: the first half switches between the
@@ -2200,7 +2389,18 @@ export function FilesApp({
       }
       rightPane={infoPaneNode}
     >
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ui-window">
+      <div
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ui-window"
+        onMouseUp={(e) => {
+          if (e.button === 3) {
+            e.preventDefault();
+            navigate(-1);
+          } else if (e.button === 4) {
+            e.preventDefault();
+            navigate(1);
+          }
+        }}
+      >
         <div
           ref={mainViewRef}
           data-vfs-drop-path={isVirtualView ? undefined : currentPath}
@@ -2222,17 +2422,25 @@ export function FilesApp({
             </span>
           </div>
         )}
-        {!isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-ui-label-tertiary">
-            <FolderIcon className="size-9 opacity-35" />
-            <span className="text-ui-body">
-              {isTrashView
+        {!isVirtualListing && folderError ? (
+          <EmptyState
+            icon={<AlertCircleIcon className="size-9 text-red-500/80" />}
+            title={_("Cannot open folder")}
+            description={
+              folderError instanceof Error ? folderError.message : String(folderError)
+            }
+          />
+        ) : !isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
+          <EmptyState
+            icon={<FolderIcon className="size-9 opacity-35" />}
+            title={
+              isTrashView
                 ? _("Trash is empty")
                 : isFavoritesView
                   ? _("No favorites yet")
-                  : _("Folder is empty")}
-            </span>
-          </div>
+                  : _("Folder is empty")
+            }
+          />
         ) : viewMode === "list" ? (
           <FolderTreeView
             // Another folder: new scroll position, cursor and drag state.
@@ -2259,6 +2467,7 @@ export function FilesApp({
             accentColor={settings.accentColor}
             selectedIds={selectedIds}
             onSelectIds={setSelectedIds}
+            cutPaths={cutPaths}
             openFilePaths={openFilePaths}
             emblemsOf={(item) => getEmblems(item.path)}
             renamingId={renamingId}
@@ -2301,6 +2510,7 @@ export function FilesApp({
             onCancelRename={() => setRenamingId(null)}
             selectedIds={selectedIds}
             onSelectIds={setSelectedIds}
+            cutPaths={cutPaths}
             ariaLabel={currentTitle}
             className="[&_button[aria-selected=false]_span]:text-ui-label [&_button_span]:drop-shadow-none"
           />
@@ -2373,8 +2583,7 @@ export function FilesApp({
         onShowOriginal={(target) => {
           const dest = target.symlinkTarget;
           if (!dest) return;
-          const parent = dest.replace(/\/[^/]*$/, "") || "/";
-          launchApp("nautilus", { payload: parent, forceNew: true });
+          launchApp("nautilus", { payload: `reveal:${dest}`, forceNew: true });
         }}
         onRestoreItems={handleRestoreItems}
         onOpenInTerminal={(target) =>
@@ -2464,6 +2673,59 @@ export function FilesApp({
           message={loginFor.rejected ? _("Wrong user name or password") : undefined}
           onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
           onCancel={() => setLoginFor(null)}
+        />
+      )}
+      {ops.pendingConflict && (
+        <FileConflictDialog
+          conflictNames={ops.pendingConflict.conflictNames}
+          action={ops.pendingConflict.action}
+          onResolve={ops.resolveConflict}
+          onCancel={ops.cancelConflict}
+        />
+      )}
+      {confirmAction && (
+        <ConfirmDialog
+          destructive
+          title={
+            confirmAction.kind === "empty-trash"
+              ? _("Empty Trash?")
+              : confirmAction.items.length === 1
+                ? _(
+                    "Delete \"%s\" permanently?",
+                    confirmAction.items[0].name ??
+                      confirmAction.items[0].path.split("/").pop() ??
+                      "",
+                  )
+                : _(
+                    "Delete %d items permanently?",
+                    confirmAction.items.length,
+                  )
+          }
+          description={
+            confirmAction.kind === "empty-trash"
+              ? _(
+                  "All items in the Trash will be permanently deleted. This action cannot be undone.",
+                )
+              : _("This action cannot be undone.")
+          }
+          confirmLabel={
+            confirmAction.kind === "empty-trash"
+              ? _("Empty Trash")
+              : _("Delete Permanently")
+          }
+          onConfirm={() => {
+            const action = confirmAction;
+            setConfirmAction(null);
+            if (action.kind === "empty-trash") {
+              void emptyFsTrash(piloti).then(() => {
+                void playSoundThemeEvent("trash-empty", sound.volume, sound.muted);
+                reloadDir();
+              });
+            } else {
+              permanentDeleteItems(action.items);
+            }
+          }}
+          onCancel={() => setConfirmAction(null)}
         />
       )}
       <UndoSnackbar active={!windowId || focusedWindowId === windowId} />

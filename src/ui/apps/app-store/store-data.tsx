@@ -389,8 +389,6 @@ export interface StoreMetaState {
   fakeRemovedAppIds: string[];
 }
 
-export const STORE_META_STORAGE_KEY = "residence:app-store-state:v1";
-
 export const CORE_BUILTIN_IDS = new Set([
   "nautilus",
   "settings",
@@ -404,7 +402,6 @@ export function loadStoreMeta(): StoreMetaState {
   try {
     const parsed = readVfsStateJson<Partial<StoreMetaState>>(
       VFS_STATE_PATHS.appStoreMeta,
-      STORE_META_STORAGE_KEY,
     );
     if (parsed && typeof parsed === "object") {
       return {

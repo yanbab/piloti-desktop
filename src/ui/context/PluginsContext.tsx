@@ -20,11 +20,8 @@ import { BUNDLED_PLUGINS } from "@/core/plugins/bundled";
 import { _ } from "@/core/util/i18n";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { parseIniText, serializeIniText } from "@/core/config/ini";
-import { consumeLegacyLocalStorageValue } from "@/core/state/vfs-state";
 import {
-  readVfsStateJson,
   readVfsStateText,
-  removeVfsStateFile,
   writeVfsStateText,
 } from "@/core/state/vfs-state";
 import type {
@@ -279,51 +276,17 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
           get: <T = unknown,>(key: string) => {
             try {
               const pluginIniFile = `${VFS_HOME}/.config/piloti/plugins/${pluginId}.ini`;
-              const legacyJsonFile = `${VFS_HOME}/.config/piloti/plugins/${pluginId}.state.json`;
               const rawIni = readVfsStateText(pluginIniFile);
-              let entries: Record<string, string> =
+              const entries: Record<string, string> =
                 rawIni !== null
                   ? (parseIniText(rawIni)["org.piloti.plugin"] ?? {})
                   : {};
-              if (rawIni === null) {
-                const legacyObj =
-                  readVfsStateJson<Record<string, unknown>>(legacyJsonFile);
-                if (legacyObj && typeof legacyObj === "object") {
-                  entries = Object.fromEntries(
-                    Object.entries(legacyObj).map(([k, v]) => [
-                      k,
-                      JSON.stringify(v),
-                    ])
-                  );
-                  writeVfsStateText(
-                    pluginIniFile,
-                    serializeIniText({ "org.piloti.plugin": entries })
-                  );
-                  removeVfsStateFile(legacyJsonFile);
-                }
-              }
               if (key in entries) {
                 try {
                   return JSON.parse(entries[key]) as T;
                 } catch {
                   return entries[key] as unknown as T;
                 }
-              }
-              const legacyRaw = consumeLegacyLocalStorageValue(
-                `${PLUGIN_STORAGE_PREFIX}${pluginId}.${key}`
-              );
-              if (legacyRaw !== null) {
-                const parsed = JSON.parse(legacyRaw) as T;
-                writeVfsStateText(
-                  pluginIniFile,
-                  serializeIniText({
-                    "org.piloti.plugin": {
-                      ...entries,
-                      [key]: JSON.stringify(parsed),
-                    },
-                  })
-                );
-                return parsed;
               }
               return undefined;
             } catch {

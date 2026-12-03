@@ -14,12 +14,6 @@ import type {
 import { startBootPhase } from "@/core/util/perf-log";
 import { _ } from "@/core/util/i18n";
 import {
-  type GnomeControlCenterPanelInfo,
-  type GnomeSystemCapabilities,
-  DEFAULT_GNOME_PANELS,
-  discoverGnomeControlCenterPanels,
-  probeGnomeCapabilities,
-  syncGnomePanelOverrides,
   runXdgAutostartOnce,
   ensurePolkitAgent,
 } from "@/platform/shared/desktop-integration";
@@ -46,8 +40,6 @@ export type { PowerAction };
 export type { ShellNotification };
 
 export interface SystemBackendsContextValue extends CaptureBackend {
-  gnomeCapabilities: GnomeSystemCapabilities;
-  availableGnomePanels: GnomeControlCenterPanelInfo[];
   batteryInfo: BatteryInfo;
   audioSinks: AudioSinkInfo[];
   liveWifiNetworks: WifiNetwork[];
@@ -157,15 +149,6 @@ export function useSystemBackendsValue(
     updateSettings,
   } = settingsCtx;
 
-  const [gnomeCapabilities, setGnomeCapabilities] =
-    React.useState<GnomeSystemCapabilities>({
-      gsettings: false,
-      gnomeControlCenter: false,
-      pipewire: false,
-      networkManager: false,
-      powerProfiles: false,
-      upower: false,
-    });
   const [batteryInfo, setBatteryInfo] = React.useState<BatteryInfo>({
     present: false,
     percentage: 100,
@@ -175,9 +158,6 @@ export function useSystemBackendsValue(
   const [bluetoothDevices, setBluetoothDevices] = React.useState<BluetoothDeviceInfo[]>([]);
   const [wifiPresent, setWifiPresent] = React.useState(true);
   const [bluetoothPresent, setBluetoothPresent] = React.useState(true);
-  const [availableGnomePanels, setAvailableGnomePanels] = React.useState<
-    GnomeControlCenterPanelInfo[]
-  >(() => [...DEFAULT_GNOME_PANELS]);
   const [liveWifiNetworks, setLiveWifiNetworks] = React.useState<WifiNetwork[]>(
     getEngine().capabilities.simulatedHardware ? SAMPLE_WIFI_NETWORKS : []
   );
@@ -209,15 +189,6 @@ export function useSystemBackendsValue(
 
   // UPower on Linux, the browser's own in the demo.
   React.useEffect(() => hardware().battery.watch(piloti, setBatteryInfo), [piloti]);
-
-  // Sync GNOME Control Center panel overrides whenever hiddenGnomePanels changes
-  React.useEffect(() => {
-    if (!systemServices || greeterMode) return;
-    const timer = window.setTimeout(() => {
-      void syncGnomePanelOverrides(piloti, settings.hiddenGnomePanels);
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [piloti, greeterMode, systemServices, settings.hiddenGnomePanels]);
 
   // Settings follow the hardware, whoever changes it.
   React.useEffect(() => {
@@ -269,37 +240,17 @@ export function useSystemBackendsValue(
     };
   }, [applySettingsState, piloti, greeterMode, systemServices]);
 
-  // Backends probing + GSettings monitor
   const refreshSystemBackends = React.useCallback(
     async (options?: { scanWifi?: boolean }) => {
       if (!systemServices) return;
-      const finishBackends = startBootPhase("system backends");
       const battery = await hardware().battery.read(piloti);
       setBatteryInfo(
         battery ?? { present: false, percentage: 100, charging: true }
       );
 
       if (options?.scanWifi) void hardware().wifi.scan(piloti);
-
-      if (greeterMode) {
-        finishBackends();
-        return;
-      }
-
-      void ensurePolkitAgent(piloti);
-
-      const [caps, panels] = await Promise.all([
-        probeGnomeCapabilities(piloti),
-        discoverGnomeControlCenterPanels(piloti),
-        runXdgAutostartOnce(piloti),
-      ]);
-      finishBackends();
-
-      setGnomeCapabilities(caps);
-      setAvailableGnomePanels(panels);
-
     },
-    [applySettingsState, piloti, greeterMode, systemServices]
+    [piloti, systemServices]
   );
 
   const controlMpris = React.useCallback(
@@ -312,10 +263,14 @@ export function useSystemBackendsValue(
   );
 
   React.useEffect(() => {
-    if (!systemServices) return;
-    const deferTimer = window.setTimeout(() => void refreshSystemBackends(), 250);
+    if (!systemServices || greeterMode) return;
+    const deferTimer = window.setTimeout(() => {
+      const finishBackends = startBootPhase("system backends");
+      void ensurePolkitAgent(piloti);
+      void runXdgAutostartOnce(piloti).finally(finishBackends);
+    }, 250);
     return () => window.clearTimeout(deferTimer);
-  }, [systemServices, refreshSystemBackends]);
+  }, [piloti, greeterMode, systemServices]);
 
   // GNOME's icon theme stands in when Piloti's is the default one.
   React.useEffect(() => {
@@ -376,8 +331,6 @@ export function useSystemBackendsValue(
       idleWarningMs: session.idleWarningMs,
       ...power,
       ...capture,
-      gnomeCapabilities,
-      availableGnomePanels,
       batteryInfo,
       audioSinks,
       liveWifiNetworks,
@@ -398,11 +351,9 @@ export function useSystemBackendsValue(
       power,
       capture,
       audioSinks,
-      availableGnomePanels,
       batteryInfo,
       connectWifiNetwork,
       controlMpris,
-      gnomeCapabilities,
       gnomeIconThemeOverride,
       liveWifiNetworks,
       bluetoothDevices,

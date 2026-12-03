@@ -894,10 +894,7 @@ function loadCachedXdgIconThemeIndex(
   preferredThemes: readonly string[]
 ): XdgIconThemeIndex | null {
   try {
-    const raw = readVfsStateText(
-      VFS_STATE_PATHS.iconIndexCache,
-      ICON_INDEX_CACHE_KEY,
-    );
+    const raw = readVfsStateText(VFS_STATE_PATHS.iconIndexCache);
     if (!raw) return null;
     return deserializeXdgIconThemeIndex(preferredThemes.join("|"), raw);
   } catch {

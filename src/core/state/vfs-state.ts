@@ -4,11 +4,8 @@ import { normalizeVfsPath } from "@/core/files/vfs-paths";
 
 export const VFS_STATE_PATHS = {
   settings: `${VFS_HOME}/.config/piloti/settings.ini`,
-  legacySettingsJson: `${VFS_HOME}/.config/piloti/settings.json`,
   locale: `${VFS_HOME}/.config/piloti/locale.ini`,
-  legacyLocale: `${VFS_HOME}/.config/piloti/locale`,
   welcomeShown: `${VFS_HOME}/.local/state/piloti/welcome-shown.json`,
-  legacyWelcomeShown: `${VFS_HOME}/.local/state/piloti/welcome-shown`,
   windowBounds: `${VFS_HOME}/.local/state/piloti/window-bounds.json`,
   desktopIcons: `${VFS_HOME}/.local/state/piloti/desktop-icons.json`,
   notificationsHistory: `${VFS_HOME}/.local/state/piloti/notifications.json`,
@@ -17,9 +14,7 @@ export const VFS_STATE_PATHS = {
   launcher: `${VFS_HOME}/.local/state/piloti/launcher.json`,
   calculator: `${VFS_HOME}/.local/state/piloti/calculator.json`,
   settingsPane: `${VFS_HOME}/.local/state/piloti/settings-pane.json`,
-  legacySettingsPaneTxt: `${VFS_HOME}/.local/state/piloti/settings-pane.txt`,
   devtoolsModule: `${VFS_HOME}/.local/state/piloti/devtools-module.json`,
-  legacyDevtoolsModuleTxt: `${VFS_HOME}/.local/state/piloti/devtools-module.txt`,
   terminalHistory: `${VFS_HOME}/.piloti_history`,
   workspaceSnapshots: `${VFS_HOME}/.cache/piloti/workspace-snapshots.json`,
   consoleLog: `${VFS_HOME}/.local/state/piloti/piloti.log`,
@@ -63,11 +58,6 @@ export function setStateSource(next: StateSource | null): void {
   source = next ?? fallback;
 }
 
-/** A value an early release kept in `localStorage`, taken out of it. */
-export function consumeLegacyLocalStorageValue(key: string): string | null {
-  return source.consumeLegacy?.(key) ?? null;
-}
-
 /**
  * Maps a cache storage key name into a deterministic `/home/user/.cache/piloti/<name>.json` path.
  */
@@ -79,32 +69,10 @@ export function getVfsCacheFilePath(cacheKey: string): string {
 }
 
 /**
- * Reads UTF-8 text from VFS at `vfsPath`, migrating a legacy `localStorage` key
- * into VFS on first read if present.
+ * Reads UTF-8 text from VFS at `vfsPath`.
  */
-export function readVfsStateText(
-  vfsPath: string,
-  legacyStorageKeys?: string | readonly string[],
-): string | null {
-  const norm = normalizeVfsPath(vfsPath);
-  const existing = source.read(norm);
-  if (existing !== null) return existing;
-  const keys =
-    typeof legacyStorageKeys === "string"
-      ? [legacyStorageKeys]
-      : legacyStorageKeys ?? [];
-  for (const key of keys) {
-    const legacy = consumeLegacyLocalStorageValue(key);
-    if (legacy !== null) {
-      try {
-        source.write(norm, legacy);
-      } catch {
-        // ignore migration write failures (e.g., quota)
-      }
-      return legacy;
-    }
-  }
-  return null;
+export function readVfsStateText(vfsPath: string): string | null {
+  return source.read(normalizeVfsPath(vfsPath));
 }
 
 /**
@@ -119,14 +87,13 @@ export function writeVfsStateText(vfsPath: string, content: string): boolean {
 }
 
 /**
- * Reads and parses a JSON file from VFS (with optional legacy key migration and type guard).
+ * Reads and parses a JSON file from VFS.
  */
 export function readVfsStateJson<T>(
   vfsPath: string,
-  legacyStorageKeys?: string | readonly string[],
   isValid?: (val: unknown) => val is T,
 ): T | null {
-  const raw = readVfsStateText(vfsPath, legacyStorageKeys);
+  const raw = readVfsStateText(vfsPath);
   if (!raw || !raw.trim()) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -193,67 +160,11 @@ export function subscribeVfsStateDir(dir: string, onChange: () => void): () => v
   return source.subscribeDir(normalizeVfsPath(dir), onChange);
 }
 
-/** Legacy `.txt` / extensionless state files that are rewritten as JSON. */
-const LEGACY_STATE_FILE_MIGRATIONS: ReadonlyArray<{
-  from: string;
-  to: string;
-  convert: (text: string) => unknown;
-}> = [
-  {
-    from: VFS_STATE_PATHS.legacySettingsPaneTxt,
-    to: VFS_STATE_PATHS.settingsPane,
-    convert: (text) => text.trim(),
-  },
-  {
-    from: VFS_STATE_PATHS.legacyDevtoolsModuleTxt,
-    to: VFS_STATE_PATHS.devtoolsModule,
-    convert: (text) => text.trim(),
-  },
-  {
-    from: VFS_STATE_PATHS.legacyWelcomeShown,
-    to: VFS_STATE_PATHS.welcomeShown,
-    convert: (text) => ({ shown: text.trim() === "1" || text.trim() === "true" }),
-  },
-];
-
 /**
- * One-time migration of legacy `.txt` state files to `.json`. Keeps an existing
- * `.json` untouched, then deletes the old file.
+ * Reads a JSON string value (e.g. `"appearance"`) from VFS.
  */
-export function migrateLegacyStateFilesToJson(): void {
-  for (const m of LEGACY_STATE_FILE_MIGRATIONS) {
-    const old = source.read(normalizeVfsPath(m.from));
-    if (old === null) continue;
-    try {
-      if (source.read(normalizeVfsPath(m.to)) === null) {
-        writeVfsStateJson(m.to, m.convert(old));
-      }
-    } catch {
-      // ignore write failures; keep legacy file for the next attempt
-      continue;
-    }
-    removeVfsStateFile(m.from);
-  }
-}
-
-/**
- * Runs every startup VFS state migration (idempotent).
- */
-export function runVfsStateMigrations(): void {
-  migrateLegacyStateFilesToJson();
-  source.migrate?.();
-}
-
-/**
- * Reads a JSON string value (e.g. `"appearance"`) from VFS. Also accepts a
- * bare legacy value and migrates legacy files on demand.
- */
-export function readVfsStateString(
-  vfsPath: string,
-  legacyStorageKeys?: string | readonly string[],
-): string | null {
-  migrateLegacyStateFilesToJson();
-  const raw = readVfsStateText(vfsPath, legacyStorageKeys);
+export function readVfsStateString(vfsPath: string): string | null {
+  const raw = readVfsStateText(vfsPath);
   if (raw === null) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;

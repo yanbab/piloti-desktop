@@ -58,7 +58,6 @@ import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 
 /** Height of the menu bar above the floating area. */
 const MENU_BAR_HEIGHT = 30;
-import { consumeLegacyLocalStorageValue } from "@/core/state/vfs-state";
 import {
   readVfsStateJson,
   VFS_STATE_PATHS,
@@ -66,12 +65,7 @@ import {
 } from "@/core/state/vfs-state";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 
-const RECENT_LAUNCHES_KEY = "piloti.launcher.recent.v1";
-const LEGACY_RECENT_LAUNCHES_KEY = "piloti.command-palette.recent.v1";
 const MAX_RECENT_LAUNCHES = 6;
-const QUERY_HISTORY_KEY = "piloti.launcher.query-history.v1";
-const LAUNCHER_HEIGHT_KEY = "piloti.launcher.height.v1";
-const LAUNCHER_OFFSET_KEY = "piloti.launcher.offset.v1";
 const MAX_QUERY_HISTORY = 20;
 
 interface LauncherPersistedState {
@@ -85,61 +79,7 @@ function readLauncherState(): LauncherPersistedState {
   const fromVfs = readVfsStateJson<LauncherPersistedState>(
     VFS_STATE_PATHS.launcher
   );
-  if (fromVfs && typeof fromVfs === "object") {
-    return fromVfs;
-  }
-  // One-time migration from legacy localStorage keys
-  const migrated: LauncherPersistedState = {};
-  let hasLegacy = false;
-  try {
-    const rawHist = consumeLegacyLocalStorageValue(QUERY_HISTORY_KEY);
-    if (rawHist) {
-      const parsed = JSON.parse(rawHist);
-      if (Array.isArray(parsed)) {
-        migrated.queryHistory = parsed.filter(
-          (x): x is string => typeof x === "string" && x.trim().length > 0
-        );
-        hasLegacy = true;
-      }
-    }
-    const rawRecent =
-      consumeLegacyLocalStorageValue(RECENT_LAUNCHES_KEY) ??
-      consumeLegacyLocalStorageValue(LEGACY_RECENT_LAUNCHES_KEY);
-    if (rawRecent) {
-      const parsed = JSON.parse(rawRecent);
-      if (Array.isArray(parsed)) {
-        migrated.recentLaunches = parsed.filter(
-          (x): x is string => typeof x === "string"
-        );
-        hasLegacy = true;
-      }
-    }
-    const rawHeight = consumeLegacyLocalStorageValue(LAUNCHER_HEIGHT_KEY);
-    const savedH = Number(rawHeight);
-    if (rawHeight && Number.isFinite(savedH) && savedH >= 180) {
-      migrated.height = savedH;
-      hasLegacy = true;
-    }
-    const rawOffset = consumeLegacyLocalStorageValue(LAUNCHER_OFFSET_KEY);
-    if (rawOffset) {
-      const parsed = JSON.parse(rawOffset) as { x?: unknown; y?: unknown };
-      if (
-        typeof parsed?.x === "number" &&
-        Number.isFinite(parsed.x) &&
-        typeof parsed?.y === "number" &&
-        Number.isFinite(parsed.y)
-      ) {
-        migrated.offset = { x: parsed.x, y: parsed.y };
-        hasLegacy = true;
-      }
-    }
-    if (hasLegacy) {
-      writeVfsStateJson(VFS_STATE_PATHS.launcher, migrated);
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return migrated;
+  return fromVfs && typeof fromVfs === "object" ? fromVfs : {};
 }
 
 function writeLauncherStatePatch(patch: Partial<LauncherPersistedState>): void {
@@ -274,16 +214,15 @@ const LIST_BOTTOM_MARGIN = 24;
 
 export const Launcher = React.memo(function Launcher() {
   countRender("Launcher");
-  const settings = useDesktopSettings(["hiddenGnomePanels", "installedWebApps", "muted", "themeMode"]);
+  const settings = useDesktopSettings(["installedWebApps", "muted", "themeMode"]);
   const updateSettings = useUpdateSettings();
-  const { realFilesystem, compositor } = useCapabilities();
+  const { compositor } = useCapabilities();
   const { pluginCommands } = usePlugins();
   const {
     pushNotification,
     lockSession,
     takeScreenshot,
     startScreenRecording,
-    availableGnomePanels,
   } = useSystemBackends();
   const {
     installedXdgApps,
@@ -315,7 +254,6 @@ export const Launcher = React.memo(function Launcher() {
     launchApp,
     launchXdgApp,
     openWebUrl,
-    openGnomeSettings,
     focusWindow,
     tileWindow,
     toggleMaximizeWindow,
@@ -823,51 +761,6 @@ export const Launcher = React.memo(function Launcher() {
       });
     }
 
-    if (realFilesystem && tokens.length > 0) {
-      const hiddenSet = new Set(settings.hiddenGnomePanels);
-      const settingsIconUrl = getAppIconUrl("settings");
-      const settingsItems = filterAndSort([
-        {
-          value: "settings:__overview__",
-          score: scoreMatch(
-            tokens,
-            "GNOME Settings",
-            "system settings gnome control center preferences"
-          ),
-          icon: (
-            <AppSquircleIcon
-              iconUrl={settingsIconUrl}
-              className="size-5 shrink-0 rounded-[5px]"
-            />
-          ),
-          label: "Open GNOME Settings",
-          onSelect: () => runAndClose(() => openGnomeSettings()),
-        },
-        ...availableGnomePanels
-          .filter((p) => !hiddenSet.has(p.desktopId))
-          .map((panel) => ({
-            value: `settings:${panel.panelId}`,
-            score: scoreMatch(
-              tokens,
-              panel.name,
-              `settings system ${panel.panelId} ${panel.comment ?? ""}`
-            ),
-            icon: (
-              <AppSquircleIcon
-                iconUrl={settingsIconUrl}
-                className="size-5 shrink-0 rounded-[5px]"
-              />
-            ),
-            label: panel.name,
-            hint: "GNOME Settings",
-            onSelect: () => runAndClose(() => openGnomeSettings(panel.panelId)),
-          })),
-      ]);
-      if (settingsItems.length > 0) {
-        out.push({ heading: "Settings", items: settingsItems });
-      }
-    }
-
     if (tokens.length > 0) {
       const actionEntries: PaletteEntry[] = [
       {
@@ -1095,7 +988,6 @@ export const Launcher = React.memo(function Launcher() {
     return out;
   }, [
     launcherOpen,
-    availableGnomePanels,
     detectedUrl,
     mathResult,
     openPath,
@@ -1115,14 +1007,12 @@ export const Launcher = React.memo(function Launcher() {
     lockSession,
     mruWindows,
     openAltTab,
-    openGnomeSettings,
     openWebUrl,
     openXdgFolder,
     pushNotification,
     recentLaunches,
     recordLaunch,
     runAndClose,
-    settings.hiddenGnomePanels,
     settings.installedWebApps,
     settings.muted,
     settings.themeMode,
@@ -1135,7 +1025,6 @@ export const Launcher = React.memo(function Launcher() {
     windows,
     xdgUserDirs,
     compositor,
-    realFilesystem,
   ]);
 
   const firstItemValue = sections[0]?.items[0]?.value ?? "";

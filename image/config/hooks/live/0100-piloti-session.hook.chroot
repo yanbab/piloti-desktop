@@ -1,8 +1,28 @@
 #!/bin/sh
-# Runs inside the image while it is built: make SDDM the display manager.
+# Runs inside the image while it is built: make greetd the display manager,
+# with Piloti's own greeter (piloti-greeter, from the piloti-desktop package).
 set -e
-echo /usr/sbin/sddm > /etc/X11/default-display-manager
-systemctl enable sddm.service || true
+echo /usr/sbin/greetd > /etc/X11/default-display-manager
+systemctl enable greetd.service || true
 systemctl enable NetworkManager.service || true
-# Piloti's session must exist, or the autologin falls back to the greeter.
+# Piloti's session and greeter must exist, or nobody can log in.
 test -f /usr/share/wayland-sessions/piloti.desktop
+test -x /usr/bin/piloti-session
+test -x /usr/bin/piloti-greeter
+# The greeter runs as _greetd (created by the greetd package) and needs the
+# screen and input devices.
+for g in video render input; do
+  getent group "$g" >/dev/null && usermod -aG "$g" _greetd || true
+done
+# Static fallback; piloti-live-autologin.service rewrites it at every boot
+# with the real live user (initial_session).
+mkdir -p /etc/greetd
+cat > /etc/greetd/config.toml <<CONF
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/bin/piloti-greeter"
+user = "_greetd"
+CONF
+systemctl enable piloti-live-autologin.service

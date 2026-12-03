@@ -18,13 +18,10 @@ export interface WorkspaceSnapshot {
   windows: WorkspaceSnapshotWindow[];
 }
 
-const SNAPSHOTS_STORAGE_KEY = "piloti.workspace-snapshots.v1";
-
 export function loadWorkspaceSnapshots(): WorkspaceSnapshot[] {
   try {
     const parsed = readVfsStateJson<unknown>(
       VFS_STATE_PATHS.workspaceSnapshots,
-      SNAPSHOTS_STORAGE_KEY,
     );
     return Array.isArray(parsed) ? (parsed as WorkspaceSnapshot[]) : [];
   } catch {

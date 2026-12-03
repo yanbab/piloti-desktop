@@ -1,5 +1,6 @@
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { emptyFsTrash } from "@/platform/shared/fs-bridge";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import * as React from "react";
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import { createDropGap, DROP_SLOT_ATTR, dropBefore, placeAt } from "@/ui/dnd/list-drop";
@@ -675,7 +676,10 @@ export const Dock = React.memo(function Dock() {
       if (path) launchApp("nautilus", { payload: path });
     });
 
+  const [confirmEmptyTrash, setConfirmEmptyTrash] = React.useState(false);
+
   const handleEmptyTrash = async () => {
+    setConfirmEmptyTrash(false);
     await emptyFsTrash(piloti);
     await refreshTrashStatus();
   };
@@ -1182,7 +1186,7 @@ export const Dock = React.memo(function Dock() {
               <ContextMenuSeparator />
               <ContextMenuItem
                 disabled={trashEmpty}
-                onClick={() => void handleEmptyTrash()}
+                onClick={() => setConfirmEmptyTrash(true)}
               >
                 {_("Empty Trash")}
               </ContextMenuItem>
@@ -1264,6 +1268,22 @@ export const Dock = React.memo(function Dock() {
             </div>
           ) : null}
         </DragOverlay>,
+        document.body,
+      )}
+    {confirmEmptyTrash &&
+      typeof document !== "undefined" &&
+      createPortal(
+        <ConfirmDialog
+          fixed
+          destructive
+          title={_("Empty Trash?")}
+          description={_(
+            "All items in the Trash will be permanently deleted. This action cannot be undone.",
+          )}
+          confirmLabel={_("Empty Trash")}
+          onConfirm={() => void handleEmptyTrash()}
+          onCancel={() => setConfirmEmptyTrash(false)}
+        />,
         document.body,
       )}
     </DndContext>

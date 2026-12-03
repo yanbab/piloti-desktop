@@ -54,7 +54,6 @@ export function ConsoleApp({
       try {
         const saved = readVfsStateString(
           VFS_STATE_PATHS.devtoolsModule,
-          DEVTOOLS_ACTIVE_MODULE_KEY
         )?.trim();
         const resolved = resolveLegacyModule(saved);
         if (resolved) return resolved.module;

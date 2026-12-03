@@ -1582,23 +1582,6 @@ export function setVfsEntryMetadata(
 }
 
 /**
- * Reads and deletes a legacy `localStorage` key during one-time migration into VFS.
- * Keeps `localStorage` encapsulated inside `web-vfs.ts`.
- */
-export function consumeLegacyLocalStorageValue(key: string): string | null {
-  if (!hasKv()) return null;
-  try {
-    const raw = kv().getItem(key);
-    if (raw !== null) {
-      kv().removeItem(key);
-    }
-    return raw;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Lists raw `localStorage` backing entries for the DevTools Storage inspector.
  */
 export function listWebVfsBackingStorageEntries(): WebVfsBackingStorageEntry[] {

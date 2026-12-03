@@ -238,7 +238,6 @@ async function resolveThemedIconUrl(
   return path ? loadThemedIconUrl(files, iconIndex, path) : undefined;
 }
 
-const DOCK_ICONS_CACHE_KEY = "piloti.dock-icons.v21";
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
 const ICON_CACHE_VERSION = 4;
@@ -254,7 +253,6 @@ function loadCachedDockIcons(theme: string): DockIconsCachePayload | null {
   try {
     const parsed = readVfsStateJson<Partial<DockIconsCachePayload>>(
       VFS_STATE_PATHS.dockIconsCache,
-      DOCK_ICONS_CACHE_KEY,
     );
     if (
       !parsed ||

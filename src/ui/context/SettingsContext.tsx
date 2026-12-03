@@ -23,8 +23,6 @@ import { demoFiles } from "@/core/ports/demo-files";
 import {
   readVfsStateJson,
   readVfsStateText,
-  runVfsStateMigrations,
-  removeVfsStateFile,
   subscribeVfsPath,
   VFS_STATE_PATHS,
   writeVfsStateJson,
@@ -69,7 +67,6 @@ import {
   syncGtkCursorTheme,
   syncQtStyle,
   syncColorScheme,
-  DEFAULT_HIDDEN_GNOME_PANELS,
 } from "@/platform/shared/desktop-integration";
 import { hardware } from "@/platform/shared/hardware";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
@@ -117,16 +114,9 @@ for (const [schema, defaults] of Object.entries(desktopSchemaDefaults(DEFAULT_SE
   defineSettings(schema, defaults);
 }
 
-const STORAGE_KEY = "piloti.desktop.settings.v1";
-const WINDOW_BOUNDS_STORAGE_KEY = "piloti.window-bounds.v1";
-const DESKTOP_ICONS_STORAGE_KEY = "piloti.desktop-icon-positions.v1";
-
-function loadSeparatedRecord<T>(
-  vfsPath: string,
-  legacyKey: string,
-): Record<string, T> | null {
+function loadSeparatedRecord<T>(vfsPath: string): Record<string, T> | null {
   try {
-    const parsed = readVfsStateJson<Record<string, T>>(vfsPath, legacyKey);
+    const parsed = readVfsStateJson<Record<string, T>>(vfsPath);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
       ? parsed
       : null;
@@ -361,28 +351,18 @@ export function useSettingsValue(options?: {
   const [settings, setSettingsState] = React.useState<DesktopSettings>(() => withEngineLevels((() => {
     if (typeof window === "undefined") return DEFAULT_SETTINGS;
     try {
-      // The settings backend (settings.ini, or dconf on Linux), then older places.
-      let savedRaw =
+      const savedRaw =
         readDesktopSettingsRaw(settingsBackend()) ??
-        readVfsStateText(VFS_STATE_PATHS.settings, STORAGE_KEY);
-      if (savedRaw === null) {
-        const legacyJson = readVfsStateText(VFS_STATE_PATHS.legacySettingsJson);
-        if (legacyJson !== null) {
-          savedRaw = legacyJson;
-          removeVfsStateFile(VFS_STATE_PATHS.legacySettingsJson);
-        }
-      }
+        readVfsStateText(VFS_STATE_PATHS.settings);
       const base = resolveInitialSettings(savedRaw, simulatedHardware);
       if (savedRaw !== null && savedRaw.trim().startsWith("{")) {
         seedDesktopSettings(settingsBackend(), base);
       }
       const separatedBounds = loadSeparatedRecord<SavedWindowBounds>(
         VFS_STATE_PATHS.windowBounds,
-        WINDOW_BOUNDS_STORAGE_KEY
       );
       const separatedIcons = loadSeparatedRecord<{ col: number; row: number }>(
         VFS_STATE_PATHS.desktopIcons,
-        DESKTOP_ICONS_STORAGE_KEY
       );
       return {
         ...base,
@@ -507,7 +487,6 @@ export function useSettingsValue(options?: {
   // and subscribe to live VFS edits on settings.ini, window-bounds.json, and desktop-icons.json.
   React.useEffect(() => {
     try {
-      runVfsStateMigrations();
       if (readDesktopSettingsRaw(settingsBackend()) === null) {
         seedDesktopSettings(settingsBackend(), settingsRef.current);
       }

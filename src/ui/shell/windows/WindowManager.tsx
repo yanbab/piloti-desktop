@@ -1,7 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
-import { canResize } from "@/core/windows/tiling";
+import { canResize, resolveEffectiveZIndices } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/ui/shell/windows/WorkspaceTransition";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
@@ -709,6 +709,14 @@ export function WindowManager() {
 
   const renderedWindows = windows;
 
+  const effectiveZById = React.useMemo(() => {
+    const aboveIds = new Set<string>();
+    for (const [id, pres] of windowPresentations) {
+      if (pres.above) aboveIds.add(id);
+    }
+    return resolveEffectiveZIndices(renderedWindows, aboveIds);
+  }, [renderedWindows, windowPresentations]);
+
   // What each window gives its content (controls, maximized…), for the views
   // rendered outside it.
   // Its handlers change every render: the views get stable ones that call the
@@ -809,7 +817,7 @@ export function WindowManager() {
           overviewOpen && "opacity-0",
         )}
       >
-        <DesktopIconsApp bottomInset={0} />
+        <DesktopIconsApp bottomInset={bottomDockClearance} />
       </div>
 
       {/* Edge Snapping Drop Zone Preview */}
@@ -835,7 +843,7 @@ export function WindowManager() {
         className="pointer-events-none absolute inset-0 z-[1] [&>*]:pointer-events-auto"
       >
         {renderedWindows.map((win) => {
-          const isActiveWorkspace = win.workspace === settings.activeWorkspace;
+          const isActiveWorkspace = Boolean(win.pinned) || win.workspace === settings.activeWorkspace;
           const isFocused = isActiveWorkspace && focusedWindowId === win.id;
           const isCsd = isClientFrame(win);
           const isWaylandSurface = Boolean(win.waylandAppId) && compositor;
@@ -884,21 +892,25 @@ export function WindowManager() {
               onSizeChange={(sz) => updateWindowGeometry(win.id, { size: sz })}
               minSize={win.minSize}
               maxSize={win.maxSize}
-              draggable
-              resizable={canResize(win.appId) && !presentation}
+              draggable={!win.fullscreen}
+              resizable={canResize(win.appId) && !presentation && !win.fullscreen}
               bounds="parent"
               inactive={!isFocused}
               minimized={overviewOpen ? false : win.minimized}
               minimizeTo={getDockRef(win.appId)}
               minimizeEffect="scale"
-              maximized={win.maximized}
+              maximized={win.maximized || Boolean(win.fullscreen)}
               buttonLayout={settings.windowButtonLayout}
-              maximizeInsets={{
-                top: 0,
-                right: rightDockClearance,
-                bottom: bottomDockClearance,
-                left: leftDockClearance,
-              }}
+              maximizeInsets={
+                win.fullscreen
+                  ? { top: 0, right: 0, bottom: 0, left: 0 }
+                  : {
+                      top: 0,
+                      right: rightDockClearance,
+                      bottom: bottomDockClearance,
+                      left: leftDockClearance,
+                    }
+              }
               onDragPointer={dockOf(win)?.pointer}
               onDragDrop={dockOf(win)?.drop}
               onSnapPreviewChange={
@@ -926,7 +938,7 @@ export function WindowManager() {
                 position: "absolute",
                 top: 0,
                 left: 0,
-                zIndex: presentation?.above ? 100000 + win.zIndex : win.zIndex,
+                zIndex: effectiveZById.get(win.id) ?? win.zIndex,
                 transformOrigin: "top left",
                 transform: ovLayout
                   ? `translate(${ovLayout.dx}px, ${ovLayout.dy}px) scale(${ovLayout.scale})`
@@ -942,6 +954,7 @@ export function WindowManager() {
               }}
               className={cn(
                 "contain-[layout_style] outline-none",
+                win.fullscreen && "rounded-none!",
                 isWaylandSurface && "bg-transparent",
                 // Debug mode shows a window while it is still loading.
                 !settings.debugMode &&
@@ -1063,7 +1076,7 @@ export function WindowManager() {
       ])}
       <WorkspaceTransition
         stageRef={workspaceStageRef}
-        empty={!overviewOpen && !renderedWindows.some((w) => w.workspace === settings.activeWorkspace && !w.minimized)}
+        empty={!overviewOpen && !renderedWindows.some((w) => (w.pinned || w.workspace === settings.activeWorkspace) && !w.minimized)}
       />
 
       {/* Wayland Child Popups */}

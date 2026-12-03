@@ -142,10 +142,16 @@ function DesktopSurface() {
   React.useEffect(() => {
     fadeRoot(!sessionExiting);
   }, [sessionExiting]);
-  const { aboutOpen, overviewOpen } = useWindowManagerSelector((wm) => ({
-    aboutOpen: wm.aboutOpen,
-    overviewOpen: wm.overviewOpen,
-  }));
+  const { aboutOpen, overviewOpen, hasFullscreenWindow } = useWindowManagerSelector(
+    (wm) => ({
+      aboutOpen: wm.aboutOpen,
+      overviewOpen: wm.overviewOpen,
+      hasFullscreenWindow:
+        !wm.overviewOpen &&
+        wm.workspaceWindows.some((w) => !w.minimized && Boolean(w.fullscreen)),
+    }),
+    shallowEqual,
+  );
   const { setOverviewOpen, setLauncherOpen, setControlPanelOpen, launchApp } =
     useWindowActions();
 
@@ -221,7 +227,9 @@ function DesktopSurface() {
       )}
 
       {/* Top Menu Bar */}
-      <MenuBar />
+      <div className={hasFullscreenWindow ? "shrink-0 hidden" : "shrink-0"}>
+        <MenuBar />
+      </div>
 
       {/* Desktop Canvas + Right-Click Context Menu + Floating Windows */}
       <ContextMenu onOpenChange={setDesktopMenuOpen}>
@@ -308,7 +316,9 @@ function DesktopSurface() {
       </ContextMenu>
 
       {/* Bottom Dock */}
-      <Dock />
+      <div className={hasFullscreenWindow ? "hidden" : undefined}>
+        <Dock />
+      </div>
 
       {/* Volume & Brightness OSD Pill */}
       <OsdOverlay />

@@ -323,6 +323,7 @@ export function WallpaperPane() {
     let active = true;
     setPickerLoading(true);
     void listFsDir(piloti, pickerCwd)
+      .catch(() => [])
       .then((entries) => {
         if (!active) return;
         const filtered = entries
