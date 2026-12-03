@@ -126,8 +126,9 @@ Stable (`trixie`) is the default: a given date gives the same packages.
 - two builds a day apart are different images: nothing is reproducible;
 - Domicile's repository is built for Debian 13+; on sid a newer library can
   break it (run `--check --distribution sid` first, then boot the ISO);
-- sid has no security updates; the Debian installer (`--installer live`) is the
-  least tested there.
+- sid has no security updates, and no Debian installer: live-build's installer
+  step needs `loadlin`, which sid no longer has, so `--installer live` is
+  ignored on sid (use trixie for an ISO with the installer).
 
 ## X11 apps
 
