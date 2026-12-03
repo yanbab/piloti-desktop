@@ -19,9 +19,9 @@ export interface AppInfo {
 
 /** The icon themes to look in, as the shell chooses them (without the portal's). */
 export function appIconThemes(settings: { interfaceTheme: string; iconTheme: string }): string[] {
-  // The chosen icon theme wins over the interface theme ("Papirus" is the old name of Piloti's).
+  // The chosen icon theme wins over the interface theme.
   const fallback = settings.interfaceTheme === "adwaita" ? "Adwaita" : "Piloti";
-  const chosen = settings.iconTheme && settings.iconTheme !== "Papirus" ? settings.iconTheme : fallback;
+  const chosen = settings.iconTheme || fallback;
   return [...new Set([chosen, "Adwaita", "hicolor"])];
 }
 

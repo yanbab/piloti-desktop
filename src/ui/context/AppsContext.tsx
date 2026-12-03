@@ -365,7 +365,7 @@ export function useAppsValue(
   const [portalIconTheme, setPortalIconTheme] = React.useState<string>("Piloti");
   // The icon theme chosen in Settings wins, whatever the interface theme.
   const activeIconTheme =
-    settings.iconTheme && settings.iconTheme !== "Papirus"
+    settings.iconTheme
       ? settings.iconTheme
       : settings.interfaceTheme === "adwaita"
         ? "Adwaita"

@@ -272,7 +272,7 @@ export function resolveInitialSettings(
         const interfaceTheme =
           parsed.interfaceTheme || DEFAULT_SETTINGS.interfaceTheme;
         const iconTheme =
-          !parsed.iconTheme || parsed.iconTheme === "Papirus"
+          !parsed.iconTheme
             ? interfaceTheme === "adwaita"
               ? "Adwaita"
               : "Piloti"
