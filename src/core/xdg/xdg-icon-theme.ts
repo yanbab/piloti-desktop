@@ -688,7 +688,21 @@ function lookupXdgSymbolicIconPath(
   return undefined;
 }
 
+const MAX_ICON_DATA_URL_CACHE = 400;
 const iconDataUrlCache = new Map<string, Promise<string | undefined>>();
+
+function setCachedIconDataUrl(key: string, promise: Promise<string | undefined>): void {
+  if (iconDataUrlCache.has(key)) {
+    iconDataUrlCache.delete(key);
+  } else {
+    while (iconDataUrlCache.size >= MAX_ICON_DATA_URL_CACHE) {
+      const oldest = iconDataUrlCache.keys().next().value;
+      if (oldest === undefined) break;
+      iconDataUrlCache.delete(oldest);
+    }
+  }
+  iconDataUrlCache.set(key, promise);
+}
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -704,7 +718,11 @@ function loadXdgIconDataUrl(
   iconPath: string
 ): Promise<string | undefined> {
   const cached = iconDataUrlCache.get(iconPath);
-  if (cached) return cached;
+  if (cached) {
+    iconDataUrlCache.delete(iconPath);
+    iconDataUrlCache.set(iconPath, cached);
+    return cached;
+  }
 
   const promise = (async (): Promise<string | undefined> => {
     const lower = iconPath.toLowerCase();
@@ -738,7 +756,7 @@ function loadXdgIconDataUrl(
     return undefined;
   })();
 
-  iconDataUrlCache.set(iconPath, promise);
+  setCachedIconDataUrl(iconPath, promise);
   return promise;
 }
 

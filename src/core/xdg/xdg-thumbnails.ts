@@ -1,12 +1,28 @@
 
 export type XdgThumbnailSize = "normal" | "large" | "x-large" | "xx-large";
 
+const UTF8_ENCODER = new TextEncoder();
+const LATIN1_DECODER = new TextDecoder("latin1");
+const MD5_SHIFTS = [
+  7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+] as const;
+const MD5_K = (() => {
+  const k = new Uint32Array(64);
+  for (let i = 0; i < 64; i += 1) {
+    k[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0;
+  }
+  return k;
+})();
+
 /**
  * Pure RFC 1321 MD5 implementation (UTF-8 input -> lowercase 32-char hex)
  * required by the FreeDesktop Thumbnail Managing Standard v0.8.
  */
 export function md5Hex(input: string): string {
-  const bytes = new TextEncoder().encode(input);
+  const bytes = UTF8_ENCODER.encode(input);
   const bitLen = bytes.length * 8;
   const padLen = ((56 - ((bytes.length + 1) % 64)) + 64) % 64;
   const totalLen = bytes.length + 1 + padLen + 8;
@@ -22,17 +38,6 @@ export function md5Hex(input: string): string {
   let b0 = 0xefcdab89;
   let c0 = 0x98badcfe;
   let d0 = 0x10325476;
-
-  const shifts = [
-    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-    5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-    4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-    6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
-  ];
-  const K = new Uint32Array(64);
-  for (let i = 0; i < 64; i += 1) {
-    K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0;
-  }
 
   const M = new Uint32Array(16);
   for (let offset = 0; offset < totalLen; offset += 64) {
@@ -60,8 +65,8 @@ export function md5Hex(input: string): string {
         F = C ^ (B | ~D);
         g = (7 * i) % 16;
       }
-      const sum = (A + F + K[i] + M[g]) >>> 0;
-      const s = shifts[i];
+      const sum = (A + F + MD5_K[i] + M[g]) >>> 0;
+      const s = MD5_SHIFTS[i];
       const rotated = ((sum << s) | (sum >>> (32 - s))) >>> 0;
       A = D;
       D = C;
@@ -104,7 +109,7 @@ export function getXdgThumbnailRelativePath(
  */
 export function thumbnailUri(pathOrUri: string): string {
   if (pathOrUri.startsWith("file://")) return pathOrUri;
-  const encoded = Array.from(new TextEncoder().encode(pathOrUri), (b) => {
+  const encoded = Array.from(UTF8_ENCODER.encode(pathOrUri), (b) => {
     const c = String.fromCharCode(b);
     return /[A-Za-z0-9\-_.~!$&'()*+,;=:@/]/.test(c) ? c : `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
   }).join("");
@@ -130,7 +135,6 @@ export function pngTextChunks(bytes: Uint8Array): Record<string, string> {
   const out: Record<string, string> = {};
   if (!isPng(bytes)) return out;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const latin1 = new TextDecoder("latin1");
   let at = 8;
   while (at + 12 <= bytes.length) {
     const length = view.getUint32(at);
@@ -139,7 +143,7 @@ export function pngTextChunks(bytes: Uint8Array): Record<string, string> {
     if (type === "tEXt" && at + 12 + length <= bytes.length) {
       const data = bytes.subarray(at + 8, at + 8 + length);
       const nul = data.indexOf(0);
-      if (nul > 0) out[latin1.decode(data.subarray(0, nul))] = latin1.decode(data.subarray(nul + 1));
+      if (nul > 0) out[LATIN1_DECODER.decode(data.subarray(0, nul))] = LATIN1_DECODER.decode(data.subarray(nul + 1));
     }
     at += 12 + length;
   }
@@ -166,7 +170,7 @@ function crc32(bytes: Uint8Array): number {
 export function addPngTextChunks(bytes: Uint8Array, entries: Record<string, string>): Uint8Array | null {
   if (!isPng(bytes)) return null;
   const chunks = Object.entries(entries).map(([key, value]) => {
-    const data = new TextEncoder().encode(`${key}\0${value}`);
+    const data = UTF8_ENCODER.encode(`${key}\0${value}`);
     const chunk = new Uint8Array(12 + data.length);
     const view = new DataView(chunk.buffer);
     view.setUint32(0, data.length);
@@ -252,7 +256,21 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+const MAX_THUMBNAIL_CACHE_ENTRIES = 250;
 const thumbnailDataUrlCache = new Map<string, string | null>();
+
+function setCachedThumbnail(key: string, value: string | null): void {
+  if (thumbnailDataUrlCache.has(key)) {
+    thumbnailDataUrlCache.delete(key);
+  } else {
+    while (thumbnailDataUrlCache.size >= MAX_THUMBNAIL_CACHE_ENTRIES) {
+      const oldest = thumbnailDataUrlCache.keys().next().value;
+      if (oldest === undefined) break;
+      thumbnailDataUrlCache.delete(oldest);
+    }
+  }
+  thumbnailDataUrlCache.set(key, value);
+}
 
 /**
  * A cached FreeDesktop thumbnail (`<cacheDir>/<size>/<md5>.png`, largest size
@@ -268,7 +286,12 @@ export async function lookupXdgThumbnailDataUrl(
 ): Promise<string | null> {
   if (!absolutePath.startsWith("/")) return null;
   const key = `${absolutePath}\0${modifiedMs ?? ""}`;
-  if (thumbnailDataUrlCache.has(key)) return thumbnailDataUrlCache.get(key) ?? null;
+  if (thumbnailDataUrlCache.has(key)) {
+    const val = thumbnailDataUrlCache.get(key) ?? null;
+    thumbnailDataUrlCache.delete(key);
+    thumbnailDataUrlCache.set(key, val);
+    return val;
+  }
   const uri = thumbnailUri(absolutePath);
   const hash = md5Hex(uri);
   let found: string | null = null;
@@ -279,7 +302,7 @@ export async function lookupXdgThumbnailDataUrl(
       break;
     }
   }
-  thumbnailDataUrlCache.set(key, found);
+  setCachedThumbnail(key, found);
   return found;
 }
 

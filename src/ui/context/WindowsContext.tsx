@@ -1949,7 +1949,10 @@ export function useWindowsValue(
     close: closeWindow,
     focus: focusWindow,
   });
-  useAppMemory(piloti, systemServices);
+  const collectAppMemory =
+    systemServices &&
+    (Boolean(settings.debugMode) || combinedWindows.some((w) => w.appId === "console"));
+  useAppMemory(piloti, collectAppMemory);
 
   const { activeAppDef, handleMenuAction } = useGlobalAppMenu({
     focusedWindow,

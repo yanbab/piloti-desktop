@@ -316,6 +316,10 @@ export function IconGrid({
   const typeAheadRef = React.useRef<TypeAheadState | null>(null);
 
   const selectedSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
+  const draggedIdSet = React.useMemo(
+    () => (drag?.active ? new Set(drag.draggedIds) : null),
+    [drag],
+  );
   const primarySelectedId =
     selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null;
 
@@ -360,19 +364,31 @@ export function IconGrid({
   const spatialCellWidth = metrics.cellWidth;
   const spatialCellHeight = metrics.cellHeight;
 
-  const resolvedPositions = React.useMemo(
-    () =>
-      assignGridPositions(
-        items,
-        positions ?? {},
-        metrics.cols,
-        metrics.rows,
-        align,
-      ),
-    [align, items, metrics.cols, metrics.rows, positions],
-  );
+  const resolvedPositions = React.useMemo(() => {
+    if (mode === "flow") {
+      const safeCols = Math.max(1, metrics.cols);
+      const map: Record<string, GridCoord> = {};
+      for (let i = 0; i < items.length; i += 1) {
+        map[items[i]!.id] = { col: i % safeCols, row: Math.floor(i / safeCols) };
+      }
+      return map;
+    }
+    return assignGridPositions(
+      items,
+      positions ?? {},
+      metrics.cols,
+      metrics.rows,
+      align,
+    );
+  }, [align, items, metrics.cols, metrics.rows, mode, positions]);
   const resolvedPositionsRef = React.useRef(resolvedPositions);
   resolvedPositionsRef.current = resolvedPositions;
+  const itemsRef = React.useRef(items);
+  itemsRef.current = items;
+  const metricsRef = React.useRef(metrics);
+  metricsRef.current = metrics;
+  const onSelectIdsRef = React.useRef(onSelectIds);
+  onSelectIdsRef.current = onSelectIds;
 
   React.useLayoutEffect(() => {
     const pending = pendingSettleRef.current;
@@ -514,7 +530,8 @@ export function IconGrid({
         rafId = 0;
         const latest = dragRef.current;
         if (!latest) return;
-        const draggedItems = items.filter((i) => latest.draggedIds.includes(i.id));
+        const draggedSet = new Set(latest.draggedIds);
+        const draggedItems = items.filter((i) => draggedSet.has(i.id));
         const draggedItem = items.find((i) => i.id === latest.itemId) ?? draggedItems[0];
         if (!draggedItem) return;
         broadcastItemDrag(draggedItem, draggedItems, latest.currentX, latest.currentY);
@@ -639,7 +656,8 @@ export function IconGrid({
     const dropCell = rect
       ? clientPointToGridCell(pt.x - rect.left, pt.y - rect.top, metrics)
       : cur.targetCell;
-    const draggedItems = items.filter((i) => cur.draggedIds.includes(i.id));
+    const draggedSet = new Set(cur.draggedIds);
+    const draggedItems = items.filter((i) => draggedSet.has(i.id));
     const draggedItem = items.find((i) => i.id === cur.itemId) ?? draggedItems[0];
     if (!draggedItem) return "none";
     const moveWithinGrid = (): "moved" | "none" => {
@@ -699,44 +717,70 @@ export function IconGrid({
   }, [appDrag, isDragStarted]);
 
 
-  React.useEffect(() => {
-    if (!marquee) return;
+  const marqueeRef = React.useRef(marquee);
+  marqueeRef.current = marquee;
+  const isMarqueeOpen = Boolean(marquee);
 
-    const getHitIds = (
-      selectionRect: { left: number; top: number; right: number; bottom: number },
-      containerRect: DOMRect,
-      scrollLeft: number,
-      scrollTop: number,
-    ): string[] => {
-      const hasDomRefs = itemRefs.current.size > 0;
-      if (!hasDomRefs) {
-        return findItemsInRect(items, resolvedPositions, selectionRect, metrics);
-      }
+  React.useEffect(() => {
+    if (!isMarqueeOpen) return;
+
+    const cachedRects: Array<{ id: string; left: number; top: number; right: number; bottom: number }> = [];
+    const initContainer = containerRef.current;
+    if (initContainer && itemRefs.current.size > 0) {
+      const initRect = initContainer.getBoundingClientRect();
+      const initScrollLeft = initContainer.scrollLeft;
+      const initScrollTop = initContainer.scrollTop;
       const inset = 4;
-      const hit: string[] = [];
-      for (const item of items) {
+      for (const item of itemsRef.current) {
         const el = itemRefs.current.get(item.id);
         if (!el) continue;
         const r = el.getBoundingClientRect();
-        const itemLeft = r.left - containerRect.left + scrollLeft + inset;
-        const itemTop = r.top - containerRect.top + scrollTop + inset;
-        const itemRight = r.right - containerRect.left + scrollLeft - inset;
-        const itemBottom = r.bottom - containerRect.top + scrollTop - inset;
+        cachedRects.push({
+          id: item.id,
+          left: r.left - initRect.left + initScrollLeft + inset,
+          top: r.top - initRect.top + initScrollTop + inset,
+          right: r.right - initRect.left + initScrollLeft - inset,
+          bottom: r.bottom - initRect.top + initScrollTop - inset,
+        });
+      }
+    }
+
+    const getHitIds = (
+      selectionRect: { left: number; top: number; right: number; bottom: number },
+    ): string[] => {
+      if (cachedRects.length === 0) {
+        return findItemsInRect(itemsRef.current, resolvedPositionsRef.current, selectionRect, metricsRef.current);
+      }
+      const hit: string[] = [];
+      for (const r of cachedRects) {
         if (
-          selectionRect.left <= itemRight &&
-          selectionRect.right >= itemLeft &&
-          selectionRect.top <= itemBottom &&
-          selectionRect.bottom >= itemTop
+          selectionRect.left <= r.right &&
+          selectionRect.right >= r.left &&
+          selectionRect.top <= r.bottom &&
+          selectionRect.bottom >= r.top
         ) {
-          hit.push(item.id);
+          hit.push(r.id);
         }
       }
       return hit;
     };
 
+    const sameIds = (a: readonly string[] | null, b: readonly string[]): boolean => {
+      if (!a || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i += 1) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    };
+
+    let lastSelected: string[] | null = null;
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
+
     const applyMarqueeSelection = (e: PointerEvent, commitMove: boolean) => {
+      const cur = marqueeRef.current;
       const container = containerRef.current;
-      if (!container) return;
+      if (!cur || !container) return;
       const rect = container.getBoundingClientRect();
       const currentX = Math.max(
         0,
@@ -747,31 +791,37 @@ export function IconGrid({
         Math.min(container.scrollHeight, e.clientY - rect.top + container.scrollTop),
       );
       const movedEnough =
-        marquee.active ||
-        Math.hypot(currentX - marquee.startX, currentY - marquee.startY) >= 4;
+        cur.active ||
+        Math.hypot(currentX - cur.startX, currentY - cur.startY) >= 4;
       if (!movedEnough) return;
 
       const selectionRect = normalizeRect(
-        marquee.startX,
-        marquee.startY,
+        cur.startX,
+        cur.startY,
         currentX,
         currentY,
       );
-      const hitIds = getHitIds(
-        selectionRect,
-        rect,
-        container.scrollLeft,
-        container.scrollTop,
-      );
-      if (marquee.additive) {
-        const merged = new Set(marquee.initialSelection);
+      const hitIds = getHitIds(selectionRect);
+      let nextIds: string[];
+      if (cur.additive) {
+        const merged = new Set(cur.initialSelection);
         for (const id of hitIds) merged.add(id);
-        onSelectIds(Array.from(merged));
+        nextIds = Array.from(merged);
       } else {
-        onSelectIds(hitIds);
+        nextIds = hitIds;
+      }
+      if (!sameIds(lastSelected, nextIds)) {
+        lastSelected = nextIds;
+        onSelectIdsRef.current(nextIds);
       }
 
       if (commitMove) {
+        marqueeRef.current = {
+          ...cur,
+          currentX,
+          currentY,
+          active: true,
+        };
         setMarquee((prev) =>
           prev
             ? {
@@ -786,16 +836,31 @@ export function IconGrid({
     };
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (e.pointerId !== marquee.pointerId) return;
-      applyMarqueeSelection(e, true);
+      const cur = marqueeRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      pendingEvent = e;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const ev = pendingEvent;
+        pendingEvent = null;
+        if (ev) applyMarqueeSelection(ev, true);
+      });
     };
 
     const handlePointerUp = (e: PointerEvent) => {
-      if (e.pointerId !== marquee.pointerId) return;
+      const cur = marqueeRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      pendingEvent = null;
       applyMarqueeSelection(e, false);
-      if (marquee.active) {
+      if (marqueeRef.current?.active) {
         suppressContainerClickRef.current = true;
       }
+      marqueeRef.current = null;
       setMarquee(null);
     };
 
@@ -803,14 +868,18 @@ export function IconGrid({
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerUp);
     // Escape or a missed release: the selection stays as drawn.
-    const untrack = trackDrag(() => setMarquee(null));
+    const untrack = trackDrag(() => {
+      marqueeRef.current = null;
+      setMarquee(null);
+    });
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       untrack();
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerUp);
     };
-  }, [items, marquee, metrics, onSelectIds, resolvedPositions]);
+  }, [isMarqueeOpen]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (items.length === 0) return;
@@ -963,8 +1032,7 @@ export function IconGrid({
       {items.map((item) => {
         const selected = selectedSet.has(item.id);
         const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-        const isDragging =
-          (Boolean(drag?.active) && Boolean(drag?.draggedIds.includes(item.id))) || leaving.has(item.id);
+        const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
         const coord =
           (!isDragging && preview ? preview[item.id] : undefined) ??
           resolvedPositions[item.id] ?? { col: 0, row: 0 };

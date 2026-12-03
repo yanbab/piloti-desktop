@@ -151,8 +151,10 @@ describe("polkit agent lookup", () => {
 
 import {
   addPngTextChunks,
+  clearXdgThumbnailCache,
   findThumbnailer,
   isThumbnailCurrent,
+  lookupXdgThumbnailDataUrl,
   parseThumbnailer,
   pngTextChunks,
   thumbnailerArgv,
@@ -189,5 +191,23 @@ describe("XDG thumbnails: URI, validation and thumbnailers", () => {
     expect(thumbnailerArgv(t!.exec, { uri: "file:///a.pdf", input: "/a.pdf", output: "/tmp/o.png", size: 256 })).toEqual([
       "evince-thumbnailer", "-s", "256", "file:///a.pdf", "/tmp/o.png",
     ]);
+  });
+
+  test("evicts oldest entries from lookupXdgThumbnailDataUrl LRU cache past 250 items", async () => {
+    clearXdgThumbnailCache();
+    let reads = 0;
+    const readBytes = async () => {
+      reads += 1;
+      return null;
+    };
+    for (let i = 0; i < 260; i += 1) {
+      await lookupXdgThumbnailDataUrl(readBytes, "/tmp/cache", `/tmp/img-${i}.png`, 1000, ["large"]);
+    }
+    const afterFill = reads;
+    await lookupXdgThumbnailDataUrl(readBytes, "/tmp/cache", "/tmp/img-259.png", 1000, ["large"]);
+    expect(reads).toBe(afterFill);
+    await lookupXdgThumbnailDataUrl(readBytes, "/tmp/cache", "/tmp/img-0.png", 1000, ["large"]);
+    expect(reads).toBe(afterFill + 1);
+    clearXdgThumbnailCache();
   });
 });

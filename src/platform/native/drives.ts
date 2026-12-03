@@ -109,8 +109,8 @@ export function watchSystemDrives(piloti: Piloti, onChange: (drives: DriveInfo[]
   };
   // Drives come and go on the object manager; mounts are property changes.
   for (const match of [
-    { bus: Bus.System, interface: OBJECT_MANAGER, path: ROOT },
-    { bus: Bus.System, interface: PROPERTIES, member: "PropertiesChanged" },
+    { bus: Bus.System, sender: SERVICE, interface: OBJECT_MANAGER, path: ROOT },
+    { bus: Bus.System, sender: SERVICE, interface: PROPERTIES, member: "PropertiesChanged" },
   ]) {
     void piloti.dbus
       .match(match)

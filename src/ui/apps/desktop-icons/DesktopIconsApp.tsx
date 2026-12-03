@@ -212,9 +212,10 @@ export function DesktopIconsApp({
     [realFilesystem, launchApp, launchXdgApp, reload, openPath]
   );
 
+  const selectedIdSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
   if (!settings.desktopIconsEnabled) return null;
 
-  const selectedItems = items.filter((i) => selectedIds.includes(i.id));
+  const selectedItems = items.filter((i) => selectedIdSet.has(i.id));
   const trashItems = (list: readonly IconGridItem[]) => {
     setContextMenu(null);
     ops.trashItems(list);

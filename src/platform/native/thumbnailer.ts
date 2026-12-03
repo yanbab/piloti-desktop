@@ -40,19 +40,44 @@ const LIST_THUMBNAILERS = `for d in "$HOME/.local/share/thumbnailers" /usr/local
   for f in "$d"/*.thumbnailer; do [ -f "$f" ] && { echo "@@FILE"; cat "$f"; echo; }; done
 done`;
 
+const MAX_FAILED_THUMBNAILS = 500;
+
 export function createThumbnails(host: ThumbnailHost) {
   let home: Promise<string> | undefined;
   let thumbnailers: Promise<Thumbnailer[]> | undefined;
   const failed = new Set<string>();
+  const readyDirs = new Set<string>();
   const waiting: (() => void)[] = [];
   let running = 0;
 
-  const homeDir = () => (home ??= host.run(["sh", "-c", 'printf %s "$HOME"']));
+  const homeDir = () =>
+    (home ??= host.run(["sh", "-c", 'printf %s "$HOME"']).catch((err) => {
+      home = undefined;
+      throw err;
+    }));
   const loadThumbnailers = () =>
     (thumbnailers ??= host
       .run(["sh", "-c", LIST_THUMBNAILERS])
       .then((out) => out.split("@@FILE").map(parseThumbnailer).filter((t): t is Thumbnailer => t !== null))
       .catch(() => []));
+  const ensureDirs = async (dirs: string[]) => {
+    const missing = dirs.filter((d) => !readyDirs.has(d));
+    if (missing.length === 0) return;
+    await host.run(["mkdir", "-p", "-m", "700", ...missing]);
+    for (const d of missing) readyDirs.add(d);
+  };
+  const rememberFailed = (key: string) => {
+    if (failed.has(key)) {
+      failed.delete(key);
+    } else {
+      while (failed.size >= MAX_FAILED_THUMBNAILS) {
+        const oldest = failed.values().next().value;
+        if (oldest === undefined) break;
+        failed.delete(oldest);
+      }
+    }
+    failed.add(key);
+  };
 
   /** At most `MAX_RUNNING` thumbnailers at once, so a big folder does not swamp the machine. */
   const slot = async <T>(job: () => Promise<T>): Promise<T> => {
@@ -85,15 +110,20 @@ export function createThumbnails(host: ThumbnailHost) {
         output: tmp,
         size: THUMBNAIL_PIXELS[GENERATED_SIZE],
       });
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
       try {
-        await host.run(["mkdir", "-p", "-m", "700", dir, `${cacheDir}/fail/piloti`]);
+        await ensureDirs([dir, `${cacheDir}/fail/piloti`]);
         await Promise.race([
           host.run(["timeout", String(TIMEOUT_MS / 1000), ...argv]),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS + 2000)),
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS + 2000);
+          }),
         ]);
         made = await host.read(tmp);
       } catch {
         made = null;
+      } finally {
+        if (timeoutId !== undefined) clearTimeout(timeoutId);
       }
       await host.run(["rm", "-f", "--", tmp]).catch(() => undefined);
     }
@@ -108,7 +138,7 @@ export function createThumbnails(host: ThumbnailHost) {
       await host.write(`${dir}/${hash}.png`, tagged);
       return true;
     }
-    await host.run(["mkdir", "-p", "-m", "700", `${cacheDir}/fail/piloti`]).catch(() => undefined);
+    await ensureDirs([`${cacheDir}/fail/piloti`]).catch(() => undefined);
     const marker = addPngTextChunks(FAIL_PNG, { "Thumb::URI": uri, ...(mtime ? { "Thumb::MTime": mtime } : {}) });
     await host.write(failMarker, marker ?? FAIL_PNG).catch(() => undefined);
     return false;
@@ -128,7 +158,7 @@ export function createThumbnails(host: ThumbnailHost) {
       const mime = inferMimeType(path.slice(path.lastIndexOf("/") + 1), "file");
       const made = await slot(() => generate(path, modifiedMs, mime, cacheDir)).catch(() => false);
       if (!made) {
-        failed.add(key);
+        rememberFailed(key);
         return undefined;
       }
       clearXdgThumbnailCache(path);

@@ -174,5 +174,16 @@ describe("desktop-icons spatial grid helpers", () => {
     const zeroMime = inferFileVisual("README", "file", "application/x-zerosize");
     expect(zeroMime.iconCandidates[0]).toBe("application-x-zerosize");
   });
+
+  test("places overflow items sequentially without collisions when grid is full", () => {
+    const items = Array.from({ length: 10 }, (_, i) => ({ id: `item-${i}` }));
+    const positions = assignGridPositions(items, {}, 2, 2, "left");
+    const coords = Object.values(positions);
+    const uniqueKeys = new Set(coords.map((c) => `${c.col},${c.row}`));
+    expect(uniqueKeys.size).toBe(10);
+    expect(positions["item-4"]).toEqual({ col: 0, row: 2 });
+    expect(positions["item-5"]).toEqual({ col: 1, row: 2 });
+    expect(positions["item-6"]).toEqual({ col: 0, row: 3 });
+  });
 });
 

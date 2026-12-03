@@ -38,6 +38,7 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   let tail: Promise<void> = Promise.resolve();
   const sessionWatches = new Map<string, () => void>();
   const subscriberWatches = new Map<string, { count: number; stop: () => void }>();
+  const createdDirs = new Set<string>();
 
   const notify = (path: string) => {
     for (const listener of [...(listeners.get(path) ?? [])]) listener();
@@ -76,7 +77,10 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   const load = async (path: string) => {
     const text = await vfs.readText(path).catch(() => null);
     // A write made while reading is newer.
-    if (text !== null && !values.has(path) && !pending.get(path)) values.set(path, text);
+    if (text !== null) {
+      createdDirs.add(parentPath(path));
+      if (!values.has(path) && !pending.get(path)) values.set(path, text);
+    }
   };
   const deferred = new Map<string, Promise<void>>();
   for (const relative of DEFERRED) deferred.set(`${home}/${relative}`, Promise.resolve());
@@ -146,8 +150,17 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
     write(path, content) {
       values.set(path, content);
       persist(path, async () => {
-        await vfs.createDir(parentPath(path));
-        await vfs.write(path, content);
+        const dir = parentPath(path);
+        if (!createdDirs.has(dir)) {
+          await vfs.createDir(dir);
+          createdDirs.add(dir);
+        }
+        try {
+          await vfs.write(path, content);
+        } catch (err) {
+          createdDirs.delete(dir);
+          throw err;
+        }
       });
       notify(path);
     },

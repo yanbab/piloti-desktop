@@ -38,6 +38,27 @@ export function useThumbnail(
   return url;
 }
 
+const observerCallbacks = new WeakMap<Element, () => void>();
+let sharedObserver: IntersectionObserver | null = null;
+
+function getSharedObserver(): IntersectionObserver {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries, obs) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const cb = observerCallbacks.get(entry.target);
+          observerCallbacks.delete(entry.target);
+          obs.unobserve(entry.target);
+          cb?.();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+  }
+  return sharedObserver;
+}
+
 /** Renders `children` with the item's thumbnail once it scrolls into view. */
 export function LazyThumbnail({
   item,
@@ -51,17 +72,13 @@ export function LazyThumbnail({
   React.useEffect(() => {
     const node = ref.current;
     if (!node || typeof IntersectionObserver === "undefined") return setVisible(true);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "120px" },
-    );
+    const observer = getSharedObserver();
+    observerCallbacks.set(node, () => setVisible(true));
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      observerCallbacks.delete(node);
+      observer.unobserve(node);
+    };
   }, []);
   const found = useThumbnail(item.path, item.name, item.kind, item.modifiedMs, visible && !item.thumbnailUrl);
   return (

@@ -161,32 +161,47 @@ export function assignGridPositions(
 
   let nextCol = align === "right" ? safeCols - 1 : 0;
   let nextRow = 0;
+  let inOverflow = false;
+  let overflowCol = align === "right" ? safeCols - 1 : 0;
+  let overflowRow = safeRows;
+  const stepCol = align === "right" ? -1 : 1;
+
   for (const item of items) {
     if (resolved[item.id]) continue;
-    while (occupied.has(coordKey({ col: nextCol, row: nextRow }))) {
-      nextRow += 1;
-      if (nextRow >= safeRows) {
-        nextRow = 0;
-        nextCol += align === "right" ? -1 : 1;
-      }
-      if (nextCol < 0 || nextCol >= safeCols) {
-        // Overflow beyond visible columns: place in next row slot.
-        nextCol = align === "right" ? safeCols - 1 : 0;
-        let overflowRow = safeRows;
-        while (occupied.has(coordKey({ col: nextCol, row: overflowRow }))) {
-          nextCol += align === "right" ? -1 : 1;
-          if (nextCol < 0 || nextCol >= safeCols) {
-            nextCol = align === "right" ? safeCols - 1 : 0;
-            overflowRow += 1;
-          }
+    if (!inOverflow) {
+      while (occupied.has(coordKey({ col: nextCol, row: nextRow }))) {
+        nextRow += 1;
+        if (nextRow >= safeRows) {
+          nextRow = 0;
+          nextCol += stepCol;
         }
-        nextRow = overflowRow;
-        break;
+        if (nextCol < 0 || nextCol >= safeCols) {
+          inOverflow = true;
+          break;
+        }
       }
     }
-    const cell = { col: nextCol, row: nextRow };
-    resolved[item.id] = cell;
-    occupied.add(coordKey(cell));
+    if (inOverflow) {
+      while (occupied.has(coordKey({ col: overflowCol, row: overflowRow }))) {
+        overflowCol += stepCol;
+        if (overflowCol < 0 || overflowCol >= safeCols) {
+          overflowCol = align === "right" ? safeCols - 1 : 0;
+          overflowRow += 1;
+        }
+      }
+      const cell = { col: overflowCol, row: overflowRow };
+      resolved[item.id] = cell;
+      occupied.add(coordKey(cell));
+      overflowCol += stepCol;
+      if (overflowCol < 0 || overflowCol >= safeCols) {
+        overflowCol = align === "right" ? safeCols - 1 : 0;
+        overflowRow += 1;
+      }
+    } else {
+      const cell = { col: nextCol, row: nextRow };
+      resolved[item.id] = cell;
+      occupied.add(coordKey(cell));
+    }
   }
 
   return resolved;
@@ -371,6 +386,11 @@ export function clientPointToGridCell(
   return clampCoord({ col, row }, metrics.cols, metrics.rows);
 }
 
+const NAME_COLLATOR = new Intl.Collator(undefined, {
+  sensitivity: "base",
+  numeric: true,
+});
+
 export function sortDesktopItems<
   T extends Pick<IconGridItem, "kind" | "name">,
 >(items: readonly T[]): T[] {
@@ -378,10 +398,7 @@ export function sortDesktopItems<
     const rankA = a.kind === "directory" ? 0 : 1;
     const rankB = b.kind === "directory" ? 0 : 1;
     if (rankA !== rankB) return rankA - rankB;
-    return a.name.localeCompare(b.name, undefined, {
-      sensitivity: "base",
-      numeric: true,
-    });
+    return NAME_COLLATOR.compare(a.name, b.name);
   });
 }
 

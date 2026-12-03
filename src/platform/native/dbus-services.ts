@@ -1,6 +1,6 @@
 import { signalOf } from "@/platform/native/signal";
 import type { Piloti } from "@/platform/shared/piloti";
-import { Bus } from "@domicile-desktop/sdk/system";
+import { Bus, type DbusSignal } from "@domicile-desktop/sdk/system";
 import { runText } from "./exec";
 import type { MprisMediaInfo, PowerProfile } from "@/core/ports/hardware";
 
@@ -241,17 +241,25 @@ export function watchMprisMedia(
 ): () => void {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let last: string | undefined;
   const stops: Array<() => void> = [];
   const refresh = () => {
     void readMprisMediaInfo(piloti).then((info) => {
-      if (!stopped) on(info);
+      if (stopped) return;
+      const next = JSON.stringify(info);
+      if (next === last) return;
+      last = next;
+      on(info);
     });
   };
   const schedule = () => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(refresh, 150);
   };
-  const listen = (match: Parameters<Piloti["dbus"]["match"]>[0]) =>
+  const listen = (
+    match: Parameters<Piloti["dbus"]["match"]>[0],
+    shouldSchedule?: (sig: DbusSignal) => boolean,
+  ) =>
     void piloti.dbus
       .match(match)
       .then((res) =>
@@ -265,7 +273,8 @@ export function watchMprisMedia(
               while (!stopped) {
                 const next = await reader.read();
                 if (next.done) break;
-                schedule();
+                const sig = signalOf(next.value);
+                if (!sig || !shouldSchedule || shouldSchedule(sig)) schedule();
               }
             } catch {
               // the match ended
@@ -275,7 +284,16 @@ export function watchMprisMedia(
       )
       .catch(() => undefined);
   listen({ bus: Bus.Session, interface: PROPERTIES, member: "PropertiesChanged", path: MPRIS_PATH });
-  listen({ bus: Bus.Session, interface: "org.freedesktop.DBus", member: "NameOwnerChanged" });
+  listen(
+    {
+      bus: Bus.Session,
+      sender: "org.freedesktop.DBus",
+      path: "/org/freedesktop/DBus",
+      interface: "org.freedesktop.DBus",
+      member: "NameOwnerChanged",
+    },
+    (sig) => typeof sig.body[0] === "string" && sig.body[0].startsWith(MPRIS_PREFIX),
+  );
   refresh();
   return () => {
     stopped = true;

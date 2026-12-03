@@ -178,6 +178,9 @@ export function WindowManager() {
         windowOriginsRef.current.delete(id);
       }
     }
+    for (const id of Array.from(docksRef.current.keys())) {
+      if (!activeIds.has(id)) docksRef.current.delete(id);
+    }
     setDomReadyIds((prev) => {
       let changed = false;
       for (const id of prev) {

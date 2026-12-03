@@ -486,40 +486,96 @@ export function FolderTreeView({
   } | null>(null);
   const suppressBandClickRef = React.useRef(false);
 
+  const bandRef = React.useRef(band);
+  bandRef.current = band;
+  const rowsRef = React.useRef(rows);
+  rowsRef.current = rows;
+  const rowHeightRef = React.useRef(rowHeight);
+  rowHeightRef.current = rowHeight;
+  const onSelectIdsRef = React.useRef(onSelectIds);
+  onSelectIdsRef.current = onSelectIds;
+  const isBandOpen = Boolean(band);
+
   React.useEffect(() => {
-    if (!band) return;
+    if (!isBandOpen) return;
     const scroller = scrollRef.current;
     if (!scroller) return;
+    const sameIds = (a: readonly string[] | null, b: readonly string[]): boolean => {
+      if (!a || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i += 1) {
+        if (a[i] !== b[i]) return false;
+      }
+      return true;
+    };
+    let lastSelected: string[] | null = null;
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
+
     const yOf = (e: PointerEvent) => e.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const apply = (e: PointerEvent, finish: boolean) => {
+      const cur = bandRef.current;
+      if (!cur) return;
+      const curRows = rowsRef.current;
       const currentY = Math.max(0, Math.min(scroller.scrollHeight, yOf(e)));
-      const active = band.active || Math.abs(currentY - band.startY) >= 4;
+      const active = cur.active || Math.abs(currentY - cur.startY) >= 4;
       if (active) {
-        const hit = rowsInBand(band.startY, currentY, HEADER_PX, rowHeight, rows.length);
-        const ids = hit ? rows.slice(hit.from, hit.to + 1).map((r) => r.id) : [];
-        onSelectIds(band.additive ? [...new Set([...band.base, ...ids])] : ids);
-        const last = hit ? rows[hit.to]?.id : undefined;
+        const hit = rowsInBand(cur.startY, currentY, HEADER_PX, rowHeightRef.current, curRows.length);
+        const ids = hit ? curRows.slice(hit.from, hit.to + 1).map((r) => r.id) : [];
+        const nextIds = cur.additive ? [...new Set([...cur.base, ...ids])] : ids;
+        if (!sameIds(lastSelected, nextIds)) {
+          lastSelected = nextIds;
+          onSelectIdsRef.current(nextIds);
+        }
+        const last = hit ? curRows[hit.to]?.id : undefined;
         if (last !== undefined) setCursorId(last);
       }
       if (finish) {
         if (active) suppressBandClickRef.current = true;
+        bandRef.current = null;
         setBand(null);
-      } else setBand((prev) => (prev ? { ...prev, currentY, active } : prev));
+      } else {
+        bandRef.current = { ...cur, currentY, active };
+        setBand((prev) => (prev ? { ...prev, currentY, active } : prev));
+      }
     };
-    const onMove = (e: PointerEvent) => e.pointerId === band.pointerId && apply(e, false);
-    const onUp = (e: PointerEvent) => e.pointerId === band.pointerId && apply(e, true);
+    const onMove = (e: PointerEvent) => {
+      const cur = bandRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      pendingEvent = e;
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const ev = pendingEvent;
+        pendingEvent = null;
+        if (ev) apply(ev, false);
+      });
+    };
+    const onUp = (e: PointerEvent) => {
+      const cur = bandRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      pendingEvent = null;
+      apply(e, true);
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
     // Escape or a missed release: the selection stays as drawn.
-    const untrack = trackDrag(() => setBand(null));
+    const untrack = trackDrag(() => {
+      bandRef.current = null;
+      setBand(null);
+    });
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       untrack();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [band, rowHeight, rows, onSelectIds]);
+  }, [isBandOpen]);
 
   // Enter and Escape remove the rename field: keep the keyboard in the tree.
   const refocus = () => scrollRef.current?.focus({ preventScroll: true });
