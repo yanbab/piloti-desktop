@@ -7,7 +7,7 @@ import { FilesHostProvider, type FilesHost } from "@/ui/components/files-host";
 import { useApps } from "@/ui/context/AppsContext";
 import {
   useDesktopSettings,
-  useSystemBackends,
+  useSystemActions,
   useUpdateSettings,
   useWindowActions,
   useWindowManagerSelector,
@@ -28,7 +28,7 @@ const SHELL_FILES_HOST: FilesHost = {
   useActions: () => {
     const { launchApp, launchXdgApp, openWebUrl } = useWindowActions();
     const updateSettings = useUpdateSettings();
-    const { pushNotification } = useSystemBackends();
+    const { pushNotification } = useSystemActions();
     return React.useMemo(
       () => ({ launchApp, launchXdgApp, openWebUrl, updateSettings, notify: pushNotification }),
       [launchApp, launchXdgApp, openWebUrl, updateSettings, pushNotification],

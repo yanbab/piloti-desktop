@@ -1,7 +1,7 @@
 /** Connects the public `piloti.apps`, `.desktop`, `.settings` and `.plugins` to the shell. */
 import * as React from "react";
 import {
-  useSystemBackends,
+  useSystemActions,
   useUpdateSettings,
   useWindowActions,
 } from "@/ui/context/DesktopStateContext";
@@ -36,7 +36,7 @@ export function useShellApi(plugins: readonly DiscoveredPlugin[]): void {
   const piloti = usePiloti();
   const store = React.useContext(WindowManagerStoreContext);
   const windowActions = useWindowActions();
-  const { pushNotification } = useSystemBackends();
+  const { pushNotification } = useSystemActions();
   const updateSettings = useUpdateSettings();
   // Plugin callbacks outlive renders: read the latest actions through a ref.
   const latest = React.useRef({ windowActions, pushNotification, updateSettings });

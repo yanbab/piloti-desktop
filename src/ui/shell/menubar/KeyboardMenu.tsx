@@ -2,7 +2,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/ui/components/ui/dropdown-menu";
-import { useSystemBackends, useWindowActions, useDesktopSetting, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { useSystemActions, useWindowActions, useDesktopSetting, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { _ } from "@/core/util/i18n";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -19,7 +19,7 @@ export function KeyboardMenu() {
   const { systemServices } = useCapabilities();
   const keyboardLayout = useDesktopSetting("keyboardLayout");
   const updateSettings = useUpdateSettings();
-  const { pushNotification } = useSystemBackends();
+  const { pushNotification } = useSystemActions();
   const { launchApp } = useWindowActions();
   const { active } = useKeymaps();
   const oskOpen = useOnScreenKeyboardOpen();

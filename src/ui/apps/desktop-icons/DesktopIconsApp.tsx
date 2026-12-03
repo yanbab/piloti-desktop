@@ -6,7 +6,8 @@ import {
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import {
   useApps,
-  useSystemBackends,
+  useSystemActions,
+  useSystemBackendsSelector,
   useWindowActions,
   useDesktopSettings,
   useUpdateSettings,
@@ -47,7 +48,7 @@ const NO_ENTRIES: WebVfsEntry[] = [];
  * The desktop: the XDG Desktop folder's icons over the wallpaper (below
  * windows), in the same view Folders shows with "As Desktop".
  */
-export function DesktopIconsApp({
+export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   bottomInset = 0,
 }: {
   bottomInset?: number;
@@ -55,7 +56,8 @@ export function DesktopIconsApp({
   const piloti = usePiloti();
   const settings = useDesktopSettings(["debugMode", "desktopIconsEnabled"]);
   const { realFilesystem } = useCapabilities();
-  const { locked, pushNotification } = useSystemBackends();
+  const locked = useSystemBackendsSelector((s) => s.locked);
+  const { pushNotification } = useSystemActions();
   const { dockIconsReady, getAppIconUrl, ensureWaylandIcons, xdgUserDirs, installedXdgApps } = useApps();
   const { launchApp, launchXdgApp } = useWindowActions();
   const { openPath, openPathWith } = useOpenPath();
@@ -365,4 +367,4 @@ export function DesktopIconsApp({
       />
     </div>
   );
-}
+});

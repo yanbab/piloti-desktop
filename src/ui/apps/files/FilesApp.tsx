@@ -166,84 +166,84 @@ function buildXdgPlaces(
   dirPath: (key: "DESKTOP" | "DOCUMENTS" | "DOWNLOAD" | "MUSIC" | "PICTURES" | "VIDEOS") => string
 ): XdgPlaceItem[] {
   return [
-  {
-    id: "home",
-    label: "Home",
-    path: WEB_VFS_HOME,
-    icon: <HomeIcon className="size-4" />,
-  },
-  {
-    id: "applications",
-    label: "Applications",
-    path: WEB_VFS_APPS_URI,
-    icon: <LayoutGridIcon className="size-4" />,
-  },
-  {
-    id: "computer",
-    label: "Computer",
-    path: WEB_VFS_COMPUTER_URI,
-    icon: <LaptopIcon className="size-4" />,
-  },
-  {
-    id: "network",
-    label: "Network",
-    path: WEB_VFS_NETWORK_URI,
-    icon: <GlobeIcon className="size-4" />,
-  },
-  {
-    id: "recents",
-    label: "Recents",
-    path: WEB_VFS_RECENTS_URI,
-    icon: <ClockIcon className="size-4" />,
-  },
-  {
-    id: "favorites",
-    label: "Favorites",
-    path: WEB_VFS_FAVORITES_URI,
-    icon: <LucideStarIcon className="size-4" />,
-  },
-  {
-    id: "desktop",
-    label: "Desktop",
-    path: dirPath("DESKTOP"),
-    icon: <MonitorIcon className="size-4" />,
-  },
-  {
-    id: "documents",
-    label: "Documents",
-    path: dirPath("DOCUMENTS"),
-    icon: <FileTextIcon className="size-4" />,
-  },
-  {
-    id: "downloads",
-    label: "Downloads",
-    path: dirPath("DOWNLOAD"),
-    icon: <DownloadIcon className="size-4" />,
-  },
-  {
-    id: "music",
-    label: "Music",
-    path: dirPath("MUSIC"),
-    icon: <MusicIcon className="size-4" />,
-  },
-  {
-    id: "pictures",
-    label: "Pictures",
-    path: dirPath("PICTURES"),
-    icon: <ImageIcon className="size-4" />,
-  },
-  {
-    id: "trash",
-    label: "Trash",
-    path: WEB_VFS_TRASH,
-    icon: <Trash2Icon className="size-4" />,
-  },
-  {
-    id: "videos",
-    label: "Videos",
-    path: dirPath("VIDEOS"),
-    icon: <VideoIcon className="size-4" />,
-  },
+    {
+      id: "home",
+      label: "Home",
+      path: WEB_VFS_HOME,
+      icon: <HomeIcon className="size-4" />,
+    },
+    {
+      id: "applications",
+      label: "Applications",
+      path: WEB_VFS_APPS_URI,
+      icon: <LayoutGridIcon className="size-4" />,
+    },
+    {
+      id: "computer",
+      label: "Computer",
+      path: WEB_VFS_COMPUTER_URI,
+      icon: <LaptopIcon className="size-4" />,
+    },
+    {
+      id: "network",
+      label: "Network",
+      path: WEB_VFS_NETWORK_URI,
+      icon: <GlobeIcon className="size-4" />,
+    },
+    {
+      id: "recents",
+      label: "Recents",
+      path: WEB_VFS_RECENTS_URI,
+      icon: <ClockIcon className="size-4" />,
+    },
+    {
+      id: "favorites",
+      label: "Favorites",
+      path: WEB_VFS_FAVORITES_URI,
+      icon: <LucideStarIcon className="size-4" />,
+    },
+    {
+      id: "desktop",
+      label: "Desktop",
+      path: dirPath("DESKTOP"),
+      icon: <MonitorIcon className="size-4" />,
+    },
+    {
+      id: "documents",
+      label: "Documents",
+      path: dirPath("DOCUMENTS"),
+      icon: <FileTextIcon className="size-4" />,
+    },
+    {
+      id: "downloads",
+      label: "Downloads",
+      path: dirPath("DOWNLOAD"),
+      icon: <DownloadIcon className="size-4" />,
+    },
+    {
+      id: "music",
+      label: "Music",
+      path: dirPath("MUSIC"),
+      icon: <MusicIcon className="size-4" />,
+    },
+    {
+      id: "pictures",
+      label: "Pictures",
+      path: dirPath("PICTURES"),
+      icon: <ImageIcon className="size-4" />,
+    },
+    {
+      id: "trash",
+      label: "Trash",
+      path: WEB_VFS_TRASH,
+      icon: <Trash2Icon className="size-4" />,
+    },
+    {
+      id: "videos",
+      label: "Videos",
+      path: dirPath("VIDEOS"),
+      icon: <VideoIcon className="size-4" />,
+    },
   ];
 }
 
@@ -286,9 +286,36 @@ const FILES_SETTINGS = [
   "debugMode",
   "fileActivationMode",
   "installedWebApps",
-  "muted",
-  "volume",
 ] as const;
+
+const SOUND_SETTINGS = ["muted", "volume"] as const;
+
+function EmptyTrashButton({
+  disabled,
+  onEmptied,
+}: {
+  disabled: boolean;
+  onEmptied: () => void;
+}) {
+  const piloti = usePiloti();
+  const host = useFilesHost();
+  const sound = host.useDesktopSettings(SOUND_SETTINGS);
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      disabled={disabled}
+      onClick={() => {
+        void emptyFsTrash(piloti).then(() => {
+          void playSoundThemeEvent("trash-empty", sound.volume, sound.muted);
+          onEmptied();
+        });
+      }}
+    >
+      {_("Empty Trash")}
+    </Button>
+  );
+}
 
 /** A `.desktop` file's path; some are listed relative to the home folder. */
 const inHome = (path: string | undefined): string | undefined =>
@@ -482,7 +509,7 @@ export function FilesApp({
   const vfsEntries = isVirtualListing ? virtualEntries : (folderListing ?? NO_ENTRIES);
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
-    const [itemMenu, setItemMenu] =
+  const [itemMenu, setItemMenu] =
     React.useState<FileItemContextMenuState | null>(null);
   const [bgMenu, setBgMenu] = React.useState<{ x: number; y: number } | null>(
     null
@@ -642,22 +669,22 @@ export function FilesApp({
     /** Files dropped on this window from elsewhere (it runs on its own). */
     dropPaths: (paths: readonly string[], copy: boolean, dest?: string, appNames?: readonly string[]) => void;
   }>({
-    dropPaths: () => {},
+    dropPaths: () => { },
     canGoUp: false,
-    handleGoUp: () => {},
-    handleNewFolder: () => {},
-    handleNewTextFile: () => {},
-    stepZoom: () => {},
-    openSelected: () => {},
+    handleGoUp: () => { },
+    handleNewFolder: () => { },
+    handleNewTextFile: () => { },
+    stepZoom: () => { },
+    openSelected: () => { },
     openShown: () => false,
-    cutSelected: () => {},
-    copySelected: () => {},
-    pasteClipboard: () => {},
-    duplicateSelected: () => {},
-    compressSelected: () => {},
-    renameSelected: () => {},
-    trashSelected: () => {},
-    ejectCurrentDrive: () => {},
+    cutSelected: () => { },
+    copySelected: () => { },
+    pasteClipboard: () => { },
+    duplicateSelected: () => { },
+    compressSelected: () => { },
+    renameSelected: () => { },
+    trashSelected: () => { },
+    ejectCurrentDrive: () => { },
   });
 
   React.useEffect(() => {
@@ -1201,10 +1228,10 @@ export function FilesApp({
           selected: activeSidebarPath === place.path,
           dropPath:
             place.path === WEB_VFS_FAVORITES_URI ||
-            place.path === WEB_VFS_RECENTS_URI ||
-            place.path === WEB_VFS_COMPUTER_URI ||
-            place.path === WEB_VFS_NETWORK_URI ||
-            (drive && !drive.mountPath)
+              place.path === WEB_VFS_RECENTS_URI ||
+              place.path === WEB_VFS_COMPUTER_URI ||
+              place.path === WEB_VFS_NETWORK_URI ||
+              (drive && !drive.mountPath)
               ? undefined
               : place.path,
           separatorAfter:
@@ -1212,17 +1239,17 @@ export function FilesApp({
           pinnedBottom: Boolean(drive),
           trailingAction: place.id.startsWith("bookmark:")
             ? {
-                icon: <XIcon className="size-3.5" />,
-                label: _("Remove from Bookmarks"),
-                onClick: () => toggleBookmark(place.path),
-              }
+              icon: <XIcon className="size-3.5" />,
+              label: _("Remove from Bookmarks"),
+              onClick: () => toggleBookmark(place.path),
+            }
             : drive
-            ? {
+              ? {
                 icon: <EjectIcon className="size-3.5" />,
                 label: _("Eject"),
                 onClick: () => ejectDrive(drive),
               }
-            : undefined,
+              : undefined,
           onClick: () => {
             if (drive) return openDrive(drive);
             setCurrentPath(place.path);
@@ -1863,52 +1890,52 @@ export function FilesApp({
 
   const infoPaneNode = infoPaneOpen
     ? (() => {
-        const inspectedPath =
-          inspectedItem?.path ??
-          (!isVirtualView && !isTrashView ? currentPath : undefined);
-        const inspectedEmblems = inspectedPath
-          ? getEmblems(inspectedPath)
-          : [];
-        const displayName = inspectedItem?.name ?? _(currentTitle);
-        const displayKind = inspectedItem
-          ? inspectedItem.kind === "directory"
-            ? _("Folder")
-            : inspectedItem.name.includes(".")
-              ? _("%s File", inspectedItem.name.split(".").pop()?.toUpperCase() ?? "")
-              : _("File")
-          : _("Folder");
-        const childCount = inspectedItem
-          ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
-          : shownItems.length;
-        const displaySize =
-          !inspectedItem || inspectedItem.kind === "directory"
-            ? childCount !== undefined
-              ? _("%d items", childCount)
-              : "—"
-            : inspectedStat?.size !== undefined
-              ? formatFileSize(inspectedStat.size)
-              : "—";
-        const dateLabel = (ms: number | undefined) =>
-          ms
-            ? new Date(ms).toLocaleString(
-                getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
-                { dateStyle: "medium", timeStyle: "short" },
-              )
+      const inspectedPath =
+        inspectedItem?.path ??
+        (!isVirtualView && !isTrashView ? currentPath : undefined);
+      const inspectedEmblems = inspectedPath
+        ? getEmblems(inspectedPath)
+        : [];
+      const displayName = inspectedItem?.name ?? _(currentTitle);
+      const displayKind = inspectedItem
+        ? inspectedItem.kind === "directory"
+          ? _("Folder")
+          : inspectedItem.name.includes(".")
+            ? _("%s File", inspectedItem.name.split(".").pop()?.toUpperCase() ?? "")
+            : _("File")
+        : _("Folder");
+      const childCount = inspectedItem
+        ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
+        : shownItems.length;
+      const displaySize =
+        !inspectedItem || inspectedItem.kind === "directory"
+          ? childCount !== undefined
+            ? _("%d items", childCount)
+            : "—"
+          : inspectedStat?.size !== undefined
+            ? formatFileSize(inspectedStat.size)
             : "—";
-        const modifiedLabel = dateLabel(inspectedInfo?.modifiedMs ?? inspectedStat?.modifiedMs);
-        const openedLabel = dateLabel(inspectedInfo?.accessedMs);
-        const createdLabel = dateLabel(inspectedInfo?.createdMs);
-        const emblemOrder: readonly EmblemId[] = [
-          "favorite",
-          "important",
-          "work",
-          "personal",
-        ];
-        return (
-          <InfoPane pane={infoPane}>
-            <InfoPaneHeader
-              icon={
-                <div className="relative [&>:first-child]:size-full">
+      const dateLabel = (ms: number | undefined) =>
+        ms
+          ? new Date(ms).toLocaleString(
+            getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+            { dateStyle: "medium", timeStyle: "short" },
+          )
+          : "—";
+      const modifiedLabel = dateLabel(inspectedInfo?.modifiedMs ?? inspectedStat?.modifiedMs);
+      const openedLabel = dateLabel(inspectedInfo?.accessedMs);
+      const createdLabel = dateLabel(inspectedInfo?.createdMs);
+      const emblemOrder: readonly EmblemId[] = [
+        "favorite",
+        "important",
+        "work",
+        "personal",
+      ];
+      return (
+        <InfoPane pane={infoPane}>
+          <InfoPaneHeader
+            icon={
+              <div className="relative [&>:first-child]:size-full">
                 {inspectedItem?.kind === "file" && inspectedThumbnail ? (
                   <ThumbnailFrame url={inspectedThumbnail} />
                 ) : !inspectedItem || inspectedItem.kind === "directory" ? (
@@ -1926,81 +1953,81 @@ export function FilesApp({
                   />
                 )}
                 <EmblemBadges emblems={inspectedEmblems} />
-                </div>
-              }
-              title={displayName}
-              subtitle={
-                <NicePathLabel
-                  path={inspectedItem?.path ?? currentPath}
-                  className="justify-center"
-                />
-              }
-              detail={`${displayKind} · ${displaySize}`}
-            />
-            <InfoPaneRows>
-              <InfoPaneRow label={_("Size")} value={displaySize} />
-              <InfoPaneRow label={_("Opened")} value={openedLabel} />
-              <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
-              <InfoPaneRow label={_("Created")} value={createdLabel} />
-              {inspectedItem?.kind === "file" &&
-                // Only the demo counts opens.
-                Boolean(inspectedItem.accessCount) && (
-                  <InfoPaneRow label={_("Opens")} value={inspectedItem.accessCount} />
-                )}
-            </InfoPaneRows>
-            {inspectedPath && !isTrashView && (
-              <InfoPaneSection title={_("Tags")}>
-                <div className="flex flex-wrap gap-1 px-2.5">
-                  {emblemOrder.map((emblem) => {
-                    const meta = EMBLEM_META[emblem];
-                    const active = inspectedEmblems.includes(emblem);
-                    const Icon =
-                      emblem === "favorite"
-                        ? LucideStarIcon
-                        : emblem === "important"
-                          ? AlertCircleIcon
-                          : emblem === "work"
-                            ? BriefcaseIcon
-                            : TagIcon;
-                    return (
-                      <button
-                        key={emblem}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          toggleEmblem(inspectedPath, emblem);
-                          reloadDir();
-                        }}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-ui-small font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
-                          meta.colorClass,
-                          active
-                            ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
-                            : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            "size-3.5",
-                            emblem === "favorite" && active && "fill-current"
-                          )}
-                        />
-                        {_(meta.label)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </InfoPaneSection>
-            )}
-            {inspectedPath && !isTrashView && !isVirtualView && (
-              <InfoPanePermissions
-                path={inspectedPath}
-                isFolder={!inspectedItem || inspectedItem.kind === "directory"}
+              </div>
+            }
+            title={displayName}
+            subtitle={
+              <NicePathLabel
+                path={inspectedItem?.path ?? currentPath}
+                className="justify-center"
               />
-            )}
-          </InfoPane>
-        );
-      })()
+            }
+            detail={`${displayKind} · ${displaySize}`}
+          />
+          <InfoPaneRows>
+            <InfoPaneRow label={_("Size")} value={displaySize} />
+            <InfoPaneRow label={_("Opened")} value={openedLabel} />
+            <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
+            <InfoPaneRow label={_("Created")} value={createdLabel} />
+            {inspectedItem?.kind === "file" &&
+              // Only the demo counts opens.
+              Boolean(inspectedItem.accessCount) && (
+                <InfoPaneRow label={_("Opens")} value={inspectedItem.accessCount} />
+              )}
+          </InfoPaneRows>
+          {inspectedPath && !isTrashView && (
+            <InfoPaneSection title={_("Tags")}>
+              <div className="flex flex-wrap gap-1 px-2.5">
+                {emblemOrder.map((emblem) => {
+                  const meta = EMBLEM_META[emblem];
+                  const active = inspectedEmblems.includes(emblem);
+                  const Icon =
+                    emblem === "favorite"
+                      ? LucideStarIcon
+                      : emblem === "important"
+                        ? AlertCircleIcon
+                        : emblem === "work"
+                          ? BriefcaseIcon
+                          : TagIcon;
+                  return (
+                    <button
+                      key={emblem}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        toggleEmblem(inspectedPath, emblem);
+                        reloadDir();
+                      }}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-ui-small font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
+                        meta.colorClass,
+                        active
+                          ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
+                          : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "size-3.5",
+                          emblem === "favorite" && active && "fill-current"
+                        )}
+                      />
+                      {_(meta.label)}
+                    </button>
+                  );
+                })}
+              </div>
+            </InfoPaneSection>
+          )}
+          {inspectedPath && !isTrashView && !isVirtualView && (
+            <InfoPanePermissions
+              path={inspectedPath}
+              isFolder={!inspectedItem || inspectedItem.kind === "directory"}
+            />
+          )}
+        </InfoPane>
+      );
+    })()
     : null;
 
   return (
@@ -2133,29 +2160,13 @@ export function FilesApp({
             />
 
             {isTrashView && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={items.length === 0}
-                onClick={() => {
-                  void emptyFsTrash(piloti).then(() => {
-                    void playSoundThemeEvent(
-                      "trash-empty",
-                      settings.volume,
-                      settings.muted
-                    );
-                    reloadDir();
-                  });
-                }}
-              >
-                {_("Empty Trash")}
-              </Button>
+              <EmptyTrashButton disabled={items.length === 0} onEmptied={reloadDir} />
             )}
             <>
-                {/* Split button, as in Nautilus: the first half switches between the
+              {/* Split button, as in Nautilus: the first half switches between the
                     list and the grid (its icon is the view it switches to), the
                     second half opens the same View menu as the menu bar. */}
-                <HeaderSplitButton>
+              <HeaderSplitButton>
                 <HeaderSplitMain
                   icon={viewMode === "grid" ? ListIcon : LayoutGridIcon}
                   label={viewMode === "grid" ? _("List view") : _("Grid view")}
@@ -2181,8 +2192,8 @@ export function FilesApp({
                     />
                   </DropdownMenuContent>
                 </DropdownMenu>
-                </HeaderSplitButton>
-              </>
+              </HeaderSplitButton>
+            </>
             <InfoPaneToggle pane={infoPane} />
           </HeaderBar.End>
         </HeaderBar>
@@ -2195,105 +2206,105 @@ export function FilesApp({
           data-vfs-drop-path={isVirtualView ? undefined : currentPath}
           onKeyDown={onContentKeyDown}
           className="relative min-h-0 flex-1 overflow-auto bg-ui-window"
-        {...externalDrop.handlers}
-        onContextMenu={(e) => {
-          if (isTrashView || isVirtualView) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setItemMenu(null);
-          setBgMenu({ x: e.clientX, y: e.clientY });
-        }}
-      >
-        {externalDrop.active && (
-          <div className="pointer-events-none absolute inset-2 z-20 flex items-end justify-center rounded-ui-box border-2 border-dashed border-ui-accent/70 bg-ui-accent/10 pb-3">
-            <span className="rounded-full bg-ui-hud-dark px-3 py-1 text-ui-body font-medium text-ui-hud-dark-label shadow-sm ring-1 ring-ui-hud-dark-border">
-              {_("Drop files to copy here")}
-            </span>
-          </div>
-        )}
-        {!isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-ui-label-tertiary">
-            <FolderIcon className="size-9 opacity-35" />
-            <span className="text-ui-body">
-              {isTrashView
-                ? _("Trash is empty")
-                : isFavoritesView
-                  ? _("No favorites yet")
-                  : _("Folder is empty")}
-            </span>
-          </div>
-        ) : viewMode === "list" ? (
-          <FolderTreeView
-            // Another folder: new scroll position, cursor and drag state.
-            key={currentPath}
-            tree={tree}
-            sort={sortBy === "manual" || isAppsView ? undefined : { by: sortBy, dir: sortDir }}
-            onSort={(column) => {
-              if (isAppsView) return;
-              const next = nextListViewSort({ by: sortBy, dir: sortDir }, column);
-              setSortBy(next.by as typeof sortBy);
-              setSortDir(next.dir);
-            }}
-            columns={listColumns}
-            onColumnsChange={(next) => setListColumns(formatListColumns(next))}
-            onHeaderContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setItemMenu(null);
-              setBgMenu(null);
-              setColumnsMenu({ x: e.clientX, y: e.clientY });
-            }}
-            datesOf={(item) => entryDates?.[item.name]}
-            iconSize={listIconSize}
-            accentColor={settings.accentColor}
-            selectedIds={selectedIds}
-            onSelectIds={setSelectedIds}
-            openFilePaths={openFilePaths}
-            emblemsOf={(item) => getEmblems(item.path)}
-            renamingId={renamingId}
-            onCommitRename={handleCommitRename}
-            onCancelRename={() => setRenamingId(null)}
-            activateOnClick={settings.fileActivationMode === "single"}
-            onActivateItem={(item, row) => {
-              captureLaunchOriginFromElement(row);
-              handleActivateItem(item);
-            }}
-            onContextMenuItem={(item, e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              captureLaunchOriginFromElement(e.currentTarget, 10000);
-              setBgMenu(null);
-              setItemMenu({ item, x: e.clientX, y: e.clientY });
-            }}
-            onDropItems={isTrashView || (isVirtualView && !isAppsView) ? undefined : ops.dropItems}
-            ariaLabel={currentTitle}
-          />
-        ) : (
-          <FolderIconView
-            items={items}
-            dirPath={isVirtualView ? undefined : currentPath}
-            arrangement={arrangement}
-            folderOpenDelayMs={FOLDER_OPEN_DELAY_MS}
-            cellWidth={zoom.cellWidth}
-            cellHeight={zoom.cellHeight}
-            iconSize={zoom.iconSize}
-            onDropItems={ops.dropItems}
-            onActivateItem={handleActivateItem}
-            onContextMenuItem={(item, e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setBgMenu(null);
-              setItemMenu({ item, x: e.clientX, y: e.clientY });
-            }}
-            renamingId={renamingId}
-            onCommitRename={handleCommitRename}
-            onCancelRename={() => setRenamingId(null)}
-            selectedIds={selectedIds}
-            onSelectIds={setSelectedIds}
-            ariaLabel={currentTitle}
-            className="[&_button[aria-selected=false]_span]:text-ui-label [&_button_span]:drop-shadow-none"
-          />
-        )}
+          {...externalDrop.handlers}
+          onContextMenu={(e) => {
+            if (isTrashView || isVirtualView) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setItemMenu(null);
+            setBgMenu({ x: e.clientX, y: e.clientY });
+          }}
+        >
+          {externalDrop.active && (
+            <div className="pointer-events-none absolute inset-2 z-20 flex items-end justify-center rounded-ui-box border-2 border-dashed border-ui-accent/70 bg-ui-accent/10 pb-3">
+              <span className="rounded-full bg-ui-hud-dark px-3 py-1 text-ui-body font-medium text-ui-hud-dark-label shadow-sm ring-1 ring-ui-hud-dark-border">
+                {_("Drop files to copy here")}
+              </span>
+            </div>
+          )}
+          {!isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-1.5 text-center text-ui-label-tertiary">
+              <FolderIcon className="size-9 opacity-35" />
+              <span className="text-ui-body">
+                {isTrashView
+                  ? _("Trash is empty")
+                  : isFavoritesView
+                    ? _("No favorites yet")
+                    : _("Folder is empty")}
+              </span>
+            </div>
+          ) : viewMode === "list" ? (
+            <FolderTreeView
+              // Another folder: new scroll position, cursor and drag state.
+              key={currentPath}
+              tree={tree}
+              sort={sortBy === "manual" || isAppsView ? undefined : { by: sortBy, dir: sortDir }}
+              onSort={(column) => {
+                if (isAppsView) return;
+                const next = nextListViewSort({ by: sortBy, dir: sortDir }, column);
+                setSortBy(next.by as typeof sortBy);
+                setSortDir(next.dir);
+              }}
+              columns={listColumns}
+              onColumnsChange={(next) => setListColumns(formatListColumns(next))}
+              onHeaderContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setItemMenu(null);
+                setBgMenu(null);
+                setColumnsMenu({ x: e.clientX, y: e.clientY });
+              }}
+              datesOf={(item) => entryDates?.[item.name]}
+              iconSize={listIconSize}
+              accentColor={settings.accentColor}
+              selectedIds={selectedIds}
+              onSelectIds={setSelectedIds}
+              openFilePaths={openFilePaths}
+              emblemsOf={(item) => getEmblems(item.path)}
+              renamingId={renamingId}
+              onCommitRename={handleCommitRename}
+              onCancelRename={() => setRenamingId(null)}
+              activateOnClick={settings.fileActivationMode === "single"}
+              onActivateItem={(item, row) => {
+                captureLaunchOriginFromElement(row);
+                handleActivateItem(item);
+              }}
+              onContextMenuItem={(item, e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                captureLaunchOriginFromElement(e.currentTarget, 10000);
+                setBgMenu(null);
+                setItemMenu({ item, x: e.clientX, y: e.clientY });
+              }}
+              onDropItems={isTrashView || (isVirtualView && !isAppsView) ? undefined : ops.dropItems}
+              ariaLabel={currentTitle}
+            />
+          ) : (
+            <FolderIconView
+              items={items}
+              dirPath={isVirtualView ? undefined : currentPath}
+              arrangement={arrangement}
+              folderOpenDelayMs={FOLDER_OPEN_DELAY_MS}
+              cellWidth={zoom.cellWidth}
+              cellHeight={zoom.cellHeight}
+              iconSize={zoom.iconSize}
+              onDropItems={ops.dropItems}
+              onActivateItem={handleActivateItem}
+              onContextMenuItem={(item, e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setBgMenu(null);
+                setItemMenu({ item, x: e.clientX, y: e.clientY });
+              }}
+              renamingId={renamingId}
+              onCommitRename={handleCommitRename}
+              onCancelRename={() => setRenamingId(null)}
+              selectedIds={selectedIds}
+              onSelectIds={setSelectedIds}
+              ariaLabel={currentTitle}
+              className="[&_button[aria-selected=false]_span]:text-ui-label [&_button_span]:drop-shadow-none"
+            />
+          )}
         </div>
         {/* Bottom bar: item count and zoom (28px controls max, Piloti) */}
         <div

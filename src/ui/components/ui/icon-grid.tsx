@@ -7,6 +7,7 @@ import {
   type TypeAheadState,
 } from "@/core/files/type-ahead";
 import * as React from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { createPortal } from "react-dom";
 import {
@@ -364,12 +365,49 @@ export function IconGrid({
   const spatialCellWidth = metrics.cellWidth;
   const spatialCellHeight = metrics.cellHeight;
 
+  const flowPad = compactHorizontal ? 12 : 16;
+  const flowGap = compactHorizontal ? 2 : 8;
+  const flowCols = Math.max(
+    1,
+    Math.floor((size.width - flowPad * 2 + flowGap) / (effectiveCellWidth + flowGap)),
+  );
+  const flowRowStride = effectiveCellHeight + flowGap;
+  const virtualizeFlow = mode === "flow" && items.length > 80;
+  const flowRowCount = virtualizeFlow ? Math.ceil(items.length / flowCols) : 0;
+
+  const rowVirtualizer = useVirtualizer({
+    count: flowRowCount,
+    getScrollElement: () => containerRef.current,
+    estimateSize: () => flowRowStride,
+    overscan: 4,
+  });
+
+  React.useEffect(() => {
+    if (virtualizeFlow) rowVirtualizer.measure();
+  }, [flowRowStride, rowVirtualizer, virtualizeFlow]);
+
+  const flowGeometryRef = React.useRef({
+    virtualizeFlow,
+    flowPad,
+    flowGap,
+    flowCols,
+    effectiveCellWidth,
+    effectiveCellHeight,
+  });
+  flowGeometryRef.current = {
+    virtualizeFlow,
+    flowPad,
+    flowGap,
+    flowCols,
+    effectiveCellWidth,
+    effectiveCellHeight,
+  };
+
   const resolvedPositions = React.useMemo(() => {
     if (mode === "flow") {
-      const safeCols = Math.max(1, metrics.cols);
       const map: Record<string, GridCoord> = {};
       for (let i = 0; i < items.length; i += 1) {
-        map[items[i]!.id] = { col: i % safeCols, row: Math.floor(i / safeCols) };
+        map[items[i]!.id] = { col: i % flowCols, row: Math.floor(i / flowCols) };
       }
       return map;
     }
@@ -380,7 +418,7 @@ export function IconGrid({
       metrics.rows,
       align,
     );
-  }, [align, items, metrics.cols, metrics.rows, mode, positions]);
+  }, [align, flowCols, items, metrics.cols, metrics.rows, mode, positions]);
   const resolvedPositionsRef = React.useRef(resolvedPositions);
   resolvedPositionsRef.current = resolvedPositions;
   const itemsRef = React.useRef(items);
@@ -433,8 +471,17 @@ export function IconGrid({
     if (btn) {
       btn.focus({ preventScroll: true });
       btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
     }
-  }, []);
+    const g = flowGeometryRef.current;
+    if (!g.virtualizeFlow) return;
+    const idx = itemsRef.current.findIndex((i) => i.id === id);
+    if (idx < 0) return;
+    rowVirtualizer.scrollToIndex(Math.floor(idx / g.flowCols));
+    requestAnimationFrame(() => {
+      itemRefs.current.get(id)?.focus({ preventScroll: true });
+    });
+  }, [rowVirtualizer]);
 
   // Enter and Escape remove the rename field, which would leave focus on the
   // page: give it back to the icon (under its new name once listed).
@@ -467,8 +514,8 @@ export function IconGrid({
       }
       const draggedPaths = detail.items?.length
         ? detail.items
-            .map((d) => d.path)
-            .filter((p): p is string => Boolean(p))
+          .map((d) => d.path)
+          .filter((p): p is string => Boolean(p))
         : detail.item?.path
           ? [detail.item.path]
           : [];
@@ -726,7 +773,7 @@ export function IconGrid({
 
     const cachedRects: Array<{ id: string; left: number; top: number; right: number; bottom: number }> = [];
     const initContainer = containerRef.current;
-    if (initContainer && itemRefs.current.size > 0) {
+    if (!flowGeometryRef.current.virtualizeFlow && initContainer && itemRefs.current.size > 0) {
       const initRect = initContainer.getBoundingClientRect();
       const initScrollLeft = initContainer.scrollLeft;
       const initScrollTop = initContainer.scrollTop;
@@ -748,6 +795,31 @@ export function IconGrid({
     const getHitIds = (
       selectionRect: { left: number; top: number; right: number; bottom: number },
     ): string[] => {
+      const fg = flowGeometryRef.current;
+      if (fg.virtualizeFlow) {
+        const inset = 4;
+        const strideX = fg.effectiveCellWidth + fg.flowGap;
+        const strideY = fg.effectiveCellHeight + fg.flowGap;
+        const hit: string[] = [];
+        const list = itemsRef.current;
+        for (let i = 0; i < list.length; i += 1) {
+          const col = i % fg.flowCols;
+          const row = Math.floor(i / fg.flowCols);
+          const itemLeft = fg.flowPad + col * strideX + inset;
+          const itemTop = fg.flowPad + row * strideY + inset;
+          const itemRight = itemLeft + fg.effectiveCellWidth - inset * 2;
+          const itemBottom = itemTop + fg.effectiveCellHeight - inset * 2;
+          if (
+            selectionRect.left <= itemRight &&
+            selectionRect.right >= itemLeft &&
+            selectionRect.top <= itemBottom &&
+            selectionRect.bottom >= itemTop
+          ) {
+            hit.push(list[i]!.id);
+          }
+        }
+        return hit;
+      }
       if (cachedRects.length === 0) {
         return findItemsInRect(itemsRef.current, resolvedPositionsRef.current, selectionRect, metricsRef.current);
       }
@@ -825,11 +897,11 @@ export function IconGrid({
         setMarquee((prev) =>
           prev
             ? {
-                ...prev,
-                currentX,
-                currentY,
-                active: true,
-              }
+              ...prev,
+              currentX,
+              currentY,
+              active: true,
+            }
             : null,
         );
       }
@@ -951,117 +1023,46 @@ export function IconGrid({
   const firstVisibleId = items[0]?.id ?? null;
   const marqueeRect = marquee?.active
     ? normalizeRect(
-        marquee.startX,
-        marquee.startY,
-        marquee.currentX,
-        marquee.currentY,
-      )
+      marquee.startX,
+      marquee.startY,
+      marquee.currentX,
+      marquee.currentY,
+    )
     : null;
 
-  return (
-    <DndContext
-      sensors={dndSensors}
-      onDragStart={onDndStart}
-      onDragEnd={onDndEnd}
-      onDragCancel={() => endDrag(false)}
-    >
-      <DndKitDragSession />
-    <div
-      ref={containerRef}
-      role="grid"
-      aria-label={ariaLabel}
-      tabIndex={items.length > 0 && selectedIds.length === 0 ? 0 : -1}
-      onKeyDown={handleKeyDown}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        const targetEl = e.target as HTMLElement | null;
-        if (targetEl?.closest?.('[role="gridcell"], input, textarea, button')) {
-          return;
-        }
-        const container = containerRef.current;
-        const rect = container?.getBoundingClientRect();
-        if (!container || !rect) return;
-        const startX = e.clientX - rect.left + container.scrollLeft;
-        const startY = e.clientY - rect.top + container.scrollTop;
-        const additive = e.shiftKey || e.metaKey || e.ctrlKey;
-        if (!additive && selectedIds.length > 0) {
-          onSelectIds([]);
-        }
-        setMarquee({
-          pointerId: e.pointerId,
-          startX,
-          startY,
-          currentX: startX,
-          currentY: startY,
-          active: false,
-          initialSelection: selectedIds,
-          additive,
-        });
-      }}
-      onClick={(e) => {
-        const targetEl = e.target as HTMLElement | null;
-        if (
-          !targetEl?.closest?.('[role="gridcell"]') &&
-          suppressContainerClickRef.current
-        ) {
-          suppressContainerClickRef.current = false;
-        }
-      }}
-      className={cn(
-        "relative h-full w-full overflow-hidden bg-transparent outline-none",
-        mode === "flow" &&
-          (compactHorizontal
-            ? "flex flex-wrap content-start gap-0.5 overflow-y-auto p-3"
-            : "flex flex-wrap content-start gap-2 overflow-y-auto p-4"),
-        className,
-      )}
-    >
-      {marqueeRect && (
-        <div
-          aria-hidden="true"
-          style={{
-            left: `${marqueeRect.left}px`,
-            top: `${marqueeRect.top}px`,
-            width: `${marqueeRect.right - marqueeRect.left}px`,
-            height: `${marqueeRect.bottom - marqueeRect.top}px`,
-          }}
-          className="pointer-events-none absolute z-40 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
-        />
-      )}
+  const renderGridItem = (item: IconGridItem) => {
+    const selected = selectedSet.has(item.id);
+    const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
+    const coord =
+      (!isDragging && preview ? preview[item.id] : undefined) ??
+      resolvedPositions[item.id] ?? { col: 0, row: 0 };
 
-      {items.map((item) => {
-        const selected = selectedSet.has(item.id);
-        const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-        const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
-        const coord =
-          (!isDragging && preview ? preview[item.id] : undefined) ??
-          resolvedPositions[item.id] ?? { col: 0, row: 0 };
+    const spatialStyle: React.CSSProperties =
+      mode === "spatial"
+        ? {
+          position: "absolute",
+          left: `${padding + coord.col * spatialCellWidth}px`,
+          top: `${padding + coord.row * spatialCellHeight}px`,
+          width: `${spatialCellWidth}px`,
+          height: `${spatialCellHeight}px`,
+          zIndex: isDragging ? 1 : selected ? 20 : 1,
+          opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+          // Neighbours glide aside (springy) while a drag previews the drop.
+          transition:
+            drag && !isDragging
+              ? dragShuffleCss("left", "top")
+              : undefined,
+        }
+        : {
+          width: `${effectiveCellWidth}px`,
+          height: `${effectiveCellHeight}px`,
+          opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+        };
 
-        const spatialStyle: React.CSSProperties =
-          mode === "spatial"
-            ? {
-                position: "absolute",
-                left: `${padding + coord.col * spatialCellWidth}px`,
-                top: `${padding + coord.row * spatialCellHeight}px`,
-                width: `${spatialCellWidth}px`,
-                height: `${spatialCellHeight}px`,
-                zIndex: isDragging ? 1 : selected ? 20 : 1,
-                opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
-                // Neighbours glide aside (springy) while a drag previews the drop.
-                transition:
-                  drag && !isDragging
-                    ? dragShuffleCss("left", "top")
-                    : undefined,
-              }
-            : {
-                width: `${effectiveCellWidth}px`,
-                height: `${effectiveCellHeight}px`,
-                opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
-              };
-
-        return (
-          <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled}>
-            {(dnd) => (
+    return (
+      <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled}>
+        {(dnd) => (
           <button
             ref={(node) => {
               dnd.setNodeRef(node);
@@ -1079,7 +1080,7 @@ export function IconGrid({
             }
             tabIndex={
               item.id === primarySelectedId ||
-              (!primarySelectedId && item.id === firstVisibleId)
+                (!primarySelectedId && item.id === firstVisibleId)
                 ? 0
                 : -1
             }
@@ -1183,7 +1184,7 @@ export function IconGrid({
                 ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
                 : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
               !isDragging &&
-                "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
+              "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
               isDragging && "opacity-25",
             )}
           >
@@ -1192,9 +1193,9 @@ export function IconGrid({
               className={cn(
                 "relative shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[width,height,opacity,filter] duration-200 ease-[var(--fx-ease-settle)]",
                 item.kind === "file" &&
-                  item.path &&
-                  openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
-                  "opacity-55 grayscale-[0.45] brightness-90"
+                item.path &&
+                openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
+                "opacity-55 grayscale-[0.45] brightness-90"
               )}
             >
               <LazyThumbnail item={item}>{(thumbUrl) => {
@@ -1285,42 +1286,42 @@ export function IconGrid({
                 >
                   {(emblemsMap[item.path] ?? [])
                     .map((emblemId, emblemIdx) => {
-                    const meta = EMBLEM_META[emblemId];
-                    const overlapStyle =
-                      emblemIdx > 0
-                        ? { marginTop: `-${emblemStackOverlap}px` }
-                        : undefined;
-                    const EmblemIcon =
-                      emblemId === "favorite"
-                        ? StarIcon
-                        : emblemId === "important"
-                        ? AlertCircleIcon
-                        : emblemId === "work"
-                          ? BriefcaseIcon
-                          : TagIcon;
-                    return (
-                      <span
-                        key={emblemId}
-                        aria-label={meta.label}
-                        style={{
-                          width: `${emblemSize}px`,
-                          height: `${emblemSize}px`,
-                          ...overlapStyle,
-                        }}
-                        className={cn(
-                          "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25 dark:ring-white/20",
-                          meta.badgeBgClass,
-                        )}
-                      >
-                        <EmblemIcon
+                      const meta = EMBLEM_META[emblemId];
+                      const overlapStyle =
+                        emblemIdx > 0
+                          ? { marginTop: `-${emblemStackOverlap}px` }
+                          : undefined;
+                      const EmblemIcon =
+                        emblemId === "favorite"
+                          ? StarIcon
+                          : emblemId === "important"
+                            ? AlertCircleIcon
+                            : emblemId === "work"
+                              ? BriefcaseIcon
+                              : TagIcon;
+                      return (
+                        <span
+                          key={emblemId}
+                          aria-label={meta.label}
                           style={{
-                            width: `${emblemGlyphSize}px`,
-                            height: `${emblemGlyphSize}px`,
+                            width: `${emblemSize}px`,
+                            height: `${emblemSize}px`,
+                            ...overlapStyle,
                           }}
-                        />
-                      </span>
-                    );
-                  })}
+                          className={cn(
+                            "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25 dark:ring-white/20",
+                            meta.badgeBgClass,
+                          )}
+                        >
+                          <EmblemIcon
+                            style={{
+                              width: `${emblemGlyphSize}px`,
+                              height: `${emblemGlyphSize}px`,
+                            }}
+                          />
+                        </span>
+                      );
+                    })}
                 </div>
               )}
               {settings.showFileExtensionBadges !== false &&
@@ -1388,7 +1389,7 @@ export function IconGrid({
                 <span
                   className={cn(
                     !compactHorizontal &&
-                      "block line-clamp-2 break-words pb-[1px]",
+                    "block line-clamp-2 break-words pb-[1px]",
                   )}
                 >
                   {item.name}
@@ -1396,41 +1397,141 @@ export function IconGrid({
               </span>
             )}
           </button>
-            )}
-          </GridDraggable>
-        );
-      })}
+        )}
+      </GridDraggable>
+    );
+  };
 
-    </div>
-    {typeof document !== "undefined" &&
-      createPortal(
-        <DragOverlay
-          zIndex={9999}
-          dropAnimation={
-dropAnimOff ? null : dragFlyBackAnimation
+  return (
+    <DndContext
+      sensors={dndSensors}
+      onDragStart={onDndStart}
+      onDragEnd={onDndEnd}
+      onDragCancel={() => endDrag(false)}
+    >
+      <DndKitDragSession />
+      <div
+        ref={containerRef}
+        role="grid"
+        aria-label={ariaLabel}
+        tabIndex={items.length > 0 && selectedIds.length === 0 ? 0 : -1}
+        onKeyDown={handleKeyDown}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          const targetEl = e.target as HTMLElement | null;
+          if (targetEl?.closest?.('[role="gridcell"], input, textarea, button')) {
+            return;
           }
-        >
-          {drag?.active ? (
-            <div
-              data-drag-ghost
-              ref={(el) => {
-                const latest = dragRef.current;
-                if (!el || !latest) return;
-                const origin = itemRefs.current.get(latest.itemId)?.getBoundingClientRect();
-                if (!origin) return;
-                buildDragGhost(el, {
-                  ids: latest.draggedIds,
-                  primaryId: latest.itemId,
-                  nodeOf: (id) => itemRefs.current.get(id),
-                  origin,
-                });
-              }}
-              className={cn("pointer-events-none size-full select-none", dragAway && "opacity-0")}
-            />
-          ) : null}
-        </DragOverlay>,
-        document.body,
-      )}
+          const container = containerRef.current;
+          const rect = container?.getBoundingClientRect();
+          if (!container || !rect) return;
+          const startX = e.clientX - rect.left + container.scrollLeft;
+          const startY = e.clientY - rect.top + container.scrollTop;
+          const additive = e.shiftKey || e.metaKey || e.ctrlKey;
+          if (!additive && selectedIds.length > 0) {
+            onSelectIds([]);
+          }
+          setMarquee({
+            pointerId: e.pointerId,
+            startX,
+            startY,
+            currentX: startX,
+            currentY: startY,
+            active: false,
+            initialSelection: selectedIds,
+            additive,
+          });
+        }}
+        onClick={(e) => {
+          const targetEl = e.target as HTMLElement | null;
+          if (
+            !targetEl?.closest?.('[role="gridcell"]') &&
+            suppressContainerClickRef.current
+          ) {
+            suppressContainerClickRef.current = false;
+          }
+        }}
+        style={virtualizeFlow ? { padding: `${flowPad}px` } : undefined}
+        className={cn(
+          "relative h-full w-full overflow-hidden bg-transparent outline-none",
+          virtualizeFlow
+            ? "overflow-y-auto overflow-x-hidden"
+            : mode === "flow" &&
+            (compactHorizontal
+              ? "flex flex-wrap content-start gap-0.5 overflow-y-auto p-3"
+              : "flex flex-wrap content-start gap-2 overflow-y-auto p-4"),
+          className,
+        )}
+      >
+        {marqueeRect && (
+          <div
+            aria-hidden="true"
+            style={{
+              left: `${marqueeRect.left}px`,
+              top: `${marqueeRect.top}px`,
+              width: `${marqueeRect.right - marqueeRect.left}px`,
+              height: `${marqueeRect.bottom - marqueeRect.top}px`,
+            }}
+            className="pointer-events-none absolute z-40 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
+          />
+        )}
+
+        {virtualizeFlow ? (
+          <div
+            className="relative w-full"
+            style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+          >
+            {rowVirtualizer.getVirtualItems().map((vRow) => {
+              const start = vRow.index * flowCols;
+              const rowItems = items.slice(start, start + flowCols);
+              return (
+                <div
+                  key={vRow.key}
+                  className="absolute inset-x-0 top-0 flex"
+                  style={{
+                    gap: `${flowGap}px`,
+                    transform: `translateY(${vRow.start}px)`,
+                  }}
+                >
+                  {rowItems.map(renderGridItem)}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          items.map(renderGridItem)
+        )}
+
+      </div>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <DragOverlay
+            zIndex={9999}
+            dropAnimation={
+              dropAnimOff ? null : dragFlyBackAnimation
+            }
+          >
+            {drag?.active ? (
+              <div
+                data-drag-ghost
+                ref={(el) => {
+                  const latest = dragRef.current;
+                  if (!el || !latest) return;
+                  const origin = itemRefs.current.get(latest.itemId)?.getBoundingClientRect();
+                  if (!origin) return;
+                  buildDragGhost(el, {
+                    ids: latest.draggedIds,
+                    primaryId: latest.itemId,
+                    nodeOf: (id) => itemRefs.current.get(id),
+                    origin,
+                  });
+                }}
+                className={cn("pointer-events-none size-full select-none", dragAway && "opacity-0")}
+              />
+            ) : null}
+          </DragOverlay>,
+          document.body,
+        )}
     </DndContext>
   );
 }

@@ -16,8 +16,14 @@ import {
 import {
   type PowerAction,
   type ShellNotification,
+  SystemActionsContext,
+  type SystemActionsValue,
   SystemBackendsContext,
+  type SystemBackendsContextValue,
+  SystemBackendsStoreContext,
+  useSystemActions,
   useSystemBackends,
+  useSystemBackendsSelector,
   useSystemBackendsValue,
 } from "./SystemBackendsContext";
 import {
@@ -100,6 +106,7 @@ export type {
   ResolvedPopupWindow,
   SavedWindowBounds,
   ShellNotification,
+  SystemActionsValue,
   WindowActionsValue,
   WindowDecorationMode,
 };
@@ -108,7 +115,9 @@ export {
   normalizeWebUrl,
   useApps,
   useSettings,
+  useSystemActions,
   useSystemBackends,
+  useSystemBackendsSelector,
   useWindowActions,
   useWindowManager,
   useWindowManagerSelector,
@@ -140,8 +149,8 @@ function WindowsLayer({ children }: { children: React.ReactNode }) {
   const actionsValue = React.useMemo<WindowActionsValue>(() => {
     const call =
       <K extends keyof WindowActionsValue>(key: K) =>
-      ((...args: unknown[]) =>
-        (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as WindowActionsValue[K];
+        ((...args: unknown[]) =>
+          (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as WindowActionsValue[K];
     return {
       launchApp: call("launchApp"),
       launchXdgApp: call("launchXdgApp"),
@@ -217,12 +226,63 @@ function SystemBackendsLayer({
   const systemBackendsValue = useSystemBackendsValue(settingsValue, {
     greeterMode,
   });
+  const latestRef = React.useRef(systemBackendsValue);
+  latestRef.current = systemBackendsValue;
+  const storeRef = React.useRef<ReturnType<
+    typeof createSelectorStore<SystemBackendsContextValue>
+  > | null>(null);
+  if (!storeRef.current) {
+    storeRef.current = createSelectorStore(() => latestRef.current);
+  }
+  const store = storeRef.current;
+  React.useLayoutEffect(() => {
+    store.notify();
+  }, [store, systemBackendsValue]);
+
+  const actionsValue = React.useMemo<SystemActionsValue>(() => {
+    const call =
+      <K extends keyof SystemActionsValue>(key: K) =>
+        ((...args: unknown[]) =>
+          (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as SystemActionsValue[K];
+    return {
+      toggleBluetoothDevice: call("toggleBluetoothDevice"),
+      controlMpris: call("controlMpris"),
+      refreshSystemBackends: call("refreshSystemBackends"),
+      connectWifiNetwork: call("connectWifiNetwork"),
+      selectAudioSink: call("selectAudioSink"),
+      pushNotification: call("pushNotification"),
+      dismissNotification: call("dismissNotification"),
+      clearAllNotifications: call("clearAllNotifications"),
+      markNotificationRead: call("markNotificationRead"),
+      markAllNotificationsRead: call("markAllNotificationsRead"),
+      invokeNotificationAction: call("invokeNotificationAction"),
+      replyToNotification: call("replyToNotification"),
+      lockSession: call("lockSession"),
+      unlockSession: call("unlockSession"),
+      powerOnSimulatedMachine: call("powerOnSimulatedMachine"),
+      requestPowerAction: call("requestPowerAction"),
+      cancelPowerAction: call("cancelPowerAction"),
+      confirmPowerAction: call("confirmPowerAction"),
+      executePowerAction: call("executePowerAction"),
+      takeScreenshot: call("takeScreenshot"),
+      startScreenRecording: call("startScreenRecording"),
+      stopCapturing: call("stopCapturing"),
+      pauseRecording: call("pauseRecording"),
+      resumeRecording: call("resumeRecording"),
+      discardRecording: call("discardRecording"),
+    };
+  }, []);
+
   return (
-    <SystemBackendsContext.Provider value={systemBackendsValue}>
-      <AppsLayer onEssentialIconsReady={onEssentialIconsReady}>
-        {children}
-      </AppsLayer>
-    </SystemBackendsContext.Provider>
+    <SystemBackendsStoreContext.Provider value={store}>
+      <SystemActionsContext.Provider value={actionsValue}>
+        <SystemBackendsContext.Provider value={systemBackendsValue}>
+          <AppsLayer onEssentialIconsReady={onEssentialIconsReady}>
+            {children}
+          </AppsLayer>
+        </SystemBackendsContext.Provider>
+      </SystemActionsContext.Provider>
+    </SystemBackendsStoreContext.Provider>
   );
 }
 
@@ -258,14 +318,14 @@ export function DesktopStateProvider({
 
   return (
     <SettingsStoreContext.Provider value={settingsStore}>
-    <SettingsContext.Provider value={settingsValue}>
-      <SystemBackendsLayer
-        onEssentialIconsReady={handleEssentialIconsReady}
-        greeterMode={greeterMode}
-      >
-        {children}
-      </SystemBackendsLayer>
-    </SettingsContext.Provider>
+      <SettingsContext.Provider value={settingsValue}>
+        <SystemBackendsLayer
+          onEssentialIconsReady={handleEssentialIconsReady}
+          greeterMode={greeterMode}
+        >
+          {children}
+        </SystemBackendsLayer>
+      </SettingsContext.Provider>
     </SettingsStoreContext.Provider>
   );
 }

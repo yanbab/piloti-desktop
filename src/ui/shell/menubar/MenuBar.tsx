@@ -46,13 +46,15 @@ import {
 } from "@/ui/components/ui/menubar";
 import {
   useApps,
-  useSystemBackends,
+  useSystemActions,
+  useSystemBackendsSelector,
   useWindowActions,
   useWindowManagerSelector,
   useDesktopSettings,
   useSettingsSelector,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { _, getLocale } from "@/core/util/i18n";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
@@ -98,6 +100,7 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
+const NO_TRAY_ITEMS: ReturnType<typeof usePiloti>["tray"]["items"] = [];
 
 function renderRemoteMenuItems(
   entries: readonly RemoteMenuEntry[],
@@ -160,12 +163,6 @@ function selectMenuBarState(wm: WindowsContextValue) {
   const fw = wm.focusedWindow;
   return {
     activeAppDef: wm.activeAppDef,
-    activeAppKey: JSON.stringify({
-      id: wm.activeAppDef.id,
-      name: wm.activeAppDef.name,
-      shortName: wm.activeAppDef.shortName,
-      menus: wm.activeAppDef.menus,
-    }),
     windows: wm.windows.map((w) => ({
       id: w.id,
       appId: w.appId,
@@ -175,14 +172,14 @@ function selectMenuBarState(wm: WindowsContextValue) {
     })),
     focusedWindow: fw
       ? {
-          id: fw.id,
-          appId: fw.appId,
-          title: fw.title,
-          maximized: fw.maximized,
-          browserUrl: fw.browserUrl,
-          iconUrl: fw.iconUrl,
-          waylandAppId: fw.waylandAppId,
-        }
+        id: fw.id,
+        appId: fw.appId,
+        title: fw.title,
+        maximized: fw.maximized,
+        browserUrl: fw.browserUrl,
+        iconUrl: fw.iconUrl,
+        waylandAppId: fw.waylandAppId,
+      }
       : undefined,
     focusedWindowId: wm.focusedWindowId,
     launcherOpen: wm.launcherOpen,
@@ -195,7 +192,16 @@ type MenuBarState = ReturnType<typeof selectMenuBarState>;
 
 /** `activeAppDef` is rebuilt with fresh arrays on window changes; compare it by content. */
 function menuBarStateEqual(a: MenuBarState, b: MenuBarState): boolean {
-  if (a.activeAppKey !== b.activeAppKey) return false;
+  if (a.activeAppDef !== b.activeAppDef) {
+    if (
+      a.activeAppDef.id !== b.activeAppDef.id ||
+      a.activeAppDef.name !== b.activeAppDef.name ||
+      a.activeAppDef.shortName !== b.activeAppDef.shortName ||
+      !selectionEqual(a.activeAppDef.menus, b.activeAppDef.menus)
+    ) {
+      return false;
+    }
+  }
   return selectionEqual(
     { ...a, activeAppDef: null },
     { ...b, activeAppDef: null },
@@ -217,22 +223,36 @@ export const MenuBar = React.memo(function MenuBar() {
   const { installedXdgApps, launchXdgEntry } = useApps();
   const {
     batteryInfo,
-    notifications,
     unreadNotificationCount,
+    hasNotifications,
+    hasCriticalNotification,
+    capturingSessions,
+    wifiPresent,
+    bluetoothPresent,
+    connectedSignal,
+  } = useSystemBackendsSelector(
+    (s) => ({
+      batteryInfo: s.batteryInfo,
+      unreadNotificationCount: s.unreadNotificationCount,
+      hasNotifications: s.notifications.length > 0,
+      hasCriticalNotification: s.notifications.some((n) => !n.read && n.urgency === "critical"),
+      capturingSessions: s.capturingSessions,
+      wifiPresent: s.wifiPresent,
+      bluetoothPresent: s.bluetoothPresent,
+      connectedSignal: s.liveWifiNetworks.find((n) => n.ssid === settings.connectedWifi)?.signal,
+    }),
+    shallowEqual,
+  );
+  const {
     lockSession,
     requestPowerAction,
     executePowerAction,
-    capturingSessions,
     stopCapturing,
     pauseRecording,
     resumeRecording,
     takeScreenshot,
     startScreenRecording,
-    wifiPresent,
-    bluetoothPresent,
-    liveWifiNetworks,
-  } = useSystemBackends();
-  const connectedSignal = liveWifiNetworks.find((n) => n.ssid === settings.connectedWifi)?.signal;
+  } = useSystemActions();
   const altHeld = useAltKey();
   // A menu opened with a click while an app has the keyboard: its keys (Alt
   // for the alternate items, arrows, typing) would go to the app. The shell
@@ -280,7 +300,7 @@ export const MenuBar = React.memo(function MenuBar() {
     toggleOverview,
   } = useWindowActions();
 
-  const trayItems = useWatch(piloti.tray, "change", () => piloti.tray.items) ?? [];
+  const trayItems = useWatch(piloti.tray, "change", () => piloti.tray.items) ?? NO_TRAY_ITEMS;
   const waylandClients =
     useWatch(piloti.windows, "change", () => piloti.windows.list) ?? NO_CLIENTS;
   const publishedMenuState = useWindowMenuState(focusedWindowId);
@@ -398,7 +418,7 @@ export const MenuBar = React.memo(function MenuBar() {
         items: shortcutEntries(section.items, `key-${section.title}`),
       })),
       appActions: exportedMenu?.appActions ?? [],
-      cleanup: () => {},
+      cleanup: () => { },
     };
   }, [exportedMenu, nativeAppId, focusedWaylandClient?.desktopId, focusedWindow?.appId, shortcutEntries]);
 
@@ -406,21 +426,21 @@ export const MenuBar = React.memo(function MenuBar() {
   // menus come from.
   const debugLine = settings.debugMode
     ? [
-        !focusedWindow
-          ? "Desktop"
-          : focusedWindow.waylandAppId
-            ? "Wayland"
-            : resolveAppModuleByUrl(focusedWindow.browserUrl)
-              ? "App module"
-              : focusedWindow.browserUrl
-                ? "Web view"
-                : "Shell",
-        remoteMenu
-          ? `${remoteMenu.source}${remoteMenu.busName ? ` (${remoteMenu.busName})` : ""}`
-          : nativeAppId
-            ? "generic"
-            : "piloti",
-      ].join(" · ")
+      !focusedWindow
+        ? "Desktop"
+        : focusedWindow.waylandAppId
+          ? "Wayland"
+          : resolveAppModuleByUrl(focusedWindow.browserUrl)
+            ? "App module"
+            : focusedWindow.browserUrl
+              ? "Web view"
+              : "Shell",
+      remoteMenu
+        ? `${remoteMenu.source}${remoteMenu.busName ? ` (${remoteMenu.busName})` : ""}`
+        : nativeAppId
+          ? "generic"
+          : "piloti",
+    ].join(" · ")
     : null;
 
   // The bare desktop shows no menu but Piloti's; its commands stay in the
@@ -583,14 +603,14 @@ export const MenuBar = React.memo(function MenuBar() {
     const edit = _("Edit");
     // The app's own Edit entries are already listed.
     if (!discovered && !appHasEdit) {
-    add([edit], _("Undo"), () => editCommand("undo"), { shortcut: "Ctrl+Z" });
-    add([edit], _("Redo"), () => editCommand("redo"), { shortcut: "Ctrl+Shift+Z" });
-    add([edit], _("Cut"), () => editCommand("cut"), { shortcut: "Ctrl+X" });
-    add([edit], _("Copy"), () => editCommand("copy"), { shortcut: "Ctrl+C" });
-    add([edit], _("Paste"), () => editCommand("paste"), { shortcut: "Ctrl+V" });
-    if (hasRemoteSections || !activeAppDef.menus.some((m) => m.title === "Edit")) {
-      add([edit], _("Select All"), () => editCommand("selectAll"), { shortcut: "Ctrl+A" });
-    }
+      add([edit], _("Undo"), () => editCommand("undo"), { shortcut: "Ctrl+Z" });
+      add([edit], _("Redo"), () => editCommand("redo"), { shortcut: "Ctrl+Shift+Z" });
+      add([edit], _("Cut"), () => editCommand("cut"), { shortcut: "Ctrl+X" });
+      add([edit], _("Copy"), () => editCommand("copy"), { shortcut: "Ctrl+C" });
+      add([edit], _("Paste"), () => editCommand("paste"), { shortcut: "Ctrl+V" });
+      if (hasRemoteSections || !activeAppDef.menus.some((m) => m.title === "Edit")) {
+        add([edit], _("Select All"), () => editCommand("selectAll"), { shortcut: "Ctrl+A" });
+      }
     }
 
     if (focusedWindowId) {
@@ -797,70 +817,70 @@ export const MenuBar = React.memo(function MenuBar() {
 
           {/* Active Application Bold Menu */}
           {!bare && (
-          <MenubarMenu>
-            <MenubarTrigger app>
-              <span className="max-w-[180px] truncate">
-                {_(activeAppDef.shortName)}
-              </span>
-            </MenubarTrigger>
-            <MenubarContent>
-              {discovered ? (
-                <>
-                  {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
-                  {renderRemoteMenuItems(discoveredActions, settings.computerModel)}
-                  {!debugLine && discoveredActions.length === 0 && (
-                    <MenubarItem disabled>{_(activeAppDef.name)}</MenubarItem>
-                  )}
-                </>
-              ) : (
-                <>
-                  <MenubarItem onClick={() => openAppAbout(activeAppDef)}>
-                    {_("About %s", _(activeAppDef.name))}
-                  </MenubarItem>
-                  {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
-                  {appMenuActions.length > 0 && (
-                    <>
-                      <MenubarSeparator />
-                      {renderRemoteMenuItems(appMenuActions, settings.computerModel)}
-                    </>
-                  )}
-                  {!focusedWindowId && (
-                    <>
-                      <MenubarSeparator />
-                      <MenubarItem
-                        onClick={(e) => {
-                          captureLaunchOriginFromElement(e.currentTarget);
-                          launchApp("settings");
-                        }}
-                      >
-                        {_("Settings")}
-                        <MenuShortcutLabel
-                          shortcut="Alt+,"
-                          model={settings.computerModel}
-                        />
-                      </MenubarItem>
-                    </>
-                  )}
-                  {focusedWindowId && (
-                    <>
-                      <MenubarSeparator />
-                      <MenubarItem
-                        onClick={() =>
-                          emitShellEvent("piloti:request-animated-close", { windowId: focusedWindowId })
-                        }
-                      >
-                        {_("Quit %s", _(activeAppDef.shortName))}
-                        <MenuShortcutLabel
-                          shortcut="Alt+W"
-                          model={settings.computerModel}
-                        />
-                      </MenubarItem>
-                    </>
-                  )}
-                </>
-              )}
-            </MenubarContent>
-          </MenubarMenu>
+            <MenubarMenu>
+              <MenubarTrigger app>
+                <span className="max-w-[180px] truncate">
+                  {_(activeAppDef.shortName)}
+                </span>
+              </MenubarTrigger>
+              <MenubarContent>
+                {discovered ? (
+                  <>
+                    {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
+                    {renderRemoteMenuItems(discoveredActions, settings.computerModel)}
+                    {!debugLine && discoveredActions.length === 0 && (
+                      <MenubarItem disabled>{_(activeAppDef.name)}</MenubarItem>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <MenubarItem onClick={() => openAppAbout(activeAppDef)}>
+                      {_("About %s", _(activeAppDef.name))}
+                    </MenubarItem>
+                    {debugLine && <MenubarItem disabled>{debugLine}</MenubarItem>}
+                    {appMenuActions.length > 0 && (
+                      <>
+                        <MenubarSeparator />
+                        {renderRemoteMenuItems(appMenuActions, settings.computerModel)}
+                      </>
+                    )}
+                    {!focusedWindowId && (
+                      <>
+                        <MenubarSeparator />
+                        <MenubarItem
+                          onClick={(e) => {
+                            captureLaunchOriginFromElement(e.currentTarget);
+                            launchApp("settings");
+                          }}
+                        >
+                          {_("Settings")}
+                          <MenuShortcutLabel
+                            shortcut="Alt+,"
+                            model={settings.computerModel}
+                          />
+                        </MenubarItem>
+                      </>
+                    )}
+                    {focusedWindowId && (
+                      <>
+                        <MenubarSeparator />
+                        <MenubarItem
+                          onClick={() =>
+                            emitShellEvent("piloti:request-animated-close", { windowId: focusedWindowId })
+                          }
+                        >
+                          {_("Quit %s", _(activeAppDef.shortName))}
+                          <MenuShortcutLabel
+                            shortcut="Alt+W"
+                            model={settings.computerModel}
+                          />
+                        </MenubarItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </MenubarContent>
+            </MenubarMenu>
           )}
 
           {/* Contextual App Menus (live XDG/D-Bus menus when exported, else catalog fallback) */}
@@ -928,55 +948,55 @@ export const MenuBar = React.memo(function MenuBar() {
 
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
           {!bare && !discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
-          <MenubarMenu>
-            <MenubarTrigger>{_("Edit")}</MenubarTrigger>
-            <MenubarContent>
-              <MenubarItem onClick={() => editCommand("undo")}>
-                {_("Undo")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+Z"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-              <MenubarItem onClick={() => editCommand("redo")}>
-                {_("Redo")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+Shift+Z"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onClick={() => editCommand("cut")}>
-                {_("Cut")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+X"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-              <MenubarItem onClick={() => editCommand("copy")}>
-                {_("Copy")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+C"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-              <MenubarItem onClick={() => editCommand("paste")}>
-                {_("Paste")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+V"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onClick={() => editCommand("selectAll")}>
-                {_("Select All")}
-                <MenuShortcutLabel
-                  shortcut="Ctrl+A"
-                  model={settings.computerModel}
-                />
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
+            <MenubarMenu>
+              <MenubarTrigger>{_("Edit")}</MenubarTrigger>
+              <MenubarContent>
+                <MenubarItem onClick={() => editCommand("undo")}>
+                  {_("Undo")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+Z"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+                <MenubarItem onClick={() => editCommand("redo")}>
+                  {_("Redo")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+Shift+Z"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem onClick={() => editCommand("cut")}>
+                  {_("Cut")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+X"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+                <MenubarItem onClick={() => editCommand("copy")}>
+                  {_("Copy")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+C"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+                <MenubarItem onClick={() => editCommand("paste")}>
+                  {_("Paste")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+V"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem onClick={() => editCommand("selectAll")}>
+                  {_("Select All")}
+                  <MenuShortcutLabel
+                    shortcut="Ctrl+A"
+                    model={settings.computerModel}
+                  />
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
           )}
 
           {/* View Menu (always after Edit) */}
@@ -1179,25 +1199,25 @@ export const MenuBar = React.memo(function MenuBar() {
         )}
       >
         {Array.from(
-            { length: settings.workspaceCount },
-            (_, idx) => idx + 1
-          ).map((ws) => {
-            const active = settings.activeWorkspace === ws;
-            const hasWins = windows.some((w) => w.workspace === ws);
-            return (
-              <span
-                key={ws}
-                className={cn(
-                  "h-[6px] rounded-full transition-all duration-200 motion-reduce:transition-none",
-                  active
-                    ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
-                    : hasWins
-                      ? "w-[6px] bg-ui-label/55 dark:bg-white/55"
-                      : "w-[6px] bg-ui-label/28 dark:bg-white/28"
-                )}
-              />
-            );
-          })}
+          { length: settings.workspaceCount },
+          (_, idx) => idx + 1
+        ).map((ws) => {
+          const active = settings.activeWorkspace === ws;
+          const hasWins = windows.some((w) => w.workspace === ws);
+          return (
+            <span
+              key={ws}
+              className={cn(
+                "h-[6px] rounded-full transition-all duration-200 motion-reduce:transition-none",
+                active
+                  ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
+                  : hasWins
+                    ? "w-[6px] bg-ui-label/55 dark:bg-white/55"
+                    : "w-[6px] bg-ui-label/28 dark:bg-white/28"
+              )}
+            />
+          );
+        })}
       </button>
 
       {/* Right: System Tray, Launcher & Control panel (flush to top-right screen corner) */}
@@ -1290,153 +1310,151 @@ export const MenuBar = React.memo(function MenuBar() {
         <KeyboardMenu />
 
         {/* Launcher Trigger & Popover */}
-          <DropdownMenu
-            modal={false}
-            open={launcherOpen}
-            onOpenChange={(open, details) => {
-              // Launcher toggles elsewhere (dock tile) handle their own click:
-              // pressing them must not first close the launcher as an
-              // outside press, then reopen it.
-              // (outside press: the event target; focus moving there: the
-              // related target).
-              const event = details?.event as FocusEvent | undefined;
-              const isToggle = (node: EventTarget | null | undefined) =>
-                node instanceof Element &&
-                Boolean(node.closest("[data-launcher-toggle]"));
-              if (!open && (isToggle(event?.target) || isToggle(event?.relatedTarget))) {
-                return;
-              }
-              // Opening from the keyboard moves focus to the shell, which first
-              // reads as a focus loss and would close the launcher at once.
-              if (
-                !open &&
-                details?.reason === "focus-out" &&
-                performance.now() - launcherOpenedAtRef.current < 500
-              ) {
-                return;
-              }
-              setLauncherOpen(open);
-              if (open) setControlPanelOpen(false);
-            }}
+        <DropdownMenu
+          modal={false}
+          open={launcherOpen}
+          onOpenChange={(open, details) => {
+            // Launcher toggles elsewhere (dock tile) handle their own click:
+            // pressing them must not first close the launcher as an
+            // outside press, then reopen it.
+            // (outside press: the event target; focus moving there: the
+            // related target).
+            const event = details?.event as FocusEvent | undefined;
+            const isToggle = (node: EventTarget | null | undefined) =>
+              node instanceof Element &&
+              Boolean(node.closest("[data-launcher-toggle]"));
+            if (!open && (isToggle(event?.target) || isToggle(event?.relatedTarget))) {
+              return;
+            }
+            // Opening from the keyboard moves focus to the shell, which first
+            // reads as a focus loss and would close the launcher at once.
+            if (
+              !open &&
+              details?.reason === "focus-out" &&
+              performance.now() - launcherOpenedAtRef.current < 500
+            ) {
+              return;
+            }
+            setLauncherOpen(open);
+            if (open) setControlPanelOpen(false);
+          }}
+        >
+          <DropdownMenuTrigger
+            data-menubar-nav="launcher"
+            aria-label="Launcher (Alt+Space)"
+            className="flex h-full shrink-0 cursor-default items-center rounded-ui-control px-2 outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
-            <DropdownMenuTrigger
-              data-menubar-nav="launcher"
-              aria-label="Launcher (Alt+Space)"
-              className="flex h-full shrink-0 cursor-default items-center rounded-ui-control px-2 outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
-            >
-              <SymbolicIcon name="view-app-grid" fallback={LayoutGridIcon} className="size-4 text-ui-label/90 dark:text-white/90" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              anchor={launcherAnchor}
-              align="end"
-              alignOffset={5}
-              sideOffset={6}
-              keepMounted
-              // The launcher keeps itself on screen (`Launcher.tsx`).
-              collisionAvoidance={{ side: "none", align: "none" }}
-              data-menu="launcher"
-              // 6px from the screen edge (alignOffset 5 + mr-px), like the Piloti menu.
-              className="mr-px w-[312px] max-w-[calc(100vw-16px)] overflow-hidden p-0"
-            >
-              <Launcher />
-            </DropdownMenuContent>
-          </DropdownMenu>
+            <SymbolicIcon name="view-app-grid" fallback={LayoutGridIcon} className="size-4 text-ui-label/90 dark:text-white/90" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            anchor={launcherAnchor}
+            align="end"
+            alignOffset={5}
+            sideOffset={6}
+            keepMounted
+            // The launcher keeps itself on screen (`Launcher.tsx`).
+            collisionAvoidance={{ side: "none", align: "none" }}
+            data-menu="launcher"
+            // 6px from the screen edge (alignOffset 5 + mr-px), like the Piloti menu.
+            className="mr-px w-[312px] max-w-[calc(100vw-16px)] overflow-hidden p-0"
+          >
+            <Launcher />
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Control panel & Clock Trigger */}
-          <DropdownMenu
-            modal={false}
-            open={controlPanelOpen}
-            onOpenChange={(open) => {
-              setControlPanelOpen(open);
-              if (open) setLauncherOpen(false);
+        <DropdownMenu
+          modal={false}
+          open={controlPanelOpen}
+          onOpenChange={(open) => {
+            setControlPanelOpen(open);
+            if (open) setLauncherOpen(false);
+          }}
+        >
+          <DropdownMenuTrigger
+            data-menubar-nav="control-panel"
+            aria-label="Control panel and Notifications"
+            data-control-panel-trigger
+            onWheel={(e) => {
+              if (e.deltaY === 0) return;
+              e.preventDefault();
+              const step = e.deltaY < 0 ? 5 : -5;
+              const next = Math.max(0, Math.min(100, settings.volume + step));
+              updateSettings({ volume: next, muted: next === 0 });
             }}
+            className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-none rounded-l-ui-control pl-2.5 pr-3 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
-            <DropdownMenuTrigger
-              data-menubar-nav="control-panel"
-              aria-label="Control panel and Notifications"
-              data-control-panel-trigger
-              onWheel={(e) => {
-                if (e.deltaY === 0) return;
-                e.preventDefault();
-                const step = e.deltaY < 0 ? 5 : -5;
-                const next = Math.max(0, Math.min(100, settings.volume + step));
-                updateSettings({ volume: next, muted: next === 0 });
-              }}
-              className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-none rounded-l-ui-control pl-2.5 pr-3 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
-            >
-              <span className="flex items-center gap-1.5 text-ui-label/90 dark:text-white/90">
-                {settings.doNotDisturb ? (
-                  <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-                ) : notifications.length > 0 ? (
-                  <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon}
-                    className={cn(
-                      "size-4",
-                      notifications.some(
-                        (n) => !n.read && n.urgency === "critical"
-                      )
-                        ? "text-ui-accent"
-                        : "text-ui-label/90 dark:text-white/90"
-                    )}
-                  />
-                ) : null}
-                {!wifiPresent ? null : settings.wifiEnabled ? (
-                  <WifiSignalIcon signal={connectedSignal} className="size-4" />
-                ) : (
-                  <SymbolicIcon name="network-wireless-disabled" fallback={WifiOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-                )}
-                {!bluetoothPresent ? null : settings.bluetoothEnabled ? (
-                  <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-4" />
-                ) : (
-                  <SymbolicIcon name="bluetooth-disabled" fallback={BluetoothOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-                )}
-                <SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-4" />
-                {batteryInfo.present && (
-                  <span
-                    data-slot="menubar-battery"
-                    // The icon turns orange in power saver mode, not the percentage.
-                    {...(settings.powerMode === "power-saver" && { title: _("Power Saver") })}
-                    className={cn(
-                      "inline-flex items-center gap-1 text-ui-body tabular-nums",
-                      batteryTone(settings.powerMode)
-                    )}
-                  >
-                    {batteryInfo.charging ? (
-                      <SymbolicIcon name="battery-good-charging" fallback={BatteryChargingIcon} className="size-4" />
-                    ) : batteryInfo.percentage <= 20 ? (
-                      <SymbolicIcon name="battery-caution" fallback={BatteryLowIcon} className="size-4 text-amber-500" />
-                    ) : (
-                      <SymbolicIcon name="battery-good" fallback={BatteryIcon} className="size-4" />
-                    )}
-                    {settings.showBatteryPercentage && (
-                      <span>{batteryInfo.percentage}%</span>
-                    )}
-                  </span>
-                )}
-              </span>
+            <span className="flex items-center gap-1.5 text-ui-label/90 dark:text-white/90">
+              {settings.doNotDisturb ? (
+                <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
+              ) : hasNotifications ? (
+                <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon}
+                  className={cn(
+                    "size-4",
+                    hasCriticalNotification
+                      ? "text-ui-accent"
+                      : "text-ui-label/90 dark:text-white/90"
+                  )}
+                />
+              ) : null}
+              {!wifiPresent ? null : settings.wifiEnabled ? (
+                <WifiSignalIcon signal={connectedSignal} className="size-4" />
+              ) : (
+                <SymbolicIcon name="network-wireless-disabled" fallback={WifiOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
+              )}
+              {!bluetoothPresent ? null : settings.bluetoothEnabled ? (
+                <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-4" />
+              ) : (
+                <SymbolicIcon name="bluetooth-disabled" fallback={BluetoothOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
+              )}
+              <SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-4" />
+              {batteryInfo.present && (
+                <span
+                  data-slot="menubar-battery"
+                  // The icon turns orange in power saver mode, not the percentage.
+                  {...(settings.powerMode === "power-saver" && { title: _("Power Saver") })}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-ui-body tabular-nums",
+                    batteryTone(settings.powerMode)
+                  )}
+                >
+                  {batteryInfo.charging ? (
+                    <SymbolicIcon name="battery-good-charging" fallback={BatteryChargingIcon} className="size-4" />
+                  ) : batteryInfo.percentage <= 20 ? (
+                    <SymbolicIcon name="battery-caution" fallback={BatteryLowIcon} className="size-4 text-amber-500" />
+                  ) : (
+                    <SymbolicIcon name="battery-good" fallback={BatteryIcon} className="size-4" />
+                  )}
+                  {settings.showBatteryPercentage && (
+                    <span>{batteryInfo.percentage}%</span>
+                  )}
+                </span>
+              )}
+            </span>
 
-              <span className="flex items-center tracking-tight tabular-nums whitespace-nowrap">
-                {formattedClock}
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              ref={controlPanelPopupRef}
-              tabIndex={-1}
-              initialFocus={controlPanelPopupRef}
-              // Built once, then shown and hidden.
-              keepMounted
-              align="end"
-              sideOffset={6}
-              data-menu="control-panel"
-              // The scroll container is padded so the panel and notification
-              // shadows (same as menus) are not clipped by its overflow.
-              className="-mr-[11px] w-[348px] max-w-[calc(100vw-8px)] overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent! pt-0 pr-3 pb-8 pl-6 shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!"
-            >
-              <div data-slot="control-panel" className="rounded-ui-box p-3 shadow-ui-popover ui-material-menu">
-                <ControlPanel open={controlPanelOpen} />
-              </div>
-              <FloatingNotifications open={controlPanelOpen} />
-            </DropdownMenuContent>
-          </DropdownMenu>
+            <span className="flex items-center tracking-tight tabular-nums whitespace-nowrap">
+              {formattedClock}
+            </span>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            ref={controlPanelPopupRef}
+            tabIndex={-1}
+            initialFocus={controlPanelPopupRef}
+            // Built once, then shown and hidden.
+            keepMounted
+            align="end"
+            sideOffset={6}
+            data-menu="control-panel"
+            // The scroll container is padded so the panel and notification
+            // shadows (same as menus) are not clipped by its overflow.
+            className="-mr-[11px] w-[348px] max-w-[calc(100vw-8px)] overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent! pt-0 pr-3 pb-8 pl-6 shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!"
+          >
+            <div data-slot="control-panel" className="rounded-ui-box p-3 shadow-ui-popover ui-material-menu">
+              <ControlPanel open={controlPanelOpen} />
+            </div>
+            <FloatingNotifications open={controlPanelOpen} />
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* About Focused App Window */}

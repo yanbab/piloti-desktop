@@ -20,13 +20,15 @@ import {
 import {
   DesktopStateProvider,
   useApps,
-  useSystemBackends,
+  useSystemActions,
+  useSystemBackendsSelector,
   useWindowActions,
   useWindowManagerSelector,
   useDesktopSettings,
   useSettingsSelector,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import {
   canonicalizeWebUrl,
   getHostnameFallbackTitle,
@@ -125,8 +127,17 @@ function DesktopSurface() {
     pendingPowerAction,
     sessionExiting,
     webPowerPhase,
-    powerOnSimulatedMachine,
-  } = useSystemBackends();
+  } = useSystemBackendsSelector(
+    (s) => ({
+      locked: s.locked,
+      idleWarningMs: s.idleWarningMs,
+      pendingPowerAction: s.pendingPowerAction,
+      sessionExiting: s.sessionExiting,
+      webPowerPhase: s.webPowerPhase,
+    }),
+    shallowEqual,
+  );
+  const { powerOnSimulatedMachine } = useSystemActions();
   React.useEffect(() => {
     fadeRoot(!sessionExiting);
   }, [sessionExiting]);
@@ -378,7 +389,7 @@ function DomicileShellCommandBridge() {
     requestPowerAction,
     takeScreenshot,
     startScreenRecording,
-  } = useSystemBackends();
+  } = useSystemActions();
   const { launchApp, openWebUrl, setLauncherOpen, toggleOverview } =
     useWindowActions();
 

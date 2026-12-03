@@ -35,7 +35,11 @@ import { type PowerAction, usePower } from "./backends/use-power";
 import { useCapture } from "./backends/use-capture";
 import { useNotifications } from "./backends/use-notifications";
 import { useSessionLock } from "./backends/use-session-lock";
-import type { CaptureBackend } from "@/core/ports/capture";
+import { type CaptureBackend } from "@/core/ports/capture";
+import {
+  type SelectorStore,
+  useStoreSelector,
+} from "./windows/window-manager-store";
 
 export type { PowerAction };
 
@@ -101,9 +105,44 @@ export interface SystemBackendsContextValue extends CaptureBackend {
   ) => Promise<void>;
 }
 
+export type SystemActionsValue = Pick<
+  SystemBackendsContextValue,
+  | "toggleBluetoothDevice"
+  | "controlMpris"
+  | "refreshSystemBackends"
+  | "connectWifiNetwork"
+  | "selectAudioSink"
+  | "pushNotification"
+  | "dismissNotification"
+  | "clearAllNotifications"
+  | "markNotificationRead"
+  | "markAllNotificationsRead"
+  | "invokeNotificationAction"
+  | "replyToNotification"
+  | "lockSession"
+  | "unlockSession"
+  | "powerOnSimulatedMachine"
+  | "requestPowerAction"
+  | "cancelPowerAction"
+  | "confirmPowerAction"
+  | "executePowerAction"
+  | "takeScreenshot"
+  | "startScreenRecording"
+  | "stopCapturing"
+  | "pauseRecording"
+  | "resumeRecording"
+  | "discardRecording"
+>;
+
 export const SystemBackendsContext = React.createContext<SystemBackendsContextValue | null>(
   null
 );
+
+export const SystemBackendsStoreContext =
+  React.createContext<SelectorStore<SystemBackendsContextValue> | null>(null);
+
+export const SystemActionsContext =
+  React.createContext<SystemActionsValue | null>(null);
 
 export function useSystemBackendsValue(
   settingsCtx: SettingsContextValue,
@@ -382,6 +421,29 @@ export function useSystemBackends() {
   if (!ctx) {
     throw new Error(
       "useSystemBackends must be used within DesktopStateProvider"
+    );
+  }
+  return ctx;
+}
+
+export function useSystemBackendsSelector<T>(
+  selector: (value: SystemBackendsContextValue) => T,
+  isEqual?: (a: T, b: T) => boolean,
+): T {
+  const store = React.useContext(SystemBackendsStoreContext);
+  if (!store) {
+    throw new Error(
+      "useSystemBackendsSelector must be used within DesktopStateProvider"
+    );
+  }
+  return useStoreSelector(store, selector, isEqual);
+}
+
+export function useSystemActions(): SystemActionsValue {
+  const ctx = React.useContext(SystemActionsContext);
+  if (!ctx) {
+    throw new Error(
+      "useSystemActions must be used within DesktopStateProvider"
     );
   }
   return ctx;
