@@ -1,6 +1,19 @@
 # HiDPI (retina) support
 
-Status: not supported by the shell yet.
+Status: no real support yet; a temporary workaround exists.
+
+## Temporary workaround (remove with Domicile's fix)
+
+Settings > Displays > Interface scale (100% / 150% / 200%), stored as
+`display-scale` in `org.piloti.desktop.system` / `settings.ini`. At login the
+`piloti` launcher (`start_session`) reads it, or `PILOTI_SCALE=1|1.5|2`, and
+passes `--force-device-scale-factor=<n>` to the engine through
+`DOMICILE_ENGINE_ARGS`, and exports `QT_SCALE_FACTOR` and `GDK_SCALE` (with
+`GDK_DPI_SCALE=0.75` at 150%) for child apps. It applies to every output and
+needs a new login. To remove it: delete the block marked TEMPORARY in
+`data/files/usr/bin/piloti`, the `displayScale` setting (type, default, ini table,
+gschema key) and the "HiDPI (temporary)" section of `DisplaysPane.tsx`.
+
 
 ## What exists
 
