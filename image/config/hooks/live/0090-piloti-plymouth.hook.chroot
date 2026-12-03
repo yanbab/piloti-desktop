@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs inside the image while it is built: boot splash with the Piloti theme.
+set -e
+test -f /usr/share/plymouth/themes/piloti/piloti.plymouth
+# Registers the theme as the default (and rebuilds the initramfs when asked).
+plymouth-set-default-theme piloti
+update-initramfs -u

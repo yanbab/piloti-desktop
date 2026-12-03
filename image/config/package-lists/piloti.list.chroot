@@ -1,7 +1,7 @@
 # Packages every Piloti image gets, besides piloti-desktop itself (installed from
 # the .deb, with domicile and the icon themes it depends on).
 # Kept to names that exist in stable and sid; ./build-image.sh --check proves it.
-sddm
+greetd
 dbus-user-session
 network-manager
 pipewire
@@ -20,16 +20,6 @@ libgl1-mesa-dri
 mesa-vulkan-drivers
 locales
 keyboard-configuration
-# SDDM's greeter theme (Maldives) is QML: with --apt-recommends false its Qt 6
-# modules are not pulled in and the greeter shows up broken.
-sddm-theme-maldives
-qml6-module-qtquick
-qml6-module-qtquick-controls
-qml6-module-qtquick-layouts
-qml6-module-qtquick-window
-qml6-module-qtquick-templates
-qml6-module-qtqml-workerscript
-qt6-svg-plugins
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
 live-config
@@ -49,3 +39,8 @@ squashfs-tools
 os-prober
 xdg-user-dirs
 sudo
+
+# Boot splash (theme "piloti" is in includes.chroot, set by hooks/live/0090).
+plymouth
+plymouth-label
+fonts-cantarell

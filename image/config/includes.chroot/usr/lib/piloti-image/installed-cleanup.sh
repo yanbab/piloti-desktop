@@ -5,27 +5,37 @@
 set -u
 user=${1:-}
 
-# 1. The live autologin: service, script, static SDDM drop-ins, launcher.
+# 1. The live autologin: service, script and launcher.
 systemctl disable piloti-live-autologin.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/piloti-live-autologin.service \
       /etc/systemd/system/multi-user.target.wants/piloti-live-autologin.service \
-      /etc/sddm.conf.d/10-piloti-autologin.conf \
-      /etc/sddm.conf.d/zz-piloti-autologin.conf \
       /usr/lib/piloti-image/live-autologin.sh \
       /usr/lib/piloti-image/piloti-install.desktop \
       /usr/lib/piloti-image/launch-installer
-sed -i '/^\(User\|Session\|Relogin\)=/d' /etc/sddm.conf 2>/dev/null || true
 
-# 2. SDDM logs the new user into Piloti (Log Out brings the greeter back).
-if [ -n "$user" ]; then
-  mkdir -p /etc/sddm.conf.d
-  cat > /etc/sddm.conf.d/10-piloti-autologin.conf <<CONF
-[Autologin]
-User=$user
-Session=piloti.desktop
-Relogin=false
+# 2. greetd: Piloti's login screen, and the new user logged in at boot
+# (initial_session runs once per boot; Log Out brings the greeter back).
+# Calamares' "log in automatically" box is not visible to this script, so
+# autologin is always on: delete the [initial_session] block to turn it off.
+mkdir -p /etc/greetd
+{
+  cat <<CONF
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/bin/piloti-greeter"
+user = "_greetd"
 CONF
-fi
+  if [ -n "$user" ]; then
+    cat <<CONF
+
+[initial_session]
+command = "/usr/bin/piloti-session"
+user = "$user"
+CONF
+  fi
+} > /etc/greetd/config.toml
 
 # 3. No live-only packages or leftovers on the installed system.
 DEBIAN_FRONTEND=noninteractive apt-get -y purge live-boot live-boot-initramfs-tools \
