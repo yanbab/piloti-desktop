@@ -437,7 +437,6 @@ function AdvancedSection() {
             <GroupedFormRow>
               <GroupedFormRowLabel>
                 <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
-                <GroupedFormRowDescription>{_("Shade every other row in lists")}</GroupedFormRowDescription>
               </GroupedFormRowLabel>
               <GroupedFormRowControl>
                 <Switch
