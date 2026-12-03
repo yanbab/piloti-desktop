@@ -16,6 +16,12 @@ if [ -z "$user" ]; then
   done
 fi
 
+# Whatever live-config did (or did not do), the live user can always log in
+# with the password "live" (a TTY or SDDM prompt), and its account is unlocked.
+echo "$user:live" | chpasswd
+passwd -u "$user" >/dev/null 2>&1 || true
+echo "live-autologin: live user is '$user' (password: live)"
+
 # The session file name SDDM looks for (wayland-sessions, then xsessions).
 session=piloti.desktop
 test -f "/usr/share/wayland-sessions/$session" || echo "live-autologin: $session is missing" >&2
