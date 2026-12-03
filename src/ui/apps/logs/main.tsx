@@ -6,7 +6,7 @@ import type { LogsHost } from "@/ui/apps/logs/host";
 import { LogsApp } from "@/ui/apps/logs/LogsApp";
 
 export const main = mountModuleApp(
-  { appId: "logs", title: "Logs", decorations: "server" },
+  { appId: "logs", title: "Logs", decorations: "host" },
   async (module) => {
     const host: LogsHost = {
       read: (after, limit) => module.calls.devlog.read(after, limit),

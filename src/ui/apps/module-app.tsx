@@ -26,6 +26,7 @@ import {
 import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/ui/apps/module-overlay";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { setFxSpeed } from "@/ui/fx/motion";
+import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
 
 export type ModuleRuntime = Awaited<ReturnType<typeof createAppModuleHost>> & {
   files: ModuleFiles;
@@ -167,6 +168,8 @@ export function mountModuleApp(
         <div key={locale} className="flex h-screen flex-col overflow-hidden">
           <Drawn onDrawn={app.drawn} />
           {app.render()}
+          {/* `title` attributes drawn as tooltips, as in the shell. */}
+          <GlobalTitleTooltip />
         </div>
       </AppChromeProvider>
     ) : null;
