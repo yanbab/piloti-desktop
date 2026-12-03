@@ -20,7 +20,7 @@ export function createLocalStorageCache<V>(
     if (loaded) return;
     loaded = true;
     try {
-      const parsed = readVfsStateJson<Record<string, unknown>>(vfsPath, storageKey);
+      const parsed = readVfsStateJson<Record<string, unknown>>(vfsPath);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         for (const [k, v] of Object.entries(parsed)) {
           if (isValid(v)) {

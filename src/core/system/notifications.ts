@@ -48,11 +48,6 @@ export interface NotificationToastData {
   browserWindow?: string;
 }
 
-export const NOTIFICATIONS_HISTORY_STORAGE_KEY =
-  "piloti.desktop.notifications.v1";
-export const NOTIFICATIONS_READ_IDS_STORAGE_KEY =
-  "piloti.desktop.notifications.read.v1";
-
 export function toToastId(notificationId: number): string {
   return `notif-${notificationId}`;
 }
@@ -115,7 +110,6 @@ export function loadLocalNotificationHistory(
   try {
     const parsed = readVfsStateJson<unknown>(
       VFS_STATE_PATHS.notificationsHistory,
-      NOTIFICATIONS_HISTORY_STORAGE_KEY,
     );
     if (!Array.isArray(parsed)) return [];
     const normalized = parsed
@@ -158,7 +152,6 @@ export function loadReadNotificationIds(): Set<number> {
   try {
     const parsed = readVfsStateJson<unknown>(
       VFS_STATE_PATHS.notificationsReadIds,
-      NOTIFICATIONS_READ_IDS_STORAGE_KEY,
     );
     if (!Array.isArray(parsed)) return new Set();
     return new Set(

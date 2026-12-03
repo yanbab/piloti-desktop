@@ -2,9 +2,7 @@ import * as React from "react";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import type { Piloti } from "@/platform/shared/piloti";
 import {
-  migrateLegacyStateFilesToJson,
   readVfsStateJson,
-  readVfsStateText,
   VFS_STATE_PATHS,
   writeVfsStateJson,
 } from "@/core/state/vfs-state";
@@ -284,14 +282,11 @@ export function useNotifications(piloti: Piloti, settings: DesktopSettings, lock
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     if (welcomeFiredRef.current) return;
-    const key = "piloti.firstRunNotif.v1";
     try {
-      migrateLegacyStateFilesToJson();
       const welcome = readVfsStateJson<{ shown?: boolean }>(
         VFS_STATE_PATHS.welcomeShown,
       );
       if (welcome?.shown === true) return;
-      if (readVfsStateText(VFS_STATE_PATHS.welcomeShown, key) === "1") return;
     } catch {
       // ignore storage errors
     }

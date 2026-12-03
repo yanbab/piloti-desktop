@@ -23,8 +23,4 @@ export interface StateSource {
   subscribeDir(dir: string, listener: () => void): () => void;
   /** Resolves once `path` can be read; only for files loaded late (Linux). */
   ready?(path: string): Promise<void>;
-  /** Takes a value out of `localStorage`, where early releases kept it (demo). */
-  consumeLegacy?(key: string): string | null;
-  /** Moves of the storage's own layout (demo; Linux moves its folders itself). */
-  migrate?(): void;
 }

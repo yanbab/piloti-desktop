@@ -112,7 +112,6 @@ AppStoreAppProps,
   FontStoreData,
   StoreItem,
   StoreMetaState,
-  STORE_META_STORAGE_KEY,
   CORE_BUILTIN_IDS,
   loadStoreMeta,
   saveStoreMeta,
@@ -211,7 +210,6 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
   const [sources, setSources] = React.useState<SoftwareSourcesState>(() => {
     const saved = readVfsStateJson<Partial<SoftwareSourcesState>>(
       VFS_STATE_PATHS.appStoreSources,
-      "piloti.appstore.sources.v1",
     );
     return {
       webApps: saved?.webApps ?? DEFAULT_SOFTWARE_SOURCES.webApps,

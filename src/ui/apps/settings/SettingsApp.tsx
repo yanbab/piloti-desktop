@@ -1,6 +1,5 @@
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
-import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   BellIcon,
@@ -18,14 +17,7 @@ import {
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
-import { Button } from "@/ui/components/ui/button";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
-import {
-  useSettings,
-  useSystemBackends,
-  useWindowActions,
-} from "@/ui/context/DesktopStateContext";
-import type { GnomeSettingsPanel } from "@/platform/native/index";
 import { _ } from "@/core/util/i18n";
 import {
   getCachedPilotiAppIni,
@@ -130,10 +122,6 @@ const PANES: {
   },
 ];
 
-const PANE_TO_GNOME: Partial<Record<SettingsPaneId, GnomeSettingsPanel>> = {
-  appearance: "appearance",
-};
-
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
@@ -147,8 +135,6 @@ const SecurityPane = React.lazy(() => import("./SecurityPane").then((m) => ({ de
 const TopBarPane = React.lazy(() => import("./TopBarPane").then((m) => ({ default: m.TopBarPane })));
 const WallpaperPane = React.lazy(() => import("./WallpaperPane").then((m) => ({ default: m.WallpaperPane })));
 
-const SETTINGS_ACTIVE_PANE_KEY = "piloti.settings.activePane.v1";
-
 function isSettingsPaneId(
   value: string | null | undefined
 ): value is SettingsPaneId {
@@ -161,9 +147,6 @@ export function SettingsApp({
   initialPane?: string;
 }) {
   const piloti = usePiloti();
-  const { systemServices } = useCapabilities();
-  const { gnomeCapabilities } = useSystemBackends();
-  const { openGnomeSettings } = useWindowActions();
 
   const [activePane, setActivePane] = React.useState<SettingsPaneId>(() => {
     if (isSettingsPaneId(initialPane)) {
@@ -174,7 +157,6 @@ export function SettingsApp({
     try {
       const saved = readVfsStateString(
         VFS_STATE_PATHS.settingsPane,
-        SETTINGS_ACTIVE_PANE_KEY
       )?.trim();
       if (isSettingsPaneId(saved)) return saved;
     } catch {
@@ -230,7 +212,6 @@ export function SettingsApp({
     });
   }, [activePane, piloti]);
 
-  const matchingGnomePanel = PANE_TO_GNOME[activePane];
   const currentPaneMeta = PANES.find((p) => p.id === activePane);
   useWindowTitle(currentPaneMeta ? _(currentPaneMeta.label) : null);
   const sidebarNavRef = React.useRef<HTMLElement | null>(null);
@@ -281,18 +262,6 @@ export function SettingsApp({
           <HeaderBar.End className="min-w-0 shrink">
             {/* Panes add their controls here with HeaderBar.Portal. */}
             <HeaderBar.Outlet />
-            {matchingGnomePanel &&
-              systemServices &&
-              gnomeCapabilities.gnomeControlCenter && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => openGnomeSettings(matchingGnomePanel)}
-                  className="h-6 text-ui-small"
-                >
-                  {_("GNOME Settings…")}
-                </Button>
-              )}
           </HeaderBar.End>
         </HeaderBar>
       )}

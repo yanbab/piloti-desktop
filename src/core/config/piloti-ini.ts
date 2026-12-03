@@ -6,7 +6,6 @@ import { readVfsStateText, writeVfsStateText } from "@/core/state/vfs-state";
 export { type IniRecord, parseIniText, serializeIniText };
 
 const PILOTI_INI_DIR = ".config/piloti";
-const LOCAL_CACHE_PREFIX = "piloti.app-ini.v1.";
 
 export function getPilotiAppIniVfsPath(appName: string): string {
   return `${VFS_HOME}/${PILOTI_INI_DIR}/${appName}.ini`;
@@ -14,10 +13,7 @@ export function getPilotiAppIniVfsPath(appName: string): string {
 
 export function getCachedPilotiAppIni(appName: string): IniRecord {
   try {
-    const raw = readVfsStateText(
-      getPilotiAppIniVfsPath(appName),
-      `${LOCAL_CACHE_PREFIX}${appName}`,
-    );
+    const raw = readVfsStateText(getPilotiAppIniVfsPath(appName));
     return raw ? parseIniText(raw) : {};
   } catch {
     return {};

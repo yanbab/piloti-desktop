@@ -15,7 +15,7 @@ const isPathList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
 export async function createNativeEmblemStorage(vfs: Pick<Vfs, "readText">): Promise<EmblemStorage> {
-  let saved = readVfsStateJson(VFS_STATE_PATHS.favorites, undefined, isPathList);
+  let saved = readVfsStateJson(VFS_STATE_PATHS.favorites, isPathList);
   if (!saved) {
     try {
       const old: unknown = JSON.parse((await vfs.readText(OLD_FAVORITES).catch(() => null)) ?? "null");

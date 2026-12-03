@@ -267,12 +267,6 @@
     <key name="sync-gnome-settings" type="b">
       <default>true</default>
     </key>
-    <key name="prefer-gnome-control-center" type="b">
-      <default>false</default>
-    </key>
-    <key name="hidden-gnome-panels" type="as">
-      <default>['gnome-display-panel.desktop', 'gnome-multitasking-panel.desktop']</default>
-    </key>
     <key name="demo-extension-enabled" type="b">
       <default>true</default>
     </key>

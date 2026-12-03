@@ -26,9 +26,7 @@ import {
   lookupSpatialWindowBounds,
 } from "@/core/windows/spatial-window-bounds";
 import {
-  type GnomeSettingsPanel,
   openAppModule, tellModulesMoved,
-  openGnomeControlCenter,
 } from "@/platform/shared/desktop-integration";
 import { getRunIn } from "@/core/windows/run-mode";
 import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
@@ -113,7 +111,7 @@ export function useWindowsValue(
 
   const { settings, updateSettings } = settingsCtx;
   const { systemServices, realFilesystem, compositor } = useCapabilities();
-  const { gnomeCapabilities, takeScreenshot } = backendsCtx;
+  const { takeScreenshot } = backendsCtx;
   const {
     installedXdgApps,
     getAppIconUrl,
@@ -1571,31 +1569,6 @@ export function useWindowsValue(
 
   launchAppRef.current = launchApp;
 
-  const openGnomeSettings = React.useCallback(
-    (panel?: GnomeSettingsPanel | (string & {})) => {
-      if (!systemServices) {
-        const reverseMap: Record<string, string> = {
-          wifi: "network",
-          network: "network",
-          bluetooth: "network",
-          sound: "sound",
-          display: "displays",
-          background: "wallpaper",
-          appearance: "appearance",
-          notifications: "notifications",
-          system: "about",
-        };
-        launchApp("settings", {
-          payload: panel ? reverseMap[panel] : undefined,
-          forceCsd: true,
-        });
-        return;
-      }
-      openGnomeControlCenter(piloti, panel, settings.hiddenGnomePanels);
-    },
-    [piloti, systemServices, launchApp, settings.hiddenGnomePanels]
-  );
-
   const openWebUrl = React.useCallback(
     (
       rawUrl: string,
@@ -1707,26 +1680,16 @@ export function useWindowsValue(
           launchApp("settings", { forceCsd: true });
           return;
         }
-      } else if (
-        !actionId &&
-        (entry.desktopId === "org.gnome.Settings.desktop" ||
-          entry.desktopId === "gnome-control-center.desktop" ||
-          entry.execArgv[0]?.endsWith("gnome-control-center") === true)
-      ) {
-        openGnomeControlCenter(piloti, undefined, settings.hiddenGnomePanels);
-        return;
       }
       // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
       launchXdgEntry(entry, actionId);
     },
     [
       clearLaunchOverlays,
-      piloti,
       systemServices,
       launchApp,
       launchXdgEntry,
       openWebUrl,
-      settings.hiddenGnomePanels,
     ]
   );
 
@@ -2087,7 +2050,6 @@ export function useWindowsValue(
       launchApp,
       launchXdgApp,
       openFileWithXdgApp,
-      openGnomeSettings,
       openWebUrl,
       setBrowserFavicon,
       setBrowserTitle,
@@ -2162,7 +2124,6 @@ export function useWindowsValue(
       moveWindowToWorkspace,
       mruWindows,
       openAltTab,
-      openGnomeSettings,
       openWebUrl,
       registerDockRef,
       removeWorkspace,

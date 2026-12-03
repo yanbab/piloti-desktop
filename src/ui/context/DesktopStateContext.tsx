@@ -156,7 +156,6 @@ function WindowsLayer({ children }: { children: React.ReactNode }) {
       launchXdgApp: call("launchXdgApp"),
       openFileWithXdgApp: call("openFileWithXdgApp"),
       markWindowReady: call("markWindowReady"),
-      openGnomeSettings: call("openGnomeSettings"),
       openWebUrl: call("openWebUrl"),
       focusWindow: call("focusWindow"),
       closeWindow: call("closeWindow"),

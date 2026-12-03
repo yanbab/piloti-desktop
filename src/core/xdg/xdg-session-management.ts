@@ -121,10 +121,7 @@ function loadXdgSession(
           const raw = storage.getItem(XDG_SESSION_STORAGE_KEY);
           return raw === null ? null : JSON.parse(raw);
         })()
-      : readVfsStateJson<unknown>(
-          VFS_STATE_PATHS.session,
-          XDG_SESSION_STORAGE_KEY,
-        );
+      : readVfsStateJson<unknown>(VFS_STATE_PATHS.session);
     if (!Array.isArray(parsed)) return null;
     return parsed
       .map(parseSessionWindow)

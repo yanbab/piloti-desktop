@@ -7,7 +7,6 @@ import {
   type GnomeBackgroundSettings,
   type WallpaperColorMode,
 } from "@/core/system/gnome-background";
-import { DEFAULT_HIDDEN_GNOME_PANELS } from "@/core/system/gnome-panels";
 import type { SavedWindowBounds } from "@/core/windows/spatial-window-bounds";
 
 export type GtkFontAntialiasing = "none" | "grayscale" | "rgba";
@@ -65,8 +64,6 @@ export interface DesktopSettings {
   /** Alternating row shading in lists (Folders, System Monitor). */
   alternateListRows: boolean;
   syncGnomeSettings: boolean;
-  preferGnomeControlCenter: boolean;
-  hiddenGnomePanels: string[];
   fontSansFamily: string;
   fontMonoFamily: string;
   fontScale: number;
@@ -163,8 +160,6 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   cursorTheme: "",
   alternateListRows: false,
   syncGnomeSettings: true,
-  preferGnomeControlCenter: false,
-  hiddenGnomePanels: [...DEFAULT_HIDDEN_GNOME_PANELS],
   fontSansFamily: "Adwaita Sans",
   fontMonoFamily: "Adwaita Mono",
   fontScale: 1,

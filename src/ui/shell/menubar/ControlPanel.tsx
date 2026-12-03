@@ -66,7 +66,6 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
   const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "themeMode", "volume", "wifiEnabled"]);
   const updateSettings = useUpdateSettings();
   const {
-    gnomeCapabilities,
     liveWifiNetworks,
     wifiPresent,
     bluetoothPresent,
@@ -84,7 +83,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     startScreenRecording,
   } = useSystemBackends();
   const connectedSignal = liveWifiNetworks.find((n) => n.ssid === settings.connectedWifi)?.signal;
-  const { setControlPanelOpen, launchApp, openGnomeSettings } =
+  const { setControlPanelOpen, launchApp } =
     useWindowActions();
   // Secured network waiting for its passphrase (no saved profile).
   const [wifiPrompt, setWifiPrompt] = React.useState<{
@@ -171,23 +170,12 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            title={
-              !systemServices
-                ? _("Settings")
-                : _("Open GNOME Settings (Shift+Click) or Settings")
-            }
+            title={_("Settings")}
             onClick={(e) => {
-              console.info(
-                "[Piloti] control-panel: open settings",
-                systemServices && e.shiftKey ? "gnome" : "desktop"
-              );
+              console.info("[Piloti] control-panel: open settings");
               captureLaunchOriginFromElement(e.currentTarget);
               setControlPanelOpen(false);
-              if (systemServices && e.shiftKey) {
-                openGnomeSettings();
-              } else {
-                launchApp("settings");
-              }
+              launchApp("settings");
             }}
             className="flex size-7 items-center justify-center rounded-full bg-black/8 text-ui-label active:bg-black/16 dark:bg-white/10 dark:active:bg-white/22"
           >
@@ -294,18 +282,16 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
               <span className="text-ui-small font-medium text-ui-label-secondary">
                 {_("Output Device")}
               </span>
-              {systemServices && gnomeCapabilities.gnomeControlCenter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setControlPanelOpen(false);
-                    openGnomeSettings("sound");
-                  }}
-                  className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-                >
-                  {_("Sound Settings…")}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setControlPanelOpen(false);
+                  launchApp("settings", { payload: "sound" });
+                }}
+                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
+              >
+                {_("Sound Settings…")}
+              </button>
             </div>
             {audioSinks.length === 0 ? (
               <div className="px-1 py-1.5 text-ui-small text-ui-label-secondary">
@@ -479,18 +465,16 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
               <span className="text-ui-small font-medium text-ui-label-secondary">
                 {_("Wi-Fi Networks")}
               </span>
-              {systemServices && gnomeCapabilities.gnomeControlCenter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setControlPanelOpen(false);
-                    openGnomeSettings("wifi");
-                  }}
-                  className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-                >
-                  {_("Network Settings…")}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setControlPanelOpen(false);
+                  launchApp("settings", { payload: "network" });
+                }}
+                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
+              >
+                {_("Network Settings…")}
+              </button>
             </div>
             {!settings.wifiEnabled ? (
               <div className="px-2 py-2 text-ui-small text-ui-label-secondary">
@@ -575,18 +559,16 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
               <span className="text-ui-small font-medium text-ui-label-secondary">
                 {_("Bluetooth Devices")}
               </span>
-              {systemServices && gnomeCapabilities.gnomeControlCenter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setControlPanelOpen(false);
-                    openGnomeSettings("bluetooth");
-                  }}
-                  className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-                >
-                  {_("Bluetooth Settings…")}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setControlPanelOpen(false);
+                  launchApp("settings", { payload: "network" });
+                }}
+                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
+              >
+                {_("Bluetooth Settings…")}
+              </button>
             </div>
             {!settings.bluetoothEnabled ? (
               <div className="px-2 py-2 text-ui-small text-ui-label-secondary">

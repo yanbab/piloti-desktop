@@ -31,7 +31,6 @@ import {
 } from "@/ui/components/ui/grouped-form";
 import { Switch } from "@/ui/components/ui/switch";
 import { _ } from "@/core/util/i18n";
-import { DEFAULT_HIDDEN_GNOME_PANELS } from "@/core/system/gnome-panels";
 import {
   buildAutostartOverrideDesktopContent,
   mergeAutostartEntries,
@@ -49,7 +48,7 @@ export function AdvancedPane() {
   const progressDemoTimerRef = React.useRef<number | undefined>(undefined);
   React.useEffect(() => () => window.clearInterval(progressDemoTimerRef.current), []);
   const piloti = usePiloti();
-  const settings = useDesktopSettings(["activeWorkspace", "debugMode", "dockFolders", "hiddenGnomePanels", "notificationsEnabled", "remoteDevtools", "showFileExtensionBadges", "volume"]);
+  const settings = useDesktopSettings(["activeWorkspace", "debugMode", "dockFolders", "notificationsEnabled", "remoteDevtools", "showFileExtensionBadges", "volume"]);
   const updateSettings = useUpdateSettings();
   const { systemServices, compositor } = useCapabilities();
   const usbMounted = useSimulatedUsbMounted();
@@ -245,29 +244,6 @@ export function AdvancedPane() {
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Testing")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Full GNOME Settings")}</GroupedFormRowTitle>
-              <GroupedFormRowDescription>
-                {_(
-                  "Show all GNOME Control Center panels instead of hiding panels already managed by Settings."
-                )}
-              </GroupedFormRowDescription>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                aria-label={_("Full GNOME Settings")}
-                checked={settings.hiddenGnomePanels.length === 0}
-                onCheckedChange={(checked) =>
-                  updateSettings({
-                    hiddenGnomePanels: checked
-                      ? []
-                      : [...DEFAULT_HIDDEN_GNOME_PANELS],
-                  })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Runtime Engine")}</GroupedFormRowTitle>

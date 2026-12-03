@@ -8,7 +8,6 @@ import type {
 import type { WindowRequest } from "@domicile-desktop/sdk/window-state";
 import type { AppDefinition } from "@/core/data/catalog";
 import type { XdgDesktopEntry } from "xdg-desktop-entry";
-import type { GnomeSettingsPanel } from "@/platform/shared/desktop-integration";
 
 export type { DesktopWindowInstance, BrowserTab, ResolvedPopupWindow };
 
@@ -30,7 +29,6 @@ export interface WindowsContextValue {
   launchXdgApp: (entry: XdgDesktopEntry, actionId?: string) => void;
   /** Opens a file with an installed application, with startup feedback. */
   openFileWithXdgApp: (entry: XdgDesktopEntry, path: string) => void;
-  openGnomeSettings: (panel?: GnomeSettingsPanel | (string & {})) => void;
   openWebUrl: (
     rawUrl: string,
     options?: { asApp?: boolean; appId?: string; title?: string }
@@ -103,7 +101,6 @@ export type WindowActionsValue = Pick<
   | "launchXdgApp"
   | "openFileWithXdgApp"
   | "markWindowReady"
-  | "openGnomeSettings"
   | "openWebUrl"
   | "focusWindow"
   | "closeWindow"

@@ -120,7 +120,6 @@ const DEMO_SESSION_OPTIONS: readonly GreeterSessionOption[] = [
 function loadGreeterState(): SavedGreeterState {
   const saved = readVfsStateJson<Partial<SavedGreeterState>>(
     GREETER_STATE_PATH,
-    "piloti.login-screen.state.v1",
   );
   const validKb = KEYBOARD_LAYOUTS.some((k) => k.id === saved?.keyboardLayout)
     ? (saved!.keyboardLayout as string)

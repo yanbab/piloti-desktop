@@ -24,7 +24,7 @@ export function createShellAppHost(piloti: Piloti): AppHost {
     },
     // The demo's folders have fixed names.
     userDir: () => `${VFS_HOME}/Desktop`,
-    readState: (key, isValid) => readVfsStateJson(stateFile(key), undefined, isValid),
+    readState: (key, isValid) => readVfsStateJson(stateFile(key), isValid),
     writeState: (key, value) => void writeVfsStateJson(stateFile(key), value, false),
     notify: (notification) => piloti.notify(notification),
     close: (windowId) => {
