@@ -50,6 +50,10 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Themes / GTK:** after a login, `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` hold `gtk-theme-name` (Adwaita, never HighContrast unless High Contrast is on) and `gtk-icon-theme-name`; `gsettings get org.gnome.desktop.interface icon-theme` and `gtk-theme` match; a GTK 3 and a GTK 4 app (gedit, Nautilus) follow light/dark and use the Piloti icons.
 - **Settings / Wallpapers:** Pictures also lists the wallpapers of GNOME and Debian packages (`/usr/share/gnome-background-properties/*.xml`, `/usr/share/backgrounds`, `/usr/share/desktop-base`), loaded when they scroll into view; light/dark pairs show the sun/moon badge; a slideshow `.xml` shows its first image and applies.
 
+- **Dock / drives:** unmount or eject a CD (and a USB stick) from the dock menu and from Folders: its tile fades out and the others close up with no gap, and plugging it back brings it back; leave the shell idle 10 s afterwards: no invisible tile appears.
+- **Folders / network:** run `scripts/vm-samba.sh` on the VM, then open `smb://localhost/`: it lists `public` and `private`; `public` opens with Guest; `private` asks for a login, a wrong password shows "Wrong user name or password", `piloti`/`piloti` opens it; without gvfs installed, Network shows a "Network is not available" notification.
+- **Package:** `apt install ./piloti-desktop_*.deb` pulls `gvfs`, `gvfs-backends` and `gvfs-fuse` (Recommends); Folders ▸ Computer and Network work on a fresh install.
+
 ### 3b. On hold
 
 - **Devtools:** the next step is excluded for now.
@@ -66,6 +70,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (422 lines) like the Infos sections.
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
+- **Folders/Network:** remember passwords (keyring) with a "Remember" checkbox; a "Connect to Server…" entry with recent servers; unmount button next to mounted shares in the sidebar; hide `computer://` disks without a volume; show a mounted-share badge in Network.
 - **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.

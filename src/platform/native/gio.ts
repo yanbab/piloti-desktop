@@ -115,7 +115,8 @@ export const listNetwork = (processes: Processes) => listLocations(processes, "n
 export async function listGioLocation(processes: Processes, uri: string): Promise<GioComputerEntry[] | null> {
   const listed = await listLocations(processes, uri);
   const base = uri.replace(/\/*$/, "/");
-  return listed?.map((e) => ({ ...e, uri: e.uri ?? `${base}${encodeURIComponent(e.id)}` })) ?? null;
+  // Hidden shares (`print$`, `IPC$`) end in `$`: they aren't for browsing.
+  return listed?.filter((e) => !/^smb:/i.test(uri) || !e.id.endsWith("$")).map((e) => ({ ...e, uri: e.uri ?? `${base}${encodeURIComponent(e.id)}` })) ?? null;
 }
 
 /**

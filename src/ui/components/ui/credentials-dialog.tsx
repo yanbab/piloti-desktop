@@ -32,7 +32,7 @@ export function CredentialsDialog({
       className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
     >
       <form
-        className="w-full max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl"
+        className="w-full text-ui-label max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl"
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();

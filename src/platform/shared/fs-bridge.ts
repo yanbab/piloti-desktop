@@ -488,10 +488,19 @@ export async function mountFsComputerEntry(
  * What GVfs finds in `network://`, or lists in a remote location (the shares of
  * an smb server); each entry's `path` is its address, which `mountFsLocation` opens.
  */
-export async function listFsNetworkEntries(piloti: Piloti, location = "network://"): Promise<WebVfsEntry[]> {
+export async function listFsNetworkEntries(
+  piloti: Piloti,
+  location = "network://",
+  /** Called when gvfs can't list it (not installed, server unreachable, login needed). */
+  onUnavailable?: () => void,
+): Promise<WebVfsEntry[]> {
   if (!hasRealFilesystem()) return [];
-  const listed =
-    (location === "network://" ? await listNetwork(piloti.processes) : await listGioLocation(piloti.processes, location).catch(() => null)) ?? [];
+  const found =
+    location === "network://"
+      ? await listNetwork(piloti.processes)
+      : await listGioLocation(piloti.processes, location).catch(() => null);
+  if (found === null) onUnavailable?.();
+  const listed = found ?? [];
   return listed
     .filter((e): e is typeof e & { uri: string } => e.uri !== null)
     .map((e) => ({
