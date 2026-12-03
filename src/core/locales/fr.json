@@ -1235,7 +1235,7 @@
   "Install gvfs and gvfs-backends to browse the network.": "Installez gvfs et gvfs-backends pour parcourir le réseau.",
   "Could not list %s": "Impossible de lister %s",
   "Check that the server is reachable and that you are logged in.": "Vérifiez que le serveur est joignable et que vous êtes connecté.",
-  "HiDPI (temporary)": "HiDPI (temporaire)",
-  "Interface scale": "Échelle de l’interface",
-  "Workaround until Domicile can scale displays. Takes effect on next login.": "Contournement en attendant que Domicile gère l’échelle des écrans. Pris en compte à la prochaine ouverture de session."
+  "Cannot overwrite this image format.": "Impossible d’écraser ce format d’image.",
+  "Failed to save image.": "Échec de l’enregistrement de l’image.",
+  "Upgrade failed": "Échec de la mise à niveau"
 }

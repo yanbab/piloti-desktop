@@ -807,18 +807,22 @@ export function useAppsValue(
     };
   }, [piloti, systemServices, refreshXdgApps, installedApps]);
 
+  const appIconsMapRef = React.useRef(appIconsMap);
+  appIconsMapRef.current = appIconsMap;
+
   const ensureWaylandIcons = React.useCallback(
     (ids: readonly string[]) => {
       const iconIndex = iconThemeIndexRef.current;
       if (!iconIndex) return;
 
+      const currentIcons = appIconsMapRef.current;
       const pending: Array<{ baseId: string; raw: string }> = [];
       for (const raw of ids) {
         const baseId = raw.replace(/\.desktop$/i, "");
         if (
           !baseId ||
-          appIconsMap[baseId] ||
-          appIconsMap[raw] ||
+          currentIcons[baseId] ||
+          currentIcons[raw] ||
           attemptedIconIdsRef.current.has(baseId)
         ) {
           continue;
@@ -853,7 +857,7 @@ export function useAppsValue(
         }
       });
     },
-    [activeIconTheme, appIconsMap, piloti]
+    [piloti]
   );
 
   // Icons use the UI accent (same shade as selections and sidebar items),
@@ -868,11 +872,26 @@ export function useAppsValue(
     [settings.accentColor, settings.customAccentHex, settings.interfaceTheme]
   );
 
+  const tintCacheRef = React.useRef<{ key: string; map: Map<string, string> }>({
+    key: "",
+    map: new Map(),
+  });
+
   // Only icons with accent markers change; the others come back as is.
   const tintedAppIconsMap = React.useMemo(() => {
+    const cacheKey = `${activeAccentHex}\0${JSON.stringify(iconAccentConfig)}`;
+    if (tintCacheRef.current.key !== cacheKey) {
+      tintCacheRef.current = { key: cacheKey, map: new Map() };
+    }
+    const cache = tintCacheRef.current.map;
     const out: Record<string, string> = {};
     for (const [k, url] of Object.entries(appIconsMap)) {
-      out[k] = tintIconDataUrl(url, activeAccentHex, iconAccentConfig) ?? url;
+      let tinted = cache.get(url);
+      if (tinted === undefined) {
+        tinted = tintIconDataUrl(url, activeAccentHex, iconAccentConfig) ?? url;
+        cache.set(url, tinted);
+      }
+      out[k] = tinted;
     }
     return out;
   }, [activeAccentHex, appIconsMap, iconAccentConfig]);

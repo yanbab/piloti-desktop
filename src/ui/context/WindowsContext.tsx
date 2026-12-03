@@ -812,22 +812,30 @@ export function useWindowsValue(
     };
   }, [piloti.windows, setWaylandMeta]);
 
+  const lastWaylandMaximizedRef = React.useRef<Map<string, boolean>>(new Map());
+
   // Synchronize xdg_toplevel Tiled states so GTK4/Libadwaita CSD apps drop internal shadow margins
   React.useEffect(() => {
     const toplevels = waylandWindows.filter((w) => w.parent === undefined);
+    const activeIds = new Set(toplevels.map((w) => w.appId));
+    for (const id of Array.from(lastWaylandMaximizedRef.current.keys())) {
+      if (!activeIds.has(id)) lastWaylandMaximizedRef.current.delete(id);
+    }
     for (const w of toplevels) {
-      const meta = waylandMeta[w.appId];
+      const maximized = Boolean(waylandMeta[w.appId]?.maximized);
+      if (lastWaylandMaximizedRef.current.get(w.appId) === maximized) continue;
       const states: WindowState[] = [
         WindowState.TiledLeft,
         WindowState.TiledRight,
         WindowState.TiledTop,
         WindowState.TiledBottom,
       ];
-      if (meta?.maximized) {
+      if (maximized) {
         states.unshift(WindowState.Maximized);
       }
       try {
         piloti.windows.setStates(w.appId, states);
+        lastWaylandMaximizedRef.current.set(w.appId, maximized);
       } catch {
         // ignore
       }
@@ -1917,6 +1925,7 @@ export function useWindowsValue(
   useDragEscape(piloti);
   useGlobalShortcuts({
     piloti,
+    locked: backendsCtx.locked,
     overviewOpen,
     setOverviewOpen,
     toggleOverview,
@@ -1969,14 +1978,20 @@ export function useWindowsValue(
     setControlPanelOpen,
   });
 
-  // Persist open windows to localStorage via xdg-session-management-v1
-  React.useEffect(() => {
-    if (!sessionHydratedRef.current) return;
-    if (!settings.restoreWindowsOnLogin) {
-      clearXdgSession();
-      return;
-    }
-    const records = combinedWindows.map((w) =>
+  const sessionSaveRef = React.useRef({
+    combinedWindows,
+    primaryMonitorName,
+    restoreWindowsOnLogin: settings.restoreWindowsOnLogin,
+  });
+  sessionSaveRef.current = {
+    combinedWindows,
+    primaryMonitorName,
+    restoreWindowsOnLogin: settings.restoreWindowsOnLogin,
+  };
+
+  const serializeCurrentSession = () => {
+    const cur = sessionSaveRef.current;
+    return cur.combinedWindows.map((w) =>
       serializeWindowToXdgSession(
         // Browser windows come back as Browser windows, not web apps, with their tabs.
         w.browserWindowId && w.appId === "browser"
@@ -1986,19 +2001,39 @@ export function useWindowsValue(
               tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
             }
           : w,
-        primaryMonitorName
-      )
+        cur.primaryMonitorName,
+      ),
     );
+  };
+
+  // Persist open windows to localStorage via xdg-session-management-v1
+  React.useEffect(() => {
+    if (!sessionHydratedRef.current) return;
+    if (!settings.restoreWindowsOnLogin) {
+      clearXdgSession();
+      return;
+    }
     const timer = setTimeout(() => {
-      saveXdgSession(records);
+      if (sessionSaveRef.current.restoreWindowsOnLogin) {
+        saveXdgSession(serializeCurrentSession());
+      }
     }, 150);
-    const flush = () => saveXdgSession(records);
-    window.addEventListener("beforeunload", flush);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("beforeunload", flush);
     };
   }, [combinedWindows, primaryMonitorName, settings.restoreWindowsOnLogin]);
+
+  React.useEffect(() => {
+    const flush = () => {
+      if (sessionHydratedRef.current && sessionSaveRef.current.restoreWindowsOnLogin) {
+        saveXdgSession(serializeCurrentSession());
+      }
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, []);
 
   const workspaceWindows = React.useMemo(
     () =>

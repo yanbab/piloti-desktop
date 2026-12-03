@@ -45,7 +45,13 @@ function Dock({
 }) {
   const element = React.useRef<HTMLDivElement | null>(null)
   const centers = React.useRef<number[] | null>(null)
+  const cachedItemsRef = React.useRef<HTMLElement[] | null>(null)
+  const cachedScaleRef = React.useRef<number | null>(null)
+  const magnifyRafRef = React.useRef<number>(0)
+  const pendingCoordRef = React.useRef<number>(0)
   const [nearEdge, setNearEdge] = React.useState(false)
+  const nearEdgeRef = React.useRef(nearEdge)
+  nearEdgeRef.current = nearEdge
   const shown = !hidden && (!autoHide || revealed || nearEdge || resizing)
   const isVertical = position === "left" || position === "right"
 
@@ -56,37 +62,55 @@ function Dock({
       setNearEdge(false)
       return
     }
-    function onMove(event: PointerEvent) {
+    let rafId = 0
+    let lastX = 0
+    let lastY = 0
+    const evaluate = () => {
+      rafId = 0
       const node = element.current
       if (!node) return
       const vw = window.innerWidth
       const vh = window.innerHeight
-      const dock = node.getBoundingClientRect()
       if (position === "left") {
-        const insideY = event.clientY >= 0 && event.clientY <= vh
-        if (insideY && event.clientX <= 6 && event.clientX >= 0) {
-          setNearEdge(true)
-        } else if (event.clientX > dock.width + 48 || !insideY) {
-          setNearEdge(false)
+        const insideY = lastY >= 0 && lastY <= vh
+        if (insideY && lastX <= 6 && lastX >= 0) {
+          if (!nearEdgeRef.current) setNearEdge(true)
+          return
         }
+        if (!nearEdgeRef.current) return
+        const dock = node.getBoundingClientRect()
+        if (lastX > dock.width + 48 || !insideY) setNearEdge(false)
       } else if (position === "right") {
-        const insideY = event.clientY >= 0 && event.clientY <= vh
-        if (insideY && event.clientX >= vw - 6 && event.clientX <= vw) {
-          setNearEdge(true)
-        } else if (event.clientX < vw - dock.width - 48 || !insideY) {
-          setNearEdge(false)
+        const insideY = lastY >= 0 && lastY <= vh
+        if (insideY && lastX >= vw - 6 && lastX <= vw) {
+          if (!nearEdgeRef.current) setNearEdge(true)
+          return
         }
+        if (!nearEdgeRef.current) return
+        const dock = node.getBoundingClientRect()
+        if (lastX < vw - dock.width - 48 || !insideY) setNearEdge(false)
       } else {
-        const insideX = event.clientX >= 0 && event.clientX <= vw
-        if (insideX && event.clientY >= vh - 6 && event.clientY <= vh) {
-          setNearEdge(true)
-        } else if (event.clientY < vh - dock.height - 48 || !insideX) {
-          setNearEdge(false)
+        const insideX = lastX >= 0 && lastX <= vw
+        if (insideX && lastY >= vh - 6 && lastY <= vh) {
+          if (!nearEdgeRef.current) setNearEdge(true)
+          return
         }
+        if (!nearEdgeRef.current) return
+        const dock = node.getBoundingClientRect()
+        if (lastY < vh - dock.height - 48 || !insideX) setNearEdge(false)
       }
     }
+    function onMove(event: PointerEvent) {
+      lastX = event.clientX
+      lastY = event.clientY
+      if (rafId) return
+      rafId = requestAnimationFrame(evaluate)
+    }
     window.addEventListener("pointermove", onMove, true)
-    return () => window.removeEventListener("pointermove", onMove, true)
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      window.removeEventListener("pointermove", onMove, true)
+    }
   }, [autoHide, position])
 
   function activateClosestDockItem(clientX: number, clientY: number) {
@@ -123,10 +147,11 @@ function Dock({
     const node = element.current
     if (!node || !magnification) return
     const scale =
-      (isVertical
-        ? node.getBoundingClientRect().height / node.offsetHeight
-        : node.getBoundingClientRect().width / node.offsetWidth) || 1
-    const list = items()
+      (cachedScaleRef.current ??=
+        (isVertical
+          ? node.getBoundingClientRect().height / node.offsetHeight
+          : node.getBoundingClientRect().width / node.offsetWidth) || 1)
+    const list = (cachedItemsRef.current ??= items())
     centers.current ??= list.map((item) => {
       const rect = item.getBoundingClientRect()
       return isVertical
@@ -143,9 +168,22 @@ function Dock({
   }
 
   function reset() {
+    if (magnifyRafRef.current) {
+      cancelAnimationFrame(magnifyRafRef.current)
+      magnifyRafRef.current = 0
+    }
+    const list = cachedItemsRef.current ?? items()
     centers.current = null
-    for (const item of items()) item.style.removeProperty("--dock-item-size")
+    cachedItemsRef.current = null
+    cachedScaleRef.current = null
+    for (const item of list) item.style.removeProperty("--dock-item-size")
   }
+
+  React.useEffect(() => {
+    return () => {
+      if (magnifyRafRef.current) cancelAnimationFrame(magnifyRafRef.current)
+    }
+  }, [])
 
   React.useEffect(() => {
     if (resizing) {
@@ -204,7 +242,13 @@ function Dock({
           style={{ "--dock-size": `${size}px`, ...style } as React.CSSProperties}
           onPointerMove={(event) => {
             onPointerMove?.(event)
-            if (!resizing) magnify(isVertical ? event.clientY : event.clientX)
+            if (resizing || !magnification) return
+            pendingCoordRef.current = isVertical ? event.clientY : event.clientX
+            if (magnifyRafRef.current) return
+            magnifyRafRef.current = requestAnimationFrame(() => {
+              magnifyRafRef.current = 0
+              magnify(pendingCoordRef.current)
+            })
           }}
           onPointerLeave={(event) => {
             onPointerLeave?.(event)

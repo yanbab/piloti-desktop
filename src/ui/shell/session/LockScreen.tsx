@@ -1,17 +1,22 @@
 import * as React from "react";
+import { KeyboardIcon } from "lucide-react";
 import { BellIcon, LockIcon } from "@/ui/components/ui/symbols";
 import { useSystemBackends, useDesktopSettings } from "@/ui/context/DesktopStateContext";
 import { _, getLocale } from "@/core/util/i18n";
 import { formatRelativeNotificationTime } from "@/core/system/notifications";
 import { NotificationBodyText } from "@/ui/components/common/NicePathLabel";
 import { AuthPasswordCard } from "./AuthPasswordCard";
+import { KeyboardLayoutSwitcher } from "./KeyboardLayoutSwitcher";
 import { DesktopBackgroundLayers } from "@/ui/shell/desktop/DesktopBackgroundLayers";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
+import { toggleOnScreenKeyboard, useOnScreenKeyboardOpen } from "@/ui/shell/osk/osk-store";
 
 export function LockScreen() {
   const settings = useDesktopSettings(["clock24Hour", "notificationShowOnLockScreen", "notificationShowPreviews", "notificationsEnabled"]);
   const { locked, notifications, unlockSession, unlockError, unlockRefusal } =
     useSystemBackends();
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const oskOpen = useOnScreenKeyboardOpen();
   const [passphrase, setPassphrase] = React.useState("");
   const [now, setNow] = React.useState(() => new Date());
   const [retrySeconds, setRetrySeconds] = React.useState(0);
@@ -65,9 +70,39 @@ export function LockScreen() {
   const localeTag =
     getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US";
 
+  const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && !dialog.contains(active)) return;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.offsetParent !== null);
+    if (focusable.length === 0) return;
+    const first = focusable[0]!;
+    const last = focusable[focusable.length - 1]!;
+    if (e.shiftKey) {
+      if (!active || active === first || !dialog.contains(active)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !dialog.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={_("Piloti Session Locked")}
       aria-hidden={leaving || undefined}
+      onKeyDown={handleDialogKeyDown}
       className="fixed inset-0 z-[900] flex flex-col items-center justify-center text-white animate-in fade-in-0"
       style={{
         opacity: leaving ? 0 : 1,
@@ -78,6 +113,22 @@ export function LockScreen() {
     >
       <DesktopBackgroundLayers />
       <div className="absolute inset-0 bg-black/55 backdrop-blur-2xl" />
+
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        <KeyboardLayoutSwitcher
+          triggerClassName="flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-ui-small font-medium text-white backdrop-blur-md transition hover:bg-white/25"
+        />
+        <button
+          type="button"
+          aria-label={_("On-Screen Keyboard")}
+          aria-pressed={oskOpen}
+          title={_("On-Screen Keyboard")}
+          onClick={() => toggleOnScreenKeyboard()}
+          className="flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-ui-small font-medium text-white backdrop-blur-md transition hover:bg-white/25 aria-pressed:bg-ui-accent"
+        >
+          <KeyboardIcon className="size-4" />
+        </button>
+      </div>
 
       <div className="relative z-10 mb-8 text-center">
         <div className="text-6xl font-light tracking-tight tabular-nums">

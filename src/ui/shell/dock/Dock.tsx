@@ -55,13 +55,14 @@ import {
   useApps,
 } from "@/ui/context/AppsContext";
 import {
-  useSystemBackends,
+  useSystemActions,
   useWindowActions,
   useWindowManagerSelector,
   useDesktopSettings,
   useSettingsSelector,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import { WindowManagerStoreContext } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { useQuicklist } from "@/ui/hooks/use-quicklist";
 import { storeLink } from "@/core/apps/app-link";
@@ -101,7 +102,8 @@ export const Dock = React.memo(function Dock() {
   const { realFilesystem } = useCapabilities();
   const settings = useDesktopSettings(["debugMode", "dockAutoHide", "dockFolders", "dockMagnification", "dockMagnificationSize", "dockPosition", "dockSize", "installedWebApps", "pinnedAppIds"]);
   const updateSettings = useUpdateSettings();
-  const { pushNotification } = useSystemBackends();
+  const { pushNotification } = useSystemActions();
+  const wmStore = React.useContext(WindowManagerStoreContext);
   const {
     installedXdgApps,
     getAppIconUrl,
@@ -119,7 +121,6 @@ export const Dock = React.memo(function Dock() {
         title: w.title,
         minimized: w.minimized,
         ready: w.ready,
-        zIndex: w.zIndex,
         workspace: w.workspace,
         pinned: w.pinned,
         browserWindowId: w.browserWindowId,
@@ -392,10 +393,19 @@ export const Dock = React.memo(function Dock() {
     height: typeof window !== "undefined" ? window.innerHeight : 800,
   }));
   React.useEffect(() => {
-    const onResize = () =>
-      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+    let rafId = 0;
+    const onResize = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+      });
+    };
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
   const totalSlots = Math.max(1, effectivePinnedIds.length + dockFolders.length + 3);
   const availableSpan = isVerticalDock
@@ -636,8 +646,9 @@ export const Dock = React.memo(function Dock() {
     }
     // Every window of the app comes to the front, never minimising: the minimised
     // ones first, so the one last used stays on top.
+    const zById = new Map(wmStore?.get().windows.map((w) => [w.id, w.zIndex]) ?? []);
     const ordered = [...appWins].sort(
-      (a, b) => Number(b.minimized) - Number(a.minimized) || a.zIndex - b.zIndex,
+      (a, b) => Number(b.minimized) - Number(a.minimized) || (zById.get(a.id) ?? 0) - (zById.get(b.id) ?? 0),
     );
     for (const win of ordered) focusWindow(win.id);
     const top = ordered[ordered.length - 1]!;

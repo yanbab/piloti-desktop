@@ -286,9 +286,36 @@ const FILES_SETTINGS = [
   "debugMode",
   "fileActivationMode",
   "installedWebApps",
-  "muted",
-  "volume",
 ] as const;
+
+const SOUND_SETTINGS = ["muted", "volume"] as const;
+
+function EmptyTrashButton({
+  disabled,
+  onEmptied,
+}: {
+  disabled: boolean;
+  onEmptied: () => void;
+}) {
+  const piloti = usePiloti();
+  const host = useFilesHost();
+  const sound = host.useDesktopSettings(SOUND_SETTINGS);
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      disabled={disabled}
+      onClick={() => {
+        void emptyFsTrash(piloti).then(() => {
+          void playSoundThemeEvent("trash-empty", sound.volume, sound.muted);
+          onEmptied();
+        });
+      }}
+    >
+      {_("Empty Trash")}
+    </Button>
+  );
+}
 
 /** A `.desktop` file's path; some are listed relative to the home folder. */
 const inHome = (path: string | undefined): string | undefined =>
@@ -2133,23 +2160,7 @@ export function FilesApp({
             />
 
             {isTrashView && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={items.length === 0}
-                onClick={() => {
-                  void emptyFsTrash(piloti).then(() => {
-                    void playSoundThemeEvent(
-                      "trash-empty",
-                      settings.volume,
-                      settings.muted
-                    );
-                    reloadDir();
-                  });
-                }}
-              >
-                {_("Empty Trash")}
-              </Button>
+              <EmptyTrashButton disabled={items.length === 0} onEmptied={reloadDir} />
             )}
             <>
                 {/* Split button, as in Nautilus: the first half switches between the

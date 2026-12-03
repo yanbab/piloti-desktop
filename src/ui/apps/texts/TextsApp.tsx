@@ -1359,7 +1359,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           isHtmlFile ? (
             <iframe
               ref={previewIframeRef}
-              sandbox="allow-same-origin allow-scripts"
+              sandbox="allow-scripts allow-modals"
               srcDoc={content}
               title={filePath ? getBaseName(filePath) : _("Preview")}
               className="h-full w-full border-0 bg-white"

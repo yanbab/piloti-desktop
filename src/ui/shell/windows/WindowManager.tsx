@@ -42,11 +42,14 @@ import {
   type WindowResizeEdge,
 } from "@/ui/components/ui/window";
 import {
-  useWindowManager,
+  useWindowActions,
+  useWindowManagerSelector,
   type DesktopWindowInstance,
+  type ResolvedPopupWindow,
   useDesktopSettings,
   useSettingsSelector,
 } from "@/ui/context/DesktopStateContext";
+import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { cn } from "@/core/util/utils";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { showsBrowserTabs, WindowBody } from "@/ui/shell/windows/WindowBody";
@@ -80,17 +83,35 @@ export function WindowManager() {
     overviewOpen,
     launcherOpen,
     controlPanelOpen,
-    focusWindow,
     clearFocusedWindow,
+    getDockRef,
+    subscribeClientWindowRequest,
+    moveBrowserTab,
+  } = useWindowManagerSelector(
+    (wm) => ({
+      windows: wm.windows,
+      workspaceWindows: wm.workspaceWindows,
+      waylandPopups: wm.waylandPopups,
+      focusedWindowId: wm.focusedWindowId,
+      altTabOpen: wm.altTabOpen,
+      overviewOpen: wm.overviewOpen,
+      launcherOpen: wm.launcherOpen,
+      controlPanelOpen: wm.controlPanelOpen,
+      clearFocusedWindow: wm.clearFocusedWindow,
+      getDockRef: wm.getDockRef,
+      subscribeClientWindowRequest: wm.subscribeClientWindowRequest,
+      moveBrowserTab: wm.moveBrowserTab,
+    }),
+    shallowEqual,
+  );
+  const {
+    focusWindow,
     closeWindow,
     minimizeWindow,
     toggleMaximizeWindow,
     tileWindow,
     updateWindowGeometry,
-    getDockRef,
-    subscribeClientWindowRequest,
-    moveBrowserTab,
-  } = useWindowManager();
+  } = useWindowActions();
   // A window with a single tab docks into another's tabs when carried onto its tab bar.
   const moveTabRef = React.useRef(moveBrowserTab);
   moveTabRef.current = moveBrowserTab;

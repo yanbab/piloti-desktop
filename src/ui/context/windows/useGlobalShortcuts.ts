@@ -6,6 +6,7 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 export interface UseGlobalShortcutsParams {
   piloti: Piloti;
+  locked: boolean;
   overviewOpen: boolean;
   setOverviewOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleOverview: () => void;
@@ -31,6 +32,7 @@ export interface UseGlobalShortcutsParams {
 
 export function useGlobalShortcuts({
   piloti,
+  locked,
   overviewOpen,
   setOverviewOpen,
   toggleOverview,
@@ -53,6 +55,7 @@ export function useGlobalShortcuts({
   const { compositor } = useCapabilities();
   // Global Domicile key grabs
   React.useEffect(() => {
+    if (locked) return;
     const chords = [
       "Alt+Space",
       "Alt+space",
@@ -131,6 +134,7 @@ export function useGlobalShortcuts({
     altTabOpen,
     commitAltTab,
     cycleAltTab,
+    locked,
     piloti,
     setLauncherOpen,
     switchWorkspace,
@@ -140,6 +144,7 @@ export function useGlobalShortcuts({
 
   // DOM keyboard shortcuts (Browser Dev Mode & shell-focused windows)
   React.useEffect(() => {
+    if (locked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (overviewOpen && e.key === "Escape") {
         e.preventDefault();
@@ -291,6 +296,7 @@ export function useGlobalShortcuts({
     focusedWindowId,
     compositor,
     launchApp,
+    locked,
     reopenClosedBrowserTab,
     overviewOpen,
     setControlPanelOpen,

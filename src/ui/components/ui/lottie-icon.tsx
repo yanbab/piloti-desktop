@@ -3,6 +3,56 @@ import type { AnimationItem, LottiePlayer } from "lottie-web/build/player/lottie
 import { cn } from "@/core/util/utils";
 
 const parsedAnimationCache = new Map<string, Record<string, unknown>>();
+const MAX_STATIC_SVG_CACHE = 100;
+const staticFrame0SvgCache = new Map<string, SVGSVGElement>();
+
+function unclipSvg(container: HTMLElement): void {
+  const svg = container.querySelector("svg");
+  if (!svg) return;
+  svg.style.overflow = "visible";
+  svg.querySelectorAll(":scope > g[clip-path]").forEach((g) => g.removeAttribute("clip-path"));
+}
+
+function getStaticFrame0Svg(
+  lottiePlayer: LottiePlayer,
+  src: string,
+  loadedData: Record<string, unknown>,
+  overflowing: boolean,
+): SVGSVGElement | null {
+  const key = `${src}\0${overflowing ? "1" : "0"}`;
+  const cached = staticFrame0SvgCache.get(key);
+  if (cached) {
+    staticFrame0SvgCache.delete(key);
+    staticFrame0SvgCache.set(key, cached);
+    return cached;
+  }
+  if (typeof document === "undefined") return null;
+  const tmp = document.createElement("div");
+  const anim = lottiePlayer.loadAnimation({
+    container: tmp,
+    renderer: "svg",
+    loop: false,
+    autoplay: false,
+    animationData: structuredClone(loadedData),
+    rendererSettings: { preserveAspectRatio: "xMidYMid meet" },
+  });
+  try {
+    anim.goToAndStop(0, true);
+    if (overflowing) unclipSvg(tmp);
+    const svg = tmp.querySelector("svg");
+    if (!svg) return null;
+    const cloned = svg.cloneNode(true) as SVGSVGElement;
+    while (staticFrame0SvgCache.size >= MAX_STATIC_SVG_CACHE) {
+      const oldest = staticFrame0SvgCache.keys().next().value;
+      if (oldest === undefined) break;
+      staticFrame0SvgCache.delete(oldest);
+    }
+    staticFrame0SvgCache.set(key, cloned);
+    return cloned;
+  } finally {
+    anim.destroy();
+  }
+}
 
 // The player is loaded once an animated icon is drawn: an app without any
 // (most app modules) doesn't carry it.
@@ -131,6 +181,17 @@ export function LottieIcon({
   const [loadedData, setLoadedData] = React.useState<Record<string, unknown> | null>(
     () => decodeLottieDataUrl(src)
   );
+  const needsAnimation =
+    loop ||
+    playing ||
+    Boolean(open) ||
+    playNonce > initialMountPlayNonceRef.current;
+  const engagedOnMountRef = React.useRef(needsAnimation);
+  const [engaged, setEngaged] = React.useState(needsAnimation);
+
+  React.useEffect(() => {
+    if (needsAnimation && !engaged) setEngaged(true);
+  }, [needsAnimation, engaged]);
 
   React.useEffect(() => {
     const syncData = decodeLottieDataUrl(src);
@@ -174,10 +235,34 @@ export function LottieIcon({
     }
   }, []);
 
+  // Static frame-0 SVG at rest: avoids mounting a lottie-web AnimationItem per item.
   React.useEffect(() => {
     const container = containerRef.current;
-    if (!container || !loadedData || !lottie) return;
+    if (engaged || !container || !loadedData || !lottie) return;
+    const svg = getStaticFrame0Svg(lottie, src, loadedData, overflowing);
+    if (svg) container.replaceChildren(svg.cloneNode(true));
 
+    if (!animateOnHoverRef.current) return;
+    const triggerTarget =
+      container.closest(
+        "button, [role='button'], [data-dock-tile], [data-slot='dock-item'], [role='option']"
+      ) ?? container;
+    const handleEnter = () => {
+      if (!animateOnHoverRef.current) return;
+      hoveredRef.current = true;
+      setEngaged(true);
+    };
+    triggerTarget.addEventListener("pointerenter", handleEnter);
+    return () => {
+      triggerTarget.removeEventListener("pointerenter", handleEnter);
+    };
+  }, [engaged, lottie, loadedData, src, overflowing]);
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!engaged || !container || !loadedData || !lottie) return;
+
+    container.replaceChildren();
     const anim = lottie.loadAnimation({
       container,
       renderer: "svg",
@@ -191,12 +276,7 @@ export function LottieIcon({
     animRef.current = anim;
     // Some icons draw past their canvas (the full bin's lid rises above it):
     // let them, instead of cropping to the composition's box.
-    const unclip = () => {
-      const svg = container.querySelector("svg");
-      if (!svg) return;
-      svg.style.overflow = "visible";
-      svg.querySelectorAll(":scope > g[clip-path]").forEach((g) => g.removeAttribute("clip-path"));
-    };
+    const unclip = () => unclipSvg(container);
     if (overflowing) {
       unclip();
       anim.addEventListener("DOMLoaded", unclip);
@@ -205,7 +285,12 @@ export function LottieIcon({
     const isStateful = openPropRef.current !== undefined;
     if (isStateful) {
       const initOpen = Boolean(openPropRef.current) || hoveredRef.current;
-      anim.goToAndStop(initOpen ? openFrameRef.current : 0, true);
+      if (initOpen && !engagedOnMountRef.current && !isReducedMotionActive()) {
+        anim.goToAndStop(0, true);
+        syncStatefulAnimation(true);
+      } else {
+        anim.goToAndStop(initOpen ? openFrameRef.current : 0, true);
+      }
       if (playNonce > initialMountPlayNonceRef.current && !isReducedMotionActive()) {
         initialMountPlayNonceRef.current = playNonce;
         const [dStart, dEnd] = dropRangeRef.current;
@@ -214,7 +299,7 @@ export function LottieIcon({
     } else {
       anim.goToAndStop(0, true);
       if (
-        (playing || playNonce > 0) &&
+        (playing || hoveredRef.current || playNonce > 0) &&
         !isReducedMotionActive()
       ) {
         anim.goToAndPlay(0, true);
@@ -271,7 +356,7 @@ export function LottieIcon({
         animRef.current = null;
       }
     };
-  }, [lottie, loadedData, loop, syncStatefulAnimation]);
+  }, [engaged, lottie, loadedData, loop, syncStatefulAnimation]);
 
   React.useEffect(() => {
     if (open === undefined) return;

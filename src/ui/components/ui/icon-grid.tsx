@@ -7,6 +7,7 @@ import {
   type TypeAheadState,
 } from "@/core/files/type-ahead";
 import * as React from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { createPortal } from "react-dom";
 import {
@@ -364,12 +365,49 @@ export function IconGrid({
   const spatialCellWidth = metrics.cellWidth;
   const spatialCellHeight = metrics.cellHeight;
 
+  const flowPad = compactHorizontal ? 12 : 16;
+  const flowGap = compactHorizontal ? 2 : 8;
+  const flowCols = Math.max(
+    1,
+    Math.floor((size.width - flowPad * 2 + flowGap) / (effectiveCellWidth + flowGap)),
+  );
+  const flowRowStride = effectiveCellHeight + flowGap;
+  const virtualizeFlow = mode === "flow" && items.length > 80;
+  const flowRowCount = virtualizeFlow ? Math.ceil(items.length / flowCols) : 0;
+
+  const rowVirtualizer = useVirtualizer({
+    count: flowRowCount,
+    getScrollElement: () => containerRef.current,
+    estimateSize: () => flowRowStride,
+    overscan: 4,
+  });
+
+  React.useEffect(() => {
+    if (virtualizeFlow) rowVirtualizer.measure();
+  }, [flowRowStride, rowVirtualizer, virtualizeFlow]);
+
+  const flowGeometryRef = React.useRef({
+    virtualizeFlow,
+    flowPad,
+    flowGap,
+    flowCols,
+    effectiveCellWidth,
+    effectiveCellHeight,
+  });
+  flowGeometryRef.current = {
+    virtualizeFlow,
+    flowPad,
+    flowGap,
+    flowCols,
+    effectiveCellWidth,
+    effectiveCellHeight,
+  };
+
   const resolvedPositions = React.useMemo(() => {
     if (mode === "flow") {
-      const safeCols = Math.max(1, metrics.cols);
       const map: Record<string, GridCoord> = {};
       for (let i = 0; i < items.length; i += 1) {
-        map[items[i]!.id] = { col: i % safeCols, row: Math.floor(i / safeCols) };
+        map[items[i]!.id] = { col: i % flowCols, row: Math.floor(i / flowCols) };
       }
       return map;
     }
@@ -380,7 +418,7 @@ export function IconGrid({
       metrics.rows,
       align,
     );
-  }, [align, items, metrics.cols, metrics.rows, mode, positions]);
+  }, [align, flowCols, items, metrics.cols, metrics.rows, mode, positions]);
   const resolvedPositionsRef = React.useRef(resolvedPositions);
   resolvedPositionsRef.current = resolvedPositions;
   const itemsRef = React.useRef(items);
@@ -433,8 +471,17 @@ export function IconGrid({
     if (btn) {
       btn.focus({ preventScroll: true });
       btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+      return;
     }
-  }, []);
+    const g = flowGeometryRef.current;
+    if (!g.virtualizeFlow) return;
+    const idx = itemsRef.current.findIndex((i) => i.id === id);
+    if (idx < 0) return;
+    rowVirtualizer.scrollToIndex(Math.floor(idx / g.flowCols));
+    requestAnimationFrame(() => {
+      itemRefs.current.get(id)?.focus({ preventScroll: true });
+    });
+  }, [rowVirtualizer]);
 
   // Enter and Escape remove the rename field, which would leave focus on the
   // page: give it back to the icon (under its new name once listed).
@@ -726,7 +773,7 @@ export function IconGrid({
 
     const cachedRects: Array<{ id: string; left: number; top: number; right: number; bottom: number }> = [];
     const initContainer = containerRef.current;
-    if (initContainer && itemRefs.current.size > 0) {
+    if (!flowGeometryRef.current.virtualizeFlow && initContainer && itemRefs.current.size > 0) {
       const initRect = initContainer.getBoundingClientRect();
       const initScrollLeft = initContainer.scrollLeft;
       const initScrollTop = initContainer.scrollTop;
@@ -748,6 +795,31 @@ export function IconGrid({
     const getHitIds = (
       selectionRect: { left: number; top: number; right: number; bottom: number },
     ): string[] => {
+      const fg = flowGeometryRef.current;
+      if (fg.virtualizeFlow) {
+        const inset = 4;
+        const strideX = fg.effectiveCellWidth + fg.flowGap;
+        const strideY = fg.effectiveCellHeight + fg.flowGap;
+        const hit: string[] = [];
+        const list = itemsRef.current;
+        for (let i = 0; i < list.length; i += 1) {
+          const col = i % fg.flowCols;
+          const row = Math.floor(i / fg.flowCols);
+          const itemLeft = fg.flowPad + col * strideX + inset;
+          const itemTop = fg.flowPad + row * strideY + inset;
+          const itemRight = itemLeft + fg.effectiveCellWidth - inset * 2;
+          const itemBottom = itemTop + fg.effectiveCellHeight - inset * 2;
+          if (
+            selectionRect.left <= itemRight &&
+            selectionRect.right >= itemLeft &&
+            selectionRect.top <= itemBottom &&
+            selectionRect.bottom >= itemTop
+          ) {
+            hit.push(list[i]!.id);
+          }
+        }
+        return hit;
+      }
       if (cachedRects.length === 0) {
         return findItemsInRect(itemsRef.current, resolvedPositionsRef.current, selectionRect, metricsRef.current);
       }
@@ -958,6 +1030,378 @@ export function IconGrid({
       )
     : null;
 
+  const renderGridItem = (item: IconGridItem) => {
+    const selected = selectedSet.has(item.id);
+    const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
+    const coord =
+      (!isDragging && preview ? preview[item.id] : undefined) ??
+      resolvedPositions[item.id] ?? { col: 0, row: 0 };
+
+    const spatialStyle: React.CSSProperties =
+      mode === "spatial"
+        ? {
+            position: "absolute",
+            left: `${padding + coord.col * spatialCellWidth}px`,
+            top: `${padding + coord.row * spatialCellHeight}px`,
+            width: `${spatialCellWidth}px`,
+            height: `${spatialCellHeight}px`,
+            zIndex: isDragging ? 1 : selected ? 20 : 1,
+            opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+            // Neighbours glide aside (springy) while a drag previews the drop.
+            transition:
+              drag && !isDragging
+                ? dragShuffleCss("left", "top")
+                : undefined,
+          }
+        : {
+            width: `${effectiveCellWidth}px`,
+            height: `${effectiveCellHeight}px`,
+            opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+          };
+
+    return (
+      <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled}>
+        {(dnd) => (
+      <button
+        ref={(node) => {
+          dnd.setNodeRef(node);
+          if (node) {
+            itemRefs.current.set(item.id, node);
+          } else {
+            itemRefs.current.delete(item.id);
+          }
+        }}
+        type="button"
+        role="gridcell"
+        aria-selected={selected}
+        data-vfs-drop-path={
+          item.kind === "directory" ? item.path : undefined
+        }
+        tabIndex={
+          item.id === primarySelectedId ||
+          (!primarySelectedId && item.id === firstVisibleId)
+            ? 0
+            : -1
+        }
+        style={spatialStyle}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          let nextSelectedIds: string[];
+          if (e.metaKey || e.ctrlKey) {
+            nextSelectedIds = selectedSet.has(item.id)
+              ? selectedIds.filter((id) => id !== item.id)
+              : [...selectedIds, item.id];
+            onSelectIds(nextSelectedIds);
+          } else if (e.shiftKey) {
+            nextSelectedIds = selectedSet.has(item.id)
+              ? [...selectedIds]
+              : [...selectedIds, item.id];
+            if (!selectedSet.has(item.id)) {
+              onSelectIds(nextSelectedIds);
+            }
+          } else if (!selectedSet.has(item.id)) {
+            nextSelectedIds = [item.id];
+            onSelectIds(nextSelectedIds);
+          } else {
+            nextSelectedIds = [...selectedIds];
+          }
+          const activeDraggedIds = nextSelectedIds.includes(item.id)
+            ? nextSelectedIds
+            : [item.id];
+          pendingDragIdsRef.current = activeDraggedIds;
+          if (dragEnabled) dnd.listeners?.onPointerDown?.(e);
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (suppressClickRef.current === item.id) {
+            suppressClickRef.current = null;
+            return;
+          }
+          if (e.metaKey || e.ctrlKey || e.shiftKey) {
+            return;
+          }
+          if (selectedIds.length !== 1 || !selectedSet.has(item.id)) {
+            onSelectIds([item.id]);
+          }
+          if (settings.fileActivationMode !== "double" || item.kind === "desktop-entry") {
+            captureLaunchOriginFromElement(e.currentTarget);
+            activateItem(item);
+          }
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          if (settings.fileActivationMode === "double" && item.kind !== "desktop-entry") {
+            captureLaunchOriginFromElement(e.currentTarget);
+            activateItem(item);
+          }
+        }}
+        onDragOver={(e) => {
+          if (item.kind !== "directory") return;
+          e.preventDefault();
+          if (hoveredDropPath !== item.path) {
+            setHoveredDropPath(item.path);
+          }
+        }}
+        onDragLeave={() => {
+          if (hoveredDropPath === item.path) {
+            setHoveredDropPath(null);
+          }
+        }}
+        onDrop={(e) => {
+          if (hoveredDropPath === item.path) {
+            setHoveredDropPath(null);
+          }
+          if (
+            item.kind === "directory" &&
+            item.path &&
+            e.dataTransfer?.files?.length
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            void importFsFiles(piloti, item.path, e.dataTransfer.files).then((created) => {
+              recordCreated({ piloti }, created, "Create");
+              window.dispatchEvent(
+                new CustomEvent("piloti:folder-drop-anim", {
+                  detail: { path: item.path },
+                }),
+              );
+            });
+          }
+        }}
+        onContextMenu={(e) => {
+          captureLaunchOriginFromElement(e.currentTarget, 10000);
+          if (!selectedSet.has(item.id)) {
+            onSelectIds([item.id]);
+          }
+          if (onContextMenuItem) {
+            onContextMenuItem(item, e);
+          }
+        }}
+        className={cn(
+          "group relative flex cursor-default rounded-ui-box outline-none select-none",
+          compactHorizontal
+            ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
+            : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
+          !isDragging &&
+            "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
+          isDragging && "opacity-25",
+        )}
+      >
+        <div
+          style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
+          className={cn(
+            "relative shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[width,height,opacity,filter] duration-200 ease-[var(--fx-ease-settle)]",
+            item.kind === "file" &&
+              item.path &&
+              openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
+              "opacity-55 grayscale-[0.45] brightness-90"
+          )}
+        >
+          <LazyThumbnail item={item}>{(thumbUrl) => {
+            if (thumbUrl) {
+              return <ThumbnailFrame url={thumbUrl} />;
+            }
+            if (item.kind === "directory" && item.placeIcon && item.iconUrl) {
+              return (
+                <img
+                  src={item.iconUrl}
+                  alt=""
+                  draggable={false}
+                  className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                />
+              );
+            }
+            if (item.kind === "directory") {
+              const normDir = item.path?.replace(/\/+$/, "") || "/";
+              const isOpened =
+                openFolderPaths.has(item.path) ||
+                hoveredDropPath === item.path ||
+                openingDirPath === normDir;
+              return (
+                <ThemeFolderIcon
+                  accentColor={settings.accentColor}
+                  opened={isOpened}
+                  playNonce={folderDropNonces[normDir] ?? 0}
+                  pathOrName={item.path || item.name}
+                  className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                />
+              );
+            }
+            if (item.kind === "file") {
+              const normFile = item.path?.replace(/\/+$/, "") || "/";
+              if (item.iconUrl) {
+                if (isLottieIconUrl(item.iconUrl)) {
+                  return (
+                    <LottieIcon
+                      src={item.iconUrl}
+                      playNonce={fileAnimNonces[normFile] ?? 0}
+                      className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                    />
+                  );
+                }
+                return (
+                  <img
+                    src={item.iconUrl}
+                    alt=""
+                    draggable={false}
+                    className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                  />
+                );
+              }
+              return (
+                <DynamicFileIcon
+                  accentColor={settings.accentColor}
+                  name={item.name}
+                  iconCandidates={item.iconCandidates}
+                  isEmpty={item.isEmpty}
+                  className="size-full"
+                />
+              );
+            }
+            return (
+              <AppSquircleIcon
+                iconName={item.iconName}
+                iconUrl={resolveItemIconUrl(item)}
+                squircle={false}
+                className="size-full"
+                glyphClassName="size-7"
+              />
+            );
+          }}</LazyThumbnail>
+          {item.isSymlink && (
+            <span
+              aria-hidden
+              title="Symbolic link"
+              className="pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full bg-ui-emblem text-ui-emblem-label shadow ring-1 ring-black/25"
+            >
+              <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="var(--ui-emblem-label, #27272a)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 12 12 4M6 4h6v6" />
+              </svg>
+            </span>
+          )}
+          {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
+            <div
+              className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
+            >
+              {(emblemsMap[item.path] ?? [])
+                .map((emblemId, emblemIdx) => {
+                const meta = EMBLEM_META[emblemId];
+                const overlapStyle =
+                  emblemIdx > 0
+                    ? { marginTop: `-${emblemStackOverlap}px` }
+                    : undefined;
+                const EmblemIcon =
+                  emblemId === "favorite"
+                    ? StarIcon
+                    : emblemId === "important"
+                    ? AlertCircleIcon
+                    : emblemId === "work"
+                      ? BriefcaseIcon
+                      : TagIcon;
+                return (
+                  <span
+                    key={emblemId}
+                    aria-label={meta.label}
+                    style={{
+                      width: `${emblemSize}px`,
+                      height: `${emblemSize}px`,
+                      ...overlapStyle,
+                    }}
+                    className={cn(
+                      "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25 dark:ring-white/20",
+                      meta.badgeBgClass,
+                    )}
+                  >
+                    <EmblemIcon
+                      style={{
+                        width: `${emblemGlyphSize}px`,
+                        height: `${emblemGlyphSize}px`,
+                      }}
+                    />
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {settings.showFileExtensionBadges !== false &&
+            !compactHorizontal &&
+            item.kind === "file" &&
+            (() => {
+              const [, ext] = splitFileNameExt(item.name, item.kind);
+              const cleanExt = ext.replace(/^\./, "").toUpperCase();
+              if (!cleanExt || cleanExt.length > 6) return null;
+              return (
+                <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-10 rounded bg-ui-hud-dark px-1 py-0.5 text-ui-caption leading-none font-bold tracking-wide text-ui-hud-dark-label shadow-xs ring-1 ring-ui-hud-dark-border">
+                  {cleanExt}
+                </span>
+              );
+            })()}
+        </div>
+        {renamingId === item.id ? (
+          <input
+            type="text"
+            defaultValue={item.name}
+            autoFocus
+            style={{ width: `${Math.max(4, item.name.length + 1)}ch` }}
+            onInput={(e) => {
+              e.currentTarget.style.width = `${Math.max(4, e.currentTarget.value.length + 1)}ch`;
+            }}
+            ref={(el) => {
+              if (!el) return;
+              requestAnimationFrame(() => {
+                const [stem] = splitFileNameExt(item.name, item.kind);
+                el.setSelectionRange(0, stem.length);
+              });
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                refocusAfterRenameRef.current = true;
+                onCommitRename?.(item, e.currentTarget.value);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                refocusAfterRenameRef.current = true;
+                onCancelRename?.();
+              }
+            }}
+            onBlur={(e) => {
+              onCommitRename?.(item, e.currentTarget.value);
+            }}
+            className={cn(
+              "w-auto min-w-[3.5rem] max-w-full rounded-ui-control border border-ui-accent bg-ui-window px-1.5 py-0.5 text-ui-body leading-tight font-medium text-ui-label outline-none",
+              compactHorizontal ? "text-left" : "text-center",
+            )}
+          />
+        ) : (
+          <span
+            data-slot="icon-label"
+            data-selected={selected || undefined}
+            className={cn(
+              "w-fit max-w-full shrink-0 rounded px-1.5 py-0.5 text-ui-body leading-[1.3] font-medium text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]",
+              compactHorizontal && "truncate",
+              selected && "bg-ui-accent text-white drop-shadow-none",
+            )}
+          >
+            <span
+              className={cn(
+                !compactHorizontal &&
+                  "block line-clamp-2 break-words pb-[1px]",
+              )}
+            >
+              {item.name}
+            </span>
+          </span>
+        )}
+      </button>
+        )}
+      </GridDraggable>
+    );
+  };
+
   return (
     <DndContext
       sensors={dndSensors}
@@ -1007,12 +1451,15 @@ export function IconGrid({
           suppressContainerClickRef.current = false;
         }
       }}
+      style={virtualizeFlow ? { padding: `${flowPad}px` } : undefined}
       className={cn(
         "relative h-full w-full overflow-hidden bg-transparent outline-none",
-        mode === "flow" &&
-          (compactHorizontal
-            ? "flex flex-wrap content-start gap-0.5 overflow-y-auto p-3"
-            : "flex flex-wrap content-start gap-2 overflow-y-auto p-4"),
+        virtualizeFlow
+          ? "overflow-y-auto overflow-x-hidden"
+          : mode === "flow" &&
+            (compactHorizontal
+              ? "flex flex-wrap content-start gap-0.5 overflow-y-auto p-3"
+              : "flex flex-wrap content-start gap-2 overflow-y-auto p-4"),
         className,
       )}
     >
@@ -1029,377 +1476,31 @@ export function IconGrid({
         />
       )}
 
-      {items.map((item) => {
-        const selected = selectedSet.has(item.id);
-        const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-        const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
-        const coord =
-          (!isDragging && preview ? preview[item.id] : undefined) ??
-          resolvedPositions[item.id] ?? { col: 0, row: 0 };
-
-        const spatialStyle: React.CSSProperties =
-          mode === "spatial"
-            ? {
-                position: "absolute",
-                left: `${padding + coord.col * spatialCellWidth}px`,
-                top: `${padding + coord.row * spatialCellHeight}px`,
-                width: `${spatialCellWidth}px`,
-                height: `${spatialCellHeight}px`,
-                zIndex: isDragging ? 1 : selected ? 20 : 1,
-                opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
-                // Neighbours glide aside (springy) while a drag previews the drop.
-                transition:
-                  drag && !isDragging
-                    ? dragShuffleCss("left", "top")
-                    : undefined,
-              }
-            : {
-                width: `${effectiveCellWidth}px`,
-                height: `${effectiveCellHeight}px`,
-                opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
-              };
-
-        return (
-          <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled}>
-            {(dnd) => (
-          <button
-            ref={(node) => {
-              dnd.setNodeRef(node);
-              if (node) {
-                itemRefs.current.set(item.id, node);
-              } else {
-                itemRefs.current.delete(item.id);
-              }
-            }}
-            type="button"
-            role="gridcell"
-            aria-selected={selected}
-            data-vfs-drop-path={
-              item.kind === "directory" ? item.path : undefined
-            }
-            tabIndex={
-              item.id === primarySelectedId ||
-              (!primarySelectedId && item.id === firstVisibleId)
-                ? 0
-                : -1
-            }
-            style={spatialStyle}
-            onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              let nextSelectedIds: string[];
-              if (e.metaKey || e.ctrlKey) {
-                nextSelectedIds = selectedSet.has(item.id)
-                  ? selectedIds.filter((id) => id !== item.id)
-                  : [...selectedIds, item.id];
-                onSelectIds(nextSelectedIds);
-              } else if (e.shiftKey) {
-                nextSelectedIds = selectedSet.has(item.id)
-                  ? [...selectedIds]
-                  : [...selectedIds, item.id];
-                if (!selectedSet.has(item.id)) {
-                  onSelectIds(nextSelectedIds);
-                }
-              } else if (!selectedSet.has(item.id)) {
-                nextSelectedIds = [item.id];
-                onSelectIds(nextSelectedIds);
-              } else {
-                nextSelectedIds = [...selectedIds];
-              }
-              const activeDraggedIds = nextSelectedIds.includes(item.id)
-                ? nextSelectedIds
-                : [item.id];
-              pendingDragIdsRef.current = activeDraggedIds;
-              if (dragEnabled) dnd.listeners?.onPointerDown?.(e);
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (suppressClickRef.current === item.id) {
-                suppressClickRef.current = null;
-                return;
-              }
-              if (e.metaKey || e.ctrlKey || e.shiftKey) {
-                return;
-              }
-              if (selectedIds.length !== 1 || !selectedSet.has(item.id)) {
-                onSelectIds([item.id]);
-              }
-              if (settings.fileActivationMode !== "double" || item.kind === "desktop-entry") {
-                captureLaunchOriginFromElement(e.currentTarget);
-                activateItem(item);
-              }
-            }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              if (settings.fileActivationMode === "double" && item.kind !== "desktop-entry") {
-                captureLaunchOriginFromElement(e.currentTarget);
-                activateItem(item);
-              }
-            }}
-            onDragOver={(e) => {
-              if (item.kind !== "directory") return;
-              e.preventDefault();
-              if (hoveredDropPath !== item.path) {
-                setHoveredDropPath(item.path);
-              }
-            }}
-            onDragLeave={() => {
-              if (hoveredDropPath === item.path) {
-                setHoveredDropPath(null);
-              }
-            }}
-            onDrop={(e) => {
-              if (hoveredDropPath === item.path) {
-                setHoveredDropPath(null);
-              }
-              if (
-                item.kind === "directory" &&
-                item.path &&
-                e.dataTransfer?.files?.length
-              ) {
-                e.preventDefault();
-                e.stopPropagation();
-                void importFsFiles(piloti, item.path, e.dataTransfer.files).then((created) => {
-                  recordCreated({ piloti }, created, "Create");
-                  window.dispatchEvent(
-                    new CustomEvent("piloti:folder-drop-anim", {
-                      detail: { path: item.path },
-                    }),
-                  );
-                });
-              }
-            }}
-            onContextMenu={(e) => {
-              captureLaunchOriginFromElement(e.currentTarget, 10000);
-              if (!selectedSet.has(item.id)) {
-                onSelectIds([item.id]);
-              }
-              if (onContextMenuItem) {
-                onContextMenuItem(item, e);
-              }
-            }}
-            className={cn(
-              "group relative flex cursor-default rounded-ui-box outline-none select-none",
-              compactHorizontal
-                ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
-                : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
-              !isDragging &&
-                "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
-              isDragging && "opacity-25",
-            )}
-          >
-            <div
-              style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
-              className={cn(
-                "relative shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[width,height,opacity,filter] duration-200 ease-[var(--fx-ease-settle)]",
-                item.kind === "file" &&
-                  item.path &&
-                  openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
-                  "opacity-55 grayscale-[0.45] brightness-90"
-              )}
-            >
-              <LazyThumbnail item={item}>{(thumbUrl) => {
-                if (thumbUrl) {
-                  return <ThumbnailFrame url={thumbUrl} />;
-                }
-                if (item.kind === "directory" && item.placeIcon && item.iconUrl) {
-                  return (
-                    <img
-                      src={item.iconUrl}
-                      alt=""
-                      draggable={false}
-                      className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
-                    />
-                  );
-                }
-                if (item.kind === "directory") {
-                  const normDir = item.path?.replace(/\/+$/, "") || "/";
-                  const isOpened =
-                    openFolderPaths.has(item.path) ||
-                    hoveredDropPath === item.path ||
-                    openingDirPath === normDir;
-                  return (
-                    <ThemeFolderIcon
-                      accentColor={settings.accentColor}
-                      opened={isOpened}
-                      playNonce={folderDropNonces[normDir] ?? 0}
-                      pathOrName={item.path || item.name}
-                      className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
-                    />
-                  );
-                }
-                if (item.kind === "file") {
-                  const normFile = item.path?.replace(/\/+$/, "") || "/";
-                  if (item.iconUrl) {
-                    if (isLottieIconUrl(item.iconUrl)) {
-                      return (
-                        <LottieIcon
-                          src={item.iconUrl}
-                          playNonce={fileAnimNonces[normFile] ?? 0}
-                          className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
-                        />
-                      );
-                    }
-                    return (
-                      <img
-                        src={item.iconUrl}
-                        alt=""
-                        draggable={false}
-                        className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
-                      />
-                    );
-                  }
-                  return (
-                    <DynamicFileIcon
-                      accentColor={settings.accentColor}
-                      name={item.name}
-                      iconCandidates={item.iconCandidates}
-                      isEmpty={item.isEmpty}
-                      className="size-full"
-                    />
-                  );
-                }
-                return (
-                  <AppSquircleIcon
-                    iconName={item.iconName}
-                    iconUrl={resolveItemIconUrl(item)}
-                    squircle={false}
-                    className="size-full"
-                    glyphClassName="size-7"
-                  />
-                );
-              }}</LazyThumbnail>
-              {item.isSymlink && (
-                <span
-                  aria-hidden
-                  title="Symbolic link"
-                  className="pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full bg-ui-emblem text-ui-emblem-label shadow ring-1 ring-black/25"
-                >
-                  <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="var(--ui-emblem-label, #27272a)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 12 12 4M6 4h6v6" />
-                  </svg>
-                </span>
-              )}
-              {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
-                <div
-                  className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
-                >
-                  {(emblemsMap[item.path] ?? [])
-                    .map((emblemId, emblemIdx) => {
-                    const meta = EMBLEM_META[emblemId];
-                    const overlapStyle =
-                      emblemIdx > 0
-                        ? { marginTop: `-${emblemStackOverlap}px` }
-                        : undefined;
-                    const EmblemIcon =
-                      emblemId === "favorite"
-                        ? StarIcon
-                        : emblemId === "important"
-                        ? AlertCircleIcon
-                        : emblemId === "work"
-                          ? BriefcaseIcon
-                          : TagIcon;
-                    return (
-                      <span
-                        key={emblemId}
-                        aria-label={meta.label}
-                        style={{
-                          width: `${emblemSize}px`,
-                          height: `${emblemSize}px`,
-                          ...overlapStyle,
-                        }}
-                        className={cn(
-                          "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25 dark:ring-white/20",
-                          meta.badgeBgClass,
-                        )}
-                      >
-                        <EmblemIcon
-                          style={{
-                            width: `${emblemGlyphSize}px`,
-                            height: `${emblemGlyphSize}px`,
-                          }}
-                        />
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-              {settings.showFileExtensionBadges !== false &&
-                !compactHorizontal &&
-                item.kind === "file" &&
-                (() => {
-                  const [, ext] = splitFileNameExt(item.name, item.kind);
-                  const cleanExt = ext.replace(/^\./, "").toUpperCase();
-                  if (!cleanExt || cleanExt.length > 6) return null;
-                  return (
-                    <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-10 rounded bg-ui-hud-dark px-1 py-0.5 text-ui-caption leading-none font-bold tracking-wide text-ui-hud-dark-label shadow-xs ring-1 ring-ui-hud-dark-border">
-                      {cleanExt}
-                    </span>
-                  );
-                })()}
-            </div>
-            {renamingId === item.id ? (
-              <input
-                type="text"
-                defaultValue={item.name}
-                autoFocus
-                style={{ width: `${Math.max(4, item.name.length + 1)}ch` }}
-                onInput={(e) => {
-                  e.currentTarget.style.width = `${Math.max(4, e.currentTarget.value.length + 1)}ch`;
+      {virtualizeFlow ? (
+        <div
+          className="relative w-full"
+          style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+        >
+          {rowVirtualizer.getVirtualItems().map((vRow) => {
+            const start = vRow.index * flowCols;
+            const rowItems = items.slice(start, start + flowCols);
+            return (
+              <div
+                key={vRow.key}
+                className="absolute inset-x-0 top-0 flex"
+                style={{
+                  gap: `${flowGap}px`,
+                  transform: `translateY(${vRow.start}px)`,
                 }}
-                ref={(el) => {
-                  if (!el) return;
-                  requestAnimationFrame(() => {
-                    const [stem] = splitFileNameExt(item.name, item.kind);
-                    el.setSelectionRange(0, stem.length);
-                  });
-                }}
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    refocusAfterRenameRef.current = true;
-                    onCommitRename?.(item, e.currentTarget.value);
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    refocusAfterRenameRef.current = true;
-                    onCancelRename?.();
-                  }
-                }}
-                onBlur={(e) => {
-                  onCommitRename?.(item, e.currentTarget.value);
-                }}
-                className={cn(
-                  "w-auto min-w-[3.5rem] max-w-full rounded-ui-control border border-ui-accent bg-ui-window px-1.5 py-0.5 text-ui-body leading-tight font-medium text-ui-label outline-none",
-                  compactHorizontal ? "text-left" : "text-center",
-                )}
-              />
-            ) : (
-              <span
-                data-slot="icon-label"
-                data-selected={selected || undefined}
-                className={cn(
-                  "w-fit max-w-full shrink-0 rounded px-1.5 py-0.5 text-ui-body leading-[1.3] font-medium text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]",
-                  compactHorizontal && "truncate",
-                  selected && "bg-ui-accent text-white drop-shadow-none",
-                )}
               >
-                <span
-                  className={cn(
-                    !compactHorizontal &&
-                      "block line-clamp-2 break-words pb-[1px]",
-                  )}
-                >
-                  {item.name}
-                </span>
-              </span>
-            )}
-          </button>
-            )}
-          </GridDraggable>
-        );
-      })}
+                {rowItems.map(renderGridItem)}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        items.map(renderGridItem)
+      )}
 
     </div>
     {typeof document !== "undefined" &&

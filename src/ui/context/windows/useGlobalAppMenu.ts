@@ -42,19 +42,26 @@ export function useGlobalAppMenu({
   setLauncherOpen,
   setControlPanelOpen,
 }: UseGlobalAppMenuParams) {
+  const hasFocused = Boolean(focusedWindow);
+  const fwAppId = focusedWindow?.appId;
+  const fwBrowserWindowId = focusedWindow?.browserWindowId;
+  const fwBrowserUrl = focusedWindow?.browserUrl;
+  const fwTitle = focusedWindow?.title;
+  const fwIconUrl = focusedWindow?.iconUrl;
+
   const activeAppDef = React.useMemo<AppDefinition>(() => {
-    if (focusedWindow) {
+    if (hasFocused && fwAppId) {
       // Our app modules are web views too, but they are our apps, not web pages:
       // their whole menus, whose actions reach them as `piloti:app-action`
       // (`use-module-channel.ts`) and whose checks come back in their state.
       const moduleDef =
-        resolveAppModuleByUrl(focusedWindow.browserUrl) &&
-        APP_CATALOG.find((a) => a.id === focusedWindow.appId);
+        resolveAppModuleByUrl(fwBrowserUrl) &&
+        APP_CATALOG.find((a) => a.id === fwAppId);
       if (moduleDef) return moduleDef;
-      if (focusedWindow.browserWindowId) {
+      if (fwBrowserWindowId) {
         const safeLabel = resolveWebAppTitle({
-          rawUrl: focusedWindow.browserUrl,
-          hostTitle: focusedWindow.title,
+          rawUrl: fwBrowserUrl,
+          hostTitle: fwTitle,
           installedApps: installedWebApps,
           fallback: "Web",
         });
@@ -66,27 +73,24 @@ export function useGlobalAppMenu({
             defaultSize: { width: 880, height: 560 },
             menus: [],
           }),
-          id: focusedWindow.appId,
+          id: fwAppId,
           name: safeLabel,
           shortName: safeLabel,
-          description: focusedWindow.browserUrl || "Web Application",
-          iconUrl: focusedWindow.iconUrl,
+          description: fwBrowserUrl || "Web Application",
+          iconUrl: fwIconUrl,
         };
       }
-      const def = APP_CATALOG.find((a) => a.id === focusedWindow.appId);
+      const def = APP_CATALOG.find((a) => a.id === fwAppId);
       if (def) return def;
       const xdgMatch = installedXdgApps.find(
         (e) =>
-          e.appId === focusedWindow.appId ||
-          e.desktopId === focusedWindow.appId ||
-          e.appId.toLowerCase() === focusedWindow.appId.toLowerCase() ||
+          e.appId === fwAppId ||
+          e.desktopId === fwAppId ||
+          e.appId.toLowerCase() === fwAppId.toLowerCase() ||
           e.desktopId.replace(/\.desktop$/i, "").toLowerCase() ===
-            focusedWindow.appId.toLowerCase(),
+            fwAppId.toLowerCase(),
       );
-      const matched = matchAppFromWayland(
-        focusedWindow.appId,
-        focusedWindow.title,
-      );
+      const matched = matchAppFromWayland(fwAppId, fwTitle ?? "");
       if (xdgMatch) {
         return {
           ...matched,
@@ -145,7 +149,16 @@ export function useGlobalAppMenu({
         },
       ],
     };
-  }, [focusedWindow, installedWebApps, installedXdgApps]);
+  }, [
+    hasFocused,
+    fwAppId,
+    fwBrowserWindowId,
+    fwBrowserUrl,
+    fwTitle,
+    fwIconUrl,
+    installedWebApps,
+    installedXdgApps,
+  ]);
 
   const handleMenuAction = React.useCallback(
     (actionId: string) => {

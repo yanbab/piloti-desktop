@@ -4,6 +4,7 @@ import { retainVfsWatch } from "@/platform/shared/vfs-query";
 import { CropIcon } from "lucide-react";
 import { CheckIcon, Maximize2Icon, RotateCcwIcon, RotateCwIcon, SaveIcon, XIcon, ZoomInIcon, ZoomOutIcon } from "@/ui/components/ui/symbols";
 import { UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
+import { Banner } from "@/ui/components/ui/banner";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
@@ -23,6 +24,29 @@ const STATE_KEY = "images-state";
 /** Skip persisting unsaved crops larger than this (data URL chars) to keep state files small. */
 const MAX_PERSISTED_CROP_CHARS = 3_000_000;
 const MAX_PERSISTED_FILES = 200;
+
+function saveMimeForPath(path: string): { mime: string; quality?: number } | null {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "svg" || ext === "svgz" || ext === "gif") return null;
+  if (ext === "jpg" || ext === "jpeg") return { mime: "image/jpeg", quality: 0.92 };
+  if (ext === "webp") return { mime: "image/webp", quality: 0.92 };
+  return { mime: "image/png" };
+}
+
+function screenPointToLocalPercent(
+  clientX: number,
+  clientY: number,
+  rect: DOMRect,
+  rotation: number,
+): [number, number] {
+  const u = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const v = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+  const norm = ((rotation % 360) + 360) % 360;
+  if (norm === 90) return [v * 100, (1 - u) * 100];
+  if (norm === 180) return [(1 - u) * 100, (1 - v) * 100];
+  if (norm === 270) return [(1 - v) * 100, u * 100];
+  return [u * 100, v * 100];
+}
 
 interface PersistedImageViewState {
   zoom: number;
@@ -105,6 +129,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   const [pan, setPan] = React.useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = React.useState(false);
   const [rotation, setRotation] = React.useState(0);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const [cropping, setCropping] = React.useState(false);
   const [cropRect, setCropRect] = React.useState({
     x: 15,
@@ -141,6 +166,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     setZoom(persisted?.zoom ?? 1);
     setRotation(persisted?.rotation ?? 0);
     setCroppedDataUrl(persisted?.unsavedCrop ?? null);
+    setSaveError(null);
     restoredPathRef.current = activePath;
   }, [activePath, host]);
 
@@ -257,15 +283,22 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   }, []);
 
   const canSave = Boolean(
-    (croppedDataUrl || rotation !== 0) && activePath.startsWith("/"),
+    (croppedDataUrl || rotation !== 0) &&
+      activePath.startsWith("/") &&
+      saveMimeForPath(activePath) !== null,
   );
 
-  const handleSave = React.useCallback(async () => {
+  const handleSave = React.useCallback(async (): Promise<boolean> => {
     const img = imgRef.current;
-    if (!img || !activePath.startsWith("/")) return;
+    if (!img || !activePath.startsWith("/")) return false;
+    const fmt = saveMimeForPath(activePath);
+    if (!fmt) {
+      setSaveError(_("Cannot overwrite this image format."));
+      return false;
+    }
     const natW = img.naturalWidth || img.width;
     const natH = img.naturalHeight || img.height;
-    if (!natW || !natH) return;
+    if (!natW || !natH) return false;
 
     const normRot = ((rotation % 360) + 360) % 360;
     const swap = normRot === 90 || normRot === 270;
@@ -273,13 +306,13 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     canvas.width = swap ? natH : natW;
     canvas.height = swap ? natW : natH;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return false;
 
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate((normRot * Math.PI) / 180);
     ctx.drawImage(img, -natW / 2, -natH / 2, natW, natH);
     try {
-      const nextDataUrl = canvas.toDataURL("image/png");
+      const nextDataUrl = canvas.toDataURL(fmt.mime, fmt.quality);
       // A disk gets the picture's bytes; the browser VFS keeps data URLs.
       const data = binaryFiles
         ? Uint8Array.from(atob(nextDataUrl.split(",")[1] ?? ""), (c) => c.charCodeAt(0))
@@ -288,8 +321,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
       setImageSrc(nextDataUrl);
       setCroppedDataUrl(null);
       setRotation(0);
-    } catch {
-      // ignore tainted canvas
+      setSaveError(null);
+      return true;
+    } catch (err) {
+      console.warn("[piloti] failed to save image", err);
+      setSaveError(err instanceof Error && err.message ? err.message : _("Failed to save image."));
+      return false;
     }
   }, [activePath, host.vfs, binaryFiles, rotation]);
 
@@ -541,6 +578,20 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
         </HeaderBar.End>
       </HeaderBar>
 
+      {saveError && (
+        <Banner>
+          <span role="alert">{saveError}</span>
+          <button
+            type="button"
+            aria-label={_("Close")}
+            onClick={() => setSaveError(null)}
+            className="ml-2 inline-flex align-middle"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </Banner>
+      )}
+
       {/* Canvas */}
       <div
         onWheel={handleWheel}
@@ -614,33 +665,17 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                   const drag = cropDragRef.current;
                   if (!drag || drag.rect.width === 0 || drag.rect.height === 0)
                     return;
-                  const x1 = Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      ((drag.startX - drag.rect.left) / drag.rect.width) * 100,
-                    ),
+                  const [x1, y1] = screenPointToLocalPercent(
+                    drag.startX,
+                    drag.startY,
+                    drag.rect,
+                    rotation,
                   );
-                  const y1 = Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      ((drag.startY - drag.rect.top) / drag.rect.height) * 100,
-                    ),
-                  );
-                  const x2 = Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      ((e.clientX - drag.rect.left) / drag.rect.width) * 100,
-                    ),
-                  );
-                  const y2 = Math.max(
-                    0,
-                    Math.min(
-                      100,
-                      ((e.clientY - drag.rect.top) / drag.rect.height) * 100,
-                    ),
+                  const [x2, y2] = screenPointToLocalPercent(
+                    e.clientX,
+                    e.clientY,
+                    drag.rect,
+                    rotation,
                   );
                   setCropRect({
                     x: Math.min(x1, x2),
@@ -776,8 +811,9 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             performClose();
           }}
           onSave={async () => {
-            await handleSave();
+            const ok = await handleSave();
             setConfirmCloseOpen(false);
+            if (!ok) return;
             forceCloseRef.current = true;
             performClose();
           }}

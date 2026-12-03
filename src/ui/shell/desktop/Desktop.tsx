@@ -20,13 +20,15 @@ import {
 import {
   DesktopStateProvider,
   useApps,
-  useSystemBackends,
+  useSystemActions,
+  useSystemBackendsSelector,
   useWindowActions,
   useWindowManagerSelector,
   useDesktopSettings,
   useSettingsSelector,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import {
   canonicalizeWebUrl,
   getHostnameFallbackTitle,
@@ -95,6 +97,7 @@ import { listFsTemplates } from "@/platform/shared/fs-bridge";
 import { useVfsQuery } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { fadeRoot } from "@/ui/fx/boot-fade";
+import { FX_DURATION } from "@/ui/fx/motion";
 
 const NO_TEMPLATES: WebVfsEntry[] = [];
 
@@ -125,8 +128,17 @@ function DesktopSurface() {
     pendingPowerAction,
     sessionExiting,
     webPowerPhase,
-    powerOnSimulatedMachine,
-  } = useSystemBackends();
+  } = useSystemBackendsSelector(
+    (s) => ({
+      locked: s.locked,
+      idleWarningMs: s.idleWarningMs,
+      pendingPowerAction: s.pendingPowerAction,
+      sessionExiting: s.sessionExiting,
+      webPowerPhase: s.webPowerPhase,
+    }),
+    shallowEqual,
+  );
+  const { powerOnSimulatedMachine } = useSystemActions();
   React.useEffect(() => {
     fadeRoot(!sessionExiting);
   }, [sessionExiting]);
@@ -168,9 +180,19 @@ function DesktopSurface() {
     ).data ?? NO_TEMPLATES;
 
   const brightnessFilter =
-    settings.brightness < 100
+    simulatedHardware && settings.brightness < 100
       ? `brightness(${0.45 + (settings.brightness / 100) * 0.55})`
       : undefined;
+
+  const [lockMounted, setLockMounted] = React.useState(locked);
+  React.useEffect(() => {
+    if (locked) {
+      setLockMounted(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setLockMounted(false), FX_DURATION.overview + 50);
+    return () => window.clearTimeout(timer);
+  }, [locked]);
 
   const overviewMounted = useSlidePresence(overviewOpen);
   const oskOpen = useOnScreenKeyboardOpen();
@@ -328,7 +350,7 @@ function DesktopSurface() {
       )}
 
       {/* PAM / Compositor Lock Screen */}
-      {locked && (
+      {lockMounted && (
         <React.Suspense fallback={null}>
           <LockScreen />
         </React.Suspense>
@@ -378,7 +400,7 @@ function DomicileShellCommandBridge() {
     requestPowerAction,
     takeScreenshot,
     startScreenRecording,
-  } = useSystemBackends();
+  } = useSystemActions();
   const { launchApp, openWebUrl, setLauncherOpen, toggleOverview } =
     useWindowActions();
 
