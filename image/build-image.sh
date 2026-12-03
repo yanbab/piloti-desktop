@@ -62,6 +62,12 @@ done
 
 case "$DISTRIBUTION" in trixie|sid) ;; *) echo "DISTRIBUTION: trixie or sid (got $DISTRIBUTION)" >&2; exit 2 ;; esac
 case "$INSTALLER" in none|live) ;; *) echo "INSTALLER: none or live" >&2; exit 2 ;; esac
+# live-build's installer step needs the loadlin package, which sid no longer has
+# ("Package 'loadlin' has no installation candidate"): build without it there.
+if [ "$DISTRIBUTION" = sid ] && [ "$INSTALLER" = live ]; then
+  echo "warning: the Debian installer is not available on sid (no loadlin package): building without it" >&2
+  INSTALLER=none
+fi
 
 if [ "$USE_DOCKER" = 1 ]; then
   # Re-run this script, without --docker, inside a Debian container. Paths given
