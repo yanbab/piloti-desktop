@@ -16,6 +16,7 @@ import {
   useWindowManagerSelector,
   useDesktopSettings,
 } from "@/ui/context/DesktopStateContext";
+import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
@@ -145,11 +146,26 @@ export function WindowMenuItems({
   /** Called after any entry runs (e.g. to close a controlled menu). */
   onSelect?: () => void;
 }) {
-  const { minimizeWindow, toggleMaximizeWindow, tileWindow, closeWindow } =
-    useWindowActions();
-  // Only re-render when *this* window's maximized state changes.
-  const maximized = useWindowManagerSelector(
-    (wm) => wm.windows.find((w) => w.id === windowId)?.maximized ?? false
+  const {
+    minimizeWindow,
+    toggleMaximizeWindow,
+    toggleFullscreenWindow,
+    togglePinWindow,
+    toggleAlwaysOnTopWindow,
+    tileWindow,
+    closeWindow,
+  } = useWindowActions();
+  const { maximized, fullscreen, pinned, alwaysOnTop } = useWindowManagerSelector(
+    (wm) => {
+      const win = wm.windows.find((w) => w.id === windowId);
+      return {
+        maximized: Boolean(win?.maximized),
+        fullscreen: Boolean(win?.fullscreen),
+        pinned: Boolean(win?.pinned),
+        alwaysOnTop: Boolean(win?.alwaysOnTop),
+      };
+    },
+    shallowEqual,
   );
   const pluginItems = React.useSyncExternalStore(
     subscribeWindowPresentation,
@@ -172,12 +188,31 @@ export function WindowMenuItems({
       <DropdownMenuItem onClick={run(() => toggleMaximizeWindow(windowId))}>
         {maximized ? _("Restore") : _("Maximize")}
       </DropdownMenuItem>
+      <DropdownMenuCheckboxItem
+        checked={fullscreen}
+        onCheckedChange={run(() => toggleFullscreenWindow(windowId))}
+      >
+        {_("Fullscreen")}
+      </DropdownMenuCheckboxItem>
       <DropdownMenuItem onClick={run(() => tileWindow(windowId, "left"))}>
         {_("Left Side")}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={run(() => tileWindow(windowId, "right"))}>
         {_("Right Side")}
       </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem
+        checked={alwaysOnTop}
+        onCheckedChange={run(() => toggleAlwaysOnTopWindow(windowId))}
+      >
+        {_("Always on Top")}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={pinned}
+        onCheckedChange={run(() => togglePinWindow(windowId))}
+      >
+        {_("Always on Visible Workspace")}
+      </DropdownMenuCheckboxItem>
       {visiblePluginItems.length > 0 && <DropdownMenuSeparator />}
       {visiblePluginItems.map((item) => (
         <DropdownMenuCheckboxItem

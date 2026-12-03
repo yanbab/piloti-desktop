@@ -1,5 +1,5 @@
 /** Maximizing and tiling to half the screen. */
-import type { WindowPlacement } from "@/core/windows/types";
+import type { DesktopWindowInstance, WindowPlacement } from "@/core/windows/types";
 
 /** The calculator's size follows its keypad: it is not maximized or tiled. */
 export const canResize = (appId: string | undefined): boolean => appId !== "calculator";
@@ -34,13 +34,57 @@ export const tiled = (side: Side, desktop: TilingDesktop): Partial<WindowPlaceme
   ...tileBounds(side, desktop),
   tiled: side,
   maximized: false,
+  fullscreen: false,
   minimized: false,
 });
 
 export const toggledMaximize = (window: WindowPlacement): Partial<WindowPlacement> => ({
   maximized: !window.maximized,
+  fullscreen: false,
   minimized: false,
 });
+
+export const toggledFullscreen = (window: WindowPlacement): Partial<WindowPlacement> => ({
+  fullscreen: !window.fullscreen,
+  minimized: false,
+});
+
+export const ALWAYS_ON_TOP_Z_OFFSET = 50_000;
+export const PRESENTATION_ABOVE_Z_OFFSET = 100_000;
+
+/**
+ * Computes effective z-indices honoring `alwaysOnTop`, `transientFor` (modal stays above parent),
+ * and temporary presentation overlays (`aboveIds`).
+ */
+export function resolveEffectiveZIndices(
+  windows: readonly Pick<DesktopWindowInstance, "id" | "zIndex" | "alwaysOnTop" | "transientFor">[],
+  aboveIds?: ReadonlySet<string>,
+): Map<string, number> {
+  const zById = new Map<string, number>();
+  for (const w of windows) {
+    const offset = aboveIds?.has(w.id)
+      ? PRESENTATION_ABOVE_Z_OFFSET
+      : w.alwaysOnTop
+        ? ALWAYS_ON_TOP_Z_OFFSET
+        : 0;
+    zById.set(w.id, w.zIndex + offset);
+  }
+  for (let pass = 0; pass < 4; pass += 1) {
+    let changed = false;
+    for (const w of windows) {
+      if (!w.transientFor) continue;
+      const parentZ = zById.get(w.transientFor);
+      if (parentZ === undefined) continue;
+      const curZ = zById.get(w.id) ?? 0;
+      if (curZ <= parentZ) {
+        zById.set(w.id, parentZ + 1);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return zById;
+}
 
 /** The sizes windows had before they were tiled, to give back when dragged out. */
 export function createUntiledSizes() {

@@ -32,6 +32,9 @@ export interface DesktopWindowInstance {
   maximized: boolean;
   fullscreen?: boolean;
   pinned?: boolean;
+  alwaysOnTop?: boolean;
+  /** Parent window id when this window is a transient modal dialog. */
+  transientFor?: string;
   ready?: boolean;
   zIndex: number;
   payload?: string;
@@ -68,6 +71,7 @@ export interface WindowPlacement {
   maximized: boolean;
   fullscreen?: boolean;
   pinned?: boolean;
+  alwaysOnTop?: boolean;
   tiled?: "left" | "right" | null;
   zIndex: number;
   workspace: number;

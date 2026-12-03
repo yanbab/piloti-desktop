@@ -111,6 +111,8 @@ export interface IconGridProps {
   onCancelRename?: () => void;
   selectedIds: readonly string[];
   onSelectIds: (ids: string[]) => void;
+  /** File paths currently on the clipboard in "cut" mode (rendered dimmed). */
+  cutPaths?: ReadonlySet<string>;
   cellWidth?: number;
   cellHeight?: number;
   iconSize?: number;
@@ -168,6 +170,7 @@ export function IconGrid({
   onCancelRename,
   selectedIds,
   onSelectIds,
+  cutPaths,
   cellWidth = DESKTOP_ICON_CELL_WIDTH,
   cellHeight = DESKTOP_ICON_CELL_HEIGHT,
   iconSize = 48,
@@ -1056,6 +1059,7 @@ export function IconGrid({
 
   const renderGridItem = (item: IconGridItem) => {
     const selected = selectedSet.has(item.id);
+    const isCut = Boolean(cutPaths?.has(item.path));
     const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
     const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
     const coord =
@@ -1071,7 +1075,7 @@ export function IconGrid({
           width: `${spatialCellWidth}px`,
           height: `${spatialCellHeight}px`,
           zIndex: isDragging ? 1 : selected ? 20 : 1,
-          opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+          opacity: isDragging ? 0 : isCut ? 0.45 : isHiddenFile ? 0.55 : undefined,
           // Neighbours glide aside (springy) while a drag previews the drop.
           transition:
             drag && !isDragging
@@ -1081,7 +1085,7 @@ export function IconGrid({
         : {
           width: `${effectiveCellWidth}px`,
           height: `${effectiveCellHeight}px`,
-          opacity: isDragging ? 0 : isHiddenFile ? 0.55 : undefined,
+          opacity: isDragging ? 0 : isCut ? 0.45 : isHiddenFile ? 0.55 : undefined,
         };
 
     return (
@@ -1299,10 +1303,15 @@ export function IconGrid({
               {item.isSymlink && (
                 <span
                   aria-hidden
-                  title="Symbolic link"
-                  className="pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full bg-ui-emblem text-ui-emblem-label shadow ring-1 ring-black/25"
+                  title={item.isBrokenSymlink ? _("Broken symbolic link") : _("Symbolic link")}
+                  className={cn(
+                    "pointer-events-none absolute -bottom-0.5 -left-0.5 z-10 flex size-[1.1em] min-h-4 min-w-4 items-center justify-center rounded-full shadow ring-1 ring-black/25",
+                    item.isBrokenSymlink
+                      ? "bg-red-500 text-white"
+                      : "bg-ui-emblem text-ui-emblem-label",
+                  )}
                 >
-                  <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="var(--ui-emblem-label, #27272a)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 16 16" className="size-[0.77em] min-h-[11px] min-w-[11px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 12 12 4M6 4h6v6" />
                   </svg>
                 </span>

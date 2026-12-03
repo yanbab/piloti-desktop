@@ -60,6 +60,9 @@ export interface WindowsContextValue {
   toggleMinimizeWindow: (windowId: string) => void;
   minimizeWindow: (windowId: string) => void;
   toggleMaximizeWindow: (windowId: string) => void;
+  toggleFullscreenWindow: (windowId: string) => void;
+  togglePinWindow: (windowId: string) => void;
+  toggleAlwaysOnTopWindow: (windowId: string) => void;
   tileWindow: (windowId: string, side: "left" | "right" | "full") => void;
   updateWindowGeometry: (
     windowId: string,
@@ -108,6 +111,9 @@ export type WindowActionsValue = Pick<
   | "toggleMinimizeWindow"
   | "minimizeWindow"
   | "toggleMaximizeWindow"
+  | "toggleFullscreenWindow"
+  | "togglePinWindow"
+  | "toggleAlwaysOnTopWindow"
   | "tileWindow"
   | "updateWindowGeometry"
   | "handleMenuAction"

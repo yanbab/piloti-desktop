@@ -110,6 +110,8 @@ export function combineWindows({
         maximized: meta.maximized,
         fullscreen: meta.fullscreen,
         pinned: meta.pinned,
+        alwaysOnTop: meta.alwaysOnTop,
+        transientFor: w.transientFor ? `wayland:${w.transientFor}` : undefined,
         ready: !unreadyWindowIds.has(`wayland:${w.appId}`),
         zIndex: meta.zIndex,
       }];
@@ -219,6 +221,7 @@ export function combineWindows({
       maximized: meta.maximized,
       fullscreen: meta.fullscreen,
       pinned: meta.pinned,
+      alwaysOnTop: meta.alwaysOnTop,
       tiled: meta.tiled ?? null,
       ready: !unreadyWindowIds.has(`browser:${group}`),
       zIndex: meta.zIndex,

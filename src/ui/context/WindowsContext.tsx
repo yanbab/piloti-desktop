@@ -34,7 +34,13 @@ import { newShellWindow } from "@/core/windows/new-shell-window";
 import { rememberBounds } from "@/core/windows/remember-bounds";
 import type { WindowPlacement } from "@/core/windows/types";
 import { moveToWorkspace, removeWorkspace as planWorkspaceRemoval } from "@/core/windows/workspaces";
-import { canResize, createUntiledSizes, tiled, toggledMaximize } from "@/core/windows/tiling";
+import {
+  canResize,
+  createUntiledSizes,
+  tiled,
+  toggledFullscreen,
+  toggledMaximize,
+} from "@/core/windows/tiling";
 import { allowedChange, changedGeometry, createGeometryLog } from "@/core/windows/geometry";
 import {
   matchXdgEntryForWaylandWindow,
@@ -745,10 +751,7 @@ export function useWindowsValue(
             WindowRequestKind[req.kind] ?? req.kind,
             req
           );
-          if (
-            req.kind === WindowRequestKind.Maximize ||
-            req.kind === WindowRequestKind.Fullscreen
-          ) {
+          if (req.kind === WindowRequestKind.Maximize) {
             setWaylandMeta((prev) => {
               const cur = prev[req.appId];
               if (!cur) return prev;
@@ -757,6 +760,21 @@ export function useWindowsValue(
                 [req.appId]: {
                   ...cur,
                   maximized: true,
+                  fullscreen: false,
+                  minimized: false,
+                  zIndex: nextZ(),
+                },
+              };
+            });
+          } else if (req.kind === WindowRequestKind.Fullscreen) {
+            setWaylandMeta((prev) => {
+              const cur = prev[req.appId];
+              if (!cur) return prev;
+              return {
+                ...prev,
+                [req.appId]: {
+                  ...cur,
+                  fullscreen: true,
                   minimized: false,
                   zIndex: nextZ(),
                 },
@@ -777,6 +795,22 @@ export function useWindowsValue(
                 },
               };
             });
+          } else if (req.kind === WindowRequestKind.Unfullscreen) {
+            setWaylandMeta((prev) => {
+              const cur = prev[req.appId];
+              if (!cur || !cur.fullscreen) return prev;
+              return {
+                ...prev,
+                [req.appId]: {
+                  ...cur,
+                  fullscreen: false,
+                  zIndex: nextZ(),
+                },
+              };
+            });
+            for (const listener of clientWindowRequestListenersRef.current) {
+              listener(req);
+            }
           } else if ((req as { kind: number }).kind === 4) {
             setWaylandMeta((prev) => {
               const cur = prev[req.appId];
@@ -791,8 +825,7 @@ export function useWindowsValue(
             });
           } else if (
             (req as { kind: number }).kind === 5 ||
-            (req as { kind: number }).kind === 6 ||
-            req.kind === WindowRequestKind.Unfullscreen
+            (req as { kind: number }).kind === 6
           ) {
             for (const listener of clientWindowRequestListenersRef.current) {
               listener(req);
@@ -810,30 +843,35 @@ export function useWindowsValue(
     };
   }, [piloti.windows, setWaylandMeta]);
 
-  const lastWaylandMaximizedRef = React.useRef<Map<string, boolean>>(new Map());
+  const lastWaylandStateRef = React.useRef<Map<string, string>>(new Map());
 
-  // Synchronize xdg_toplevel Tiled states so GTK4/Libadwaita CSD apps drop internal shadow margins
+  // Synchronize xdg_toplevel Tiled / Maximized / Fullscreen states so GTK4/Libadwaita CSD apps adapt cleanly
   React.useEffect(() => {
     const toplevels = waylandWindows.filter((w) => w.parent === undefined);
     const activeIds = new Set(toplevels.map((w) => w.appId));
-    for (const id of Array.from(lastWaylandMaximizedRef.current.keys())) {
-      if (!activeIds.has(id)) lastWaylandMaximizedRef.current.delete(id);
+    for (const id of Array.from(lastWaylandStateRef.current.keys())) {
+      if (!activeIds.has(id)) lastWaylandStateRef.current.delete(id);
     }
     for (const w of toplevels) {
-      const maximized = Boolean(waylandMeta[w.appId]?.maximized);
-      if (lastWaylandMaximizedRef.current.get(w.appId) === maximized) continue;
+      const meta = waylandMeta[w.appId];
+      const maximized = Boolean(meta?.maximized);
+      const fullscreen = Boolean(meta?.fullscreen);
+      const stateKey = `${maximized ? 1 : 0}:${fullscreen ? 1 : 0}`;
+      if (lastWaylandStateRef.current.get(w.appId) === stateKey) continue;
       const states: WindowState[] = [
         WindowState.TiledLeft,
         WindowState.TiledRight,
         WindowState.TiledTop,
         WindowState.TiledBottom,
       ];
-      if (maximized) {
+      if (fullscreen) {
+        states.unshift(WindowState.Fullscreen);
+      } else if (maximized) {
         states.unshift(WindowState.Maximized);
       }
       try {
         piloti.windows.setStates(w.appId, states);
-        lastWaylandMaximizedRef.current.set(w.appId, maximized);
+        lastWaylandStateRef.current.set(w.appId, stateKey);
       } catch {
         // ignore
       }
@@ -1025,6 +1063,11 @@ export function useWindowsValue(
           zIndex: newZ,
         };
       });
+      for (const child of combinedWindows) {
+        if (child.transientFor === windowId && !child.minimized) {
+          patchWindow(child.id, () => ({ zIndex: nextZ() }));
+        }
+      }
       if (windowId.startsWith("wayland:")) {
         piloti.windows.focus(windowId.slice("wayland:".length));
       } else {
@@ -1272,6 +1315,31 @@ export function useWindowsValue(
       setFocusedWindowId(windowId);
     },
     [combinedWindows, patchWindow, primaryMonitorName, settings.savedWindowBounds, updateSettings]
+  );
+
+  const toggleFullscreenWindow = React.useCallback(
+    (windowId: string) => {
+      console.info("[Piloti] toggleFullscreenWindow", windowId);
+      const newZ = nextZ();
+      patchWindow(windowId, (cur) => ({ ...toggledFullscreen(cur), zIndex: newZ }));
+      setFocusedWindowId(windowId);
+    },
+    [patchWindow]
+  );
+
+  const togglePinWindow = React.useCallback(
+    (windowId: string) => {
+      patchWindow(windowId, (cur) => ({ pinned: !cur.pinned }));
+    },
+    [patchWindow]
+  );
+
+  const toggleAlwaysOnTopWindow = React.useCallback(
+    (windowId: string) => {
+      const newZ = nextZ();
+      patchWindow(windowId, (cur) => ({ alwaysOnTop: !cur.alwaysOnTop, zIndex: newZ }));
+    },
+    [patchWindow]
   );
 
   const geometryLogRef = React.useRef(createGeometryLog((line) => console.info(line)));
@@ -1731,6 +1799,11 @@ export function useWindowsValue(
       };
       if (Object.keys(settingsPatch).length > 0) updateSettings(settingsPatch);
       patchWindow(windowId, () => ({ workspace }));
+      for (const child of combinedWindows) {
+        if (child.transientFor === windowId) {
+          patchWindow(child.id, () => ({ workspace }));
+        }
+      }
     },
     [
       combinedWindows,
@@ -1885,10 +1958,37 @@ export function useWindowsValue(
     [settings.activeWorkspace, settings.workspaceCount, updateSettings]
   );
 
+  const switchToWorkspace = React.useCallback(
+    (workspace: number) => {
+      const target = Math.max(1, Math.min(settings.workspaceCount, workspace));
+      if (target !== settings.activeWorkspace) {
+        console.info(`[Piloti] switched to workspace ${target}`);
+        updateSettings({ activeWorkspace: target });
+      }
+    },
+    [settings.activeWorkspace, settings.workspaceCount, updateSettings]
+  );
+
+  const moveWindowByWorkspaceDelta = React.useCallback(
+    (delta: -1 | 1) => {
+      if (!focusedWindowId) return;
+      const target = Math.max(
+        1,
+        Math.min(settings.workspaceCount, settings.activeWorkspace + delta)
+      );
+      if (target !== settings.activeWorkspace) {
+        moveWindowToWorkspace(focusedWindowId, target);
+        updateSettings({ activeWorkspace: target });
+      }
+    },
+    [focusedWindowId, moveWindowToWorkspace, settings.activeWorkspace, settings.workspaceCount, updateSettings]
+  );
+
   useDragEscape(piloti);
   useGlobalShortcuts({
     piloti,
     locked: backendsCtx.locked,
+    lockSession: backendsCtx.lockSession,
     overviewOpen,
     setOverviewOpen,
     toggleOverview,
@@ -1899,6 +1999,8 @@ export function useWindowsValue(
     commitAltTab,
     closeAltTab,
     switchWorkspace,
+    switchToWorkspace,
+    moveWindowByWorkspaceDelta,
     takeScreenshot,
     focusedWindowId,
     launchApp,
@@ -1906,6 +2008,7 @@ export function useWindowsValue(
     reopenClosedBrowserTab,
     toggleMinimizeWindow,
     toggleMaximizeWindow,
+    toggleFullscreenWindow,
     tileWindow,
   });
 
@@ -2068,6 +2171,9 @@ export function useWindowsValue(
       toggleMinimizeWindow,
       minimizeWindow,
       toggleMaximizeWindow,
+      toggleFullscreenWindow,
+      togglePinWindow,
+      toggleAlwaysOnTopWindow,
       tileWindow,
       updateWindowGeometry,
       handleMenuAction,
@@ -2142,8 +2248,11 @@ export function useWindowsValue(
       subscribeClientWindowRequest,
       tileWindow,
       toggleOverview,
+      toggleFullscreenWindow,
       toggleMaximizeWindow,
       toggleMinimizeWindow,
+      togglePinWindow,
+      toggleAlwaysOnTopWindow,
       updateWindowGeometry,
       waylandPopups,
       workspaceWindows,
