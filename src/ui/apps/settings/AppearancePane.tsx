@@ -4,7 +4,7 @@ import { SunMoonIcon } from "lucide-react";
 import { MoonIcon, SunIcon } from "@/ui/components/ui/symbols";
 import {
   GroupedForm,
-  GroupedFormAccordion,
+  GroupedFormExpanderRow,
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
@@ -85,12 +85,7 @@ export function AppearancePane() {
             <GroupedFormRowControl>
               <Segmented
                 value={activeInterfaceTheme}
-                onChange={(theme) =>
-                  updateSettings({
-                    interfaceTheme: theme,
-                    iconTheme: theme === "adwaita" ? "Adwaita" : "Piloti",
-                  })
-                }
+                onChange={(theme) => updateSettings({ interfaceTheme: theme })}
                 options={[
                   { id: "piloti", label: _("Piloti") },
                   { id: "adwaita", label: "Adwaita" },
@@ -193,6 +188,7 @@ export function AppearancePane() {
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
+          <AdvancedSection />
         </GroupedFormGroup>
       </GroupedFormSection>
 
@@ -350,7 +346,6 @@ export function AppearancePane() {
         </GroupedFormGroup>
       </GroupedFormSection>
 
-      <AdvancedSection />
     </GroupedForm>
   );
 }
@@ -436,18 +431,12 @@ function AdvancedSection() {
   }, [piloti, systemServices]);
 
   return (
-    <GroupedFormSection>
-      <GroupedFormGroup>
-        <GroupedFormAccordion
-          title={_("Advanced")}
-          description={_("List rows, GTK, Qt, icon and cursor themes")}
-          open={open}
-          onOpenChange={setOpen}
-        >
+      <>
+        <GroupedFormExpanderRow title={_("Advanced")} expanded={open} onToggle={() => setOpen((o) => !o)} />
+        {open && (<>
             <GroupedFormRow>
               <GroupedFormRowLabel>
                 <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
-                <GroupedFormRowDescription>{_("Shade every other row in lists")}</GroupedFormRowDescription>
               </GroupedFormRowLabel>
               <GroupedFormRowControl>
                 <Switch
@@ -482,9 +471,8 @@ function AdvancedSection() {
               names={installed?.cursors ?? []}
               onChange={(cursorTheme) => updateSettings({ cursorTheme })}
             />
-        </GroupedFormAccordion>
-      </GroupedFormGroup>
-    </GroupedFormSection>
+        </>)}
+      </>
   );
 }
 

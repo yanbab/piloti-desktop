@@ -1,19 +1,10 @@
 import * as React from "react";
+import { BugIcon, BugPlayIcon, CopyIcon, EraserIcon, PauseIcon, PlayIcon, WrenchIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
-import { HeaderBar } from "@/ui/components/elements/header-bar";
-import { Button } from "@/ui/components/ui/button";
+import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
+import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
-import { SearchField } from "@/ui/components/ui/search-field";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
 import { appendLogEntries, chipSelection, matchesLogFilter } from "@/ui/apps/logs/filter";
@@ -35,6 +26,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [entries, setEntries] = React.useState<DevlogEntry[]>([]);
   const [categories, setCategories] = React.useState<ReadonlySet<DevlogCategory>>(() => new Set(DEVLOG_CATEGORIES));
   const [text, setText] = React.useState("");
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
@@ -104,43 +96,33 @@ export function LogsApp({ host }: { host: LogsHost }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <HeaderBar>
-        <HeaderBar.Title>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderBar.Title>
+        <HeaderBar.Start>
+          <HeaderHeading>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderHeading>
+        </HeaderBar.Start>
+        <HeaderBar.End>
+          <HeaderButton
+            icon={verbose ? BugPlayIcon : BugIcon}
+            label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
+            aria-pressed={verbose}
+            onClick={() => onVerbose(!verbose)}
+          />
+          <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} onClick={() => setPaused((p) => !p)} />
+          <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
+          <HeaderButton
+            icon={CopyIcon}
+            label={_("Copy visible")}
+            onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
+          />
+          <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
+          <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
+        </HeaderBar.End>
       </HeaderBar>
-      <div className="flex flex-wrap items-center gap-2 p-2">
-        <SearchField value={text} onChange={(e) => setText(e.target.value)} placeholder={_("Search")} className="w-48" />
+      <div className="px-2 py-1">
         <ChipToggles
           options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
           active={categories}
           onToggle={onChip}
         />
-        <Button variant="ghost" size="sm" onClick={() => setPaused((p) => !p)}>
-          {paused ? _("Resume") : _("Pause")}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setEntries([])}>
-          {_("Clear")}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
-        >
-          {_("Copy visible")}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>{_("More")}</DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[12rem]">
-            <DropdownMenuCheckboxItem checked={verbose} onCheckedChange={onVerbose}>
-              {_("Verbose")}
-            </DropdownMenuCheckboxItem>
-            {watch && (
-              <DropdownMenuLabel title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
-                {_("Watchers")}: {watch.count}
-              </DropdownMenuLabel>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={host.openDevtools}>{_("DevTools")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       <LogView rows={rows} empty={_("Nothing logged yet.")} />
     </div>

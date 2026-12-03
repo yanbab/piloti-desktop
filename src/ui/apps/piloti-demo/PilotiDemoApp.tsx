@@ -146,10 +146,7 @@ export function PilotiDemoApp() {
           <DropdownMenuRadioGroup
             value={theme.id}
             onValueChange={(id) =>
-              updateSettings({
-                interfaceTheme: id as (typeof THEMES)[number]["id"],
-                iconTheme: id === "adwaita" ? "Adwaita" : "Piloti",
-              })
+              updateSettings({ interfaceTheme: id as (typeof THEMES)[number]["id"] })
             }
           >
             {THEMES.map(({ id, label }) => (

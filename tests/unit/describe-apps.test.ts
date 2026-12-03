@@ -27,8 +27,9 @@ describe("describe apps", () => {
   });
 
   test("looks in the icon theme the shell would use", () => {
-    expect(appIconThemes({ interfaceTheme: "adwaita", iconTheme: "Piloti" })).toEqual(["Adwaita", "hicolor"]);
-    expect(appIconThemes({ interfaceTheme: "piloti", iconTheme: "Papirus" })[0]).toBe("Piloti");
-    expect(appIconThemes({ interfaceTheme: "piloti", iconTheme: "Yaru" })[0]).toBe("Yaru");
+    expect(appIconThemes({ iconTheme: "Adwaita" })).toEqual(["Adwaita", "hicolor"]);
+    expect(appIconThemes({ iconTheme: "Yaru" })).toEqual(["Yaru", "Adwaita", "hicolor"]);
+    expect(appIconThemes({ iconTheme: "" })[0]).toBe("Piloti");
+    expect(appIconThemes({ iconTheme: "Papirus" })[0]).toBe("Papirus");
   });
 });
