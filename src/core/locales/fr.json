@@ -1230,5 +1230,9 @@
   "Moved %s items to Trash": "%s éléments placés dans la corbeille",
   "Moved 1 item": "1 élément déplacé",
   "Moved %s items": "%s éléments déplacés",
-  "Click: only this. Ctrl+click: all but this. Shift+click: add or remove.": "Clic : seulement celle-ci. Ctrl+clic : toutes sauf celle-ci. Maj+clic : ajouter ou retirer."
+  "Click: only this. Ctrl+click: all but this. Shift+click: add or remove.": "Clic : seulement celle-ci. Ctrl+clic : toutes sauf celle-ci. Maj+clic : ajouter ou retirer.",
+  "Network is not available": "Le réseau n’est pas disponible",
+  "Install gvfs and gvfs-backends to browse the network.": "Installez gvfs et gvfs-backends pour parcourir le réseau.",
+  "Could not list %s": "Impossible de lister %s",
+  "Check that the server is reachable and that you are logged in.": "Vérifiez que le serveur est joignable et que vous êtes connecté."
 }

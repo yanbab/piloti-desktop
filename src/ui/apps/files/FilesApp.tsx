@@ -551,7 +551,17 @@ export function FilesApp({
       return;
     }
     if (currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath)) {
-      void listFsNetworkEntries(piloti, currentPath).then((entries) => setVirtualEntries(entries));
+      const where = currentPath;
+      void listFsNetworkEntries(piloti, where, () =>
+        notify({
+          appName: _("Folders"),
+          summary: where === WEB_VFS_NETWORK_URI ? _("Network is not available") : _("Could not list %s", where),
+          body:
+            where === WEB_VFS_NETWORK_URI
+              ? _("Install gvfs and gvfs-backends to browse the network.")
+              : _("Check that the server is reachable and that you are logged in."),
+        }),
+      ).then((entries) => setVirtualEntries(entries));
       return;
     }
     if (currentPath === WEB_VFS_COMPUTER_URI) {
@@ -571,7 +581,7 @@ export function FilesApp({
       return;
     }
     refreshVfs(vfsKeys.list(currentPath));
-  }, [currentPath, piloti, realFilesystem, refreshVfs, templatesDir]);
+  }, [currentPath, piloti, realFilesystem, refreshVfs, templatesDir, notify]);
   const archive = useArchiveActions(reloadDir, notify);
   // Recents also lists what other programs opened.
   // A volume mounted or ejected changes what `computer://` lists.

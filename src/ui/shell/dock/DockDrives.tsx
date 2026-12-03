@@ -36,19 +36,25 @@ export function DockDrives({
     });
   }, [drives]);
 
+  // Entering tiles settle on the next frame. Returning `prev` when none is
+  // entering matters: a new array every frame would restart the exit timer below
+  // forever and leave an invisible tile (a gap) in the Dock.
+  const entering = shown.some((s) => s.state === "entering");
+  const exiting = shown.some((s) => s.state === "exiting");
+
   React.useEffect(() => {
-    if (shown.every((s) => s.state === "idle")) return;
+    if (!entering) return;
     const frame = window.requestAnimationFrame(() =>
       setShown((prev) => prev.map((s) => (s.state === "entering" ? { ...s, state: "idle" } : s))),
     );
-    const timer = shown.some((s) => s.state === "exiting")
-      ? window.setTimeout(() => setShown((prev) => prev.filter((s) => s.state !== "exiting")), EXIT_MS)
-      : 0;
-    return () => {
-      window.cancelAnimationFrame(frame);
-      if (timer) window.clearTimeout(timer);
-    };
-  }, [shown]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [entering]);
+
+  React.useEffect(() => {
+    if (!exiting) return;
+    const timer = window.setTimeout(() => setShown((prev) => prev.filter((s) => s.state !== "exiting")), EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [exiting, drives]);
 
   return shown.map(({ drive, state, plays }) => (
     <DockItem

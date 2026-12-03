@@ -68,6 +68,7 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 | `vm-try.sh dev\|deb <branch>` | Called by `try.sh`: fetch the branch into the VM's clone, then build (`dev`: shell and reload; `deb`: `.deb` and install). `--local <N>` builds the files `try.sh` copied over instead. |
 | `vm-build.sh` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are macOS ones), builds, copies the `.deb` back to `dist/`. |
 | `vm-update.sh` | `git pull` in the shared folder, then `vm-build.sh` and install the `.deb`. |
+| `vm-samba.sh` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
 | `vm-dev.sh [watch]` | Sync the shared folder into the VM's clone, build the shell, reload. `watch` repeats on every change. Uses `PILOTI_SHARED` and `PILOTI_LOCAL`. |
 
 ## Build and generate

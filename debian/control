@@ -27,6 +27,9 @@ Recommends:
  xdg-utils,
  dbus-user-session,
  udisks2,
+ gvfs,
+ gvfs-backends,
+ gvfs-fuse,
  pkexec,
  mate-polkit | lxpolkit | lxqt-policykit | polkit-kde-agent-1,
  x11-xserver-utils
