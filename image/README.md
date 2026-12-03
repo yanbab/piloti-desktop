@@ -117,6 +117,26 @@ d-i preseed/late_command string \
 see Debian's [preseed documentation](https://www.debian.org/releases/stable/amd64/apb.html).
 Not tried here: the installer path is the least tested part of the image.
 
+## Installing Piloti to a disk (Calamares)
+
+Every ISO carries [Calamares](https://calamares.io/) (the same installer on trixie
+and sid; the old Debian installer option stays but is no longer needed). The live
+desktop shows an **Install Piloti** icon: `piloti-live-autologin.service` copies
+`/usr/lib/piloti-image/piloti-install.desktop` to the live user's Desktop folder at
+each live boot only, so an installed system never has it. The icon runs
+`launch-installer` (`sudo -E calamares`; the live user has passwordless sudo).
+
+- Config: `config/includes.chroot/etc/calamares/` (`settings.conf`, `modules/`,
+  `branding/piloti/` with the Piloti logo). It copies
+  `/run/live/medium/live/filesystem.squashfs`, partitions (erase disk by
+  default), creates the user, installs GRUB for UEFI and BIOS.
+- At the end, `shellprocess@cleanup` runs `/usr/lib/piloti-image/installed-cleanup.sh <user>`
+  in the new system: removes the live autologin service, drop-ins and launcher,
+  purges `live-boot`, `live-config` and `calamares`, writes
+  `/etc/greetd/config.toml` with an `initial_session` for the new user (Log Out shows
+  Piloti's login screen), and rebuilds the initramfs.
+- Installer log: `~/.cache/calamares/session.log` (as root on the live system).
+
 ## Debian stable or sid?
 
 Stable (`trixie`) is the default: a given date gives the same packages.
@@ -166,5 +186,7 @@ still shown (their entries use the same quiet line).
 - Written without access to Debian's mirrors, so the build itself has **not been
   run yet**: the first run may need a fix (a package name, a live-build option).
   `--check` and the workflow's log say where.
-- The autologin user is the live user `user`; a system installed with the Debian
-  installer has its own user, so greetd shows Piloti's login screen instead.
+- The autologin user is the live user `user`. A system installed with Calamares logs
+  its own user in (see above); a system installed with the Debian
+  installer shows Piloti's login screen (greetd).
+- The Calamares installer has not been run yet: see the *Tests VM* lines in `docs/BUGS.md`.
