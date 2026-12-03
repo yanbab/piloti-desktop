@@ -99,16 +99,10 @@ export function LogsApp({ host }: { host: LogsHost }) {
       <HeaderBar>
         <HeaderBar.Title>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderBar.Title>
         <HeaderBar.End>
-          {watch && (
-            <span className="text-ui-caption text-ui-label-secondary" title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
-              {_("Watchers")}: {watch.count}
-            </span>
-          )}
           <HeaderButton
             icon={verbose ? BugPlayIcon : BugIcon}
-            label={_("Verbose")}
+            label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
             aria-pressed={verbose}
-            className={verbose ? "bg-black/10 dark:bg-white/15" : undefined}
             onClick={() => onVerbose(!verbose)}
           />
           <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} onClick={() => setPaused((p) => !p)} />
