@@ -1237,7 +1237,7 @@
   "Check that the server is reachable and that you are logged in.": "Compruebe que el servidor está accesible y que ha iniciado sesión.",
   "HiDPI (temporary)": "HiDPI (temporal)",
   "Interface scale": "Escala de la interfaz",
-  "Workaround until Domicile can scale displays. Takes effect on next login.": "Solución provisional hasta que Domicile escale las pantallas. Se aplica al iniciar sesión de nuevo."
+  "Workaround until Domicile can scale displays. Takes effect on next login.": "Solución provisional hasta que Domicile escale las pantallas. Se aplica al iniciar sesión de nuevo.",
   "Cannot overwrite this image format.": "No se puede sobrescribir este formato de imagen.",
   "Failed to save image.": "Error al guardar la imagen.",
   "Upgrade failed": "Error en la actualización"
