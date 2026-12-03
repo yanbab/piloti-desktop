@@ -51,7 +51,7 @@ image/
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
-│   ├── includes.chroot/etc/…                SDDM autologin, default keymaps
+│   ├── includes.chroot/etc/…                SDDM autologin and Maldives greeter theme, default keymaps
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes SDDM the display manager
 ├── custom/                   YOURS: what you add
 │   ├── image.conf            suite, locale, timezone, keyboard, installer
