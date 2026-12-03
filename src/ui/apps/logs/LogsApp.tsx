@@ -1,12 +1,11 @@
 import * as React from "react";
-import { CopyIcon, EraserIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { BugIcon, BugPlayIcon, CopyIcon, EraserIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
-import { HeaderBar } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { Button } from "@/ui/components/ui/button";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
-import { SearchField } from "@/ui/components/ui/search-field";
-import { Switch } from "@/ui/components/ui/switch";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
 import { appendLogEntries, chipSelection, matchesLogFilter } from "@/ui/apps/logs/filter";
@@ -28,6 +27,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [entries, setEntries] = React.useState<DevlogEntry[]>([]);
   const [categories, setCategories] = React.useState<ReadonlySet<DevlogCategory>>(() => new Set(DEVLOG_CATEGORIES));
   const [text, setText] = React.useState("");
+  const [searchOpen, setSearchOpen] = React.useState(false);
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
@@ -98,47 +98,38 @@ export function LogsApp({ host }: { host: LogsHost }) {
     <div className="flex h-full w-full flex-col overflow-hidden">
       <HeaderBar>
         <HeaderBar.Title>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderBar.Title>
+        <HeaderBar.End>
+          {watch && (
+            <span className="text-ui-caption text-ui-label-secondary" title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
+              {_("Watchers")}: {watch.count}
+            </span>
+          )}
+          <HeaderButton
+            icon={verbose ? BugPlayIcon : BugIcon}
+            label={_("Verbose")}
+            aria-pressed={verbose}
+            className={verbose ? "bg-black/10 dark:bg-white/15" : undefined}
+            onClick={() => onVerbose(!verbose)}
+          />
+          <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} onClick={() => setPaused((p) => !p)} />
+          <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
+          <HeaderButton
+            icon={CopyIcon}
+            label={_("Copy visible")}
+            onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
+          />
+          <Button variant="ghost" size="sm" onClick={host.openDevtools}>
+            {_("DevTools")}
+          </Button>
+          <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
+        </HeaderBar.End>
       </HeaderBar>
-      <div className="flex flex-wrap items-center gap-2 p-2">
-        <SearchField value={text} onChange={(e) => setText(e.target.value)} placeholder={_("Search")} className="w-48" />
+      <div className="px-2 py-1">
         <ChipToggles
           options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
           active={categories}
           onToggle={onChip}
         />
-        <Button
-          variant="ghost"
-          size="icon"
-          title={paused ? _("Resume") : _("Pause")}
-          aria-label={paused ? _("Resume") : _("Pause")}
-          onClick={() => setPaused((p) => !p)}
-        >
-          {paused ? <PlayIcon /> : <PauseIcon />}
-        </Button>
-        <Button variant="ghost" size="icon" title={_("Clear")} aria-label={_("Clear")} onClick={() => setEntries([])}>
-          <EraserIcon />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          title={_("Copy visible")}
-          aria-label={_("Copy visible")}
-          onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
-        >
-          <CopyIcon />
-        </Button>
-        <label className="ml-auto flex items-center gap-2 text-ui-body">
-          <Switch checked={verbose} onCheckedChange={(on) => onVerbose(Boolean(on))} aria-label={_("Verbose")} />
-          {_("Verbose")}
-        </label>
-        {watch && (
-          <span className="text-ui-caption text-ui-label-secondary" title={watch.paths.length ? watch.paths.join("\n") : _("Open file watches")}>
-            {_("Watchers")}: {watch.count}
-          </span>
-        )}
-        <Button variant="ghost" size="sm" onClick={host.openDevtools}>
-          {_("DevTools")}
-        </Button>
       </div>
       <LogView rows={rows} empty={_("Nothing logged yet.")} />
     </div>

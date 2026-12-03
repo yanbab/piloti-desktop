@@ -193,6 +193,7 @@ export function AppearancePane() {
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
+          <AdvancedSection />
         </GroupedFormGroup>
       </GroupedFormSection>
 
@@ -350,7 +351,6 @@ export function AppearancePane() {
         </GroupedFormGroup>
       </GroupedFormSection>
 
-      <AdvancedSection />
     </GroupedForm>
   );
 }
@@ -436,11 +436,8 @@ function AdvancedSection() {
   }, [piloti, systemServices]);
 
   return (
-    <GroupedFormSection>
-      <GroupedFormGroup>
         <GroupedFormAccordion
           title={_("Advanced")}
-          description={_("List rows, GTK, Qt, icon and cursor themes")}
           open={open}
           onOpenChange={setOpen}
         >
@@ -483,8 +480,6 @@ function AdvancedSection() {
               onChange={(cursorTheme) => updateSettings({ cursorTheme })}
             />
         </GroupedFormAccordion>
-      </GroupedFormGroup>
-    </GroupedFormSection>
   );
 }
 
