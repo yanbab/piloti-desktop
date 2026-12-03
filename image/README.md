@@ -1,8 +1,8 @@
 # Debian image with Piloti
 
 Builds a bootable Debian ISO (live system, optional installer) with Piloti
-Desktop, [Domicile](https://domicile-desktop.com/), SDDM autologin into the
-Piloti session, a French Mac keyboard, and your own packages and files.
+Desktop, [Domicile](https://domicile-desktop.com/), greetd (Piloti's own
+login screen, autologin on the live system) with the Piloti session, a French Mac keyboard, and your own packages and files.
 
 It does **not compile anything**. The image is assembled from `.deb` files that
 already exist: Debian's packages, Domicile's apt repository
@@ -51,8 +51,9 @@ image/
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
-│   ├── includes.chroot/etc/…                SDDM autologin and Maldives greeter theme, default keymaps
-│   └── hooks/live/0100-piloti-session.hook.chroot   makes SDDM the display manager
+│   ├── includes.chroot/etc/…                Piloti Plymouth theme, quiet console settings, systemd unit for the autologin
+│   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
+│   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
 ├── custom/                   YOURS: what you add
 │   ├── image.conf            suite, locale, timezone, keyboard, installer
 │   ├── packages.list         your Debian packages, one per line
@@ -139,11 +140,26 @@ Add the ones that do to `custom/packages.list`.
 
 ## Live login
 
-The live user is `user`, password `live` (live-config's default). SDDM logs it in
-by itself: `piloti-live-autologin.service` runs at every boot after live-config
-and before SDDM, creates the user if it is missing and writes
-`/etc/sddm.conf.d/zz-piloti-autologin.conf`. If SDDM still asks for a login, use
-`user` / `live`, then read `journalctl -b -u piloti-live-autologin -u sddm`.
+The live user is `user`, password `live` (live-config's default). greetd logs it
+in by itself: `piloti-live-autologin.service` runs at every boot after
+live-config and before greetd, creates the user if it is missing and writes
+`/etc/greetd/config.toml` with an `initial_session` for it (`piloti-session`).
+greetd runs that session once; Log Out ends it and greetd shows Piloti's login
+screen (`piloti-greeter`, the same `LoginScreenApp` as `piloti-login`). If it
+asks for a login, use `user` / `live`, then read
+`journalctl -b -u piloti-live-autologin -u greetd`.
+
+## Boot splash
+
+The image boots with Plymouth. Its theme `piloti` lives in
+`config/includes.chroot/usr/share/plymouth/themes/piloti/`: it is `bgrt`
+(Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the firmware
+logo stays) plus the Piloti logo and name as a watermark and a spinner, on the
+Piloti dark blue. Regenerate the images with `sh scripts/generate-plymouth-theme.sh`.
+The kernel line (`build-image.sh`, `--bootappend-live`) has `quiet splash
+loglevel=3 systemd.show_status=false`; `kernel.printk` and systemd's
+`ShowStatus=no` are set in `includes.chroot`. The GRUB and isolinux menus are
+still shown (their entries use the same quiet line).
 
 ## Caveats
 
@@ -151,4 +167,4 @@ and before SDDM, creates the user if it is missing and writes
   run yet**: the first run may need a fix (a package name, a live-build option).
   `--check` and the workflow's log say where.
 - The autologin user is the live user `user`; a system installed with the Debian
-  installer has its own user, so SDDM shows its greeter instead.
+  installer has its own user, so greetd shows Piloti's login screen instead.

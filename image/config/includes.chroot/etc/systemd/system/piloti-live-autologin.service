@@ -1,8 +1,8 @@
 [Unit]
-Description=Piloti live session: configure SDDM autologin for the live user
+Description=Piloti live session: configure greetd autologin for the live user
 After=live-config.service
 Wants=live-config.service
-Before=display-manager.service sddm.service
+Before=display-manager.service greetd.service
 
 [Service]
 Type=oneshot
