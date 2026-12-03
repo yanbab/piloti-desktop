@@ -34,6 +34,9 @@
 
 The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
 
+- **Settings / Wallpapers:** open Pictures with the system wallpapers (GNOME and Debian): the window stays responsive while thumbnails fill in; `~/.cache/thumbnails/large` gains PNGs for them (same as Folders); reopening is instant.
+- **Settings / Wallpapers:** a slideshow `.xml` shows the thumbnail of its first image; a `.jxl` with no thumbnailer still shows (slower, one at a time) via `~/.cache/piloti/wallpapers`.
+- **Settings / Wallpapers:** scroll fast through the grid: at most two `*.thumbnailer` processes run at once (`ps`), and applying a wallpaper still uses the full-size image.
 - **Devtools:** Infos has State and Performance (Windows is inside Performance; Displays is gone); State shows settings, state files and (demo only) browser storage; Performance also lists the Apps start-time table; a saved `apps` or `storage` tab still opens the right section.
 - **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; the More menu holds Verbose, Watchers and DevTools.
 - **Monitor:** the window's titlebar has no fill (the page colour shows under it), light and dark.
@@ -57,7 +60,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 
 ### 4. Suggestions kept (by domain)
 
-- **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers.
+- **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
 - **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.

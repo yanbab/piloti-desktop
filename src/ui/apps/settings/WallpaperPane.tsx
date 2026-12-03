@@ -2,7 +2,7 @@ import { hostFiles } from "@/core/files/host-files";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useDisplays } from "@domicile-desktop/react/displays";
-import { usePiloti } from "@/platform/shared/piloti";
+import { usePiloti, type Piloti } from "@/platform/shared/piloti";
 import { SunMoonIcon } from "lucide-react";
 import { ArrowUpIcon, FolderIcon, ImageIcon, PlusIcon } from "@/ui/components/ui/symbols";
 import { ComputerHardwareIllustration } from "@/ui/shell/dialogs/AboutComputerDialog";
@@ -67,6 +67,7 @@ import {
   fileUriToLocalPath,
   localPathToFileUri,
   normalizeBackgroundPictureUri,
+  parseGnomeBackgroundXml,
   resolveBackgroundRenderSpec,
   selectGnomePictureUri,
   toHexColorInputValue,
@@ -98,6 +99,22 @@ const IMAGE_FILE_EXT_RE = /\.(png|jpe?g|webp|svg|avif|gif|bmp)$/i;
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { useThrottledColor } from "./use-throttled-color";
+
+/** The image a wallpaper entry shows: itself, or the first picture of a GNOME `.xml`. */
+async function resolveWallpaperImagePath(piloti: Piloti, path: string): Promise<string | null> {
+  if (!path.toLowerCase().endsWith(".xml")) return path;
+  const res = await hostFiles(piloti).read(path);
+  const xml = res.match({ Ok: (b) => new TextDecoder().decode(b), Err: () => "" });
+  return parseGnomeBackgroundXml(xml, path.slice(0, Math.max(1, path.lastIndexOf("/"))));
+}
+
+let fallbackQueue: Promise<unknown> = Promise.resolve();
+/** Full-size conversions run one at a time, so a long grid cannot starve the machine. */
+function queueFallbackBlob(job: () => Promise<Blob | null>): Promise<Blob | null> {
+  const next = fallbackQueue.then(job, job);
+  fallbackQueue = next.catch(() => undefined);
+  return next;
+}
 
 function WallpaperThumbnail({
   wp,
@@ -149,12 +166,21 @@ function WallpaperThumbnail({
     let cancelled = false;
     let objectUrl = "";
     if (lazy) {
-      // Slideshow XML, JXL and big photos: the cached, display-sized copy.
-      void readGnomeBackgroundBlob(piloti, rawUri).then((blob) => {
+      // The shared XDG thumbnail cache first (same files as Folders, made by the
+      // system thumbnailers, two at a time); only a file nobody can thumbnail
+      // falls back to a display-sized copy, one at a time.
+      void (async () => {
+        const target = await resolveWallpaperImagePath(piloti, localPath);
+        const thumb = target
+          ? await piloti.vfs.thumbnail(target, { generate: true }).catch(() => undefined)
+          : undefined;
+        if (cancelled) return;
+        if (thumb) return setResolvedUrl(thumb);
+        const blob = await queueFallbackBlob(() => (cancelled ? Promise.resolve(null) : readGnomeBackgroundBlob(piloti, rawUri)));
         if (cancelled || !blob) return;
         objectUrl = URL.createObjectURL(blob);
         setResolvedUrl(objectUrl);
-      });
+      })();
       return () => {
         cancelled = true;
         if (objectUrl) URL.revokeObjectURL(objectUrl);
