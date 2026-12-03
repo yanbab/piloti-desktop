@@ -34,3 +34,18 @@ qt6-svg-plugins
 live-boot
 live-config
 live-config-systemd
+# The installer, started by the "Install Piloti" icon of the live desktop. Its
+# configuration is in config/includes.chroot/etc/calamares.
+calamares
+# What it needs to partition, copy and make the installed system boot (both BIOS and UEFI).
+grub-efi-amd64-bin
+grub-pc-bin
+grub-common
+efibootmgr
+dosfstools
+e2fsprogs
+rsync
+squashfs-tools
+os-prober
+xdg-user-dirs
+sudo

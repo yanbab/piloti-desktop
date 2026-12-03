@@ -35,6 +35,9 @@
 - **Image / greeter:** boot the live ISO: it logs `user` straight into Piloti (autologin); Log Out shows SDDM's greeter with the Maldives theme, fully rendered (no missing QML errors in `journalctl -u sddm`), and logging in again works.
 - **Image / greeter:** `--check` for trixie and sid still passes with the added `sddm-theme-maldives` and `qml6-module-*` packages (a name missing in one suite shows up there).
 - **Image / autologin:** after Log Out and log in, Piloti starts again; the session exits with code 0 so SDDM does not loop.
+- **Image / installer:** `--check` (trixie, then sid) passes with `calamares` and the grub/partition packages added; then boot the ISO in the VM: an "Install Piloti" icon shows on the live desktop, and a click opens Calamares with the Piloti name and logo.
+- **Image / installer:** install to an empty virtual disk (UEFI, then BIOS): the system reboots into Piloti with the new user logged in by SDDM; no "Install Piloti" icon, no `live-boot`/`live-config` (`dpkg -l`), `piloti-live-autologin.service` gone, `/etc/sddm.conf.d/10-piloti-autologin.conf` names the new user.
+- **Image / installer:** Log Out on the installed system shows the greeter; `~/.cache/calamares/session.log` (live) has no failed module.
 
 The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
 
@@ -68,7 +71,8 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 
 ### 4. Suggestions kept (by domain)
 
-- **Image / greeter:** a Piloti-branded SDDM theme (wallpaper and accent from the default Piloti theme); switch the image to greetd + `piloti-greeter` once it is packaged for the image; a live-boot menu entry "Install Piloti" with the Debian installer; ship the Piloti wallpaper as the greeter background.
+- **Image / installer:** a Piloti-branded slideshow in Calamares with real screenshots; offer an encrypted-disk (LUKS) choice; an OEM mode for pre-installed machines; an offline-install option and a language list limited to Piloti's translations.
+- **Image / greeter:** a Piloti-branded SDDM theme (wallpaper and accent from the default Piloti theme); switch the image to greetd + `piloti-greeter` once it is packaged for the image; a live-boot menu entry "Install Piloti"; ship the Piloti wallpaper as the greeter background.
 - **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
 - **Themes:** a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
 - **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.

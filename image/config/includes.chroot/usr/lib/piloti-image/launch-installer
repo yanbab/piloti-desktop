@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts Calamares as root on the live desktop (Wayland socket kept via -E).
+exec sudo -E env XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" calamares

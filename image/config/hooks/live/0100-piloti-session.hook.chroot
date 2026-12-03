@@ -7,3 +7,9 @@ systemctl enable NetworkManager.service || true
 # Piloti's session must exist, or the autologin falls back to the greeter.
 test -f /usr/share/wayland-sessions/piloti.desktop
 systemctl enable piloti-live-autologin.service
+# The installer is Calamares (config in /etc/calamares): its launcher is copied to the
+# live desktop at boot, and the live user may run it as root.
+test -x /usr/bin/calamares
+mkdir -p /etc/sudoers.d
+printf 'user ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/live
+chmod 0440 /etc/sudoers.d/live
