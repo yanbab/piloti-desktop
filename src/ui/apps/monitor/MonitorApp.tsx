@@ -131,17 +131,23 @@ function useSystemStats(
     let cpuHistory = Array.from({ length: HISTORY }, () => 0);
     // A chain rather than an interval, so a slow sample never overlaps the next.
     const tick = async () => {
-      const next = await host.readSample({ pss: count++ % PSS_EVERY === 0 });
-      if (stopped) return;
-      if (next && prev) carryPss(prev, next);
-      // CPU needs two samples: the second follows the first closely.
-      const delay = next && !prev ? 500 : TICK_MS;
-      if (next && prev) {
-        cpuHistory = [...cpuHistory.slice(1), cpuPercent(prev, next)];
-        setSampled({ cpuHistory, prev, next });
+      let delay = TICK_MS;
+      try {
+        const next = await host.readSample({ pss: count++ % PSS_EVERY === 0 });
+        if (stopped) return;
+        if (next && prev) carryPss(prev, next);
+        // CPU needs two samples: the second follows the first closely.
+        delay = next && !prev ? 500 : TICK_MS;
+        if (next && prev) {
+          cpuHistory = [...cpuHistory.slice(1), cpuPercent(prev, next)];
+          setSampled({ cpuHistory, prev, next });
+        }
+        prev = next ?? prev;
+      } catch (err) {
+        console.warn("[piloti] monitor sample error", err);
+      } finally {
+        if (!stopped) timer = window.setTimeout(() => void tick(), delay);
       }
-      prev = next ?? prev;
-      timer = window.setTimeout(() => void tick(), delay);
     };
     void tick();
     return () => {
@@ -502,7 +508,9 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
     () => (runningIds ? runningIds.split(",") : []),
     [runningIds]
   );
-  if (host.simulatedProcesses) setDemoApps(runningAppIds);
+  React.useEffect(() => {
+    if (host.simulatedProcesses) setDemoApps(runningAppIds);
+  }, [host.simulatedProcesses, runningAppIds]);
   const processes = host.simulatedProcesses
     ? runningAppIds.map((appId) => `${appId}:${demoPid(appId)}`).join(",")
     : clientProcesses;

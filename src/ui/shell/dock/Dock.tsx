@@ -209,9 +209,9 @@ export const Dock = React.memo(function Dock() {
           item.desktopEntry ??
           (file
             ? (parseDesktopEntry(await readFsTextFile(piloti, file), {
-              filePath: file,
-              baseDir: parentPath(file),
-            }) ?? undefined)
+                filePath: file,
+                baseDir: parentPath(file),
+              }) ?? undefined)
             : undefined);
         return dockPinIdFor(item, catalog, entry);
       }),
@@ -753,519 +753,519 @@ export const Dock = React.memo(function Dock() {
       onDragCancel={onDockDragCancel}
     >
       <DndKitDragSession />
-      <SortableContext
-        items={sortableIds}
-        strategy={isVerticalDock ? verticalListSortingStrategy : horizontalListSortingStrategy}
-      >
-        <div className={dockWrapperClass}>
-          <ContextMenu>
-            <ContextMenuTrigger
-              onContextMenuCapture={handleDockContextCapture}
-              render={
-                <DockSurface
-                  size={activeDockSize}
-                  position={dockPosition}
-                  magnification={
-                    settings.dockMagnification && !resizingDock && !draggingAppId && !placingApp && !itemDragged
-                      ? Math.max(settings.dockMagnificationSize, activeDockSize + 12)
-                      : undefined
-                  }
-                  autoHide={settings.dockAutoHide}
-                  // Debug mode shows the Dock at once, with whatever icons arrived.
-                  hidden={!entered && !settings.debugMode}
-                  resizing={resizingDock || draggingAppId !== null || placingApp}
-                  className="pointer-events-auto"
-                  data-dock-app-id="__dock__"
-                />
+    <SortableContext
+      items={sortableIds}
+      strategy={isVerticalDock ? verticalListSortingStrategy : horizontalListSortingStrategy}
+    >
+    <div className={dockWrapperClass}>
+      <ContextMenu>
+        <ContextMenuTrigger
+          onContextMenuCapture={handleDockContextCapture}
+          render={
+            <DockSurface
+              size={activeDockSize}
+              position={dockPosition}
+              magnification={
+                settings.dockMagnification && !resizingDock && !draggingAppId && !placingApp && !itemDragged
+                  ? Math.max(settings.dockMagnificationSize, activeDockSize + 12)
+                  : undefined
               }
-            >
-              {/* Launcher Quick Tile (3x3 App Grid from XDG Icon Theme) */}
-              <DockItem
-                label={_("Launcher (Alt+Space)")}
-                data-launcher-toggle=""
-                onClick={() => setLauncherOpen((open) => !open)}
-              >
-                {(() => {
-                  const appGridIconUrl = getAppIconUrl("__app_grid__");
-                  if (appGridIconUrl) {
-                    return (
-                      <img
-                        src={appGridIconUrl}
-                        alt=""
-                        draggable={false}
-                        className={`pointer-events-none size-full shrink-0 object-contain select-none ${appGridIsSymbolic ? "opacity-90 dark:invert" : ""
-                          }`}
-                      />
-                    );
-                  }
-                  return (
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                      className="size-full text-ui-label opacity-85"
-                    >
-                      <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                    </svg>
-                  );
-                })()}
-              </DockItem>
-
-              {/* Pinned, Launching & Running Applications */}
-              {dockApps.map((app) => {
-                const appWins = windows.filter((w) => w.appId === app.id);
-                const readyWins = appWins.filter((w) => w.ready !== false);
-                const hasUnreadyWin = appWins.some((w) => w.ready === false);
-                const isRunning = readyWins.length > 0;
-                const isLaunching = launchingApps.includes(app.id) || hasUnreadyWin;
-                const isPinned = settings.pinnedAppIds.includes(app.id);
-
-                const renderTile = (
-                  sortable: ReturnType<typeof useSortable> | null,
-                ) => (
-                  <DockItem
-                    key={app.id}
-                    label={_(app.name)}
-                    running={isRunning}
-                    runningCount={readyWins.length}
-                    launching={isLaunching}
-                    urgent={Boolean(
-                      xdgUrgent[app.id.toLowerCase()] ||
-                      (app.command && xdgUrgent[app.command.toLowerCase()])
-                    )}
-                    progress={(() => {
-                      const key = app.id.toLowerCase();
-                      if (key in xdgProgress) return xdgProgress[key];
-                      const cmd = app.command?.toLowerCase();
-                      if (cmd && cmd in xdgProgress) return xdgProgress[cmd];
-                      return undefined;
-                    })()}
-                    tileRef={(node) => {
-                      registerDockRef(app.id, node);
-                      sortable?.setNodeRef(node);
-                      if (node) {
-                        dockTilesRef.current.set(app.id, node);
-                      } else {
-                        dockTilesRef.current.delete(app.id);
-                      }
-                    }}
-                    tileProps={{
-                      ...(sortable?.listeners ?? {}),
-                      style: sortable
-                        ? {
-                          transform: CSS.Translate.toString(sortable.transform),
-                          transition: sortable.transition,
-                          opacity: sortable.isDragging ? 0 : undefined,
-                        }
-                        : undefined,
-                      "data-dock-context": `app:${app.id}`,
-                      "data-dock-pinned-id": isPinned ? app.id : undefined,
-                      "data-dock-app-id": app.id,
-                      [DROP_SLOT_ATTR]: isPinned ? app.id : undefined,
-                      onAuxClick: (e) => {
-                        if (e.button === 1 && isRunning) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const targetWin =
-                            appWins.find((w) => w.id === focusedWindowId) ??
-                            appWins[appWins.length - 1];
-                          if (targetWin) closeWindow(targetWin.id);
-                        }
-                      },
-                      onClickCapture: (e) => {
-                        if (didReorderRef.current) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }
-                      },
-                    }}
-                    className={
-                      dropTargetAppId === app.id
-                        ? "scale-110 rounded-ui-box bg-ui-accent/20 ring-2 ring-ui-accent/80 transition-transform"
-                        : undefined
-                    }
-                    onClick={(e) => {
-                      captureLaunchOriginFromElement(e.currentTarget);
-                      handleDockAppClick(app.id);
-                    }}
-                  >
-                    <div className="relative size-full">
-                      <AppSquircleIcon
-                        iconName={app.iconName}
-                        iconUrl={app.iconUrl ?? getAppIconUrl(app.id)}
-                        fallbackIconUrl={
-                          app.isWebApp ? getAppIconUrl("browser") : undefined
-                        }
-                        squircle={app.isWebApp}
-                        playNonce={launchNonces[app.id]}
-                        className="size-full"
-                        glyphClassName="size-[56%]"
-                      />
-                      {(() => {
-                        const badge =
-                          xdgBadgeCounts[app.id.toLowerCase()] ??
-                          (app.command
-                            ? xdgBadgeCounts[app.command.toLowerCase()]
-                            : undefined);
-                        if (!badge || !badge.visible || badge.count <= 0) return null;
-                        return (
-                          <span
-                            aria-label={`${badge.count} updates`}
-                            className="pointer-events-none absolute -top-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ui-label)_16%,var(--ui-window))] px-1.5 text-ui-caption leading-none font-semibold text-ui-label shadow-sm ring-1 ring-ui-label/20 tabular-nums"
-                          >
-                            {badge.count > 99 ? "99+" : badge.count}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                  </DockItem>
-                );
-                return isPinned ? (
-                  <SortableDockTile key={app.id} id={app.id}>
-                    {renderTile}
-                  </SortableDockTile>
-                ) : (
-                  renderTile(null)
-                );
-              })}
-
-              {/* Trash Separator (drag up/down to resize Dock) & XDG Trash Icon */}
-              <DockSeparator
-                resizable
-                resizeSize={activeDockSize}
-                minSize={24}
-                maxSize={maxDockSizeForSpace}
-                onResizingChange={(dragging) => {
-                  setResizingDock(dragging);
-                  if (!dragging) setDragDockSize(null);
-                }}
-                onResize={(next) => setDragDockSize(next)}
-                onResizeCommit={(finalSize) => {
-                  setDragDockSize(null);
-                  updateSettings({ dockSize: finalSize });
-                }}
-              />
-
-              {dockFolders.map((folderPath) => {
-                const label = dockFolderLabel(folderPath);
-                const stackOpen = openStack?.path === folderPath;
-                const folderKey = `folder:${folderPath}`;
-                const progressKey = folderKey.toLowerCase();
+              autoHide={settings.dockAutoHide}
+              // Debug mode shows the Dock at once, with whatever icons arrived.
+              hidden={!entered && !settings.debugMode}
+              resizing={resizingDock || draggingAppId !== null || placingApp}
+              className="pointer-events-auto"
+              data-dock-app-id="__dock__"
+            />
+          }
+        >
+          {/* Launcher Quick Tile (3x3 App Grid from XDG Icon Theme) */}
+          <DockItem
+            label={_("Launcher (Alt+Space)")}
+            data-launcher-toggle=""
+            onClick={() => setLauncherOpen((open) => !open)}
+          >
+            {(() => {
+              const appGridIconUrl = getAppIconUrl("__app_grid__");
+              if (appGridIconUrl) {
                 return (
-                  <DockItem
-                    key={folderKey}
-                    label={stackOpen ? undefined : label}
-                    tileProps={{
-                      "data-dock-context": folderKey,
-                      "data-dock-folder-path": folderPath,
-                      "data-vfs-drop-path": folderPath,
-                    }}
-                    progress={
-                      progressKey in xdgProgress ? xdgProgress[progressKey] : undefined
-                    }
-                    urgent={Boolean(xdgUrgent[progressKey])}
-                    onClick={(e) => {
-                      const tile = e.currentTarget.parentElement ?? e.currentTarget;
-                      setXdgAppUrgent(folderKey, false);
-                      setOpenStack(
-                        stackOpen
-                          ? null
-                          : { path: folderPath, anchor: tile.getBoundingClientRect() }
-                      );
-                    }}
-                  >
-                    <AppSquircleIcon
-                      iconUrl={getAppIconUrl("folder")}
-                      iconName="folder"
-                      open={stackOpen}
-                      className="size-full"
-                    />
-                  </DockItem>
+                  <img
+                    src={appGridIconUrl}
+                    alt=""
+                    draggable={false}
+                    className={`pointer-events-none size-full shrink-0 object-contain select-none ${appGridIsSymbolic ? "opacity-90 dark:invert" : ""
+                      }`}
+                  />
                 );
-              })}
+              }
+              return (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="size-full text-ui-label opacity-85"
+                >
+                  <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
+                  <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
+                </svg>
+              );
+            })()}
+          </DockItem>
 
-              <DockDrives
-                drives={drives}
-                iconUrl={(drive) => getAppIconUrl(drive.kind === "optical" ? "__optical_drive__" : "__usb_drive__")}
-                onOpen={(drive, tile) => {
-                  captureLaunchOriginFromElement(tile);
-                  handleOpenDrive(drive);
-                }}
-              />
+          {/* Pinned, Launching & Running Applications */}
+          {dockApps.map((app) => {
+            const appWins = windows.filter((w) => w.appId === app.id);
+            const readyWins = appWins.filter((w) => w.ready !== false);
+            const hasUnreadyWin = appWins.some((w) => w.ready === false);
+            const isRunning = readyWins.length > 0;
+            const isLaunching = launchingApps.includes(app.id) || hasUnreadyWin;
+            const isPinned = settings.pinnedAppIds.includes(app.id);
 
+            const renderTile = (
+              sortable: ReturnType<typeof useSortable> | null,
+            ) => (
               <DockItem
-                label={_("Trash")}
-                tileProps={{
-                  "data-dock-context": "trash",
-                  "data-vfs-drop-path": WEB_VFS_TRASH,
+                key={app.id}
+                label={_(app.name)}
+                running={isRunning}
+                runningCount={readyWins.length}
+                launching={isLaunching}
+                urgent={Boolean(
+                  xdgUrgent[app.id.toLowerCase()] ||
+                    (app.command && xdgUrgent[app.command.toLowerCase()])
+                )}
+                progress={(() => {
+                  const key = app.id.toLowerCase();
+                  if (key in xdgProgress) return xdgProgress[key];
+                  const cmd = app.command?.toLowerCase();
+                  if (cmd && cmd in xdgProgress) return xdgProgress[cmd];
+                  return undefined;
+                })()}
+                tileRef={(node) => {
+                  registerDockRef(app.id, node);
+                  sortable?.setNodeRef(node);
+                  if (node) {
+                    dockTilesRef.current.set(app.id, node);
+                  } else {
+                    dockTilesRef.current.delete(app.id);
+                  }
                 }}
+                tileProps={{
+                  ...(sortable?.listeners ?? {}),
+                  style: sortable
+                    ? {
+                        transform: CSS.Translate.toString(sortable.transform),
+                        transition: sortable.transition,
+                        opacity: sortable.isDragging ? 0 : undefined,
+                      }
+                    : undefined,
+                  "data-dock-context": `app:${app.id}`,
+                  "data-dock-pinned-id": isPinned ? app.id : undefined,
+                  "data-dock-app-id": app.id,
+                  [DROP_SLOT_ATTR]: isPinned ? app.id : undefined,
+                  onAuxClick: (e) => {
+                    if (e.button === 1 && isRunning) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const targetWin =
+                        appWins.find((w) => w.id === focusedWindowId) ??
+                        appWins[appWins.length - 1];
+                      if (targetWin) closeWindow(targetWin.id);
+                    }
+                  },
+                  onClickCapture: (e) => {
+                    if (didReorderRef.current) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }
+                  },
+                }}
+                className={
+                  dropTargetAppId === app.id
+                      ? "scale-110 rounded-ui-box bg-ui-accent/20 ring-2 ring-ui-accent/80 transition-transform"
+                      : undefined
+                }
                 onClick={(e) => {
                   captureLaunchOriginFromElement(e.currentTarget);
-                  handleOpenTrash();
+                  handleDockAppClick(app.id);
+                }}
+              >
+                <div className="relative size-full">
+                  <AppSquircleIcon
+                    iconName={app.iconName}
+                    iconUrl={app.iconUrl ?? getAppIconUrl(app.id)}
+                    fallbackIconUrl={
+                      app.isWebApp ? getAppIconUrl("browser") : undefined
+                    }
+                    squircle={app.isWebApp}
+                    playNonce={launchNonces[app.id]}
+                    className="size-full"
+                    glyphClassName="size-[56%]"
+                  />
+                  {(() => {
+                    const badge =
+                      xdgBadgeCounts[app.id.toLowerCase()] ??
+                      (app.command
+                        ? xdgBadgeCounts[app.command.toLowerCase()]
+                        : undefined);
+                    if (!badge || !badge.visible || badge.count <= 0) return null;
+                    return (
+                      <span
+                        aria-label={`${badge.count} updates`}
+                        className="pointer-events-none absolute -top-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ui-label)_16%,var(--ui-window))] px-1.5 text-ui-caption leading-none font-semibold text-ui-label shadow-sm ring-1 ring-ui-label/20 tabular-nums"
+                      >
+                        {badge.count > 99 ? "99+" : badge.count}
+                      </span>
+                    );
+                  })()}
+                </div>
+              </DockItem>
+            );
+            return isPinned ? (
+              <SortableDockTile key={app.id} id={app.id}>
+                {renderTile}
+              </SortableDockTile>
+            ) : (
+              renderTile(null)
+            );
+          })}
+
+          {/* Trash Separator (drag up/down to resize Dock) & XDG Trash Icon */}
+          <DockSeparator
+            resizable
+            resizeSize={activeDockSize}
+            minSize={24}
+            maxSize={maxDockSizeForSpace}
+            onResizingChange={(dragging) => {
+              setResizingDock(dragging);
+              if (!dragging) setDragDockSize(null);
+            }}
+            onResize={(next) => setDragDockSize(next)}
+            onResizeCommit={(finalSize) => {
+              setDragDockSize(null);
+              updateSettings({ dockSize: finalSize });
+            }}
+          />
+
+          {dockFolders.map((folderPath) => {
+            const label = dockFolderLabel(folderPath);
+            const stackOpen = openStack?.path === folderPath;
+            const folderKey = `folder:${folderPath}`;
+            const progressKey = folderKey.toLowerCase();
+            return (
+              <DockItem
+                key={folderKey}
+                label={stackOpen ? undefined : label}
+                tileProps={{
+                  "data-dock-context": folderKey,
+                  "data-dock-folder-path": folderPath,
+                  "data-vfs-drop-path": folderPath,
+                }}
+                progress={
+                  progressKey in xdgProgress ? xdgProgress[progressKey] : undefined
+                }
+                urgent={Boolean(xdgUrgent[progressKey])}
+                onClick={(e) => {
+                  const tile = e.currentTarget.parentElement ?? e.currentTarget;
+                  setXdgAppUrgent(folderKey, false);
+                  setOpenStack(
+                    stackOpen
+                      ? null
+                      : { path: folderPath, anchor: tile.getBoundingClientRect() }
+                  );
                 }}
               >
                 <AppSquircleIcon
-                  iconUrl={getAppIconUrl(
-                    trashEmpty ? "__user_trash__" : "__user_trash_full__"
-                  )}
-                  open={false}
-                  overflowing
+                  iconUrl={getAppIconUrl("folder")}
+                  iconName="folder"
+                  open={stackOpen}
                   className="size-full"
                 />
               </DockItem>
-            </ContextMenuTrigger>
+            );
+          })}
 
-            <ContextMenuContent
-              className={cn(
-                "w-max",
-                contextApp
-                  ? "min-w-52"
-                  : contextTarget.kind === "trash"
-                    ? "min-w-48"
-                    : "min-w-56"
+          <DockDrives
+            drives={drives}
+            iconUrl={(drive) => getAppIconUrl(drive.kind === "optical" ? "__optical_drive__" : "__usb_drive__")}
+            onOpen={(drive, tile) => {
+              captureLaunchOriginFromElement(tile);
+              handleOpenDrive(drive);
+            }}
+          />
+
+          <DockItem
+            label={_("Trash")}
+            tileProps={{
+              "data-dock-context": "trash",
+              "data-vfs-drop-path": WEB_VFS_TRASH,
+            }}
+            onClick={(e) => {
+              captureLaunchOriginFromElement(e.currentTarget);
+              handleOpenTrash();
+            }}
+          >
+            <AppSquircleIcon
+              iconUrl={getAppIconUrl(
+                trashEmpty ? "__user_trash__" : "__user_trash_full__"
               )}
-            >
-              {contextTarget.kind === "folder" ? (
+              open={false}
+              overflowing
+              className="size-full"
+            />
+          </DockItem>
+        </ContextMenuTrigger>
+
+        <ContextMenuContent
+          className={cn(
+            "w-max",
+            contextApp
+              ? "min-w-52"
+              : contextTarget.kind === "trash"
+                ? "min-w-48"
+                : "min-w-56"
+          )}
+        >
+          {contextTarget.kind === "folder" ? (
+            <>
+              <ContextMenuItem
+                onClick={() =>
+                  launchApp("nautilus", {
+                    payload: contextTarget.path,
+                    forceNew: true,
+                  })
+                }
+              >
+                {_("Open in Folders")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                onClick={() => removeFolderFromDock(contextTarget.path)}
+              >
+                {_("Remove from Dock")}
+              </ContextMenuItem>
+            </>
+          ) : contextApp ? (
+            <>
+              {contextAppRunning && (
                 <>
-                  <ContextMenuItem
-                    onClick={() =>
-                      launchApp("nautilus", {
-                        payload: contextTarget.path,
-                        forceNew: true,
-                      })
-                    }
-                  >
-                    {_("Open in Folders")}
-                  </ContextMenuItem>
+                  {contextAppWins.map((w) => (
+                    <ContextMenuCheckboxItem
+                      key={w.id}
+                      checked={w.id === focusedWindowId}
+                      onClick={() => focusWindow(w.id)}
+                    >
+                      <span className="max-w-60 truncate">{w.title}</span>
+                    </ContextMenuCheckboxItem>
+                  ))}
                   <ContextMenuSeparator />
-                  <ContextMenuItem
-                    onClick={() => removeFolderFromDock(contextTarget.path)}
-                  >
-                    {_("Remove from Dock")}
+                </>
+              )}
+              {(quicklist.length > 0 || desktopActions.length > 0) && (
+                <>
+                  {quicklist.map((item) =>
+                    item.checked === undefined ? (
+                      <ContextMenuItem key={`quick-${item.id}`} disabled={!item.enabled} onClick={item.activate}>
+                        {item.label}
+                      </ContextMenuItem>
+                    ) : (
+                      <ContextMenuCheckboxItem
+                        key={`quick-${item.id}`}
+                        disabled={!item.enabled}
+                        checked={item.checked}
+                        onClick={item.activate}
+                      >
+                        {item.label}
+                      </ContextMenuCheckboxItem>
+                    ),
+                  )}
+                  {desktopActions.map((action) => (
+                    <ContextMenuItem
+                      key={`desktop-${action.id}`}
+                      onClick={() => launchXdgEntry(contextEntry!, action.id)}
+                    >
+                      {action.name}
+                    </ContextMenuItem>
+                  ))}
+                  <ContextMenuSeparator />
+                </>
+              )}
+              <ContextMenuItem onClick={() => handleDockAppClick(contextApp.id)}>
+                {contextAppRunning
+                  ? _("Show %s", _(contextApp.shortName))
+                  : _("Open %s", _(contextApp.shortName))}
+              </ContextMenuItem>
+              {!hasOwnNewWindow && (
+                <ContextMenuItem
+                  onClick={() => {
+                    if (contextApp.id.startsWith("webview:")) {
+                      setLauncherOpen(true);
+                      return;
+                    }
+                    const xdgEntry = installedXdgApps.find(
+                      (e) =>
+                        e.appId === contextApp.id || e.desktopId === contextApp.id
+                    );
+                    const webApp = (settings.installedWebApps ?? []).find((a) => a.id === contextApp.id);
+                    if (webApp) {
+                      openWebUrl(webApp.url);
+                    } else if (xdgEntry) {
+                      launchXdgApp(xdgEntry);
+                    } else {
+                      launchApp(contextApp.id, { forceNew: true });
+                    }
+                  }}
+                >
+                  {_("New Window")}
+                </ContextMenuItem>
+              )}
+              {storeId && (
+                <ContextMenuItem onClick={() => launchApp("app-store", { payload: storeLink(storeId) })}>
+                  {_("Information")}
+                </ContextMenuItem>
+              )}
+              {!contextApp.id.startsWith("webview:") && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onClick={() => togglePinApp(contextApp.id)}>
+                    {contextAppPinned ? _("Remove from Dock") : _("Keep in Dock")}
                   </ContextMenuItem>
                 </>
-              ) : contextApp ? (
+              )}
+              {contextAppRunning && (
                 <>
-                  {contextAppRunning && (
-                    <>
-                      {contextAppWins.map((w) => (
-                        <ContextMenuCheckboxItem
-                          key={w.id}
-                          checked={w.id === focusedWindowId}
-                          onClick={() => focusWindow(w.id)}
-                        >
-                          <span className="max-w-60 truncate">{w.title}</span>
-                        </ContextMenuCheckboxItem>
-                      ))}
-                      <ContextMenuSeparator />
-                    </>
-                  )}
-                  {(quicklist.length > 0 || desktopActions.length > 0) && (
-                    <>
-                      {quicklist.map((item) =>
-                        item.checked === undefined ? (
-                          <ContextMenuItem key={`quick-${item.id}`} disabled={!item.enabled} onClick={item.activate}>
-                            {item.label}
-                          </ContextMenuItem>
-                        ) : (
-                          <ContextMenuCheckboxItem
-                            key={`quick-${item.id}`}
-                            disabled={!item.enabled}
-                            checked={item.checked}
-                            onClick={item.activate}
-                          >
-                            {item.label}
-                          </ContextMenuCheckboxItem>
-                        ),
-                      )}
-                      {desktopActions.map((action) => (
-                        <ContextMenuItem
-                          key={`desktop-${action.id}`}
-                          onClick={() => launchXdgEntry(contextEntry!, action.id)}
-                        >
-                          {action.name}
-                        </ContextMenuItem>
-                      ))}
-                      <ContextMenuSeparator />
-                    </>
-                  )}
-                  <ContextMenuItem onClick={() => handleDockAppClick(contextApp.id)}>
-                    {contextAppRunning
-                      ? _("Show %s", _(contextApp.shortName))
-                      : _("Open %s", _(contextApp.shortName))}
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    onClick={() => {
+                      for (const w of contextAppWins) {
+                        toggleMinimizeWindow(w.id);
+                      }
+                    }}
+                  >
+                    {contextAppWins.every((w) => w.minimized)
+                      ? _("Restore All")
+                      : _("Minimize")}
                   </ContextMenuItem>
-                  {!hasOwnNewWindow && (
+                  {altPressed ? (
+                    <ContextMenuItem
+                      variant="destructive"
+                      onClick={() => forceQuitApp(contextApp.id)}
+                    >
+                      {_("Force Quit %s", _(contextApp.shortName))}
+                    </ContextMenuItem>
+                  ) : (
                     <ContextMenuItem
                       onClick={() => {
-                        if (contextApp.id.startsWith("webview:")) {
-                          setLauncherOpen(true);
-                          return;
-                        }
-                        const xdgEntry = installedXdgApps.find(
-                          (e) =>
-                            e.appId === contextApp.id || e.desktopId === contextApp.id
-                        );
-                        const webApp = (settings.installedWebApps ?? []).find((a) => a.id === contextApp.id);
-                        if (webApp) {
-                          openWebUrl(webApp.url);
-                        } else if (xdgEntry) {
-                          launchXdgApp(xdgEntry);
-                        } else {
-                          launchApp(contextApp.id, { forceNew: true });
+                        for (const w of contextAppWins) {
+                          closeWindow(w.id);
                         }
                       }}
                     >
-                      {_("New Window")}
+                      {_("Quit %s", _(contextApp.shortName))}
                     </ContextMenuItem>
                   )}
-                  {storeId && (
-                    <ContextMenuItem onClick={() => launchApp("app-store", { payload: storeLink(storeId) })}>
-                      {_("Information")}
-                    </ContextMenuItem>
-                  )}
-                  {!contextApp.id.startsWith("webview:") && (
-                    <>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem onClick={() => togglePinApp(contextApp.id)}>
-                        {contextAppPinned ? _("Remove from Dock") : _("Keep in Dock")}
-                      </ContextMenuItem>
-                    </>
-                  )}
-                  {contextAppRunning && (
-                    <>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        onClick={() => {
-                          for (const w of contextAppWins) {
-                            toggleMinimizeWindow(w.id);
-                          }
-                        }}
-                      >
-                        {contextAppWins.every((w) => w.minimized)
-                          ? _("Restore All")
-                          : _("Minimize")}
-                      </ContextMenuItem>
-                      {altPressed ? (
-                        <ContextMenuItem
-                          variant="destructive"
-                          onClick={() => forceQuitApp(contextApp.id)}
-                        >
-                          {_("Force Quit %s", _(contextApp.shortName))}
-                        </ContextMenuItem>
-                      ) : (
-                        <ContextMenuItem
-                          onClick={() => {
-                            for (const w of contextAppWins) {
-                              closeWindow(w.id);
-                            }
-                          }}
-                        >
-                          {_("Quit %s", _(contextApp.shortName))}
-                        </ContextMenuItem>
-                      )}
-                    </>
-                  )}
-                </>
-              ) : contextTarget.kind === "trash" ? (
-                <>
-                  <ContextMenuItem onClick={handleOpenTrash}>
-                    {_("Open Trash")}
-                  </ContextMenuItem>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem
-                    disabled={trashEmpty}
-                    onClick={() => void handleEmptyTrash()}
-                  >
-                    {_("Empty Trash")}
-                  </ContextMenuItem>
-                </>
-              ) : contextTarget.kind === "drive" && drives.some((d) => d.id === contextTarget.id) ? (
-                drives
-                  .filter((d) => d.id === contextTarget.id)
-                  .map((drive) => (
-                    <React.Fragment key={drive.id}>
-                      <ContextMenuItem onClick={() => handleOpenDrive(drive)}>{_("Open")}</ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem onClick={() => ejectDrive(drive)}>{_("Eject")}</ContextMenuItem>
-                    </React.Fragment>
-                  ))
-              ) : (
-                <>
-                  <ContextMenuCheckboxItem
-                    checked={settings.dockAutoHide}
-                    closeOnClick
-                    onClick={() =>
-                      updateSettings({ dockAutoHide: !settings.dockAutoHide })
-                    }
-                  >
-                    {_("Hide")}
-                  </ContextMenuCheckboxItem>
-                  <ContextMenuCheckboxItem
-                    checked={settings.dockMagnification}
-                    closeOnClick
-                    onClick={() =>
-                      updateSettings({
-                        dockMagnification: !settings.dockMagnification,
-                      })
-                    }
-                  >
-                    {_("Zoom")}
-                  </ContextMenuCheckboxItem>
-                  <ContextMenuSeparator />
-                  <ContextMenuItem
-                    inset
-                    onClick={() => launchApp("settings", { payload: "dock" })}
-                  >
-                    {_("Dock Settings…")}
-                  </ContextMenuItem>
                 </>
               )}
-            </ContextMenuContent>
-          </ContextMenu>
-          {openStack && (
-            <DockFolderStack
-              path={openStack.path}
-              anchor={openStack.anchor}
-              dockPosition={dockPosition}
-              onClose={() => setOpenStack(null)}
-            />
-          )}
-        </div>
-      </SortableContext>
-      {typeof document !== "undefined" &&
-        createPortal(
-          <DragOverlay
-            zIndex={9999}
-            dropAnimation={dragFlyBackAnimation}
-          >
-            {overlayApp && dragOverlay ? (
-              <div
-                data-dnd-kit-overlay=""
-                ref={liftOverlayRef}
-                style={{ width: dragOverlay.size, height: dragOverlay.size }}
-                className="cursor-grabbing"
+            </>
+          ) : contextTarget.kind === "trash" ? (
+            <>
+              <ContextMenuItem onClick={handleOpenTrash}>
+                {_("Open Trash")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                disabled={trashEmpty}
+                onClick={() => void handleEmptyTrash()}
               >
-                <AppSquircleIcon
-                  iconName={overlayApp.iconName}
-                  iconUrl={overlayApp.iconUrl ?? getAppIconUrl(overlayApp.id)}
-                  fallbackIconUrl={overlayApp.isWebApp ? getAppIconUrl("browser") : undefined}
-                  squircle={overlayApp.isWebApp}
-                  className="size-full"
-                  glyphClassName="size-[56%]"
-                />
-              </div>
-            ) : null}
-          </DragOverlay>,
-          document.body,
-        )}
+                {_("Empty Trash")}
+              </ContextMenuItem>
+            </>
+          ) : contextTarget.kind === "drive" && drives.some((d) => d.id === contextTarget.id) ? (
+            drives
+              .filter((d) => d.id === contextTarget.id)
+              .map((drive) => (
+                <React.Fragment key={drive.id}>
+                  <ContextMenuItem onClick={() => handleOpenDrive(drive)}>{_("Open")}</ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onClick={() => ejectDrive(drive)}>{_("Eject")}</ContextMenuItem>
+                </React.Fragment>
+              ))
+          ) : (
+            <>
+              <ContextMenuCheckboxItem
+                checked={settings.dockAutoHide}
+                closeOnClick
+                onClick={() =>
+                  updateSettings({ dockAutoHide: !settings.dockAutoHide })
+                }
+              >
+                {_("Hide")}
+              </ContextMenuCheckboxItem>
+              <ContextMenuCheckboxItem
+                checked={settings.dockMagnification}
+                closeOnClick
+                onClick={() =>
+                  updateSettings({
+                    dockMagnification: !settings.dockMagnification,
+                  })
+                }
+              >
+                {_("Zoom")}
+              </ContextMenuCheckboxItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                inset
+                onClick={() => launchApp("settings", { payload: "dock" })}
+              >
+                {_("Dock Settings…")}
+              </ContextMenuItem>
+            </>
+          )}
+        </ContextMenuContent>
+      </ContextMenu>
+      {openStack && (
+        <DockFolderStack
+          path={openStack.path}
+          anchor={openStack.anchor}
+          dockPosition={dockPosition}
+          onClose={() => setOpenStack(null)}
+        />
+      )}
+    </div>
+    </SortableContext>
+    {typeof document !== "undefined" &&
+      createPortal(
+        <DragOverlay
+          zIndex={9999}
+          dropAnimation={dragFlyBackAnimation}
+        >
+          {overlayApp && dragOverlay ? (
+            <div
+              data-dnd-kit-overlay=""
+              ref={liftOverlayRef}
+              style={{ width: dragOverlay.size, height: dragOverlay.size }}
+              className="cursor-grabbing"
+            >
+              <AppSquircleIcon
+                iconName={overlayApp.iconName}
+                iconUrl={overlayApp.iconUrl ?? getAppIconUrl(overlayApp.id)}
+                fallbackIconUrl={overlayApp.isWebApp ? getAppIconUrl("browser") : undefined}
+                squircle={overlayApp.isWebApp}
+                className="size-full"
+                glyphClassName="size-[56%]"
+              />
+            </div>
+          ) : null}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 });

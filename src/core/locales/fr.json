@@ -1234,5 +1234,8 @@
   "Network is not available": "Le réseau n’est pas disponible",
   "Install gvfs and gvfs-backends to browse the network.": "Installez gvfs et gvfs-backends pour parcourir le réseau.",
   "Could not list %s": "Impossible de lister %s",
-  "Check that the server is reachable and that you are logged in.": "Vérifiez que le serveur est joignable et que vous êtes connecté."
+  "Check that the server is reachable and that you are logged in.": "Vérifiez que le serveur est joignable et que vous êtes connecté.",
+  "Cannot overwrite this image format.": "Impossible d’écraser ce format d’image.",
+  "Failed to save image.": "Échec de l’enregistrement de l’image.",
+  "Upgrade failed": "Échec de la mise à niveau"
 }

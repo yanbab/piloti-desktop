@@ -149,8 +149,8 @@ function WindowsLayer({ children }: { children: React.ReactNode }) {
   const actionsValue = React.useMemo<WindowActionsValue>(() => {
     const call =
       <K extends keyof WindowActionsValue>(key: K) =>
-        ((...args: unknown[]) =>
-          (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as WindowActionsValue[K];
+      ((...args: unknown[]) =>
+        (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as WindowActionsValue[K];
     return {
       launchApp: call("launchApp"),
       launchXdgApp: call("launchXdgApp"),
@@ -242,8 +242,8 @@ function SystemBackendsLayer({
   const actionsValue = React.useMemo<SystemActionsValue>(() => {
     const call =
       <K extends keyof SystemActionsValue>(key: K) =>
-        ((...args: unknown[]) =>
-          (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as SystemActionsValue[K];
+      ((...args: unknown[]) =>
+        (latestRef.current[key] as (...a: unknown[]) => unknown)(...args)) as SystemActionsValue[K];
     return {
       toggleBluetoothDevice: call("toggleBluetoothDevice"),
       controlMpris: call("controlMpris"),
@@ -318,14 +318,14 @@ export function DesktopStateProvider({
 
   return (
     <SettingsStoreContext.Provider value={settingsStore}>
-      <SettingsContext.Provider value={settingsValue}>
-        <SystemBackendsLayer
-          onEssentialIconsReady={handleEssentialIconsReady}
-          greeterMode={greeterMode}
-        >
-          {children}
-        </SystemBackendsLayer>
-      </SettingsContext.Provider>
+    <SettingsContext.Provider value={settingsValue}>
+      <SystemBackendsLayer
+        onEssentialIconsReady={handleEssentialIconsReady}
+        greeterMode={greeterMode}
+      >
+        {children}
+      </SystemBackendsLayer>
+    </SettingsContext.Provider>
     </SettingsStoreContext.Provider>
   );
 }

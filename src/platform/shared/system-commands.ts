@@ -67,14 +67,26 @@ export interface AppProcess {
   appId?: string;
 }
 
+export function escapePkillPattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** Force Quit: kills by every name known; the ones that match nothing are ignored. */
 export function killAppProcesses(piloti: Host, app: AppProcess): void {
   const run = (argv: string[]) => void piloti.processes.run(argv).catch(() => {});
   if (typeof app.pid === "number" && app.pid > 0) run(["kill", "-9", String(app.pid)]);
-  if (app.flatpakId?.includes(".")) run(["flatpak", "kill", app.flatpakId]);
-  if (app.execName && app.execName !== "flatpak") run(["pkill", "-9", "-x", app.execName]);
-  if (app.processName) run(["pkill", "-9", "-i", app.processName]);
-  if (app.appId) run(["pkill", "-9", "-f", app.appId]);
+  if (app.flatpakId?.includes(".") && !app.flatpakId.startsWith("-")) {
+    run(["flatpak", "kill", "--", app.flatpakId]);
+  }
+  if (app.execName && app.execName !== "flatpak" && !app.execName.startsWith("-")) {
+    run(["pkill", "-9", "-x", "--", escapePkillPattern(app.execName)]);
+  }
+  if (app.processName) {
+    run(["pkill", "-9", "-i", "--", escapePkillPattern(app.processName)]);
+  }
+  if (app.appId && app.appId.trim().length >= 3) {
+    run(["pkill", "-9", "-f", "--", escapePkillPattern(app.appId)]);
+  }
 }
 
 /** Types a chord (`ctrl+shift+t`) into whatever has the keyboard, as real input. */

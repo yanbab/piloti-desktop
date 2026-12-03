@@ -299,7 +299,7 @@ function DockItem({
   urgent?: boolean
   tileRef?: React.Ref<HTMLDivElement>
   tileProps?: React.HTMLAttributes<HTMLDivElement> &
-  Record<`data-${string}`, string | undefined>
+    Record<`data-${string}`, string | undefined>
 }) {
   const position = React.useContext(DockPositionContext)
   const resolvedCount = runningCount ?? (running ? 1 : 0)

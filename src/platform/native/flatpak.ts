@@ -275,6 +275,7 @@ export async function searchFlatpaks(
     "flatpak",
     "search",
     "--columns=application,name,description,version,remotes",
+    "--",
     clean,
   ]);
   if (out) {
@@ -425,6 +426,10 @@ async function runStreamingFlatpakCommand(
   }
 }
 
+function isSafeFlatpakRef(value: string): boolean {
+  return Boolean(value) && !value.startsWith("-") && !/[\0\r\n]/.test(value);
+}
+
 export async function installFlatpakApp(
   piloti: Piloti,
   appId: string,
@@ -432,12 +437,16 @@ export async function installFlatpakApp(
   onUpdate?: (update: FlatpakStreamUpdate) => void,
   signal?: AbortSignal
 ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+  if (!isSafeFlatpakRef(appId) || !isSafeFlatpakRef(remote)) {
+    return { ok: false, error: "Invalid flatpak identifier" };
+  }
   const args = [
     "flatpak",
     "install",
     "--user",
     "-y",
     "--noninteractive",
+    "--",
     remote,
     appId,
   ];
@@ -453,6 +462,9 @@ export async function uninstallFlatpakApp(
     signal?: AbortSignal;
   }
 ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+  if (!isSafeFlatpakRef(appId)) {
+    return { ok: false, error: "Invalid flatpak identifier" };
+  }
   const scopeFlag =
     options?.installation?.toLowerCase() === "system" ? "--system" : "--user";
   const args = [
@@ -461,6 +473,7 @@ export async function uninstallFlatpakApp(
     scopeFlag,
     "-y",
     "--noninteractive",
+    "--",
     appId,
   ];
   return runStreamingFlatpakCommand(
@@ -510,10 +523,11 @@ export async function getFlatpakPermissions(
   appId: string
 ): Promise<FlatpakPermissionsState> {
   const merged: FlatpakPermissionsState = { ...DEFAULT_FLATPAK_PERMISSIONS };
+  if (!isSafeFlatpakRef(appId)) return merged;
   try {
     const [infoRes, overrideRes] = await Promise.all([
-      piloti.processes.run(["flatpak", "info", "--show-permissions", appId]),
-      piloti.processes.run(["flatpak", "override", "--user", "--show", appId]),
+      piloti.processes.run(["flatpak", "info", "--show-permissions", "--", appId]),
+      piloti.processes.run(["flatpak", "override", "--user", "--show", "--", appId]),
     ]);
     infoRes.match({
       Ok: (ran) => {
@@ -551,6 +565,9 @@ export async function setFlatpakPermissionOverride(
     audio: ["--socket=pulseaudio", "--nosocket=pulseaudio"],
     devices: ["--device=all", "--nodevice=all"],
   };
+  if (!isSafeFlatpakRef(appId)) {
+    return { ok: false, error: "Invalid flatpak identifier" };
+  }
   const flag = flagMap[permission][enabled ? 0 : 1];
   try {
     const res = await piloti.processes.run([
@@ -558,6 +575,7 @@ export async function setFlatpakPermissionOverride(
       "override",
       "--user",
       flag,
+      "--",
       appId,
     ]);
     return res.match({
@@ -630,9 +648,12 @@ export async function updateFlatpakApp(
     signal?: AbortSignal;
   }
 ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+  if (!isSafeFlatpakRef(appId)) {
+    return { ok: false, error: "Invalid flatpak identifier" };
+  }
   return runStreamingFlatpakCommand(
     piloti,
-    ["flatpak", "update", "-y", "--noninteractive", appId],
+    ["flatpak", "update", "-y", "--noninteractive", "--", appId],
     options?.onUpdate,
     options?.signal
   );
@@ -737,8 +758,17 @@ export async function installDebPackage(
   piloti: Piloti,
   debPath: string
 ): Promise<{ ok: boolean; error?: string }> {
+  if (
+    !debPath ||
+    debPath.startsWith("-") ||
+    /[\0\r\n]/.test(debPath) ||
+    !(debPath.startsWith("/") || debPath.startsWith("./") || debPath.startsWith("../")) ||
+    !debPath.toLowerCase().endsWith(".deb")
+  ) {
+    return { ok: false, error: "Invalid local .deb package path" };
+  }
   try {
-    const res = await piloti.processes.run(["pkexec", "apt", "install", "-y", debPath]);
+    const res = await piloti.processes.run(["pkexec", "apt", "install", "-y", "--", debPath]);
     return res.match({
       Ok: (ran) =>
         ran.code === 0
@@ -756,6 +786,9 @@ export async function installFlatpakFile(
   piloti: Piloti,
   filePath: string
 ): Promise<{ ok: boolean; error?: string }> {
+  if (!filePath || filePath.startsWith("-") || /[\0\r\n]/.test(filePath)) {
+    return { ok: false, error: "Invalid flatpak file path" };
+  }
   try {
     const res = await piloti.processes.run([
       "flatpak",
@@ -763,6 +796,7 @@ export async function installFlatpakFile(
       "--user",
       "-y",
       "--noninteractive",
+      "--",
       filePath,
     ]);
     return res.match({

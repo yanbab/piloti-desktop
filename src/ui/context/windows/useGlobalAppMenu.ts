@@ -88,7 +88,7 @@ export function useGlobalAppMenu({
           e.desktopId === fwAppId ||
           e.appId.toLowerCase() === fwAppId.toLowerCase() ||
           e.desktopId.replace(/\.desktop$/i, "").toLowerCase() ===
-          fwAppId.toLowerCase(),
+            fwAppId.toLowerCase(),
       );
       const matched = matchAppFromWayland(fwAppId, fwTitle ?? "");
       if (xdgMatch) {
@@ -130,12 +130,12 @@ export function useGlobalAppMenu({
           items: [
             ...(!getEngine().capabilities.compositor
               ? [
-                {
-                  label: "Full Screen",
-                  actionId: "shell:fullscreen",
-                  separatorAfter: true,
-                },
-              ]
+                  {
+                    label: "Full Screen",
+                    actionId: "shell:fullscreen",
+                    separatorAfter: true,
+                  },
+                ]
               : []),
             {
               label: "Arrange Icons",

@@ -1679,22 +1679,35 @@ export const AppStoreApp: React.FC<AppStoreAppProps & { host: AppStoreHost }> = 
           body: _("Your system and applications are up to date."),
         });
       } else {
+        const errors: string[] = [];
+        let hadCancel = false;
         if (sources.system && aptUpdates.length > 0) {
           setOpStatus({ progress: null, statusLine: "apt upgrade -y" });
-          await runAptUpgrade(piloti);
+          const aptRes = await runAptUpgrade(piloti);
+          if (!aptRes.ok) errors.push(aptRes.error || "apt upgrade failed");
         }
         if (sources.flatpak && flatpakUpdates.length > 0) {
-          await updateAllFlatpaks(piloti, {
+          const fpRes = await updateAllFlatpaks(piloti, {
             onUpdate: ({ line, progress }) =>
               setOpStatus({ progress, statusLine: line }),
           });
+          if (fpRes.canceled) hadCancel = true;
+          else if (!fpRes.ok) errors.push(fpRes.error || "flatpak update failed");
         }
         await refreshUpdates();
-        pushNotification({
-          appName: "App Store",
-          summary: _("All upgrades installed"),
-          body: _("Your system and applications are up to date."),
-        });
+        if (errors.length > 0) {
+          pushNotification({
+            appName: "App Store",
+            summary: _("Upgrade failed"),
+            body: errors.join(" — "),
+          });
+        } else if (!hadCancel) {
+          pushNotification({
+            appName: "App Store",
+            summary: _("All upgrades installed"),
+            body: _("Your system and applications are up to date."),
+          });
+        }
       }
     } finally {
       setUpdatingTarget(null);

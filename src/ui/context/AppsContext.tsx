@@ -368,12 +368,12 @@ export function useAppsValue(
     settings.iconTheme
       ? settings.iconTheme
       : gnomeIconThemeOverride &&
-        gnomeIconThemeOverride !== "Papirus" &&
-        gnomeIconThemeOverride !== "Adwaita"
-        ? gnomeIconThemeOverride
-        : portalIconTheme !== "Papirus" && portalIconTheme !== "Adwaita"
-          ? portalIconTheme
-          : "Piloti";
+            gnomeIconThemeOverride !== "Papirus" &&
+            gnomeIconThemeOverride !== "Adwaita"
+          ? gnomeIconThemeOverride
+          : portalIconTheme !== "Papirus" && portalIconTheme !== "Adwaita"
+            ? portalIconTheme
+            : "Piloti";
 
   const [installedXdgApps, setInstalledXdgApps] = React.useState<
     XdgDesktopEntry[]
@@ -415,9 +415,9 @@ export function useAppsValue(
         : !iconIndexState
           ? "loading"
           : async (candidates) => {
-            const path = lookupXdgSymbolicIconPath(iconIndexState, candidates);
-            return path ? loadXdgIconDataUrl(hostFiles(piloti), path) : undefined;
-          }
+              const path = lookupXdgSymbolicIconPath(iconIndexState, candidates);
+              return path ? loadXdgIconDataUrl(hostFiles(piloti), path) : undefined;
+            }
     );
   }, [themedSymbols, iconIndexState, piloti]);
 
@@ -654,9 +654,9 @@ export function useAppsValue(
         const apps = useWarmCachedApps
           ? cachedApps!
           : await installedApps.list(
-            { iconThemes: preferredThemes, deferIconDataLoad: true },
-            Promise.resolve(iconIndex)
-          );
+              { iconThemes: preferredThemes, deferIconDataLoad: true },
+              Promise.resolve(iconIndex)
+            );
         if (cancelled) return;
         finishXdgApps(
           useWarmCachedApps ? `${apps.length} entries (cached)` : `${apps.length} entries`

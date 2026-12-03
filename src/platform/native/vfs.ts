@@ -19,6 +19,17 @@ import {
 import { parseTrashInfo } from "@/core/xdg/xdg-trash";
 import { createThumbnails } from "@/platform/native/thumbnailer";
 
+/** Resolves `.`, `..`, and duplicate slashes in a POSIX path. */
+export function normalizePosixPath(path: string): string {
+  const parts: string[] = [];
+  for (const seg of path.split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") parts.pop();
+    else parts.push(seg);
+  }
+  return `/${parts.join("/")}`;
+}
+
 /** Domicile's `FileType` and `SystemErrorKind` values. */
 const DIRECTORY = 1;
 const SYMLINK = 2;
@@ -209,10 +220,12 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
     },
     remove: (path) =>
       queue([path], async () => {
-        if (!path.startsWith("/") || path.replace(/\/+/g, "/") === "/") {
+        const normalized =
+          path.startsWith("/") && !path.includes("\0") ? normalizePosixPath(path) : "";
+        if (!normalized || normalized === "/") {
           throw new VfsError("failed", `refusing to delete "${path}"`);
         }
-        await run(["rm", "-rf", "--", path]);
+        await run(["rm", "-rf", "--", normalized]);
       }),
     emptyTrash: async () => void (await run(["gio", "trash", "--empty"])),
     async metadata(path, keys) {
