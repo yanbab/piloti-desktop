@@ -50,10 +50,40 @@ async function namesIn(piloti: Piloti, dir: string): Promise<Set<string>> {
   return new Set(((await piloti.vfs.list(dir)) ?? []).map((e) => e.name.toLowerCase()));
 }
 
-const logFailure = (what: string, path: string) => (error: unknown) => {
+export interface FsErrorEvent {
+  action: string;
+  path: string;
+  message: string;
+}
+
+const fsErrorListeners = new Set<(event: FsErrorEvent) => void>();
+
+/** Subscribes to failed filesystem operations in `fs-bridge` / folder ops. */
+export function subscribeFsErrors(
+  listener: (event: FsErrorEvent) => void,
+): () => void {
+  fsErrorListeners.add(listener);
+  return () => {
+    fsErrorListeners.delete(listener);
+  };
+}
+
+/** Reports a failed filesystem operation to subscribers without throwing. */
+export function reportFsError(what: string, path: string, error: unknown): null {
   console.warn(`[piloti] cannot ${what}`, path, error);
+  const message = error instanceof Error ? error.message : String(error);
+  for (const listener of fsErrorListeners) {
+    try {
+      listener({ action: what, path, message });
+    } catch {
+      // ignore listener errors
+    }
+  }
   return null;
-};
+}
+
+const logFailure = (what: string, path: string) => (error: unknown) =>
+  reportFsError(what, path, error);
 
 /** Reads the `metadata::emblems` of a folder's entries into the emblem list. */
 async function syncEmblems(
@@ -92,7 +122,7 @@ export async function listFsDir(
   const dir = normalizeVfsPath(dirPath);
   // The disk lists everything; the demo leaves hidden ones out unless asked.
   if (!hasRealFilesystem()) return demoFiles().list(dir, options);
-  const listed = await piloti.vfs.list(dir).catch(() => null);
+  const listed = await piloti.vfs.list(dir);
   if (!listed) return [];
   const items = await Promise.all(
     listed.map(async (item) => {
@@ -182,7 +212,7 @@ export async function listFsTemplates(
     return demoFiles().templates();
   }
   const dir = normalizeVfsPath(templatesDirPath || WEB_VFS_TEMPLATES);
-  const entries = await listFsDir(piloti, dir);
+  const entries = await listFsDir(piloti, dir).catch(() => [] as WebVfsEntry[]);
   const dotHidden = entries.find((e) => e.name === ".hidden");
   const hiddenNames = parseDotHiddenFile(dotHidden?.content);
   return entries

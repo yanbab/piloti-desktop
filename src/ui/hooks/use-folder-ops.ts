@@ -1,5 +1,5 @@
 import * as React from "react";
-import { copyFsEntry, trashFsEntry } from "@/platform/shared/fs-bridge";
+import { copyFsEntry, removeFsFile, reportFsError, trashFsEntry } from "@/platform/shared/fs-bridge";
 import {
   linkAppsWithUndo,
   moveWithUndo,
@@ -78,8 +78,24 @@ export function useFolderOps({
       deselect(new Set(selection.map((t) => t.id)));
     };
 
+    const permanentDeleteItems = (selection: readonly Target[]) => {
+      const list = topmostItems(selection);
+      if (list.length === 0) return;
+      void Promise.all(
+        list.map((target) =>
+          isTrash
+            ? trashFsEntry(piloti, target.path)
+            : removeFsFile(piloti, target.path).catch((error) =>
+              reportFsError("delete", target.path, error),
+            ),
+        ),
+      ).finally(reload);
+      deselect(new Set(selection.map((t) => t.id)));
+    };
+
     return {
       trashItems,
+      permanentDeleteItems,
 
       dropItems(list: readonly Target[], destPath: string, opts?: { copy?: boolean }) {
         // Apps (the Applications view) leave a link; their `.desktop` file stays.

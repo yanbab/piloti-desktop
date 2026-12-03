@@ -50,7 +50,7 @@ export async function removeWebAppDesktopEntry(
   app: Pick<InstalledWebApp, "id" | "url">,
 ): Promise<void> {
   const targetCanonical = canonicalizeWebUrl(app.url) ?? app.url;
-  const entries = await listFsDir(piloti, WEB_APPS_XDG_DIR);
+  const entries = await listFsDir(piloti, WEB_APPS_XDG_DIR).catch(() => []);
   const desktopFiles = entries.filter(
     (e) => e.kind === "file" && e.name.endsWith(".desktop"),
   );
@@ -77,7 +77,7 @@ export async function removeWebAppDesktopEntry(
 export async function loadWebAppsFromDesktopEntries(
   piloti: Piloti,
 ): Promise<InstalledWebApp[]> {
-  const entries = await listFsDir(piloti, WEB_APPS_XDG_DIR);
+  const entries = await listFsDir(piloti, WEB_APPS_XDG_DIR).catch(() => []);
   const desktopFiles = entries.filter(
     (e) => e.kind === "file" && e.name.endsWith(".desktop"),
   );

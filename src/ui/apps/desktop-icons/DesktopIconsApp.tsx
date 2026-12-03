@@ -4,11 +4,13 @@ import {
   type FileItemContextMenuState,
 } from "@/ui/apps/files/FileItemContextMenu";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import {
   useApps,
   useSystemActions,
   useSystemBackendsSelector,
   useWindowActions,
+  useWindowManagerSelector,
   useDesktopSettings,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
@@ -27,6 +29,7 @@ import {
   createFsFileFromTemplate,
   createFsFolder,
   createFsTextFile,
+  subscribeFsErrors,
 } from "@/platform/shared/fs-bridge";
 import {
   onFileUndoApplied,
@@ -57,6 +60,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   const settings = useDesktopSettings(["debugMode", "desktopIconsEnabled"]);
   const { realFilesystem } = useCapabilities();
   const locked = useSystemBackendsSelector((s) => s.locked);
+  const focusedWindowId = useWindowManagerSelector((s) => s.focusedWindowId);
   const { pushNotification } = useSystemActions();
   const { dockIconsReady, getAppIconUrl, ensureWaylandIcons, xdgUserDirs, installedXdgApps } = useApps();
   const { launchApp, launchXdgApp } = useWindowActions();
@@ -65,6 +69,9 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
 
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
+  const [confirmPermanentDelete, setConfirmPermanentDelete] = React.useState<
+    readonly IconGridItem[] | null
+  >(null);
   const [clipboard, setLocalClipboard] = React.useState(() => getVfsClipboard());
   const [contextMenu, setContextMenu] =
     React.useState<FileItemContextMenuState | null>(null);
@@ -103,6 +110,19 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   }, [listing.data]);
 
   const archive = useArchiveActions(reload, pushNotification);
+
+  React.useEffect(
+    () =>
+      subscribeFsErrors((event) => {
+        if (focusedWindowId !== null) return;
+        pushNotification({
+          appName: _("Desktop"),
+          summary: _("File operation failed"),
+          body: event.message,
+        });
+      }),
+    [focusedWindowId, pushNotification],
+  );
 
   React.useEffect(() => onFileUndoApplied(reload), [reload]);
 
@@ -279,7 +299,18 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           e.preventDefault();
           handleActivateItem(selectedItems[0]);
         } else if (
-          (e.key === "Delete" || e.key === "Backspace") &&
+          e.key === "Delete" &&
+          e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          selectedItems.length > 0
+        ) {
+          e.preventDefault();
+          setConfirmPermanentDelete(selectedItems);
+        } else if (
+          ((e.key === "Delete" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+            (e.key === "Backspace" && e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey)) &&
           selectedItems.length > 0
         ) {
           e.preventDefault();
@@ -365,6 +396,25 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         onTrash={(target) => trashItems([target])}
         onTrashItems={trashItems}
       />
+      {confirmPermanentDelete && (
+        <ConfirmDialog
+          fixed
+          destructive
+          title={
+            confirmPermanentDelete.length === 1
+              ? _("Delete \"%s\" permanently?", confirmPermanentDelete[0].name)
+              : _("Delete %d items permanently?", confirmPermanentDelete.length)
+          }
+          description={_("This action cannot be undone.")}
+          confirmLabel={_("Delete Permanently")}
+          onConfirm={() => {
+            const list = confirmPermanentDelete;
+            setConfirmPermanentDelete(null);
+            ops.permanentDeleteItems(list);
+          }}
+          onCancel={() => setConfirmPermanentDelete(null)}
+        />
+      )}
     </div>
   );
 });

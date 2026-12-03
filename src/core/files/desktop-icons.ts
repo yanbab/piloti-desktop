@@ -308,10 +308,10 @@ export function moveItemsToCells(
     const orig = positions[id];
     const desired = orig
       ? clampCoord(
-          { col: orig.col + deltaCol, row: orig.row + deltaRow },
-          cols,
-          rows
-        )
+        { col: orig.col + deltaCol, row: orig.row + deltaRow },
+        cols,
+        rows
+      )
       : clamped;
     const cell = findClosestFreeCell(occupied, desired, cols, rows);
     next[id] = cell;
@@ -554,9 +554,43 @@ export function findNextKeyboardItemId(
   items: readonly Pick<IconGridItem, "id">[],
   positions: Readonly<Record<string, GridCoord>>,
   currentId: string | null,
-  key: string
+  key: string,
+  order: "spatial" | "row-major" = "spatial"
 ): string | null {
   if (items.length === 0) return null;
+
+  if (order === "row-major") {
+    if (key === "Home") return items[0]?.id ?? null;
+    if (key === "End") return items[items.length - 1]?.id ?? null;
+    if (!currentId) return items[0]?.id ?? null;
+    const idx = items.findIndex((item) => item.id === currentId);
+    if (idx < 0) return items[0]?.id ?? null;
+
+    if (key === "ArrowRight") {
+      return items[Math.min(items.length - 1, idx + 1)]?.id ?? currentId;
+    }
+    if (key === "ArrowLeft") {
+      return items[Math.max(0, idx - 1)]?.id ?? currentId;
+    }
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const origin = positions[currentId];
+      if (!origin) return currentId;
+      const targetRow = origin.row + (key === "ArrowDown" ? 1 : -1);
+      let bestId: string | null = null;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const item of items) {
+        const pos = positions[item.id];
+        if (!pos || pos.row !== targetRow) continue;
+        const dist = Math.abs(pos.col - origin.col);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestId = item.id;
+        }
+      }
+      return bestId ?? currentId;
+    }
+    return currentId;
+  }
 
   const ordered = [...items].sort((a, b) => {
     const pa = positions[a.id] ?? { col: 0, row: 0 };
@@ -614,6 +648,25 @@ export function findNextKeyboardItemId(
   }
 
   return bestId ?? currentId;
+}
+
+/**
+ * Selects a contiguous slice between `anchorId` and `targetId` in `orderedIds`,
+ * ending at `targetId` so `primarySelectedId` follows keyboard extensions.
+ */
+export function selectIdRange(
+  orderedIds: readonly string[],
+  anchorId: string | null,
+  targetId: string
+): string[] {
+  const targetIdx = orderedIds.indexOf(targetId);
+  if (targetIdx < 0 || !anchorId) return [targetId];
+  const anchorIdx = orderedIds.indexOf(anchorId);
+  if (anchorIdx < 0) return [targetId];
+  if (anchorIdx <= targetIdx) {
+    return orderedIds.slice(anchorIdx, targetIdx + 1);
+  }
+  return orderedIds.slice(targetIdx, anchorIdx + 1).reverse();
 }
 
 export function findTypeAheadItemId(

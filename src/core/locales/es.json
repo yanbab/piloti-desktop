@@ -1237,5 +1237,12 @@
   "Check that the server is reachable and that you are logged in.": "Compruebe que el servidor está accesible y que ha iniciado sesión.",
   "Cannot overwrite this image format.": "No se puede sobrescribir este formato de imagen.",
   "Failed to save image.": "Error al guardar la imagen.",
-  "Upgrade failed": "Error en la actualización"
+  "Upgrade failed": "Error en la actualización",
+  "Cannot open folder": "No se puede abrir la carpeta",
+  "File operation failed": "Error en la operación de archivo",
+  "Empty Trash?": "¿Vaciar la papelera?",
+  "All items in the Trash will be permanently deleted. This action cannot be undone.": "Todos los elementos de la papelera se eliminarán de forma permanente. Esta acción no se puede deshacer.",
+  "Delete \"%s\" permanently?": "¿Eliminar «%s» de forma permanente?",
+  "Delete %d items permanently?": "¿Eliminar %d elementos de forma permanente?",
+  "This action cannot be undone.": "Esta acción no se puede deshacer."
 }

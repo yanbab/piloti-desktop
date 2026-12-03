@@ -24,6 +24,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { formatFileSize } from "@/core/files/file-size";
 import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
 import {
   AlertCircleIcon,
@@ -110,13 +111,13 @@ const sizeLabel = (item: IconGridItem): string =>
       ? _("Folder")
       : item.size === undefined
         ? "—"
-        : `${item.size} B`;
+        : formatFileSize(item.size);
 
 const dateLabel = (ms: number | undefined): string =>
   ms
     ? new Date(ms).toLocaleDateString(
-        getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
-      )
+      getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+    )
     : "—";
 
 export interface FolderTreeViewProps {
@@ -599,12 +600,12 @@ export function FolderTreeView({
         column === "size"
           ? sizeLabel(item)
           : dateLabel(
-              column === "modified"
-                ? item.modifiedMs
-                : column === "opened"
-                  ? dates?.accessedMs
-                  : dates?.createdMs,
-            );
+            column === "modified"
+              ? item.modifiedMs
+              : column === "opened"
+                ? dates?.accessedMs
+                : dates?.createdMs,
+          );
       return (
         <span className="truncate px-3 text-right font-mono text-ui-small text-ui-label-secondary">
           {text}
@@ -662,8 +663,8 @@ export function FolderTreeView({
             className={cn(
               "inline-flex shrink-0",
               item.kind === "file" &&
-                openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
-                "opacity-55 grayscale-[0.45] brightness-90",
+              openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
+              "opacity-55 grayscale-[0.45] brightness-90",
             )}
           >
             {item.kind === "desktop-entry" ? (
@@ -883,10 +884,10 @@ export function FolderTreeView({
                     ? "bg-ui-accent/20 text-ui-label"
                     : "hover-fill:bg-black/4 dark:hover-fill:bg-white/5",
                   virtualRow.index === cursorIndex &&
-                    "group-focus-visible/tree:ring-1 group-focus-visible/tree:ring-ui-accent/70 group-focus-visible/tree:ring-inset",
+                  "group-focus-visible/tree:ring-1 group-focus-visible/tree:ring-ui-accent/70 group-focus-visible/tree:ring-inset",
                   revealing !== null &&
-                    row.id.startsWith(`${revealing}/`) &&
-                    "animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none",
+                  row.id.startsWith(`${revealing}/`) &&
+                  "animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none",
                 )}
                 onPress={(e) => {
                   scrollRef.current?.focus({ preventScroll: true });
@@ -895,8 +896,8 @@ export function FolderTreeView({
                   else if (!isSelected) select(virtualRow.index, "one");
                   pendingDragRef.current = isSelected
                     ? topmostItems(
-                        rows.filter((r) => selected.has(r.id)).map((r) => r.original.item),
-                      )
+                      rows.filter((r) => selected.has(r.id)).map((r) => r.original.item),
+                    )
                     : [item];
                 }}
                 onClick={(e) => {

@@ -1237,5 +1237,12 @@
   "Check that the server is reachable and that you are logged in.": "Vérifiez que le serveur est joignable et que vous êtes connecté.",
   "Cannot overwrite this image format.": "Impossible d’écraser ce format d’image.",
   "Failed to save image.": "Échec de l’enregistrement de l’image.",
-  "Upgrade failed": "Échec de la mise à niveau"
+  "Upgrade failed": "Échec de la mise à niveau",
+  "Cannot open folder": "Impossible d’ouvrir le dossier",
+  "File operation failed": "Échec de l’opération sur le fichier",
+  "Empty Trash?": "Vider la corbeille ?",
+  "All items in the Trash will be permanently deleted. This action cannot be undone.": "Tous les éléments de la corbeille seront supprimés définitivement. Cette action est irréversible.",
+  "Delete \"%s\" permanently?": "Supprimer « %s » définitivement ?",
+  "Delete %d items permanently?": "Supprimer %d éléments définitivement ?",
+  "This action cannot be undone.": "Cette action est irréversible."
 }
