@@ -1,8 +1,8 @@
 #!/bin/sh
 # Runs at every live boot, after live-config created the live user and before
-# SDDM starts: make SDDM log that exact user into Piloti.
-# Why at boot: the user is created at boot (live-config), and a leftover
-# /etc/sddm.conf or a later drop-in could override a file fixed at build time.
+# greetd starts: make greetd log that exact user into Piloti (initial_session).
+# Why at boot: the user is created at boot (live-config), so the name is only
+# known now.
 set -eu
 
 user=$(getent passwd 1000 | cut -d: -f1 || true)
@@ -17,25 +17,28 @@ if [ -z "$user" ]; then
 fi
 
 # Whatever live-config did (or did not do), the live user can always log in
-# with the password "live" (a TTY or SDDM prompt), and its account is unlocked.
+# with the password "live" (a TTY or the greeter), and its account is unlocked.
 echo "$user:live" | chpasswd
 passwd -u "$user" >/dev/null 2>&1 || true
 echo "live-autologin: live user is '$user' (password: live)"
 
-# The session file name SDDM looks for (wayland-sessions, then xsessions).
-session=piloti.desktop
-test -f "/usr/share/wayland-sessions/$session" || echo "live-autologin: $session is missing" >&2
+# greetd runs initial_session once, at the first start: that is the autologin.
+# Log Out ends the session and greetd falls back to default_session, Piloti's
+# own login screen (piloti-greeter).
+session=/usr/bin/piloti-session
+test -x "$session" || echo "live-autologin: $session is missing" >&2
 
-# An old-style /etc/sddm.conf wins over drop-ins: drop its autologin keys.
-if [ -f /etc/sddm.conf ]; then
-  sed -i '/^\(User\|Session\|Relogin\)=/d' /etc/sddm.conf
-fi
+mkdir -p /etc/greetd
+cat > /etc/greetd/config.toml <<CONF
+# Written at every live boot by piloti-live-autologin.service.
+[terminal]
+vt = 7
 
-mkdir -p /etc/sddm.conf.d
-# "zz-" sorts last, so it wins over every other drop-in.
-cat > /etc/sddm.conf.d/zz-piloti-autologin.conf <<CONF
-[Autologin]
-User=$user
-Session=$session
-Relogin=false
+[default_session]
+command = "/usr/bin/piloti-greeter"
+user = "_greetd"
+
+[initial_session]
+command = "$session"
+user = "$user"
 CONF
