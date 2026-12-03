@@ -6,7 +6,7 @@ import type { Notify } from "@/core/ports/capture";
 import { clearXdgSession } from "@/core/xdg/xdg-session-management";
 import type { SettingsContextValue } from "@/ui/context/SettingsContext";
 
-export type PowerAction = "logout" | "restart" | "poweroff";
+export type PowerAction = "logout" | "suspend" | "restart" | "poweroff";
 
 interface PowerHost {
   piloti: Piloti;
@@ -60,22 +60,29 @@ export function usePower({
       });
       setPendingPowerAction(null);
 
-      if (typeof restoreWindows === "boolean") {
-        updateSettings({ restoreWindowsOnLogin: restoreWindows });
-        if (!restoreWindows) {
+      if (action !== "suspend") {
+        if (typeof restoreWindows === "boolean") {
+          updateSettings({ restoreWindowsOnLogin: restoreWindows });
+          if (!restoreWindows) {
+            clearXdgSession();
+          }
+        } else if (!settings.restoreWindowsOnLogin) {
           clearXdgSession();
         }
-      } else if (!settings.restoreWindowsOnLogin) {
-        clearXdgSession();
       }
 
       const labels: Record<PowerAction, string> = {
         logout: "Log Out",
+        suspend: "Suspend",
         restart: "Restart",
         poweroff: "Turn Off",
       };
 
       if (!systemServices) {
+        if (action === "suspend") {
+          lockSession();
+          return;
+        }
         setSessionExiting(true);
         await new Promise((resolve) => window.setTimeout(resolve, 180));
         if (action === "logout") {
@@ -94,8 +101,10 @@ export function usePower({
         return;
       }
 
-      setSessionExiting(true);
-      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      if (action !== "suspend") {
+        setSessionExiting(true);
+        await new Promise((resolve) => window.setTimeout(resolve, 180));
+      }
 
       try {
         const res = await runPowerAction(piloti, action);

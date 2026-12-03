@@ -631,6 +631,7 @@ export const MenuBar = React.memo(function MenuBar() {
     add([shellMenu], _("App Store"), () => launchApp("app-store"));
     add([shellMenu], _("Reload desktop"), () => window.location.reload());
     add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
+    add([shellMenu], _("Suspend…"), () => requestPowerAction("suspend"));
     add([shellMenu], _("Restart…"), () => requestPowerAction("restart"));
     add([shellMenu], _("Turn Off…"), () => requestPowerAction("poweroff"));
     add([shellMenu], _("Log Out…"), () => requestPowerAction("logout"));
@@ -728,7 +729,7 @@ export const MenuBar = React.memo(function MenuBar() {
   }, [setControlPanelOpen, setLauncherOpen]);
 
   const handlePowerMenuClick = (
-    action: "logout" | "restart" | "poweroff",
+    action: "logout" | "suspend" | "restart" | "poweroff",
     event: React.MouseEvent
   ) => {
     if (event.altKey || altHeld) {
@@ -795,6 +796,9 @@ export const MenuBar = React.memo(function MenuBar() {
                 {_("Reload desktop")}
               </MenubarItem>
               <MenubarSeparator />
+              <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>
+                {altHeld ? _("Suspend") : _("Suspend…")}
+              </MenubarItem>
               <MenubarItem onClick={(e) => handlePowerMenuClick("restart", e)}>
                 {altHeld ? _("Restart") : _("Restart…")}
               </MenubarItem>

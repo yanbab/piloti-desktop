@@ -1260,5 +1260,9 @@
   "%d items selected": "%d éléments sélectionnés",
   "%d files": "%d fichiers",
   "%d folders": "%d dossiers",
-  "%d files, %d folders": "%d fichiers, %d dossiers"
+  "%d files, %d folders": "%d fichiers, %d dossiers",
+  "Suspend…": "Mise en veille…",
+  "This computer will suspend automatically in %d %s.": "Cet ordinateur sera mis en veille automatiquement dans %d %s.",
+  "Automatic action is paused while applications inhibit it.": "L’action automatique est en pause tant que des applications l’inhibent.",
+  "No menu actions": "Aucune action de menu"
 }

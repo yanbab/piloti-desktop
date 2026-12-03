@@ -21,6 +21,8 @@ export type ShellToAppMessage =
       fontSansFamily: string;
       fontMonoFamily: string;
       fontScale: number;
+      highContrast?: boolean;
+      reducedMotion?: boolean;
       isCsd: boolean;
       windowId: string;
     }
@@ -93,6 +95,8 @@ export function applyThemeToDocument(
     fontSansFamily: string;
     fontMonoFamily: string;
     fontScale: number;
+    highContrast?: boolean;
+    reducedMotion?: boolean;
   },
 ) {
   const root = doc.documentElement;
@@ -102,6 +106,12 @@ export function applyThemeToDocument(
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches);
   root.classList.toggle("dark", isDark);
+  if (typeof theme.highContrast === "boolean") {
+    root.dataset.highContrast = theme.highContrast ? "true" : "false";
+  }
+  if (typeof theme.reducedMotion === "boolean") {
+    root.dataset.reducedMotion = theme.reducedMotion ? "true" : "false";
+  }
 
   const accent =
     ACCENT_COLORS.find((c) => c.id === theme.accentColor) ?? ACCENT_COLORS[0];

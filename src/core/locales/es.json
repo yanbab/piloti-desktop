@@ -1260,5 +1260,9 @@
   "%d items selected": "%d elementos seleccionados",
   "%d files": "%d archivos",
   "%d folders": "%d carpetas",
-  "%d files, %d folders": "%d archivos, %d carpetas"
+  "%d files, %d folders": "%d archivos, %d carpetas",
+  "Suspend…": "Suspender…",
+  "This computer will suspend automatically in %d %s.": "Este equipo se suspenderá automáticamente en %d %s.",
+  "Automatic action is paused while applications inhibit it.": "La acción automática está en pausa mientras haya aplicaciones que la inhiban.",
+  "No menu actions": "Sin acciones de menú"
 }

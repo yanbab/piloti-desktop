@@ -44,7 +44,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   initialHash,
   fallbackElement,
 }) => {
-  const settings = useDesktopSettings(["accentColor", "fontMonoFamily", "fontSansFamily", "fontScale", "themeMode"]);
+  const settings = useDesktopSettings(["accentColor", "fontMonoFamily", "fontSansFamily", "fontScale", "highContrast", "themeMode"]);
+  const reducedMotion = useSettingsSelector((v) => v.reducedMotion);
   const { pushNotification } = useSystemBackends();
   const {
     focusWindow,
@@ -90,29 +91,40 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
     return `${url.pathname}${url.search}${hash}`;
   }, [appId, initialHash, initialPath, isCsd, isHttpRuntime, windowId]);
 
-  const sendThemeSync = React.useCallback(() => {
-    const win = iframeRef.current?.contentWindow;
-    if (!win) return;
-    const msg: ShellToAppMessage = {
-      type: "piloti:theme-sync",
+  const themeConfig = React.useMemo(
+    () => ({
       themeMode: settings.themeMode,
       accentColor: settings.accentColor,
       fontSansFamily: settings.fontSansFamily,
       fontMonoFamily: settings.fontMonoFamily,
       fontScale: settings.fontScale,
+      highContrast: settings.highContrast,
+      reducedMotion,
+    }),
+    [
+      reducedMotion,
+      settings.accentColor,
+      settings.fontMonoFamily,
+      settings.fontSansFamily,
+      settings.fontScale,
+      settings.highContrast,
+      settings.themeMode,
+    ],
+  );
+  const themeConfigRef = React.useRef(themeConfig);
+  themeConfigRef.current = themeConfig;
+
+  const sendThemeSync = React.useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    const msg: ShellToAppMessage = {
+      type: "piloti:theme-sync",
+      ...themeConfig,
       isCsd,
       windowId,
     };
     win.postMessage(msg, "*");
-  }, [
-    isCsd,
-    settings.accentColor,
-    settings.fontMonoFamily,
-    settings.fontSansFamily,
-    settings.fontScale,
-    settings.themeMode,
-    windowId,
-  ]);
+  }, [isCsd, themeConfig, windowId]);
 
   React.useEffect(() => {
     sendThemeSync();
@@ -267,7 +279,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
     )) {
       doc.head.appendChild(node.cloneNode(true));
     }
-    applyThemeToDocument(doc, settings);
+    applyThemeToDocument(doc, themeConfigRef.current);
 
     const mountNode = doc.getElementById("isolated-root");
     if (mountNode) {
@@ -282,6 +294,14 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
       portalRootRef.current = null;
     };
   }, [appId, isHttpRuntime, markWindowReady, windowId]);
+
+  React.useEffect(() => {
+    if (isHttpRuntime || !portalRootRef.current) return;
+    const doc = iframeRef.current?.contentDocument;
+    if (doc?.documentElement) {
+      applyThemeToDocument(doc, themeConfig);
+    }
+  }, [isHttpRuntime, themeConfig]);
 
   React.useEffect(() => {
     if (isHttpRuntime || !portalRootRef.current || !fallbackElement) return;
