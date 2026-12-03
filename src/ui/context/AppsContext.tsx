@@ -363,13 +363,11 @@ export function useAppsValue(
   onEssentialIconsReadyRef.current = onEssentialIconsReady;
 
   const [portalIconTheme, setPortalIconTheme] = React.useState<string>("Piloti");
-  // The icon theme chosen in Settings wins, whatever the interface theme.
+  // The icon theme follows Settings (XDG), whatever the interface theme.
   const activeIconTheme =
     settings.iconTheme
       ? settings.iconTheme
-      : settings.interfaceTheme === "adwaita"
-        ? "Adwaita"
-        : gnomeIconThemeOverride &&
+      : gnomeIconThemeOverride &&
             gnomeIconThemeOverride !== "Papirus" &&
             gnomeIconThemeOverride !== "Adwaita"
           ? gnomeIconThemeOverride

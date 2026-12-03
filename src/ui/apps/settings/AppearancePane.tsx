@@ -4,7 +4,7 @@ import { SunMoonIcon } from "lucide-react";
 import { MoonIcon, SunIcon } from "@/ui/components/ui/symbols";
 import {
   GroupedForm,
-  GroupedFormAccordion,
+  GroupedFormExpanderRow,
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
@@ -85,12 +85,7 @@ export function AppearancePane() {
             <GroupedFormRowControl>
               <Segmented
                 value={activeInterfaceTheme}
-                onChange={(theme) =>
-                  updateSettings({
-                    interfaceTheme: theme,
-                    iconTheme: theme === "adwaita" ? "Adwaita" : "Piloti",
-                  })
-                }
+                onChange={(theme) => updateSettings({ interfaceTheme: theme })}
                 options={[
                   { id: "piloti", label: _("Piloti") },
                   { id: "adwaita", label: "Adwaita" },
@@ -436,11 +431,9 @@ function AdvancedSection() {
   }, [piloti, systemServices]);
 
   return (
-        <GroupedFormAccordion
-          title={_("Advanced")}
-          open={open}
-          onOpenChange={setOpen}
-        >
+      <>
+        <GroupedFormExpanderRow title={_("Advanced")} expanded={open} onToggle={() => setOpen((o) => !o)} />
+        {open && (<>
             <GroupedFormRow>
               <GroupedFormRowLabel>
                 <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
@@ -479,7 +472,8 @@ function AdvancedSection() {
               names={installed?.cursors ?? []}
               onChange={(cursorTheme) => updateSettings({ cursorTheme })}
             />
-        </GroupedFormAccordion>
+        </>)}
+      </>
   );
 }
 

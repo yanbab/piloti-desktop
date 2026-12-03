@@ -271,12 +271,7 @@ export function resolveInitialSettings(
 
         const interfaceTheme =
           parsed.interfaceTheme || DEFAULT_SETTINGS.interfaceTheme;
-        const iconTheme =
-          !parsed.iconTheme
-            ? interfaceTheme === "adwaita"
-              ? "Adwaita"
-              : "Piloti"
-            : parsed.iconTheme;
+        const iconTheme = parsed.iconTheme || DEFAULT_SETTINGS.iconTheme;
 
         const wallpaperColorMode: WallpaperColorMode =
           parsed.wallpaperColorMode === "linear" ||
@@ -738,13 +733,6 @@ export function useSettingsValue(options?: {
     (patch: Partial<DesktopSettings>) => {
       setSettings((prev) => {
         const mergedPatch: Partial<DesktopSettings> = { ...patch };
-        if (
-          patch.interfaceTheme !== undefined &&
-          patch.iconTheme === undefined
-        ) {
-          mergedPatch.iconTheme =
-            patch.interfaceTheme === "adwaita" ? "Adwaita" : "Piloti";
-        }
         const next = { ...prev, ...mergedPatch };
         persist(prev, next, mergedPatch);
 
