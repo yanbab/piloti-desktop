@@ -188,6 +188,9 @@ lb_args=(
   --mirror-bootstrap "$MIRROR" --mirror-chroot "$MIRROR" --mirror-binary "$MIRROR"
   --binary-images iso-hybrid --debian-installer "$INSTALLER"
   --apt-recommends false
+  # Domicile's apt repository is https: the chroot needs the CA certificates
+  # before live-build adds it, or apt fails with "certificate verify failed".
+  --debootstrap-options "--include=ca-certificates,gnupg"
   --chroot-squashfs-compression-type xz
   --image-name piloti --iso-volume PILOTI --iso-application "Piloti Desktop"
   --bootappend-live "boot=live components quiet locales=$LOCALE keyboard-layouts=$KB_LAYOUT keyboard-variants=$KB_VARIANT timezone=$TIMEZONE hostname=$HOSTNAME"
