@@ -1,10 +1,9 @@
 import * as React from "react";
-import { BugIcon, BugPlayIcon, CopyIcon, EraserIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { BugIcon, BugPlayIcon, CopyIcon, EraserIcon, PauseIcon, PlayIcon, WrenchIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
-import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { Button } from "@/ui/components/ui/button";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import type { LogsHost } from "@/ui/apps/logs/host";
@@ -97,7 +96,9 @@ export function LogsApp({ host }: { host: LogsHost }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <HeaderBar>
-        <HeaderBar.Title>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderBar.Title>
+        <HeaderBar.Start>
+          <HeaderHeading>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderHeading>
+        </HeaderBar.Start>
         <HeaderBar.End>
           <HeaderButton
             icon={verbose ? BugPlayIcon : BugIcon}
@@ -112,9 +113,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
             label={_("Copy visible")}
             onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
           />
-          <Button variant="ghost" size="sm" onClick={host.openDevtools}>
-            {_("DevTools")}
-          </Button>
+          <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
           <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
         </HeaderBar.End>
       </HeaderBar>
