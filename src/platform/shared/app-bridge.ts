@@ -257,6 +257,9 @@ export function publishWindowMenuState(
   );
 }
 
+// One object while a window has published nothing, so a focus change keeps still.
+const NO_MENU_STATE: Record<string, AppMenuItemState> = {};
+
 /**
  * Subscribes to live menu item state for `windowId`.
  */
@@ -264,11 +267,11 @@ export function useWindowMenuState(
   windowId: string | null,
 ): Record<string, AppMenuItemState> {
   const [state, setState] = React.useState<Record<string, AppMenuItemState>>(
-    () => (windowId ? (windowMenuStateMap.get(windowId) ?? {}) : {}),
+    () => (windowId ? (windowMenuStateMap.get(windowId) ?? NO_MENU_STATE) : NO_MENU_STATE),
   );
 
   React.useEffect(() => {
-    setState(windowId ? (windowMenuStateMap.get(windowId) ?? {}) : {});
+    setState(windowId ? (windowMenuStateMap.get(windowId) ?? NO_MENU_STATE) : NO_MENU_STATE);
     if (!windowId) return;
     const onUpdate = (e: Event) => {
       const detail = (
