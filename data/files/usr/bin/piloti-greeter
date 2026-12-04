@@ -2,6 +2,15 @@
 # piloti-greeter — Standalone Display Manager greeter launcher for greetd
 set -eu
 
+# Boot silence: send our stdout/stderr (and Domicile's) to the journal so nothing
+# is printed on the console. Debug: add "piloti.verbose" to the kernel line, or
+# run with PILOTI_VERBOSE=1 (read it back with: journalctl -t piloti-greeter).
+if [ -z "${PILOTI_LOG_WRAPPED:-}" ] && [ -z "${PILOTI_VERBOSE:-}" ] \
+   && ! grep -qw piloti.verbose /proc/cmdline 2>/dev/null \
+   && command -v systemd-cat >/dev/null 2>&1; then
+  PILOTI_LOG_WRAPPED=1 exec systemd-cat -t piloti-greeter -- "$0" "$@"
+fi
+
 PILOTI_SHARE_DIR="${PILOTI_SHARE_DIR:-/usr/share/piloti-desktop}"
 PILOTI_GREETER_BUNDLE="${PILOTI_GREETER_BUNDLE:-${PILOTI_SHARE_DIR}/greeter.js}"
 PILOTI_GREETER_CONFIG="${PILOTI_GREETER_CONFIG:-${PILOTI_SHARE_DIR}/greeter-domicile.json}"
