@@ -29,7 +29,7 @@ const context = (windows: DesktopWindowInstance[]): LaunchContext => ({
 
 describe("single-window apps", () => {
   test("are the utilities, not the document apps", () => {
-    for (const id of ["calculator", "app-store", "selfies", "monitor"]) expect(isSingleWindowApp(id)).toBe(true);
+    for (const id of ["calculator", "applications", "selfies", "monitor"]) expect(isSingleWindowApp(id)).toBe(true);
     for (const id of ["images", "texts", "nautilus", "terminal", "browser", undefined]) {
       expect(isSingleWindowApp(id)).toBe(false);
     }

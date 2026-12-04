@@ -11,7 +11,6 @@ export type RunIn = "shell" | "isolated";
 
 /** Apps with both an app module (`src/apps/<id>`) and an iframe entry. */
 export const ISOLATABLE_APPS: readonly string[] = [
-  "app-store",
   "applications",
   "calculator",
   "files",
@@ -25,7 +24,7 @@ export const ISOLATABLE_APPS: readonly string[] = [
 const ISOLATABLE = new Set(ISOLATABLE_APPS);
 
 /** Apps heavy enough to run on their own unless chosen otherwise, on Linux. */
-const SEPARATE_BY_DEFAULT = new Set(["app-store", "applications", "images", "monitor", "terminal", "texts"]);
+const SEPARATE_BY_DEFAULT = new Set(["applications", "images", "monitor", "terminal", "texts"]);
 
 /** Apps that run on their own by default everywhere, the demo's frames too. */
 const ALWAYS_SEPARATE = new Set(["logs"]);

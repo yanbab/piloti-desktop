@@ -213,7 +213,6 @@ export type BuiltinAppId =
   | "files"
   | "texts"
   | "terminal"
-  | "app-store"
   | "applications"
   | "calculator"
   | "images"
@@ -357,19 +356,6 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Word Wrap", actionId: "texts:toggle-word-wrap", checked: false },
         { label: "Active Line", actionId: "texts:toggle-active-line", checked: false },
         { label: "Cursor Position", actionId: "texts:toggle-cursor-position", checked: false, separatorAfter: true },
-        { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
-      ],
-    },
-  ],
-  "app-store": [
-    {
-      title: "View",
-      items: [
-        { label: "Sort by Default", actionId: "app-store:sort-default", checked: true },
-        { label: "Sort by Name", actionId: "app-store:sort-name", checked: false },
-        { label: "Sort by Category", actionId: "app-store:sort-category", checked: false },
-        { label: "Sort by Installed", actionId: "app-store:sort-installed", checked: false, separatorAfter: true },
-        { label: "Refresh Software Catalog", actionId: "app-store:refresh", separatorAfter: true },
         { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
       ],
     },

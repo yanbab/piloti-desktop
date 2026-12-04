@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpCircleIcon,
   FlaskConicalIcon,
@@ -19,7 +20,6 @@ import {
 } from "lucide-react";
 import type { ApplicationsHost } from "@/apps/applications/host";
 import {
-  APPLICATIONS_PAGE_SIZE,
   CATEGORY_LABELS,
   classifyFlatpakCategory,
   DEMO_FLATPAK_UPDATES,
@@ -64,18 +64,24 @@ import {
   formatFlatpakStatusMessage,
   getFlatpakPermissions,
   getPopularFlathubApps,
+  installAptPackage,
+  installDebPackage,
   installFlatpakApp,
   installFlatpakFile,
+  listAptUpdates,
   listFlatpakUpdates,
   listInstalledFlatpaks,
   loadPopularFlathubHits,
   probeFlatpakCapabilities,
   refreshFlatpakAppstream,
+  runAptUpgrade,
   searchFlatpaks,
   setFlatpakPermissionOverride,
+  syncFlathubCatalog,
   uninstallFlatpakApp,
   updateAllFlatpaks,
   updateFlatpakApp,
+  type AptUpdatePackage,
   type FlatpakAppEntry,
   type FlatpakCapabilities,
   type FlatpakUpdateEntry,
@@ -163,6 +169,8 @@ const FlatpakRow = React.memo(function FlatpakRow({
   selected,
   busy,
   hasUpdate,
+  isFirst,
+  style,
   onSelect,
   onInstall,
   onOpen,
@@ -173,6 +181,8 @@ const FlatpakRow = React.memo(function FlatpakRow({
   selected: boolean;
   busy: boolean;
   hasUpdate: boolean;
+  isFirst?: boolean;
+  style?: React.CSSProperties;
   onSelect: (id: string) => void;
   onInstall: (item: FlatpakCatalogItem) => void;
   onOpen: (item: FlatpakCatalogItem) => void;
@@ -186,6 +196,8 @@ const FlatpakRow = React.memo(function FlatpakRow({
           role="button"
           tabIndex={0}
           data-selected={selected ? "true" : undefined}
+          data-first={isFirst ? "true" : undefined}
+          style={style}
           onClick={(e) => {
             e.stopPropagation();
             onSelect(item.id);
@@ -199,7 +211,7 @@ const FlatpakRow = React.memo(function FlatpakRow({
           onKeyDown={(e) => {
             if (e.key === "Enter") onSelect(item.id);
           }}
-          className="piloti-apps-row"
+          className={`piloti-apps-row${style ? " piloti-apps-row-virtual" : ""}`}
         >
           <div className="flex min-w-0 items-center gap-3">
             <FlatpakAppIcon
@@ -305,7 +317,6 @@ export function ApplicationsApp({
   const [query, setQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [sortMode, setSortMode] = React.useState<SortMode>("default");
-  const [shownCount, setShownCount] = React.useState(APPLICATIONS_PAGE_SIZE);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -313,12 +324,14 @@ export function ApplicationsApp({
   const mainRef = React.useRef<HTMLElement | null>(null);
 
   const [popularLoaded, setPopularLoaded] = React.useState(false);
+  const [catalogSyncVersion, setCatalogSyncVersion] = React.useState(0);
   const [flatpakCaps, setFlatpakCaps] = React.useState<FlatpakCapabilities>(INITIAL_FLATPAK_CAPS);
   const [installedEntries, setInstalledEntries] = React.useState<FlatpakAppEntry[]>([]);
   const [searchResults, setSearchResults] = React.useState<FlatpakAppEntry[] | null>(null);
   const [flatpakUpdates, setFlatpakUpdates] = React.useState<FlatpakUpdateEntry[]>(() =>
     systemServices ? [] : DEMO_FLATPAK_UPDATES,
   );
+  const [aptUpdates, setAptUpdates] = React.useState<AptUpdatePackage[]>([]);
 
   // Demo-mode simulated installs persisted in the single store-meta ini/json state.
   const [demoInstalledIds, setDemoInstalledIds] = React.useState<string[]>(() => {
@@ -344,16 +357,24 @@ export function ApplicationsApp({
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
 
   React.useEffect(() => {
-    setShownCount(APPLICATIONS_PAGE_SIZE);
+    mainRef.current?.scrollTo({ top: 0 });
   }, [category, query]);
 
   React.useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
     void loadPopularFlathubHits(piloti).then(() => {
-      if (alive) setPopularLoaded(true);
+      if (!alive) return;
+      setPopularLoaded(true);
+      void syncFlathubCatalog(piloti, { signal: controller.signal })
+        .then((res) => {
+          if (alive && res.updated) setCatalogSyncVersion((v) => v + 1);
+        })
+        .catch(() => undefined);
     });
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [piloti]);
 
@@ -365,8 +386,12 @@ export function ApplicationsApp({
 
   const refreshUpdatesList = React.useCallback(async () => {
     if (!systemServices) return;
-    const updates = await listFlatpakUpdates(piloti);
+    const [updates, apt] = await Promise.all([
+      listFlatpakUpdates(piloti),
+      listAptUpdates(piloti),
+    ]);
     setFlatpakUpdates(updates);
+    setAptUpdates(apt);
   }, [piloti, systemServices]);
 
   React.useEffect(() => {
@@ -376,14 +401,21 @@ export function ApplicationsApp({
       const caps = await probeFlatpakCapabilities(piloti);
       if (!alive) return;
       setFlatpakCaps(caps);
-      if (!caps.available) return;
-      const [installed, updates] = await Promise.all([
+      const aptPromise = listAptUpdates(piloti);
+      if (!caps.available) {
+        const apt = await aptPromise;
+        if (alive) setAptUpdates(apt);
+        return;
+      }
+      const [installed, updates, apt] = await Promise.all([
         listInstalledFlatpaks(piloti),
         listFlatpakUpdates(piloti),
+        aptPromise,
       ]);
       if (!alive) return;
       setInstalledEntries(installed);
       setFlatpakUpdates(updates);
+      setAptUpdates(apt);
     })();
     return () => {
       alive = false;
@@ -392,8 +424,8 @@ export function ApplicationsApp({
 
   // Sync Dock badge count and live progress bar.
   React.useEffect(() => {
-    setXdgAppBadgeCount("applications", flatpakUpdates.length);
-  }, [flatpakUpdates.length]);
+    setXdgAppBadgeCount("applications", flatpakUpdates.length + aptUpdates.length);
+  }, [aptUpdates.length, flatpakUpdates.length]);
 
   React.useEffect(() => {
     if (activeOp && activeOp.status === "running") {
@@ -453,6 +485,7 @@ export function ApplicationsApp({
 
   const catalogItems = React.useMemo<FlatpakCatalogItem[]>(() => {
     void popularLoaded;
+    void catalogSyncVersion;
     const byAppId = new Map<string, FlatpakAppEntry>();
 
     for (const col of COLLECTION_APPS) {
@@ -510,7 +543,7 @@ export function ApplicationsApp({
       mainCategories: entry.mainCategories,
       flatpak: entry,
     }));
-  }, [installedEntries, installedSet, popularLoaded, searchResults]);
+  }, [catalogSyncVersion, installedEntries, installedSet, popularLoaded, searchResults]);
 
   const filteredItems = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -927,6 +960,8 @@ export function ApplicationsApp({
         });
       },
       onSuccess: async () => {
+        const synced = await syncFlathubCatalog(piloti, { force: true }).catch(() => null);
+        if (synced?.updated) setCatalogSyncVersion((v) => v + 1);
         if (systemServices) {
           await Promise.all([refreshInstalled(), refreshUpdatesList()]);
           refreshApps();
@@ -935,6 +970,42 @@ export function ApplicationsApp({
       errorNotify: { summary: _("Refresh failed"), fallbackBody: _("Could not refresh Flathub metadata") },
     });
   }, [piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices]);
+
+  const handleUpgradeSystem = React.useCallback(() => {
+    void startOperation({
+      id: "apt:upgrade",
+      appName: _("System Updates"),
+      kind: "updating",
+      command: "pkexec apt upgrade -y",
+      initialStatus: _("Upgrading system…"),
+      run: async (pushLine, signal) => {
+        if (!systemServices) {
+          return runSimulatedFlatpakStream(
+            [
+              { delayMs: 260, line: "Reading package lists…", progress: 25 },
+              { delayMs: 320, line: "Upgrading system packages…", progress: 75 },
+              { delayMs: 200, line: "Done.", progress: 100 },
+            ],
+            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            signal,
+          );
+        }
+        const res = await runAptUpgrade(piloti);
+        if (res.ok) pushLine("System upgrade complete.", 100, "stdout");
+        return res;
+      },
+      onSuccess: async () => {
+        if (systemServices) {
+          await refreshUpdatesList();
+          refreshApps();
+        } else {
+          setAptUpdates([]);
+        }
+      },
+      successNotify: { summary: _("System upgraded"), body: _("All system packages are up to date") },
+      errorNotify: { summary: _("Upgrade failed"), fallbackBody: _("Could not upgrade system packages") },
+    });
+  }, [piloti, refreshApps, refreshUpdatesList, startOperation, systemServices]);
 
   const handleOpen = React.useCallback(
     (item: FlatpakCatalogItem) => {
@@ -964,8 +1035,75 @@ export function ApplicationsApp({
       setSelectedId(`flatpak:${parsed.appId}`);
       return;
     }
+    if (parsed.kind === "apt") {
+      const pkg = parsed.packageName;
+      void startOperation({
+        id: `install-apt:${pkg}`,
+        appName: pkg,
+        kind: "installing",
+        command: `pkexec apt install -y ${pkg}`,
+        initialStatus: _("Installing package…"),
+        run: async (pushLine, signal) => {
+          if (!systemServices) {
+            return runSimulatedFlatpakStream(
+              [
+                { delayMs: 260, line: `Reading package lists…`, progress: 30 },
+                { delayMs: 280, line: `Setting up ${pkg}…`, progress: 100 },
+              ],
+              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              signal,
+            );
+          }
+          const res = await installAptPackage(piloti, pkg);
+          if (res.ok) pushLine(`Installed ${pkg}.`, 100, "stdout");
+          return res;
+        },
+        onSuccess: async () => {
+          if (systemServices) {
+            await refreshUpdatesList();
+            refreshApps();
+          }
+        },
+        successNotify: { summary: _("Installed"), body: _("%s is ready to use", pkg) },
+        errorNotify: { summary: _("Install failed"), fallbackBody: _("Could not install %s", pkg) },
+      });
+      return;
+    }
     const filePath = parsed.path;
     const name = filePath.split("/").pop() || filePath;
+    if (parsed.kind === "deb") {
+      void startOperation({
+        id: `install-deb:${filePath}`,
+        appName: name,
+        kind: "installing",
+        command: `pkexec apt install -y ${filePath}`,
+        initialStatus: _("Installing package…"),
+        run: async (pushLine, signal) => {
+          if (!systemServices) {
+            return runSimulatedFlatpakStream(
+              [
+                { delayMs: 260, line: `Unpacking ${name}…`, progress: 45 },
+                { delayMs: 240, line: `Setting up ${name}…`, progress: 100 },
+              ],
+              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              signal,
+            );
+          }
+          const res = await installDebPackage(piloti, filePath);
+          if (res.ok) pushLine(`Installed ${name}.`, 100, "stdout");
+          return res;
+        },
+        onSuccess: async () => {
+          if (systemServices) {
+            await refreshUpdatesList();
+            refreshApps();
+          }
+        },
+        successNotify: { summary: _("Installed"), body: _("%s is ready to use", name) },
+        errorNotify: { summary: _("Install failed"), fallbackBody: _("Could not install %s", name) },
+      });
+      return;
+    }
     void startOperation({
       id: `install-file:${filePath}`,
       appName: name,
@@ -1083,7 +1221,13 @@ export function ApplicationsApp({
     }));
   }, [flatpakUpdates.length, highlightedId]);
 
-  const visibleItems = filteredItems.slice(0, shownCount);
+  const rowVirtualizer = useVirtualizer({
+    count: category === "updates" ? 0 : filteredItems.length,
+    getScrollElement: () => mainRef.current,
+    estimateSize: () => 62,
+    overscan: 8,
+    getItemKey: (index) => filteredItems[index]?.id ?? index,
+  });
   const selectedUpdate = selectedItem ? updateByAppId.get(selectedItem.appId) : undefined;
 
   return (
@@ -1342,6 +1486,29 @@ export function ApplicationsApp({
                   })}
                 </div>
               )}
+
+              <div className="piloti-apps-updates-banner">
+                <div className="min-w-0">
+                  <div className="piloti-apps-row-title">
+                    {aptUpdates.length === 0
+                      ? _("System packages up to date")
+                      : _("%d system updates available", aptUpdates.length)}
+                  </div>
+                  <p className="piloti-apps-row-subtitle">
+                    {_("System Updates (APT)")}
+                  </p>
+                </div>
+                {aptUpdates.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={handleUpgradeSystem}
+                  >
+                    {_("Upgrade System")}
+                  </Button>
+                )}
+              </div>
             </section>
           ) : (
             <>
@@ -1349,7 +1516,7 @@ export function ApplicationsApp({
                 <FeaturedBanner items={featuredItems} onSelect={setSelectedId} />
               )}
 
-              {visibleItems.length === 0 ? (
+              {filteredItems.length === 0 ? (
                 <div className="ui-empty-state">
                   <div className="ui-empty-state-icon">
                     <PackageIcon />
@@ -1368,36 +1535,37 @@ export function ApplicationsApp({
                       {filteredItems.length}
                     </span>
                   </div>
-                  <div className="piloti-apps-list">
-                    {visibleItems.map((item) => (
-                      <FlatpakRow
-                        key={item.id}
-                        item={item}
-                        selected={selectedId === item.id}
-                        busy={isBusy}
-                        hasUpdate={updateByAppId.has(item.appId)}
-                        onSelect={setSelectedId}
-                        onInstall={handleInstall}
-                        onOpen={handleOpen}
-                        onUpdate={handleUpdateOne}
-                        onUninstall={handleUninstall}
-                      />
-                    ))}
+                  <div
+                    className="piloti-apps-list relative"
+                    style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+                  >
+                    {rowVirtualizer.getVirtualItems().map((vRow) => {
+                      const item = filteredItems[vRow.index];
+                      if (!item) return null;
+                      return (
+                        <FlatpakRow
+                          key={item.id}
+                          item={item}
+                          selected={selectedId === item.id}
+                          busy={isBusy}
+                          hasUpdate={updateByAppId.has(item.appId)}
+                          isFirst={vRow.index === 0}
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            width: "100%",
+                            transform: `translateY(${vRow.start}px)`,
+                          }}
+                          onSelect={setSelectedId}
+                          onInstall={handleInstall}
+                          onOpen={handleOpen}
+                          onUpdate={handleUpdateOne}
+                          onUninstall={handleUninstall}
+                        />
+                      );
+                    })}
                   </div>
-                  {filteredItems.length > visibleItems.length && (
-                    <div className="flex justify-center pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setShownCount((prev) => prev + APPLICATIONS_PAGE_SIZE)
-                        }
-                      >
-                        {_("Show more (%d left)", filteredItems.length - visibleItems.length)}
-                      </Button>
-                    </div>
-                  )}
                 </section>
               )}
             </>

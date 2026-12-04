@@ -326,7 +326,7 @@ export function AdvancedPane() {
                 variant="secondary"
                 onClick={() => {
                   const count = Math.floor(Math.random() * 9) + 1;
-                  setXdgAppBadgeCount("app-store", count);
+                  setXdgAppBadgeCount("applications", count);
                 }}
               >
                 {_("Badge")}
@@ -342,9 +342,9 @@ export function AdvancedPane() {
                     p += 0.1;
                     if (p >= 1) {
                       window.clearInterval(progressDemoTimerRef.current);
-                      setXdgAppProgress("app-store", undefined);
+                      setXdgAppProgress("applications", undefined);
                     } else {
-                      setXdgAppProgress("app-store", p);
+                      setXdgAppProgress("applications", p);
                     }
                   }, 120);
                 }}
@@ -355,8 +355,8 @@ export function AdvancedPane() {
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  setXdgAppProgress("app-store", null);
-                  window.setTimeout(() => setXdgAppProgress("app-store", undefined), 2200);
+                  setXdgAppProgress("applications", null);
+                  window.setTimeout(() => setXdgAppProgress("applications", undefined), 2200);
                 }}
               >
                 {_("Indeterminate")}
@@ -364,7 +364,7 @@ export function AdvancedPane() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setXdgAppUrgent("app-store", true)}
+                onClick={() => setXdgAppUrgent("applications", true)}
               >
                 {_("Attention")}
               </Button>

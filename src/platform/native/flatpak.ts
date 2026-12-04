@@ -146,9 +146,9 @@ export async function probeFlatpakCapabilities(
   const containsFlathub = (raw: string | null) =>
     Boolean(
       raw &&
-        raw
-          .split(/\r?\n/)
-          .some((line) => line.trim().toLowerCase() === "flathub")
+      raw
+        .split(/\r?\n/)
+        .some((line) => line.trim().toLowerCase() === "flathub")
     );
   const hasUserFlathub = containsFlathub(userRemotes);
   const hasFlathub = hasUserFlathub || containsFlathub(allRemotes);
@@ -198,21 +198,153 @@ interface FlathubPopularHit {
 }
 
 const POPULAR_FILE = "/usr/share/piloti/flathub-popular.json";
-let popularHits: readonly FlathubPopularHit[] = [];
+const CATALOG_CACHE_DIR = ".cache/piloti";
+const CATALOG_CACHE_FILE = ".cache/piloti/flathub-catalog.json";
+const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const MIN_FULL_CATALOG_COUNT = 1000;
+const FLATHUB_PAGE_SIZE = 500;
+const FLATHUB_MAX_PAGES = 20;
 
-/** Reads the shipped list of popular apps (170 KB: only when the App Store opens). */
+let popularHits: readonly FlathubPopularHit[] = [];
+let catalogUpdatedAt = 0;
+let catalogFromUserCache = false;
+let inFlightCatalogSync: Promise<{ updated: boolean; count: number }> | null = null;
+
+function compactFlathubHits(rawHits: unknown[]): FlathubPopularHit[] {
+  const byId = new Map<string, FlathubPopularHit>();
+  for (const item of rawHits) {
+    if (!item || typeof item !== "object") continue;
+    const h = item as Record<string, unknown>;
+    const appId = typeof h.app_id === "string" ? h.app_id.trim() : "";
+    const name = typeof h.name === "string" ? h.name.trim() : "";
+    if (!appId || !name || byId.has(appId)) continue;
+    const summary = typeof h.summary === "string" ? h.summary : undefined;
+    const icon = typeof h.icon === "string" ? h.icon : undefined;
+    const cats = Array.isArray(h.main_categories)
+      ? h.main_categories.filter((c): c is string => typeof c === "string")
+      : typeof h.main_categories === "string"
+        ? [h.main_categories]
+        : undefined;
+    byId.set(appId, {
+      app_id: appId,
+      name,
+      ...(summary ? { summary } : {}),
+      ...(icon ? { icon } : {}),
+      ...(cats && cats.length > 0 ? { main_categories: cats } : {}),
+    });
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * Reads the cached Flathub catalog (`~/.cache/piloti/flathub-catalog.json`)
+ * if present, otherwise falls back to the shipped popular list (512 apps).
+ */
 export async function loadPopularFlathubHits(piloti: Pick<Piloti, "files">): Promise<void> {
   if (popularHits.length > 0) return;
-  try {
-    const text = (await hostFiles(piloti).readText(POPULAR_FILE)).match({
-      Ok: (t) => t,
-      Err: () => "",
-    });
-    const hits = (JSON.parse(text) as { hits?: unknown }).hits;
-    if (Array.isArray(hits)) popularHits = hits as FlathubPopularHit[];
-  } catch {
-    // no list: the App Store still searches Flathub online
+  const files = hostFiles(piloti);
+  for (const path of [CATALOG_CACHE_FILE, POPULAR_FILE]) {
+    try {
+      const text = (await files.readText(path)).match({
+        Ok: (t) => t,
+        Err: () => "",
+      });
+      if (!text) continue;
+      const parsed = JSON.parse(text) as { updatedAt?: unknown; hits?: unknown };
+      if (Array.isArray(parsed.hits) && parsed.hits.length > 0) {
+        popularHits = parsed.hits as FlathubPopularHit[];
+        if (path === CATALOG_CACHE_FILE) {
+          catalogFromUserCache = true;
+          catalogUpdatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
+        }
+        return;
+      }
+    } catch {
+      // try fallback
+    }
   }
+}
+
+/**
+ * Downloads the full Flathub catalog into `~/.cache/piloti/flathub-catalog.json`
+ * when the cache is missing, incomplete, or older than 24 hours.
+ */
+export async function syncFlathubCatalog(
+  piloti: Pick<Piloti, "files">,
+  opts?: { force?: boolean; signal?: AbortSignal }
+): Promise<{ updated: boolean; count: number }> {
+  if (
+    !opts?.force &&
+    catalogFromUserCache &&
+    popularHits.length >= MIN_FULL_CATALOG_COUNT &&
+    Date.now() - catalogUpdatedAt < CATALOG_MAX_AGE_MS
+  ) {
+    return { updated: false, count: popularHits.length };
+  }
+  if (inFlightCatalogSync) return inFlightCatalogSync;
+
+  const run = async (): Promise<{ updated: boolean; count: number }> => {
+    const fetchPage = (page: number) =>
+      fetchFlathubJson<{ hits?: unknown[]; totalPages?: number }>("/search", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "", hits_per_page: FLATHUB_PAGE_SIZE, page }),
+        signal: opts?.signal,
+      });
+
+    const first = await fetchPage(1);
+    if (!first || !Array.isArray(first.hits) || first.hits.length === 0) {
+      return { updated: false, count: popularHits.length };
+    }
+
+    const allRaw: unknown[] = [...first.hits];
+    const totalPages = Math.min(
+      typeof first.totalPages === "number" ? first.totalPages : 1,
+      FLATHUB_MAX_PAGES
+    );
+
+    for (let start = 2; start <= totalPages; start += 3) {
+      if (opts?.signal?.aborted) break;
+      const batch: Promise<{ hits?: unknown[] } | null>[] = [];
+      for (let p = start; p < start + 3 && p <= totalPages; p++) {
+        batch.push(fetchPage(p));
+      }
+      const pages = await Promise.all(batch);
+      for (const pageData of pages) {
+        if (pageData && Array.isArray(pageData.hits)) {
+          allRaw.push(...pageData.hits);
+        }
+      }
+    }
+
+    const compact = compactFlathubHits(allRaw);
+    if (compact.length === 0) {
+      return { updated: false, count: popularHits.length };
+    }
+
+    const now = Date.now();
+    popularHits = compact;
+    catalogUpdatedAt = now;
+    catalogFromUserCache = true;
+
+    try {
+      const files = hostFiles(piloti);
+      await files.createDir(CATALOG_CACHE_DIR);
+      await files.write(
+        CATALOG_CACHE_FILE,
+        new TextEncoder().encode(JSON.stringify({ updatedAt: now, hits: compact }))
+      );
+    } catch {
+      // Non-fatal: in-memory catalog is still updated.
+    }
+
+    return { updated: true, count: compact.length };
+  };
+
+  inFlightCatalogSync = run().finally(() => {
+    inFlightCatalogSync = null;
+  });
+  return inFlightCatalogSync;
 }
 
 export function getPopularFlathubApps(
@@ -235,8 +367,8 @@ async function fetchFlathubJson<T>(
 ): Promise<T | null> {
   const endpoints =
     typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1")
+      (window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1")
       ? [`/__flathub${pathAndQuery}`, `https://flathub.org/api/v2${pathAndQuery}`]
       : [`https://flathub.org/api/v2${pathAndQuery}`, `/__flathub${pathAndQuery}`];
 
@@ -578,7 +710,7 @@ export async function getFlatpakPermissions(
           Object.assign(merged, parseFlatpakPermissionLines(ran.stdout));
         }
       },
-      Err: () => {},
+      Err: () => { },
     });
     overrideRes.match({
       Ok: (ran) => {
@@ -586,7 +718,7 @@ export async function getFlatpakPermissions(
           Object.assign(merged, parseFlatpakPermissionLines(ran.stdout));
         }
       },
-      Err: () => {},
+      Err: () => { },
     });
   } catch {
     // ignore in non-native environments
@@ -784,6 +916,29 @@ export async function runAptUpgrade(
       "upgrade",
       "-y",
     ]);
+    return res.match({
+      Ok: (ran) =>
+        ran.code === 0
+          ? { ok: true }
+          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
+      Err: (err) => ({ ok: false, error: String(err) }),
+    });
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/** Installs a Debian APT package by name. Needs polkit (`pkexec`). */
+export async function installAptPackage(
+  piloti: Piloti,
+  packageName: string
+): Promise<{ ok: boolean; error?: string }> {
+  const pkg = packageName.trim();
+  if (!pkg || !/^[a-z0-9][a-z0-9+.-]+$/i.test(pkg)) {
+    return { ok: false, error: "Invalid APT package name" };
+  }
+  try {
+    const res = await piloti.processes.run(["pkexec", "apt", "install", "-y", "--", pkg]);
     return res.match({
       Ok: (ran) =>
         ran.code === 0

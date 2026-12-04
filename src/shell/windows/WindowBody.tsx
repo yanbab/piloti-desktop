@@ -66,12 +66,6 @@ const TerminalApp = React.lazy(() =>
   }))
 );
 
-const AppStoreApp = React.lazy(() =>
-  import("@/apps/app-store/shell-host").then((m) => ({
-    default: m.ShellAppStoreApp,
-  }))
-);
-
 const ApplicationsApp = React.lazy(() =>
   import("@/apps/applications/shell-host").then((m) => ({
     default: m.ShellApplicationsApp,
@@ -97,7 +91,6 @@ const BUILTIN_APPS: Partial<
     (win: DesktopWindowInstance) => React.ReactNode
   >
 > = {
-  "app-store": (win) => <AppStoreApp windowId={win.id} initialPayload={win.payload} />,
   applications: (win) => <ApplicationsApp windowId={win.id} initialPayload={win.payload} />,
   calculator: (win) => <CalculatorApp windowId={win.id} />,
   console: (win) => <ConsoleApp initialModule={win.payload} />,

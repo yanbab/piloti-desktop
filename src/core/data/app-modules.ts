@@ -27,15 +27,7 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     csd: false,
     size: { width: 196, height: 320 },
   },
-  // The App Store, drawn with its own header.
-  {
-    id: "app-store",
-    dir: `${APPS_ROOT}/app-store`,
-    csd: true,
-    drag: { left: 96, right: 200, height: 36 },
-    size: { width: 860, height: 560 },
-  },
-  // Flatpak-only Applications store, drawn with its own header.
+  // Applications (Flatpak & updates), drawn with its own header.
   {
     id: "applications",
     dir: `${APPS_ROOT}/applications`,

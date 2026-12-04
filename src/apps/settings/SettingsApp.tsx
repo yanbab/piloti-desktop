@@ -6,6 +6,7 @@ import {
   DockIcon as LucideDockIcon,
   GlobeIcon,
   PuzzleIcon,
+  Share2Icon,
   ImageIcon,
   KeyboardIcon,
   MonitorIcon,
@@ -45,6 +46,7 @@ type SettingsPaneId =
   | "keyboard"
   | "security"
   | "wallpaper"
+  | "sharing"
   | "system"
   | "extensions";
 
@@ -109,6 +111,12 @@ const PANES: {
     icon: <SymbolicIcon name="image-x-generic" fallback={ImageIcon} />,
   },
   {
+    id: "sharing",
+    label: "Sharing",
+    subtitle: "Files, web, remote login & hostname",
+    icon: <Share2Icon />,
+  },
+  {
     id: "system",
     label: "System",
     subtitle: "Language",
@@ -132,6 +140,7 @@ const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default:
 const KeyboardPane = React.lazy(() => import("./KeyboardPane").then((m) => ({ default: m.KeyboardPane })));
 const NotificationsPane = React.lazy(() => import("./NotificationsPane").then((m) => ({ default: m.NotificationsPane })));
 const SecurityPane = React.lazy(() => import("./SecurityPane").then((m) => ({ default: m.SecurityPane })));
+const SharingPane = React.lazy(() => import("./SharingPane").then((m) => ({ default: m.SharingPane })));
 const TopBarPane = React.lazy(() => import("./TopBarPane").then((m) => ({ default: m.TopBarPane })));
 const WallpaperPane = React.lazy(() => import("./WallpaperPane").then((m) => ({ default: m.WallpaperPane })));
 
@@ -288,6 +297,7 @@ export function SettingsApp({
           {activePane === "notifications" && <NotificationsPane />}
           {activePane === "security" && <SecurityPane />}
           {activePane === "wallpaper" && <WallpaperPane />}
+          {activePane === "sharing" && <SharingPane />}
           {activePane === "system" && <SystemPane />}
           {activePane === "extensions" && <ExtensionsPane />}
           </React.Suspense>

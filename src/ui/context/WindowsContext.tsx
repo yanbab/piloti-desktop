@@ -1540,8 +1540,8 @@ export function useWindowsValue(
           }
           if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
           focusWindow(plan.windowId);
-          // A running App Store hears of the link; its payload is only read at start.
-          if (appId === "app-store" && parseStoreLink(options?.payload)) {
+          // A running Applications window hears of the link; its payload is only read at start.
+          if (appId === "applications" && parseStoreLink(options?.payload)) {
             window.dispatchEvent(
               new CustomEvent("piloti:app-action", {
                 detail: { windowId: plan.windowId, actionId: `piloti:open-path:${options!.payload}` },
@@ -1728,9 +1728,9 @@ export function useWindowsValue(
         "piloti-browser": "browser",
         "piloti-images": "images",
         "piloti-login": "login-screen",
-        "piloti-appstore": "app-store",
+        "piloti-appstore": "applications",
         "piloti-applications": "applications",
-        "piloti-app-store": "app-store",
+        "piloti-app-store": "applications",
         "piloti-console": "console",
         "piloti-desktop": "console",
         "piloti-devtools": "console",

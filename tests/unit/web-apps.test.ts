@@ -68,7 +68,7 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "nautilus",
       "terminal",
       "texts",
-      "app-store",
+      "applications",
       "calculator",
       "piloti-demo",
       "selfies",
@@ -95,7 +95,7 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "calculator",
       "selfies",
       "piloti-demo",
-      "app-store",
+      "applications",
       "settings",
     ]);
     expect(webFresh.installedWebApps).toEqual([...DEFAULT_LAUNCHER_WEB_APPS]);
@@ -129,7 +129,7 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "calculator",
       "selfies",
       "piloti-demo",
-      "app-store",
+      "applications",
     ]);
     expect(upgraded.installedWebApps).toHaveLength(
       DEFAULT_LAUNCHER_WEB_APPS.length + 1
@@ -160,7 +160,7 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "calculator",
       "selfies",
       "piloti-demo",
-      "app-store",
+      "applications",
       "settings",
     ]);
   });

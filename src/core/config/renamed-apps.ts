@@ -2,7 +2,7 @@
  * Apps renamed after users had them pinned, saved or chosen: Text Editor is
  * Editor, Camera is Selfies. Old ids are read as the new ones.
  */
-const RENAMED: Record<string, string> = { "text-editor": "texts", camera: "selfies" };
+const RENAMED: Record<string, string> = { "text-editor": "texts", camera: "selfies", "app-store": "applications" };
 
 export const currentAppId = (id: string): string => RENAMED[id] ?? id;
 

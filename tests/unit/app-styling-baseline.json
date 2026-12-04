@@ -1,6 +1,4 @@
 {
-  "app-store/AppStoreApp.tsx": 199,
-  "app-store/store-data.tsx": 5,
   "calculator/CalculatorApp.tsx": 244,
   "console/ConsoleApp.tsx": 2,
   "console/InspectorJsonCard.tsx": 15,

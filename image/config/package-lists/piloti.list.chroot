@@ -6,6 +6,7 @@ dbus-user-session
 network-manager
 wpasupplicant
 dnsmasq-base
+avahi-daemon
 pipewire
 pipewire-pulse
 wireplumber
@@ -21,6 +22,7 @@ mesa-vulkan-drivers
 locales
 keyboard-configuration
 kbd
+open-vm-tools
 
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
@@ -34,6 +36,7 @@ calamares
 grub-efi-amd64-bin
 grub-pc-bin
 grub-common
+grub2-common
 efibootmgr
 dosfstools
 e2fsprogs

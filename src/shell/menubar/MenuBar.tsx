@@ -628,7 +628,7 @@ export const MenuBar = React.memo(function MenuBar() {
     const shellMenu = "Piloti";
     add([shellMenu], _("About Computer"), () => setAboutOpen(true));
     add([shellMenu], _("Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
-    add([shellMenu], _("App Store"), () => launchApp("app-store"));
+    add([shellMenu], _("Applications"), () => launchApp("applications"));
     add([_("Desktop")], _("Reload desktop"), () => window.location.reload());
     add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
     add([shellMenu], _("Suspend…"), () => requestPowerAction("suspend"));
@@ -785,10 +785,10 @@ export const MenuBar = React.memo(function MenuBar() {
               <MenubarItem
                 onClick={(e) => {
                   captureLaunchOriginFromElement(e.currentTarget);
-                  launchApp("app-store");
+                  launchApp("applications");
                 }}
               >
-                {_("App Store")}
+                {_("Applications")}
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>

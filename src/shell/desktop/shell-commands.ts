@@ -23,9 +23,9 @@ export interface PilotiShellCommandHandlers {
 }
 
 const APP_ID_ALIASES: Record<string, string> = {
-  "piloti-appstore": "app-store",
+  "piloti-appstore": "applications",
   "piloti-applications": "applications",
-  "piloti-app-store": "app-store",
+  "piloti-app-store": "applications",
   applications: "applications",
   "piloti-calculator": "calculator",
   "piloti-selfies": "selfies",

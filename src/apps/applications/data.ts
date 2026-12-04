@@ -106,13 +106,25 @@ export function classifyFlatpakCategory(mainCategories?: string[]): AppGenreCate
 
 export function parseFlatpakPayload(
   payload: string | undefined,
-): { kind: "file"; path: string } | { kind: "app"; appId: string } | null {
+):
+  | { kind: "file" | "deb"; path: string }
+  | { kind: "apt"; packageName: string }
+  | { kind: "app"; appId: string }
+  | null {
   if (!payload) return null;
+  const debMatch = payload.match(/^install:deb:(.+)$/);
+  if (debMatch?.[1]) {
+    return { kind: "deb", path: debMatch[1] };
+  }
   const fileMatch = payload.match(/^install:flatpak:(.+)$/);
   if (fileMatch?.[1]) {
     return { kind: "file", path: fileMatch[1] };
   }
   const trimmed = payload.trim();
+  if (/^apt:\/\//i.test(trimmed)) {
+    const pkg = trimmed.slice("apt://".length).replace(/^\/+/, "").split(/[/?#]/)[0];
+    return pkg ? { kind: "apt", packageName: pkg } : null;
+  }
   if (/^appstream:\/\//i.test(trimmed)) {
     const id = trimmed.slice("appstream://".length).replace(/^\/+/, "").split(/[/?#]/)[0];
     return id ? { kind: "app", appId: id } : null;

@@ -168,6 +168,13 @@
   .piloti-apps-row:not(:first-child) {
     border-top: 1px solid color-mix(in srgb, var(--ui-separator) 65%, transparent);
   }
+  .piloti-apps-row[data-first="true"] {
+    border-top: none;
+  }
+  .piloti-apps-row-virtual {
+    box-sizing: border-box;
+    height: 62px;
+  }
   .piloti-apps-row[data-selected="true"] {
     background-color: color-mix(in srgb, var(--ui-accent) 15%, transparent);
   }

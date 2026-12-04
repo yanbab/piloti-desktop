@@ -34,7 +34,7 @@ describe("run mode", () => {
       expect(getRunIn("images")).toBe("isolated");
       expect(getRunIn("calculator")).toBe("shell");
       expect(getRunIn("terminal")).toBe("isolated");
-      expect(getRunIn("app-store")).toBe("isolated");
+      expect(getRunIn("applications")).toBe("isolated");
       // Folders stays in the shell until dragging out of its own process works.
       expect(getRunIn("nautilus")).toBe("shell");
       setEngine(webEngine);

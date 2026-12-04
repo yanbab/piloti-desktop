@@ -707,7 +707,7 @@ export const Dock = React.memo(function Dock() {
   const storeId = !contextApp
     ? undefined
     : APP_CATALOG.some((a) => a.id === contextApp.id && a.builtinComponent)
-      ? contextApp.id === "app-store"
+      ? contextApp.id === "applications"
         ? undefined
         : contextApp.id
       : (settings.installedWebApps.find((w) => w.id === contextApp.id)?.id ??
@@ -1131,7 +1131,7 @@ export const Dock = React.memo(function Dock() {
                 </ContextMenuItem>
               )}
               {storeId && (
-                <ContextMenuItem onClick={() => launchApp("app-store", { payload: storeLink(storeId) })}>
+                <ContextMenuItem onClick={() => launchApp("applications", { payload: storeLink(storeId) })}>
                   {_("Information")}
                 </ContextMenuItem>
               )}

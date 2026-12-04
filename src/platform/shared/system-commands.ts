@@ -10,6 +10,15 @@ import { commandExists } from "@/platform/native/exec";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
+export {
+  readSharingState,
+  setLocalHostname,
+  setSharingServiceEnabled,
+  type SharingContext,
+  type SharingProvider,
+  type SharingServiceState,
+  type SharingState,
+} from "@/platform/native/sharing";
 
 type Host = Pick<Piloti, "processes">;
 /** What running a program needs: the shell's `piloti`, or an app module's host. */

@@ -26,7 +26,7 @@ describe("xdg-mimeapps", () => {
     const config = parseMimeAppsList("");
     expect(resolveAppsForMime("application/pdf", config)[0]?.appId).toBe("images");
     expect(resolveAppsForMime("application/vnd.debian.binary-package", config)[0]?.builtinAppId).toBe(
-      "app-store",
+      "applications",
     );
     const installed = [
       { desktopId: "org.example.Player.desktop", appId: "org.example.Player", name: "Player", mimeTypes: ["video/*"], hidden: false, noDisplay: false },

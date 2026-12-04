@@ -137,7 +137,7 @@ const DEFAULT_WEB_PINNED_APP_IDS = [
   "calculator",
   "selfies",
   "piloti-demo",
-  "app-store",
+  "applications",
   "settings",
 ];
 

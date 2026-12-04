@@ -13,8 +13,8 @@ image/bmp=images.desktop
 image/avif=images.desktop
 application/pdf=browser.desktop
 application/x-desktop=texts.desktop
-application/vnd.debian.binary-package=piloti-appstore.desktop
-application/vnd.flatpak.ref=piloti-appstore.desktop
+application/vnd.debian.binary-package=piloti-applications.desktop
+application/vnd.flatpak.ref=piloti-applications.desktop
 x-scheme-handler/http=browser.desktop
 x-scheme-handler/https=browser.desktop
 

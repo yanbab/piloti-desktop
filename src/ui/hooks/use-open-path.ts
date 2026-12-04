@@ -89,7 +89,7 @@ export function useOpenPath() {
             return;
           }
           if (entry?.kind === "file") demoFiles().recordAccess(entry.path);
-          launchApp(action.appId, { payload: action.path, forceNew: action.appId !== "app-store" });
+          launchApp(action.appId, { payload: action.path, forceNew: action.appId !== "applications" });
           return;
         }
         case "xdg": {
@@ -116,7 +116,7 @@ export function useOpenPath() {
           }
           return;
         case "install-package":
-          launchApp("app-store", { payload: `install:${action.format}:${action.path}`, forceNew: true });
+          launchApp("applications", { payload: `install:${action.format}:${action.path}`, forceNew: true });
           return;
         case "web-file": {
           if (systemServices) {

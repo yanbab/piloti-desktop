@@ -35,29 +35,23 @@ test.describe("Built-in Apps", () => {
     await expect(calcWin).toBeHidden();
   });
 
-  test("App Store switches categories, opens Software Sources, and shows Infos panel", async ({
+  test("Applications switches categories and searches Flathub", async ({
     page,
   }) => {
     test.slow();
     await bootDesktop(page);
 
-    const storeWin = await launchFromDock(page, "app-store");
+    const storeWin = await launchFromDock(page, "applications");
     const updatesItem = storeWin.locator('[data-sidebar-item="updates"]');
     await expect(updatesItem).toBeVisible({ timeout: 25_000 });
     await updatesItem.click();
-    await expect(storeWin.getByText("Available Updates")).toBeVisible();
-
-    const webAppsItem = storeWin.locator('[data-sidebar-item="web-apps"]');
-    await webAppsItem.click();
-    await expect(
-      storeWin.getByRole("heading", { name: "Web Apps", level: 2 })
-    ).toBeVisible();
+    await expect(storeWin.getByText(/Software is up to date|Flatpak updates available/)).toBeVisible();
 
     await storeWin.locator('[data-slot="header-search-toggle"]').click();
     const searchInput = storeWin.locator("input").first();
     await expect(searchInput).toBeVisible();
-    await searchInput.fill("Desmos");
-    await expect(storeWin.getByText("Desmos Graphing Calculator")).toBeVisible();
+    await searchInput.fill("Firefox");
+    await expect(storeWin.getByText("Firefox").first()).toBeVisible();
     await searchInput.fill("");
   });
 

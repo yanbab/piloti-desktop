@@ -34,6 +34,8 @@ export function FlatpakAppIcon({
     <img
       src={url}
       alt={title}
+      loading="lazy"
+      decoding="async"
       draggable={false}
       onError={() => setFailed(true)}
       className={`piloti-apps-icon-box ${className ?? ""}`}
