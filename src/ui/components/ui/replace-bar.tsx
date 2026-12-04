@@ -19,7 +19,10 @@ export interface ReplaceBarProps {
   onClose: () => void;
 }
 
-/** Compact Find & Replace bar displayed below the header bar (`Ctrl+H`). */
+/**
+ * Compact Find & Replace bar displayed below the header bar (`Ctrl+H`).
+ * Styled via `styles/components/replace-bar.css`.
+ */
 export function ReplaceBar({
   open,
   findQuery,
@@ -50,10 +53,10 @@ export function ReplaceBar({
           onClose();
         }
       }}
-      className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ui-separator bg-ui-group px-3 py-1.5"
+      className="ui-replace-bar"
     >
-      <div className="relative flex min-w-44 flex-1 items-center gap-1">
-        <SearchIcon className="pointer-events-none absolute left-2 size-3.5 text-ui-label-secondary" />
+      <div className="ui-replace-bar-group">
+        <SearchIcon className="ui-replace-bar-search-icon" />
         <Input
           ref={findInputRef}
           type="search"
@@ -68,7 +71,8 @@ export function ReplaceBar({
               onStepFind(e.shiftKey);
             }
           }}
-          className="h-ui-toolbar pl-7 [&::-webkit-search-cancel-button]:hidden"
+          data-with-icon=""
+          className="ui-replace-bar-input"
         />
         <Button
           type="button"
@@ -79,7 +83,7 @@ export function ReplaceBar({
           disabled={!hasMatches}
           onClick={() => onStepFind(true)}
         >
-          <ChevronUpIcon className="size-3.5" />
+          <ChevronUpIcon />
         </Button>
         <Button
           type="button"
@@ -90,16 +94,16 @@ export function ReplaceBar({
           disabled={!hasMatches}
           onClick={() => onStepFind(false)}
         >
-          <ChevronDownIcon className="size-3.5" />
+          <ChevronDownIcon />
         </Button>
         {hasQuery && (
-          <span className="shrink-0 font-mono text-ui-caption text-ui-label-secondary tabular-nums">
+          <span className="ui-replace-bar-count">
             {_("%d found", matchCount)}
           </span>
         )}
       </div>
 
-      <div className="flex min-w-44 flex-1 items-center gap-1.5">
+      <div className="ui-replace-bar-group">
         <Input
           ref={replaceInputRef}
           type="text"
@@ -114,7 +118,7 @@ export function ReplaceBar({
               if (hasMatches) onReplace();
             }
           }}
-          className="h-ui-toolbar"
+          className="ui-replace-bar-input"
         />
         <Button
           type="button"
@@ -142,10 +146,9 @@ export function ReplaceBar({
           title={_("Close")}
           onClick={onClose}
         >
-          <XIcon className="size-3.5" />
+          <XIcon />
         </Button>
       </div>
     </div>
   );
 }
-

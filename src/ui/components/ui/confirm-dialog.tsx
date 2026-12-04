@@ -1,5 +1,6 @@
 import * as React from "react";
 import { _ } from "@/core/util/i18n";
+import { Button } from "@/ui/components/ui/button";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -16,6 +17,7 @@ export interface ConfirmDialogProps {
 /**
  * Modal confirmation dialog for destructive or irreversible actions.
  * Focuses the Cancel button by default so pressing Enter never confirms accidentally.
+ * Styled via `styles/components/modal-prompt.css`.
  */
 export function ConfirmDialog({
   title,
@@ -47,47 +49,31 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      data-fixed={fixed ? "" : undefined}
       onClick={onCancel}
-      className={`${
-        fixed ? "fixed inset-0 z-[700]" : "absolute inset-0 z-30"
-      } flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs`}
+      className="ui-modal-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl"
+        className="ui-modal-card"
       >
-        <h2
-          id={titleId}
-          className="text-ui-title font-semibold text-ui-label"
-        >
+        <h2 id={titleId} className="ui-modal-title">
           {title}
         </h2>
-        <p className="mt-1.5 text-ui-body text-ui-label-secondary">
-          {description}
-        </p>
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            className="rounded-ui-control bg-black/8 px-3 py-1.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/14 dark:bg-white/10 dark:hover-fill:bg-white/16"
-          >
+        <p className="ui-modal-description">{description}</p>
+        <div className="ui-modal-actions">
+          <Button ref={cancelRef} type="button" variant="secondary" onClick={onCancel}>
             {cancelLabel ?? _("Cancel")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant={destructive ? "destructive" : "default"}
             onClick={onConfirm}
-            className={
-              destructive
-                ? "rounded-ui-control bg-red-600 px-3 py-1.5 text-ui-body font-medium text-white transition-colors hover-fill:bg-red-500"
-                : "rounded-ui-control bg-ui-accent px-3 py-1.5 text-ui-body font-medium text-white transition-opacity hover-fill:opacity-90"
-            }
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
   );
 }
-

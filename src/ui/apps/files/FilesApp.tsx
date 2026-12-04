@@ -2351,7 +2351,8 @@ export function FilesApp({
         )}
         {!isVirtualListing && folderError ? (
           <EmptyState
-            icon={<AlertCircleIcon className="size-9 text-red-500/80" />}
+            tone="error"
+            icon={<AlertCircleIcon />}
             title={_("Cannot open folder")}
             description={
               folderError instanceof Error ? folderError.message : String(folderError)
@@ -2359,7 +2360,7 @@ export function FilesApp({
           />
         ) : !isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
           <EmptyState
-            icon={<FolderIcon className="size-9 opacity-35" />}
+            icon={<FolderIcon />}
             title={
               isTrashView
                 ? _("Trash is empty")

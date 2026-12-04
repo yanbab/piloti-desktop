@@ -1,7 +1,6 @@
 import * as React from "react";
 import { baseName, joinPath, parentPath, type Vfs, type VfsEntry } from "@/core/ports/vfs";
 import { _ } from "@/core/util/i18n";
-import { cn } from "@/core/util/utils";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -27,7 +26,10 @@ export interface FilePathDialogProps {
 
 const NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** Shared Open / Save As modal dialog backed by `Vfs.list` and `Vfs.stat`. */
+/**
+ * Shared Open / Save As modal dialog backed by `Vfs.list` and `Vfs.stat`.
+ * Styled via `styles/components/file-path-dialog.css`.
+ */
 export function FilePathDialog({
   open,
   onOpenChange,
@@ -149,12 +151,12 @@ export function FilePathDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" showCloseButton>
+      <DialogContent className="ui-file-dialog-content" showCloseButton>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-1.5">
+        <div className="ui-file-dialog-body">
+          <div className="ui-file-dialog-path-row">
             <Button
               type="button"
               variant="secondary"
@@ -167,12 +169,9 @@ export function FilePathDialog({
                 setCurrentDir(upDir);
               }}
             >
-              <ArrowUpIcon className="size-3.5" />
+              <ArrowUpIcon />
             </Button>
-            <div
-              title={currentDir}
-              className="min-w-0 flex-1 truncate rounded-ui-control border border-ui-separator bg-black/5 px-2.5 py-1 font-mono text-ui-small text-ui-label-secondary dark:bg-white/8"
-            >
+            <div title={currentDir} className="ui-file-dialog-path">
               {currentDir}
             </div>
           </div>
@@ -180,16 +179,12 @@ export function FilePathDialog({
           <div
             role="listbox"
             aria-label={_("Folder contents")}
-            className="h-52 overflow-y-auto rounded-ui-control border border-ui-separator bg-ui-content-bg p-1"
+            className="ui-file-dialog-list"
           >
             {loading ? (
-              <div className="px-2 py-4 text-center text-ui-small text-ui-label-secondary">
-                {_("Loading...")}
-              </div>
+              <div className="ui-file-dialog-empty">{_("Loading...")}</div>
             ) : entries.length === 0 ? (
-              <div className="px-2 py-4 text-center text-ui-small text-ui-label-secondary">
-                {_("Folder is Empty")}
-              </div>
+              <div className="ui-file-dialog-empty">{_("Folder is Empty")}</div>
             ) : (
               entries.map((entry) => {
                 const selected = entry.kind === "file" && fileName === entry.name;
@@ -212,19 +207,14 @@ export function FilePathDialog({
                         void submitPath(entry.path);
                       }
                     }}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-ui-control px-2 py-1 text-left text-ui-body text-ui-label transition-colors",
-                      selected
-                        ? "bg-ui-accent text-white"
-                        : "hover-fill:bg-black/6 dark:hover-fill:bg-white/10",
-                    )}
+                    className="ui-file-dialog-item"
                   >
                     {entry.kind === "directory" ? (
-                      <FolderIcon className="size-4 shrink-0 text-ui-accent" />
+                      <FolderIcon className="ui-file-dialog-item-icon" data-kind="directory" />
                     ) : (
-                      <FileIcon className="size-4 shrink-0 opacity-75" />
+                      <FileIcon className="ui-file-dialog-item-icon" />
                     )}
-                    <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                    <span className="ui-file-dialog-item-name">{entry.name}</span>
                   </button>
                 );
               })
@@ -232,7 +222,7 @@ export function FilePathDialog({
           </div>
 
           <form
-            className="flex flex-col gap-1.5"
+            className="ui-file-dialog-form"
             onSubmit={(e) => {
               e.preventDefault();
               void submitPath();
@@ -250,11 +240,11 @@ export function FilePathDialog({
               }}
             />
             {error && (
-              <p role="alert" className="text-ui-small text-red-500">
+              <p role="alert" className="ui-file-dialog-error">
                 {error}
               </p>
             )}
-            <DialogFooter className="mt-1">
+            <DialogFooter className="ui-file-dialog-footer">
               <Button
                 type="button"
                 variant="secondary"
@@ -275,4 +265,3 @@ export function FilePathDialog({
     </Dialog>
   );
 }
-
