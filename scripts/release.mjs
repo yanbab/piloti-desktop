@@ -74,7 +74,8 @@ const tag = `v${version}`;
 // --- Checks ----------------------------------------------------------------
 const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
 if (branch !== "main") check(`on branch ${branch}, not main`);
-if (run("git", ["status", "--porcelain"])) check("the working tree is not clean");
+const dirty = run("git", ["status", "--porcelain"]);
+if (dirty) check(`the working tree is not clean (commit, stash or remove these first):\n${dirty}`);
 run("git", ["fetch", "origin", "main", "--tags", "--quiet"]);
 if (run("git", ["rev-parse", "HEAD"]) !== run("git", ["rev-parse", "origin/main"])) {
   check("main is not the same as origin/main (pull or push first)");
