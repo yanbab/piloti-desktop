@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.12 — 2026-12-04
+
+Changes since v0.11.11.
+
+- `06f9cc8` fix: default to Adwaita Sans 10 and enlarge Calamares window to 1024x640
+- `85918d0` fix(image): make Flathub remote-add non-fatal during ISO build
+
 ## 0.11.11 — 2026-12-04
 
 Changes since v0.11.10.
