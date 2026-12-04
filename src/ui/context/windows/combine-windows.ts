@@ -103,9 +103,9 @@ export function combineWindows({
         maxSize:
           constraints.maxWidth || constraints.maxHeight
             ? {
-              width: constraints.maxWidth ?? screenWidth,
-              height: constraints.maxHeight ?? screenHeight,
-            }
+                width: constraints.maxWidth ?? screenWidth,
+                height: constraints.maxHeight ?? screenHeight,
+              }
             : undefined,
         minimized: meta.minimized,
         maximized: meta.maximized,
@@ -167,10 +167,10 @@ export function combineWindows({
         : resolvedTitle,
       iconUrl: isAppModule
         ? (mod || bw.appId ? getAppIconUrl(appId) : undefined) ||
-        browserFavicons[bw.id]
+          browserFavicons[bw.id]
         : browserFavicons[bw.id] ||
-        webAppMatch?.iconUrl ||
-        getWebAppFaviconUrl(bw.url),
+          webAppMatch?.iconUrl ||
+          getWebAppFaviconUrl(bw.url),
     };
   };
   const browserById = new Map(browserWindows.map((bw) => [bw.id, bw]));

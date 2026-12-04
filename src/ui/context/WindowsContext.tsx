@@ -162,7 +162,7 @@ export function useWindowsValue(
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [overviewOpen, setOverviewOpen] = React.useState(false);
-  const resetAltTabRef = React.useRef(() => { });
+  const resetAltTabRef = React.useRef(() => {});
 
   const clearLaunchOverlays = React.useCallback(() => {
     resetAltTabRef.current();
@@ -430,12 +430,12 @@ export function useWindowsValue(
           restored
             ? { x: restored.x, y: restored.y }
             : computeCenteredOrCascadedPosition(
-              sameAppPositions,
-              { width: defaultW, height: defaultH },
-              screenWidth,
-              screenHeight,
-              remembered?.position
-            ),
+                sameAppPositions,
+                { width: defaultW, height: defaultH },
+                screenWidth,
+                screenHeight,
+                remembered?.position
+              ),
           { width: defaultW, height: defaultH },
           screenWidth,
           screenHeight,
@@ -565,10 +565,10 @@ export function useWindowsValue(
         const remembered = w.dialog
           ? undefined
           : lookupSpatialWindowBounds(settings.savedWindowBounds, {
-            appId: shortId || w.appId,
-            desktopId: w.desktopId,
-            shortId,
-          });
+              appId: shortId || w.appId,
+              desktopId: w.desktopId,
+              shortId,
+            });
         const matched = matchAppFromWayland(w.desktopId, w.title);
         const xdgMatch = matchXdgEntryForWaylandWindow(
           installedXdgAppsRef.current,
@@ -605,22 +605,22 @@ export function useWindowsValue(
           ? { x: restored.x, y: restored.y }
           : parentMeta
             ? {
-              x: Math.round(
-                parentMeta.position.x +
-                (parentMeta.size.width - rawSize.width) / 2
-              ),
-              y: Math.round(
-                parentMeta.position.y +
-                (parentMeta.size.height - rawSize.height) / 2
-              ),
-            }
+                x: Math.round(
+                  parentMeta.position.x +
+                    (parentMeta.size.width - rawSize.width) / 2
+                ),
+                y: Math.round(
+                  parentMeta.position.y +
+                    (parentMeta.size.height - rawSize.height) / 2
+                ),
+              }
             : computeCenteredOrCascadedPosition(
-              sameAppPositions,
-              rawSize,
-              screenWidth,
-              screenHeight,
-              remembered?.position
-            );
+                sameAppPositions,
+                rawSize,
+                screenWidth,
+                screenHeight,
+                remembered?.position
+              );
         const clamped = clampWindowBounds(
           rawPos,
           rawSize,
@@ -1027,9 +1027,9 @@ export function useWindowsValue(
       ) =>
         !maximized && !fullscreen
           ? clampWindowBounds(pos, sz, screenWidth, screenHeight, {
-            minWidth: minSize?.width,
-            minHeight: minSize?.height,
-          })
+              minWidth: minSize?.width,
+              minHeight: minSize?.height,
+            })
           : null;
 
       patchWindow(windowId, (cur) => {
@@ -1665,7 +1665,7 @@ export function useWindowsValue(
       console.info("[Piloti] openWebUrl", normalized);
       beginStartupNotification(
         resolvedAppId ??
-        (options?.asApp && canonical ? `webview:${canonical}` : "browser")
+          (options?.asApp && canonical ? `webview:${canonical}` : "browser")
       );
       if (resolvedTitle) {
         pendingWebTitlesRef.current.set(
@@ -1786,10 +1786,10 @@ export function useWindowsValue(
         ...(count !== settings.workspaceCount ? { workspaceCount: count } : {}),
         ...(targetWin
           ? {
-            savedWindowBounds: rememberBounds(settings.savedWindowBounds, targetWin, primaryMonitorName, {
-              workspace,
-            }),
-          }
+              savedWindowBounds: rememberBounds(settings.savedWindowBounds, targetWin, primaryMonitorName, {
+                workspace,
+              }),
+            }
           : {}),
       };
       if (Object.keys(settingsPatch).length > 0) updateSettings(settingsPatch);
