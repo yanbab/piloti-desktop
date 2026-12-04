@@ -104,8 +104,8 @@ Paths without a root are under `src/`.
 ## Linux VM
 
 - VM: `/Users/yanbab/Virtual Machines.localized/Debian with Piloti` (VMware).
-- From the Mac, `scripts/try.sh <branch> [web|vm|deb|all]` tries a GitHub branch
-  (or `.` for the working folder): `web` runs the demo in its own worktree, `vm`
+- From the Mac, `scripts/try.sh <branch> [web|website|vm|deb|all]` tries a GitHub branch
+  (or `.` for the working folder): `web` runs the demo in its own worktree, `website` serves the Jekyll site (`docs/`) on :4000, `vm`
   rebuilds the shell on the VM and reloads it, `deb` builds and installs the
   `.deb` there. Over ssh; address, folder and repo are in `scripts/try.conf`; the VM keeps its own clone. `--list`
   shows recent branches, `--clean` removes the worktrees.

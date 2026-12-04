@@ -4,9 +4,10 @@
 #   scripts/try.sh --all [mode]       main + every GitHub branch with work not in main, merged
 #                                     in a scratch worktree (conflicting ones skipped), then vm and web
 #   scripts/try.sh                    this folder as it is, on the VM and in the web demo
-#   scripts/try.sh <branch> [web|vm|shell|deb|all]
+#   scripts/try.sh <branch> [web|website|vm|shell|deb|all]
 #
 #     web    web demo of the branch in its own worktree, opened in the browser (default)
+#     website the Jekyll site (docs/) of the branch, served on http://localhost:4000 (needs Ruby + bundler)
 #     vm     VM builds the shell and the app modules, reloads the session
 #     shell  as vm, without the modules (faster)
 #     deb    VM builds the .deb and installs it (full, asks sudo)
@@ -37,7 +38,7 @@ die() { echo "try: $*" >&2; exit 1; }
 
 case "${1:-}" in
   -h | --help)
-    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   --list)
@@ -60,7 +61,7 @@ esac
 BRANCH="${1:-.}"
 case "$BRANCH" in --all) BRANCH="+" ;; esac
 if [ "$BRANCH" = "." ] || [ "$BRANCH" = "+" ]; then MODE="${2:-all}"; else MODE="${2:-web}"; fi
-case "$MODE" in web | vm | shell | deb | all | full) ;; *) die "unknown mode '$MODE' (web, vm, shell, deb, all, full)" ;; esac
+case "$MODE" in web | website | vm | shell | deb | all | full) ;; *) die "unknown mode '$MODE' (web, website, vm, shell, deb, all, full)" ;; esac
 
 # --- web -----------------------------------------------------------------
 
@@ -110,6 +111,8 @@ web_tree() {
     git -C "$ROOT" worktree add --quiet --detach "$tree" "$sha"
   fi
   fi
+  # The website is Jekyll only: no node_modules.
+  [ "$MODE" != website ] || { echo "$tree"; return; }
   # node_modules: an APFS clone of ours when the lock file is the same, else npm ci.
   if ! cmp -s "$tree/package-lock.json" "$tree/node_modules/.piloti-lock"; then
     rm -rf "$tree/node_modules"
@@ -139,6 +142,21 @@ run_web() {
   exec npx vite --port "$port" --strictPort --open
 }
 
+run_website() {
+  command -v ruby >/dev/null 2>&1 && command -v bundle >/dev/null 2>&1 ||
+    die "website needs Ruby and Bundler (macOS: brew install ruby, then gem install bundler; Debian: sudo apt install ruby-full)"
+  tree="${TREE:-$(web_tree)}"
+  port=4000
+  while lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; do port=$((port + 1)); done
+  echo "website: $(git -C "$tree" log -1 --format='%h %s' 2>/dev/null) -> http://localhost:$port (Ctrl+C to stop)"
+  cd "$tree/docs"
+  # Gems go in docs/vendor/bundle (ignored by Jekyll), so no sudo and nothing global.
+  export BUNDLE_PATH="$tree/docs/vendor/bundle"
+  bundle check >/dev/null 2>&1 || bundle install --quiet ||
+    die "bundle install failed (Ruby 3+ and network needed)"
+  exec bundle exec jekyll serve --port "$port" --livereload --open-url
+}
+
 # --- VM ------------------------------------------------------------------
 
 run_vm() {
@@ -166,6 +184,7 @@ run_vm() {
 
 case "$MODE" in
   web) run_web ;;
+  website) run_website ;;
   vm) run_vm dev ;;
   shell) run_vm shell ;;
   deb) run_vm deb ;;
