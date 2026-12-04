@@ -39,7 +39,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Debian has no xwayland-satellite package: build one from upstream's source.
+  # image/build-image.sh installs every .deb of image/custom/debs.
+  xwayland-satellite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - name: Build the .deb (Rust >= 1.88, Debian trixie userland)
+        run: |
+          mkdir -p xws-out
+          docker run --rm -v "$PWD:/work" -w /work rust:1-trixie \
+            bash image/xwayland-satellite/build-deb.sh 0.8.3 xws-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xwayland-satellite-deb
+          path: xws-out/*.deb
+          retention-days: 14
+      - name: Attach the .deb to the release
+        if: ${{ github.event_name == 'release' }}
+        run: gh release upload "${{ github.event.release.tag_name }}" xws-out/*.deb --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   image:
+    needs: xwayland-satellite
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -69,6 +95,12 @@ jobs:
             echo "no .deb in $RELEASE yet ($i/30)"; sleep 20
           done
           echo "no piloti-desktop .deb in release $RELEASE" >&2; exit 1
+
+      - name: Get the xwayland-satellite .deb
+        uses: actions/download-artifact@v4
+        with:
+          name: xwayland-satellite-deb
+          path: image/custom/debs
 
       - name: Free disk space
         run: |

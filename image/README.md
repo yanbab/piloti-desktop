@@ -53,6 +53,7 @@ image/
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
 │   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, Calamares (installed-system defaults go in data/files)
+│   └── hooks/live/0095-piloti-adwaita-colors.hook.chroot  installs the Adwaita-colors icon variants
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
 ├── custom/                   YOURS: what you add
@@ -164,3 +165,15 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
   its own user in (see above); a system installed with the Debian
   installer shows Piloti's login screen (greetd).
 - The Calamares installer has not been run yet: see the *Tests VM* lines in `docs/BUGS.md`.
+
+## xwayland-satellite and Adwaita-colors
+
+Debian packages neither.
+- **xwayland-satellite** (X11 apps): `.github/workflows/build-image.yml` builds a
+  `.deb` from upstream's source with `image/xwayland-satellite/build-deb.sh`
+  (version pinned in the workflow), feeds it to the image through `custom/debs`
+  and attaches it to the release. To build it by hand: run the script in a
+  `rust:1-trixie` container, then copy the `.deb` into `image/custom/debs/`.
+- **Adwaita-colors** (accent icon variants): `hooks/live/0095-...` downloads a
+  pinned upstream tag and runs its `setup -i -g` on the Adwaita theme of the
+  image. It never fails the build. Neither was built yet: check the first run.

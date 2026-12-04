@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs inside the image while it is built: installs the Adwaita-colors icon
+# theme variants (Adwaita-blue, -teal, -brown...) system-wide. Debian does not
+# package them. Upstream: https://github.com/dpejoh/Adwaita-colors (GPL-3.0).
+#
+# Its `setup` script recolors the Adwaita theme installed in this system (the
+# adwaita-icon-theme package, a dependency of piloti-desktop), so the .deb stays
+# unchanged and no icon copy is committed to the repository.
+# Never fails the image: without the variants, Piloti falls back to plain Adwaita.
+set -u
+REF=v2.3.1
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+if curl -fsSL "https://github.com/dpejoh/Adwaita-colors/archive/refs/tags/$REF.tar.gz" | tar -xz -C "$dir" --strip-components=1 \
+   && [ -d /usr/share/icons/Adwaita ] \
+   && ( cd "$dir" && bash ./setup -i -g ); then
+  ls -d /usr/share/icons/Adwaita-* | sed 's/^/adwaita-colors: /'
+else
+  echo "WARNING: Adwaita-colors $REF could not be installed; keeping plain Adwaita" >&2
+fi
+exit 0

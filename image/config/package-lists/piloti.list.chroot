@@ -60,6 +60,9 @@ micro
 # X11
 xwayland
 
+# gtk-update-icon-cache, used by the Adwaita-colors hook (hooks/live/0095).
+libgtk-3-bin
+
 # Qt (the list is installed without recommends, so every Qt piece is named):
 # qt6-wayland: Wayland platform plugin (without it Calamares and any Qt 6 app cannot start in the session);
 # libqt6svg6: SVG icons and images (Calamares branding); qt6ct + adwaita-qt6: platform theme and Adwaita style.
