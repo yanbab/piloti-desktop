@@ -1324,88 +1324,88 @@ export function IconGrid({
                 (item.kind === "file" && item.isExecutable) ||
                 item.annotation ||
                 (item.gitStatus && item.gitStatus !== "ignored")) && (
-                  <div className="pointer-events-none absolute -top-1 -left-1 z-10 flex flex-col items-center gap-0.5">
-                    {item.gitStatus && item.gitStatus !== "ignored" && (() => {
-                      const GitIcon =
-                        item.gitStatus === "conflict"
-                          ? AlertTriangleIcon
-                          : item.gitStatus === "modified"
-                            ? PencilIcon
-                            : item.gitStatus === "added"
-                              ? PlusIcon
-                              : HelpCircleIcon;
-                      const gitLabel =
-                        item.gitStatus === "conflict"
-                          ? _("Git conflict")
-                          : item.gitStatus === "modified"
-                            ? _("Git modified")
-                            : item.gitStatus === "added"
-                              ? _("Git staged")
-                              : _("Git untracked");
-                      const gitColor =
-                        item.gitStatus === "conflict"
-                          ? "bg-red-600 text-white"
-                          : item.gitStatus === "modified"
-                            ? "bg-amber-500 text-zinc-950"
-                            : item.gitStatus === "added"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-sky-600 text-white";
-                      return (
-                        <span
-                          aria-label={gitLabel}
-                          title={gitLabel}
-                          style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                          className={cn(
-                            "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25",
-                            gitColor,
-                          )}
-                        >
-                          <GitIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
-                        </span>
-                      );
-                    })()}
-                    {item.annotation && (
+                <div className="pointer-events-none absolute -top-1 -left-1 z-10 flex flex-col items-center gap-0.5">
+                  {item.gitStatus && item.gitStatus !== "ignored" && (() => {
+                    const GitIcon =
+                      item.gitStatus === "conflict"
+                        ? AlertTriangleIcon
+                        : item.gitStatus === "modified"
+                          ? PencilIcon
+                          : item.gitStatus === "added"
+                            ? PlusIcon
+                            : HelpCircleIcon;
+                    const gitLabel =
+                      item.gitStatus === "conflict"
+                        ? _("Git conflict")
+                        : item.gitStatus === "modified"
+                          ? _("Git modified")
+                          : item.gitStatus === "added"
+                            ? _("Git staged")
+                            : _("Git untracked");
+                    const gitColor =
+                      item.gitStatus === "conflict"
+                        ? "bg-red-600 text-white"
+                        : item.gitStatus === "modified"
+                          ? "bg-amber-500 text-zinc-950"
+                          : item.gitStatus === "added"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-sky-600 text-white";
+                    return (
                       <span
-                        aria-label={item.annotation}
-                        title={item.annotation}
+                        aria-label={gitLabel}
+                        title={gitLabel}
                         style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                        className="flex items-center justify-center rounded-full bg-yellow-400 text-zinc-900 shadow-xs ring-1 ring-black/25"
+                        className={cn(
+                          "flex items-center justify-center rounded-full shadow-xs ring-1 ring-black/25",
+                          gitColor,
+                        )}
                       >
-                        <StickyNoteIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                        <GitIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
                       </span>
-                    )}
-                    {item.isUnreadable && (
-                      <span
-                        aria-label={_("Unreadable")}
-                        title={_("Unreadable")}
-                        style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                        className="flex items-center justify-center rounded-full bg-red-600 text-white shadow-xs ring-1 ring-black/25"
-                      >
-                        <BanIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
-                      </span>
-                    )}
-                    {!item.isUnreadable && item.isUnwritable && (
-                      <span
-                        aria-label={_("Read-only")}
-                        title={_("Read-only")}
-                        style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                        className="flex items-center justify-center rounded-full bg-amber-600 text-white shadow-xs ring-1 ring-black/25"
-                      >
-                        <LockIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
-                      </span>
-                    )}
-                    {item.kind === "file" && item.isExecutable && (
-                      <span
-                        aria-label={_("Executable")}
-                        title={_("Executable")}
-                        style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                        className="flex items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs ring-1 ring-black/25"
-                      >
-                        <PlayIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
-                      </span>
-                    )}
-                  </div>
-                )}
+                    );
+                  })()}
+                  {item.annotation && (
+                    <span
+                      aria-label={item.annotation}
+                      title={item.annotation}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-yellow-400 text-zinc-900 shadow-xs ring-1 ring-black/25"
+                    >
+                      <StickyNoteIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {item.isUnreadable && (
+                    <span
+                      aria-label={_("Unreadable")}
+                      title={_("Unreadable")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-red-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <BanIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {!item.isUnreadable && item.isUnwritable && (
+                    <span
+                      aria-label={_("Read-only")}
+                      title={_("Read-only")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-amber-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <LockIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {item.kind === "file" && item.isExecutable && (
+                    <span
+                      aria-label={_("Executable")}
+                      title={_("Executable")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <PlayIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                </div>
+              )}
               {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
                 <div
                   className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
