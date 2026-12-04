@@ -50,12 +50,26 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
 
 ## Tech
 
-- **One UI, two engines.** The same React 19 tree runs on native Domicile (Linux, Wayland) and in a browser demo.
+
+**One UI, two engines.** The same React 19 tree runs on native Domicile (Linux, Wayland) and in a browser demo, complete with terminal shell and vfs.
+
+### Web
+
 - **Built with** React, Tailwind, Adwaita tokens and base-ui, on `@domicile-desktop/react`.
 - **Layers.** `core/` (plain TypeScript), `platform/` (adapters), `ui/` (React). Imports go down only.
-- **Linux.** Wayland, D-Bus, GSettings, FreeDesktop standards. X11 apps run through `xwayland-satellite`.
+
 - **Plugins** in JS and CSS, and a documented shell API.
+
+### Native
+
 - **Packaging.** A Debian `.deb`, and a bootable Debian live image.
+- **Linux.** Wayland, D-Bus, GSettings, FreeDesktop standards. X11 apps run through `xwayland-satellite`.
+
+
+### Doc
+
+[Guide](https://github.com/yanbab/piloti-desktop/blob/main/docs/GUIDE.md) · [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md) · [Linux](https://github.com/yanbab/piloti-desktop/blob/main/docs/LINUX.md) · [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md) · [Plugins](https://github.com/yanbab/piloti-desktop/blob/main/docs/PLUGINS.md)
+
 
 ```bash
 # Try it in a browser
@@ -69,5 +83,3 @@ domicile ./desktop.tsx
 npm run build:deb
 sudo apt install ./dist/piloti-desktop_<version>-1_all.deb
 ```
-
-[Guide](https://github.com/yanbab/piloti-desktop/blob/main/docs/GUIDE.md) · [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md) · [Linux](https://github.com/yanbab/piloti-desktop/blob/main/docs/LINUX.md) · [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md) · [Plugins](https://github.com/yanbab/piloti-desktop/blob/main/docs/PLUGINS.md)

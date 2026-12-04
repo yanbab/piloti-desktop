@@ -6,7 +6,7 @@
 
 An hybrid Web/Linux desktop shell built on [Domicile](https://domicile-desktop.com/), a Chromium based Wayland compositor.
 
-It allows nice experiments when boundaries between web and native apps are not so important anymore.
+Allows nice experiments when boundaries between web and native apps are not so important anymore.
 
 
 ## Features
@@ -15,7 +15,7 @@ It allows nice experiments when boundaries between web and native apps are not s
 - Wayland window management (SSD/CSD, snapping, Overview, workspaces, Alt+Tab)
 - Unified menu bar, system tray, movable Launcher & Control Panel
 - Magnifying Dock, Desktop Icons spatial grid & Lock Screen
-- Piloti & Adwaita light/dark/high-contrast themes, Papirus mini-theme, plugins & Chrome extensions
+- Provide consistent Adwaita look, dark/light support, accent colors support accross toolkits and desktop environments (GNOME, XFCE4, LXQt, LXDE, Qt6, GTK3+)
 - FreeDesktop standards specs: Recents (XBEL), Trash, MimeApps & Globs2, Desktop Entries, Icon Themes, Autostart, Desktop Portals, Notifications, BaseDirs, UserDirs
 
 ### Apps
@@ -86,19 +86,3 @@ bun run build
 - [Architecture](./docs/ARCHITECTURE.md) — engines, shell, app modules and Domicile.
 - [Linux](./docs/LINUX.md), [API](./docs/API.md), [Plugins](./docs/PLUGINS.md).
 - More in `docs/`: native Linux notes, GNOME reuse, plugins, icons, app modules.
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-| :--- | :--- |
-| `Alt + Space` / `Meta + K` | Toggle Launcher (Search apps, windows, actions, URLs) |
-| `Alt + Tab` / `Alt + Shift + Tab` | Cycle open windows with live thumbnails |
-| `Meta + ↑` / `F3` | Toggle Overview |
-| `Print` | Take interactive screenshot |
-| `Meta + Return` | Launch terminal (`kitty`) |
-| `Alt + ,` | Open System Settings |
-| `Alt + N` | Toggle Control panel & Notifications |
-| `Alt + [` / `Alt + ]` | Tile focused window left / right |
-| `Alt + F` | Maximize / restore focused window |
-| `Alt + M` | Minimize focused window |
-| `Alt + W` | Close focused window |
