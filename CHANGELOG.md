@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.9 — 2026-12-04
+
+Changes since v0.11.8.
+
+- `fc0d985` image: add kbd package for chvt on VT 1
+- `8b2b9d1` Add software selection page (packagechooser) to Calamares installer (#80)
+
 ## 0.11.8 — 2026-12-04
 
 Changes since v0.11.7.
