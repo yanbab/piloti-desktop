@@ -42,6 +42,14 @@ change, debounced). They run only on the native engine (`systemServices`).
 Theme, icon, cursor and Qt style lists come from `src/core/xdg/xdg-themes.ts`.
 Light/dark names come from `src/core/config/color-scheme.ts`.
 
+## Defaults on the image
+
+The live image ships `/etc/skel/.config/{gtk-3.0,gtk-4.0}/settings.ini` and
+`{qt5ct,qt6ct}/…ct.conf` (Adwaita, Papirus, Cantarell 11), so apps match before
+Piloti has written anything. The `.deb` recommends `adwaita-qt6` (the Qt 6
+`Adwaita` styles named above). `gtk.css` is not shipped: Piloti owns a managed
+block in it (plugins). Qt fonts, icon theme and accent are still not synced.
+
 ## Known issues
 
 - **GTK 3 dark mode in synaptic and pcmanfm**: they do not follow dark mode
