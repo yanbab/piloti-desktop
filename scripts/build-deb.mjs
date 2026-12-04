@@ -129,6 +129,18 @@ export function stagePackageRoot({
     stagedFiles.push({ rel, mode, size: content.length });
   }
 
+  // New users get the demo home's Templates too: one copy, in data/files/home.
+  for (const { rel, full } of walkFiles(path.join(dataFilesRoot, "home", "user", "Templates"))) {
+    const skelRel = `etc/skel/Templates/${rel}`;
+    const dst = path.join(stageDir, skelRel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const content = fs.readFileSync(full);
+    const mode = getDesiredFileMode(skelRel, fs.statSync(full));
+    fs.writeFileSync(dst, content, { mode });
+    fs.chmodSync(dst, mode);
+    stagedFiles.push({ rel: skelRel, mode, size: content.length });
+  }
+
   const metainfoRel = "usr/share/metainfo/org.piloti.Desktop.metainfo.xml";
   const metainfo = Buffer.from(generateMetainfo(pkg, pkgVersion), "utf8");
   fs.mkdirSync(path.join(stageDir, path.dirname(metainfoRel)), { recursive: true });

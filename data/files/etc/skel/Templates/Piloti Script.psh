@@ -1,9 +1,0 @@
-#!/usr/bin/env piloti-shell
-# A Piloti script: commands, JavaScript and the desktop, line by line.
-# Double-click it in Folders (it runs because it is executable).
-const apps = ['Editor', 'Calculator']
-echo Hello from Piloti, $(windows().length) windows open
-for (const name of apps) {
-  echo $name is an app
-}
-notify 'Hello.psh' 'The script ran to the end'

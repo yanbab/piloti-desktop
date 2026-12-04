@@ -66,6 +66,13 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 | Settings | schema + key (`defineSettings`, `useDesktopSettings`) | desktop: dconf (Linux, schema installed) or `settings.ini`; apps: `ui/apps/<app>.ini` |
 | Shell state | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
 
+- **Default files, one source.** Whatever a normal install needs (including
+  `etc/skel/` for new users) lives in `data/files/`: the `.deb` stages it
+  (`usr/` and `etc/`) and the web demo serves it as `__fs/`. `home/user/` there
+  is the demo's seed only; its `Templates/` is also staged into `etc/skel/`.
+  Only what the live ISO or installer needs (Calamares, live autologin, quiet
+  boot) goes in `image/config/includes.chroot/`. A path never lives in both
+  (`tests/unit/default-files.test.ts` checks).
 - **One cache** (TanStack Query) for file reads; one watch per path, shared.
   The shell's own file operations update open views at once.
 - **Settings** are what the user chose; window bounds, history and caches are
