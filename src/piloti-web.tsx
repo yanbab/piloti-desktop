@@ -71,17 +71,23 @@ const root = document.getElementById("root");
 if (root) void start(root);
 
 async function start(root: HTMLElement) {
-  // The shipped files first: a new demo's home folder is made from them.
-  const finishFiles = startBootPhase("shipped files");
-  await loadDataFiles().catch((error) => console.error("[piloti] no shipped files", error));
-  finishFiles("home and etc");
-  // The language's strings before the first drawing.
-  await ensureLocale();
   const params = new URLSearchParams(window.location.search);
   const isolatedApp = params.get("piloti_app");
+  // Start shipped files, locale strings and the web platform module in parallel.
+  const finishFiles = startBootPhase("shipped files");
+  const filesPromise = loadDataFiles()
+    .catch((error) => console.error("[piloti] no shipped files", error))
+    .finally(() => finishFiles("home and etc"));
+  const localePromise = ensureLocale();
+  const webPromise = import("./platform/web");
+
   if (isolatedApp && canRunIsolated(isolatedApp)) {
     // The frame's own desktop, over the same demo VFS as the shell's.
-    const { createBrowserDomicile } = await import("./platform/web");
+    const [, , { createBrowserDomicile }] = await Promise.all([
+      filesPromise,
+      localePromise,
+      webPromise,
+    ]);
     const domicile = createBrowserDomicile();
     const windowId = params.get("windowId") ?? "";
     const isCsd = params.get("csd") !== "0";
@@ -120,21 +126,20 @@ async function start(root: HTMLElement) {
     );
   } else {
     const finishImport = startBootPhase("desktop module");
-    void import("./platform/web").then(async ({ createBrowserDomicile }) => {
-      const host = createBrowserDomicile();
-      installConsoleCapture();
-      attachConsoleDiskSink(createShellLogWriter(host));
-      const timed = profileStartup(host);
-      const piloti = withVfs(timed, createWebVfs(timed));
-      // The apps first: the shell's modules expect the catalog.
-      await loadAppCatalog(piloti);
-      const { Shell } = await import("./piloti-desktop-app");
-      finishImport();
-      const finishRender = startBootPhase("first render");
-      hideForBoot(root);
-      Shell(root, piloti);
-      revealAfterFirstFrame(root);
-      finishRender();
-    });
+    const [, { createBrowserDomicile }] = await Promise.all([filesPromise, webPromise]);
+    const host = createBrowserDomicile();
+    installConsoleCapture();
+    attachConsoleDiskSink(createShellLogWriter(host));
+    const timed = profileStartup(host);
+    const piloti = withVfs(timed, createWebVfs(timed));
+    // The apps first: the shell's modules expect the catalog.
+    await loadAppCatalog(piloti);
+    const [{ Shell }] = await Promise.all([import("./piloti-desktop-app"), localePromise]);
+    finishImport();
+    const finishRender = startBootPhase("first render");
+    hideForBoot(root);
+    Shell(root, piloti);
+    revealAfterFirstFrame(root);
+    finishRender();
   }
 }
