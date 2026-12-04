@@ -138,10 +138,20 @@ It is black, with a white logo and "Pilöti" as the watermark, and bgrt's own
 spinner (Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the
 firmware logo stays). The hook copies bgrt's spinner frames and fallback image
 into the theme folder at build time.
-The kernel line (`build-image.sh`, `--bootappend-live`) has `quiet splash
-loglevel=3 systemd.show_status=false`; `kernel.printk` and systemd's
-`ShowStatus=no` are set in `includes.chroot`. The GRUB and isolinux menus are
-still shown (their entries use the same quiet line).
+Silent boot: the kernel line (`build-image.sh`, `--bootappend-live`) has `quiet
+splash loglevel=0 consoleblank=0 vt.global_cursor_default=0 systemd.show_status=false
+fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
+(`etc/default/grub.d/20-piloti-quiet.cfg`), `kernel.printk=0` and systemd
+`ShowStatus=no`. `getty@tty1` is masked, greetd logs to the journal, and
+`piloti-greeter` and `piloti-session` send Domicile's output to the journal too
+(`journalctl -t piloti-greeter`). The ISO menus are hidden by
+`hooks/live/0110-piloti-hide-menu.hook.binary`.
+
+Debugging: add `piloti.verbose` to the kernel line (output stays on screen), press
+Esc in Plymouth for the text log, hold Shift (BIOS) or press Esc (UEFI) for the
+GRUB menu, or use Ctrl+Alt+F2 for a login prompt.
+
+Untested (no build was run): the binary hook and the Plymouth hand-over to greetd.
 
 ## Caveats
 

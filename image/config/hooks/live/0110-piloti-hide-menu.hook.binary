@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs on the ISO tree (binary stage): boot straight into the live system, no
+# visible GRUB/isolinux menu. Debug: hold Shift (BIOS) or press Esc (UEFI) for GRUB,
+# or press a key in isolinux; then remove "quiet splash" from the entry.
+set -e
+for f in boot/grub/grub.cfg boot/grub/config.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e '/^set timeout=/d' -e '/^set timeout_style=/d' "$f"
+  printf 'set timeout_style=hidden\nset timeout=0\n' >> "$f"
+done
+for f in isolinux/isolinux.cfg isolinux/menu.cfg isolinux/live.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e '/^timeout /d' -e '/^menu hidden/d' "$f"
+done
+if [ -f isolinux/isolinux.cfg ]; then
+  printf 'menu hidden\ntimeout 1\n' >> isolinux/isolinux.cfg
+fi

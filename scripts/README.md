@@ -10,6 +10,7 @@ on the Linux VM, or both. This checkout never changes branch.
 ```sh
 sh scripts/try.sh --list                 # recent branches on GitHub
 sh scripts/try.sh <branch>               # web demo of the branch
+sh scripts/try.sh <branch> website       # the Jekyll website (docs/) of the branch, http://localhost:4000
 sh scripts/try.sh <branch> vm            # VM: build shell + app modules, reload the session
 sh scripts/try.sh <branch> shell         # VM: shell only (fast)
 sh scripts/try.sh <branch> deb           # VM: build and install the .deb (full)
@@ -25,6 +26,9 @@ sh scripts/try.sh --clean                # remove the web worktrees
   `node_modules` is cloned from this folder when the lock file is the same,
   otherwise `npm ci` runs. Vite starts on the first free port from 5174 and opens
   the browser. Ctrl+C stops it.
+- **website**: same worktree (no `node_modules`), then `bundle install` (gems in
+  `docs/vendor/bundle`) and `jekyll serve` with live reload on the first free port
+  from 4000. Needs Ruby 3+ and Bundler on the Mac; says so if missing.
 - **vm** and **deb**: over ssh. The VM keeps its own clone with Linux
   `node_modules` (made on first use); `vm-try.sh` is copied there and run.
   `vm` rebuilds the shell and the app modules and reloads the session; the

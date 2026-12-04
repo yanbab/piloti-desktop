@@ -199,7 +199,7 @@ lb_args=(
   --debootstrap-options "--include=ca-certificates,gnupg"
   --chroot-squashfs-compression-type xz
   --image-name piloti --iso-volume PILOTI --iso-application "Piloti Desktop"
-  --bootappend-live "boot=live components quiet splash loglevel=3 vt.global_cursor_default=0 systemd.show_status=false rd.udev.log_level=3 udev.log_level=3 plymouth.ignore-serial-consoles locales=$LOCALE keyboard-layouts=$KB_LAYOUT keyboard-variants=$KB_VARIANT timezone=$TIMEZONE hostname=$HOSTNAME"
+  --bootappend-live "boot=live components quiet splash loglevel=0 vt.global_cursor_default=0 consoleblank=0 systemd.show_status=false rd.systemd.show_status=false systemd.log_level=emerg rd.udev.log_level=0 udev.log_level=0 fsck.mode=skip plymouth.ignore-serial-consoles locales=$LOCALE keyboard-layouts=$KB_LAYOUT keyboard-variants=$KB_VARIANT timezone=$TIMEZONE hostname=$HOSTNAME"
 )
 # sid has no security or updates suites.
 [ "$DISTRIBUTION" = sid ] && lb_args+=(--security false --updates false --backports false)
