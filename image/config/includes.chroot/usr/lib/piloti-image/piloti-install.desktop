@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install Piloti
+Name[fr]=Installer Piloti
+Comment=Install Piloti Desktop on this computer
+Comment[fr]=Installer Piloti Desktop sur cet ordinateur
+Exec=/usr/lib/piloti-image/launch-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;
+StartupNotify=true

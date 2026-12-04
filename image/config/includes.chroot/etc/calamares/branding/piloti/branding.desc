@@ -1,0 +1,31 @@
+---
+componentName: piloti
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 800px,520px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: Piloti Desktop
+  shortProductName: Piloti
+  version: "1"
+  shortVersion: "1"
+  versionedName: Piloti Desktop
+  shortVersionedName: Piloti
+  bootloaderEntryName: Piloti
+  productUrl: https://github.com/yanbab/piloti-desktop
+  supportUrl: https://github.com/yanbab/piloti-desktop/issues
+  knownIssuesUrl: https://github.com/yanbab/piloti-desktop/issues
+  releaseNotesUrl: https://github.com/yanbab/piloti-desktop/releases
+images:
+  productLogo: "logo.svg"
+  productIcon: "logo.svg"
+  productWelcome: "logo.svg"
+slideshow: "show.qml"
+style:
+  sidebarBackground: "#241f31"
+  sidebarText: "#ffffff"
+  sidebarTextSelect: "#ffffff"
+  sidebarTextHighlight: "#3584e4"
