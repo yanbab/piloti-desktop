@@ -10,12 +10,28 @@ import { setDemoApps } from "@/platform/shared/demo-processes";
 import { readLoginShells, startShell, type BashSession, type LoginShell } from "@/platform/shared/terminal";
 import { ChevronDownIcon } from "@/ui/components/ui/symbols";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from "@/ui/components/ui/context-menu";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
+import { HeaderSearch } from "@/ui/components/ui/header-search";
+import {
+  clampTerminalFontSize,
+  findTerminalMatches,
+  findUrlsInLine,
+  stepTerminalMatch,
+  type TerminalSearchMatch,
+} from "@/ui/apps/terminal/terminal-utils";
 import { createRepl } from "@/ui/apps/terminal/piloti-repl";
 import { createShellCommands, SHELL_COMMAND_HELP } from "@/ui/apps/terminal/piloti-commands";
 import type { TerminalHost } from "@/ui/apps/terminal/host";
@@ -152,12 +168,83 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const termRef = React.useRef<Terminal | null>(null);
   const fitRef = React.useRef<FitAddon | null>(null);
   const bashRef = React.useRef<BashSession | null>(null);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const [fontDelta, setFontDelta] = React.useState(0);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [searchMatches, setSearchMatches] = React.useState<TerminalSearchMatch[]>([]);
+  const [searchIndex, setSearchIndex] = React.useState(-1);
+  const [hasSelection, setHasSelection] = React.useState(false);
+  const searchIndexRef = React.useRef(-1);
+  searchIndexRef.current = searchIndex;
 
   // What the REPL can reach, kept current without restarting the session.
   const live = React.useRef({ settings });
   live.current = { settings };
   const appHost = React.useRef(host);
   appHost.current = host;
+
+  const copySelection = React.useCallback(() => {
+    const selected = termRef.current?.getSelection() ?? "";
+    if (!selected) return;
+    void navigator.clipboard?.writeText(selected).catch(() => undefined);
+  }, []);
+
+  const pasteClipboard = React.useCallback(() => {
+    void navigator.clipboard
+      ?.readText()
+      .then((text) => {
+        if (text) termRef.current?.paste(text);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const runSearch = React.useCallback(
+    (query: string, direction: "first" | "next" | "prev") => {
+      const term = termRef.current;
+      if (!term) return;
+      const matches = findTerminalMatches(term.buffer.active, query);
+      setSearchMatches(matches);
+      if (matches.length === 0) {
+        searchIndexRef.current = -1;
+        setSearchIndex(-1);
+        term.clearSelection();
+        return;
+      }
+      const nextIndex =
+        direction === "first"
+          ? 0
+          : stepTerminalMatch(matches, searchIndexRef.current, direction === "next");
+      searchIndexRef.current = nextIndex;
+      setSearchIndex(nextIndex);
+      const match = matches[nextIndex];
+      if (match) {
+        term.select(match.col, match.row, match.length);
+        term.scrollToLine(Math.max(0, match.row - Math.floor(term.rows / 2)));
+      }
+    },
+    [],
+  );
+
+  const openSearch = React.useCallback(() => {
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    });
+  }, []);
+
+  const keyHandlersRef = React.useRef({
+    copySelection,
+    pasteClipboard,
+    openSearch,
+  });
+  keyHandlersRef.current = {
+    copySelection,
+    pasteClipboard,
+    openSearch,
+  };
   // Keeps the current folder for the window's life.
   const resolveRef = React.useRef<(path: string) => string>((path) => path);
   const [shellCommands] = React.useState(() =>
@@ -289,9 +376,71 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       }
     });
     observer.observe(host);
+    const linkProvider = term.registerLinkProvider({
+      provideLinks(bufferLineNumber, callback) {
+        const lineText = term.buffer.active.getLine(bufferLineNumber - 1)?.translateToString(true) ?? "";
+        const found = findUrlsInLine(lineText);
+        if (found.length === 0) {
+          callback(undefined);
+          return;
+        }
+        callback(
+          found.map((link) => ({
+            range: {
+              start: { x: link.startCol, y: bufferLineNumber },
+              end: { x: link.endCol, y: bufferLineNumber },
+            },
+            text: link.url,
+            activate(_event, text) {
+              const opener = appHost.current.openUrl;
+              if (opener) opener(text);
+              else appHost.current.launch("browser", text);
+            },
+          })),
+        );
+      },
+    });
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== "keydown") return true;
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return true;
+      const key = e.key.toLowerCase();
+      if (e.shiftKey && key === "c") {
+        e.preventDefault();
+        keyHandlersRef.current.copySelection();
+        return false;
+      }
+      if (e.shiftKey && key === "v") {
+        e.preventDefault();
+        keyHandlersRef.current.pasteClipboard();
+        return false;
+      }
+      if (e.shiftKey && key === "f") {
+        e.preventDefault();
+        keyHandlersRef.current.openSearch();
+        return false;
+      }
+      if (!e.shiftKey && (e.key === "+" || e.key === "=")) {
+        e.preventDefault();
+        setFontDelta((d) => Math.min(19, d + 1));
+        return false;
+      }
+      if (!e.shiftKey && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        setFontDelta((d) => Math.max(-5, d - 1));
+        return false;
+      }
+      if (!e.shiftKey && e.key === "0") {
+        e.preventDefault();
+        setFontDelta(0);
+        return false;
+      }
+      return true;
+    });
     const sub = term.onResize(({ cols, rows }) => bashRef.current?.resize(cols, rows));
     return () => {
       observer.disconnect();
+      linkProvider.dispose();
       sub.dispose();
       bashRef.current?.stop();
       bashRef.current = null;
@@ -301,6 +450,15 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   }, []);
 
   React.useEffect(() => host.onSelectAll(() => termRef.current?.selectAll()), [host]);
+
+  React.useEffect(() => {
+    if (!searchOpen || !searchQuery.trim()) {
+      setSearchMatches([]);
+      setSearchIndex(-1);
+      return;
+    }
+    runSearch(searchQuery, "first");
+  }, [searchOpen, searchQuery, runSearch]);
 
   // Light and dark switch on the root element, also in automatic mode.
   React.useEffect(() => {
@@ -317,9 +475,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     if (!term) return;
     const family = settings.fontMonoFamily.trim();
     term.options.fontFamily = `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace`;
-    term.options.fontSize = Math.round(13 * (settings.fontScale || 1));
+    term.options.fontSize = clampTerminalFontSize(13 * (settings.fontScale || 1), fontDelta);
     fitRef.current?.fit();
-  }, [settings.fontScale, settings.fontMonoFamily]);
+  }, [settings.fontScale, settings.fontMonoFamily, fontDelta]);
 
   // The terminal takes the keyboard whenever its window is focused.
   React.useEffect(() => {
@@ -456,8 +614,12 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       style={{ background: "var(--ui-terminal-background)" }}
     >
       {/* Header bar, GNOME-style: the shell menu is the title. */}
-      {/* Header clicks must not take the keyboard from the terminal. */}
-      <HeaderBar onMouseDown={(e) => e.preventDefault()}>
+      {/* Header clicks must not take the keyboard from the terminal (search input excepted). */}
+      <HeaderBar
+        onMouseDown={(e) => {
+          if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+        }}
+      >
         <HeaderBar.Title interactive>
           <DropdownMenu onOpenChange={(open) => !open && requestAnimationFrame(() => termRef.current?.focus())}>
             <DropdownMenuTrigger
@@ -483,12 +645,80 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </HeaderBar.Title>
+        <HeaderBar.End>
+          <HeaderSearch
+            open={searchOpen}
+            onOpenChange={(open) => {
+              setSearchOpen(open);
+              if (!open) requestAnimationFrame(() => termRef.current?.focus());
+            }}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            placeholder={_("Find")}
+            inputRef={searchInputRef}
+            onSubmit={(backwards) => runSearch(searchQuery, backwards ? "prev" : "next")}
+            status={
+              searchQuery.trim()
+                ? searchMatches.length > 0
+                  ? `${searchIndex + 1}/${searchMatches.length}`
+                  : _("%d found", 0)
+                : undefined
+            }
+          />
+        </HeaderBar.End>
       </HeaderBar>
       {/* The padding is around the host: the fit addon counts rows in the host's
           whole height (border-box), so padding on it would hide the last line. */}
-      <div className="min-h-0 flex-1 overflow-hidden p-2" onMouseDown={() => requestAnimationFrame(() => termRef.current?.focus())}>
-        <div ref={hostRef} className="h-full w-full" />
-      </div>
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (open) setHasSelection(Boolean(termRef.current?.hasSelection()));
+          else requestAnimationFrame(() => termRef.current?.focus());
+        }}
+      >
+        <ContextMenuTrigger
+          className="min-h-0 flex-1 overflow-hidden p-2"
+          onMouseDown={(e) => {
+            if (e.button === 0) requestAnimationFrame(() => termRef.current?.focus());
+          }}
+        >
+          <div ref={hostRef} className="h-full w-full" />
+        </ContextMenuTrigger>
+        <ContextMenuContent className="w-52">
+          <ContextMenuItem disabled={!hasSelection} onClick={copySelection}>
+            {_("Copy")}
+            <ContextMenuShortcut>Ctrl+Shift+C</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onClick={pasteClipboard}>
+            {_("Paste")}
+            <ContextMenuShortcut>Ctrl+Shift+V</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => termRef.current?.selectAll()}>
+            {_("Select All")}
+            <ContextMenuShortcut>Ctrl+A</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={openSearch}>
+            {_("Find")}
+            <ContextMenuShortcut>Ctrl+Shift+F</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => termRef.current?.clear()}>
+            {_("Clear")}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => setFontDelta((d) => Math.min(19, d + 1))}>
+            {_("Zoom In")}
+            <ContextMenuShortcut>Ctrl++</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onClick={() => setFontDelta((d) => Math.max(-5, d - 1))}>
+            {_("Zoom Out")}
+            <ContextMenuShortcut>Ctrl+-</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem disabled={fontDelta === 0} onClick={() => setFontDelta(0)}>
+            {_("Actual Size")}
+            <ContextMenuShortcut>Ctrl+0</ContextMenuShortcut>
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
     </div>
   );
 }

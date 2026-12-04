@@ -1,9 +1,10 @@
 /** Folders' list view columns: which are shown, and in what order. */
-export type ListColumnId = "name" | "kind" | "size" | "opened" | "modified" | "created";
+export type ListColumnId = "name" | "location" | "kind" | "size" | "opened" | "modified" | "created";
 
 /** Columns that can be shown, in the order the menu offers them. */
 export const LIST_COLUMN_IDS: readonly ListColumnId[] = [
   "name",
+  "location",
   "kind",
   "size",
   "opened",
@@ -15,6 +16,7 @@ export const DEFAULT_LIST_COLUMNS: readonly ListColumnId[] = ["name", "kind", "s
 
 /** Pixel widths; Name takes what is left (`NAME_MIN_PX` at least). */
 export const LIST_COLUMN_WIDTH_PX: Record<Exclude<ListColumnId, "name">, number> = {
+  location: 180,
   kind: 88,
   size: 88,
   opened: 104,
@@ -24,7 +26,13 @@ export const LIST_COLUMN_WIDTH_PX: Record<Exclude<ListColumnId, "name">, number>
 export const NAME_MIN_PX = 160;
 
 /** Which columns go first when the window is too narrow. */
-const DROP_ORDER: readonly ListColumnId[] = ["created", "opened", "kind", "modified", "size"];
+const DROP_ORDER: readonly ListColumnId[] = ["created", "opened", "kind", "modified", "size", "location"];
+
+/** Inserts the Location column right after Name for virtual views (Trash, Recents, Favorites). */
+export function withLocationColumn(columns: readonly ListColumnId[]): ListColumnId[] {
+  if (columns.includes("location")) return [...columns];
+  return ["name", "location", ...columns.filter((c) => c !== "name")];
+}
 
 const isColumn = (value: string): value is ListColumnId =>
   (LIST_COLUMN_IDS as readonly string[]).includes(value);

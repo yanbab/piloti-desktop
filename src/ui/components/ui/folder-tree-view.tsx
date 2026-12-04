@@ -84,18 +84,20 @@ const columnWidth = (id: ColumnId): string =>
   id === "name" ? "minmax(0, 1fr)" : `${LIST_COLUMN_WIDTH_PX[id]}px`;
 const columns = LIST_COLUMN_IDS.map((id) => ({ id }));
 
-const columnLabel = (id: ColumnId): string =>
+const columnLabel = (id: ColumnId, locationLabel?: string): string =>
   id === "name"
     ? _("Name")
-    : id === "kind"
-      ? _("Kind")
-      : id === "size"
-        ? _("Size")
-        : id === "modified"
-          ? _("Modified")
-          : id === "opened"
-            ? _("Opened")
-            : _("Created");
+    : id === "location"
+      ? (locationLabel ?? _("Location"))
+      : id === "kind"
+        ? _("Kind")
+        : id === "size"
+          ? _("Size")
+          : id === "modified"
+            ? _("Modified")
+            : id === "opened"
+              ? _("Opened")
+              : _("Created");
 
 const kindLabel = (item: IconGridItem): string =>
   item.kind === "desktop-entry"
@@ -150,6 +152,10 @@ export interface FolderTreeViewProps {
   onHeaderContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
   /** Opened and created dates, by file name; unset where there are none. */
   datesOf?: (item: IconGridItem) => VfsEntryDates | undefined;
+  /** Folder / original location shown in the Location column (Trash, Recents, Favorites). */
+  locationOf?: (item: IconGridItem) => string | undefined;
+  /** Header label for the Location column (e.g. "Original Location" in Trash). */
+  locationLabel?: string;
 }
 
 /**
@@ -180,6 +186,8 @@ export function FolderTreeView({
   onColumnsChange,
   onHeaderContextMenu,
   datesOf,
+  locationOf,
+  locationLabel,
 }: FolderTreeViewProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const openFolderPaths = useOpenFolderPaths();
@@ -590,6 +598,14 @@ export function FolderTreeView({
   const renderCell = (column: ColumnId, row: (typeof rows)[number]) => {
     const item = row.original.item;
     const emblems = item.kind === "desktop-entry" ? [] : emblemsOf(item);
+    if (column === "location") {
+      const loc = locationOf?.(item);
+      return (
+        <span title={loc} className="truncate px-3 text-ui-small text-ui-label-secondary">
+          {loc || "—"}
+        </span>
+      );
+    }
     if (column === "kind") {
       return (
         <span className="truncate px-3 text-ui-label-secondary">
@@ -853,7 +869,7 @@ export function FolderTreeView({
                     right && "flex-row-reverse",
                   )}
                 >
-                  <span className="truncate">{columnLabel(id)}</span>
+                  <span className="truncate">{columnLabel(id, locationLabel)}</span>
                   {active && <Arrow className="size-3 shrink-0" strokeWidth={2.5} />}
                 </button>
               </span>

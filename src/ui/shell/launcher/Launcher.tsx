@@ -1384,7 +1384,7 @@ export const Launcher = React.memo(function Launcher() {
       <div
         role="separator"
         aria-orientation="horizontal"
-        aria-label="Resize launcher height"
+        aria-label={_("Resize launcher height")}
         onPointerDown={handleResizePointerDown}
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize select-none"
       />

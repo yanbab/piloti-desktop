@@ -5,6 +5,7 @@ import {
   moveListColumn,
   parseListColumns,
   toggleListColumn,
+  withLocationColumn,
 } from "@/core/files/list-columns";
 
 describe("list columns", () => {
@@ -40,6 +41,13 @@ describe("list columns", () => {
     expect(fitListColumns(all, 500)).toEqual(["name", "kind", "size", "modified"])
     expect(fitListColumns(all, 400)).toEqual(["name", "size", "modified"]);
     expect(fitListColumns(all, 100)).toEqual(["name"]);
+  });
+
+  it("inserts the Location column after Name and keeps it visible in narrow virtual views", () => {
+    const base = parseListColumns(undefined);
+    expect(withLocationColumn(base)).toEqual(["name", "location", "kind", "size", "modified"]);
+    expect(withLocationColumn(["name", "location", "size"])).toEqual(["name", "location", "size"]);
+    expect(fitListColumns(withLocationColumn(base), 460)).toEqual(["name", "location", "size"]);
   });
 });
 

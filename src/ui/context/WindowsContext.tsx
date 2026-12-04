@@ -47,11 +47,11 @@ import {
   resolveWaylandClientFrame,
   type XdgDesktopEntry,
 } from "xdg-desktop-entry";
+import { useAltTab } from "@/ui/context/windows/use-alt-tab";
+import { useSessionPersistence } from "@/ui/context/windows/use-session-persistence";
 import {
   clearXdgSession,
   loadXdgSession,
-  saveXdgSession,
-  serializeWindowToXdgSession,
   type XdgSessionWindow,
 } from "@/core/xdg/xdg-session-management";
 import {
@@ -92,9 +92,6 @@ import { useDockRefs } from "./windows/use-dock-refs";
 import { nextZ } from "./windows/z-order";
 
 // One array while there is nothing, so memos and effects keep still.
-/** Alt+Tab shows its switcher only if Alt is still held after this delay. */
-const ALT_TAB_SHOW_DELAY_MS = 150;
-
 const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["windows"]> = [];
 
 export const WindowsContext = React.createContext<WindowsContextValue | null>(null);
@@ -165,36 +162,14 @@ export function useWindowsValue(
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [overviewOpen, setOverviewOpen] = React.useState(false);
-  // `open`: an Alt+Tab press is under way; `visible`: the switcher is drawn.
-  // A quick tap switches at once and never shows it (ALT_TAB_SHOW_DELAY_MS).
-  const [altTabState, setAltTabState] = React.useState<{
-    open: boolean;
-    visible: boolean;
-    index: number;
-  }>({ open: false, visible: false, index: 0 });
-  const altTabOpen = altTabState.open;
-  const altTabVisible = altTabState.visible;
-  const altTabIndex = altTabState.index;
-  const altTabTimerRef = React.useRef<number | null>(null);
-  const altTabOpenRef = React.useRef(false);
-  altTabOpenRef.current = altTabOpen;
-  const clearAltTabTimer = React.useCallback(() => {
-    if (altTabTimerRef.current !== null) {
-      window.clearTimeout(altTabTimerRef.current);
-      altTabTimerRef.current = null;
-    }
-  }, []);
-  React.useEffect(() => clearAltTabTimer, [clearAltTabTimer]);
+  const resetAltTabRef = React.useRef(() => {});
 
   const clearLaunchOverlays = React.useCallback(() => {
-    clearAltTabTimer();
+    resetAltTabRef.current();
     setOverviewOpen(false);
     setLauncherOpen(false);
     setControlPanelOpen(false);
-    setAltTabState((prev) =>
-      prev.open ? { ...prev, open: false, visible: false } : prev
-    );
-  }, [clearAltTabTimer]);
+  }, []);
 
   // Restore built-in shell windows from xdg-session-management-v1 (or default Browser Dev Mode window on first run)
   const [shellWindows, setShellWindows] = React.useState<
@@ -315,6 +290,14 @@ export function useWindowsValue(
   const setWaylandMeta = React.useMemo(() => scopedSetter(setFrameMeta, "wayland:"), []);
   const browserMeta = useScopedMeta(frameMeta, "browser:");
   const setBrowserMeta = React.useMemo(() => scopedSetter(setFrameMeta, "browser:"), []);
+  const browserMetaRef = React.useRef(browserMeta);
+  browserMetaRef.current = browserMeta;
+  const waylandMetaRef = React.useRef(waylandMeta);
+  waylandMetaRef.current = waylandMeta;
+  const installedXdgAppsRef = React.useRef(installedXdgApps);
+  installedXdgAppsRef.current = installedXdgApps;
+  const windowDecorationModeRef = React.useRef(settings.windowDecorationMode);
+  windowDecorationModeRef.current = settings.windowDecorationMode;
 
 
   const [browserFavicons, setBrowserFavicons] = React.useState<
@@ -438,7 +421,7 @@ export function useWindowsValue(
           const curKey = bw.appId || bw.url;
           if (prevKey !== curKey) continue;
           const existingMeta =
-            newEntries.get(prevBw.id) ?? browserMeta[prevBw.id];
+            newEntries.get(prevBw.id) ?? browserMetaRef.current[prevBw.id];
           if (existingMeta && !existingMeta.minimized) {
             sameAppPositions.push(existingMeta.position);
           }
@@ -588,12 +571,13 @@ export function useWindowsValue(
             });
         const matched = matchAppFromWayland(w.desktopId, w.title);
         const xdgMatch = matchXdgEntryForWaylandWindow(
-          installedXdgApps,
+          installedXdgAppsRef.current,
           w.desktopId
         );
+        const decoMode = windowDecorationModeRef.current;
         const isCsdWindow =
-          settings.windowDecorationMode === "csd" ||
-          (settings.windowDecorationMode === "auto" &&
+          decoMode === "csd" ||
+          (decoMode === "auto" &&
             resolveWaylandClientFrame(w, xdgMatch));
         const constraints = resolveWaylandOuterConstraints(w, isCsdWindow, {
           width: 640,
@@ -603,7 +587,7 @@ export function useWindowsValue(
           ? { width: restored.width, height: restored.height }
           : remembered?.size ?? constraints.defaultSize;
         const parentMeta = w.transientFor
-          ? (newEntries.get(w.transientFor) ?? waylandMeta[w.transientFor])
+          ? (newEntries.get(w.transientFor) ?? waylandMetaRef.current[w.transientFor])
           : undefined;
         const sameAppPositions: Array<{ x: number; y: number }> = [];
         for (const prevW of toplevels) {
@@ -612,7 +596,7 @@ export function useWindowsValue(
             continue;
           }
           const existingMeta =
-            newEntries.get(prevW.appId) ?? waylandMeta[prevW.appId];
+            newEntries.get(prevW.appId) ?? waylandMetaRef.current[prevW.appId];
           if (existingMeta && !existingMeta.minimized) {
             sameAppPositions.push(existingMeta.position);
           }
@@ -1771,16 +1755,13 @@ export function useWindowsValue(
   );
 
   const toggleOverview = React.useCallback(() => {
-    clearAltTabTimer();
-    setAltTabState((prev) =>
-      prev.open ? { ...prev, open: false, visible: false } : prev
-    );
+    resetAltTabRef.current();
     setOverviewOpen((prev) => {
       const next = !prev;
       if (next) piloti.windows.focusShell();
       return next;
     });
-  }, [clearAltTabTimer, piloti.windows]);
+  }, [piloti.windows]);
 
   const moveWindowToWorkspace = React.useCallback(
     (windowId: string, targetWorkspace: number) => {
@@ -1831,91 +1812,25 @@ export function useWindowsValue(
     [settings.activeWorkspace, settings.workspaceCount, updateSettings]
   );
 
-  const setAltTabIndex = React.useCallback<
-    React.Dispatch<React.SetStateAction<number>>
-  >((value) => {
-    setAltTabState((prev) => ({
-      ...prev,
-      index: typeof value === "function" ? value(prev.index) : value,
-    }));
-  }, []);
-
-  const mruWindows = React.useMemo(() => {
-    const map = new Map(combinedWindows.map((w) => [w.id, w]));
-    const ordered: DesktopWindowInstance[] = [];
-    for (const id of mruIds) {
-      const win = map.get(id);
-      if (win) {
-        ordered.push(win);
-        map.delete(id);
-      }
-    }
-    for (const win of map.values()) {
-      ordered.push(win);
-    }
-    return ordered;
-  }, [combinedWindows, mruIds]);
-
-  const showAltTab = React.useCallback(() => {
-    clearAltTabTimer();
-    piloti.windows.focusShell();
-    setAltTabState((prev) =>
-      prev.open && !prev.visible ? { ...prev, visible: true } : prev
-    );
-  }, [clearAltTabTimer, piloti.windows]);
-
-  // Menu / button entry: show the switcher right away.
-  const openAltTab = React.useCallback(() => {
-    if (mruWindows.length === 0) return;
-    piloti.windows.focusShell();
-    clearAltTabTimer();
-    setAltTabState({
-      open: true,
-      visible: true,
-      index: mruWindows.length > 1 ? 1 : 0,
-    });
-  }, [clearAltTabTimer, piloti.windows, mruWindows.length]);
-
-  // Keyboard entry: the first press only arms a short timer.
-  const cycleAltTab = React.useCallback(
-    (delta: number) => {
-      if (mruWindows.length === 0) return;
-      if (!altTabOpenRef.current) {
-        altTabOpenRef.current = true;
-        altTabTimerRef.current = window.setTimeout(
-          showAltTab,
-          ALT_TAB_SHOW_DELAY_MS
-        );
-        setAltTabState({
-          open: true,
-          visible: false,
-          index: mruWindows.length > 1 ? 1 : 0,
-        });
-        return;
-      }
-      // A second press means the user is browsing: show it now.
-      showAltTab();
-      setAltTabState((prev) => ({
-        ...prev,
-        index: (prev.index + delta + mruWindows.length) % mruWindows.length,
-      }));
-    },
-    [mruWindows.length, showAltTab]
-  );
-
-  const commitAltTab = React.useCallback(
-    (explicitWindowId?: string) => {
-      const targetId = explicitWindowId ?? mruWindows[altTabIndex]?.id;
-      clearAltTabTimer();
-      setAltTabState((prev) =>
-      prev.open ? { ...prev, open: false, visible: false } : prev
-    );
-      if (targetId) {
-        focusWindow(targetId);
-      }
-    },
-    [altTabIndex, clearAltTabTimer, focusWindow, mruWindows]
-  );
+  const focusShellWindow = React.useCallback(() => piloti.windows.focusShell(), [piloti.windows]);
+  const {
+    altTabOpen,
+    altTabVisible,
+    altTabIndex,
+    setAltTabIndex,
+    mruWindows,
+    openAltTab,
+    cycleAltTab,
+    commitAltTab,
+    closeAltTab,
+    resetAltTab,
+  } = useAltTab({
+    combinedWindows,
+    mruIds,
+    focusShell: focusShellWindow,
+    focusWindow,
+  });
+  resetAltTabRef.current = resetAltTab;
 
   // Focus follows a workspace switch: its top window, or none when it is empty.
   const focusWorkspaceRef = React.useRef(settings.activeWorkspace);
@@ -1936,13 +1851,6 @@ export function useWindowsValue(
     focusedWindowId,
     settings.activeWorkspace,
   ]);
-
-  const closeAltTab = React.useCallback(() => {
-    clearAltTabTimer();
-    setAltTabState((prev) =>
-      prev.open ? { ...prev, open: false, visible: false } : prev
-    );
-  }, [clearAltTabTimer]);
 
   const switchWorkspace = React.useCallback(
     (delta: -1 | 1) => {
@@ -2044,62 +1952,12 @@ export function useWindowsValue(
     setControlPanelOpen,
   });
 
-  const sessionSaveRef = React.useRef({
+  useSessionPersistence({
     combinedWindows,
     primaryMonitorName,
     restoreWindowsOnLogin: settings.restoreWindowsOnLogin,
+    sessionHydratedRef,
   });
-  sessionSaveRef.current = {
-    combinedWindows,
-    primaryMonitorName,
-    restoreWindowsOnLogin: settings.restoreWindowsOnLogin,
-  };
-
-  const serializeCurrentSession = () => {
-    const cur = sessionSaveRef.current;
-    return cur.combinedWindows.map((w) =>
-      serializeWindowToXdgSession(
-        // Browser windows come back as Browser windows, not web apps, with their tabs.
-        w.browserWindowId && w.appId === "browser"
-          ? {
-              ...w,
-              payload: "browser",
-              tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
-            }
-          : w,
-        cur.primaryMonitorName,
-      ),
-    );
-  };
-
-  // Persist open windows to localStorage via xdg-session-management-v1
-  React.useEffect(() => {
-    if (!sessionHydratedRef.current) return;
-    if (!settings.restoreWindowsOnLogin) {
-      clearXdgSession();
-      return;
-    }
-    const timer = setTimeout(() => {
-      if (sessionSaveRef.current.restoreWindowsOnLogin) {
-        saveXdgSession(serializeCurrentSession());
-      }
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [combinedWindows, primaryMonitorName, settings.restoreWindowsOnLogin]);
-
-  React.useEffect(() => {
-    const flush = () => {
-      if (sessionHydratedRef.current && sessionSaveRef.current.restoreWindowsOnLogin) {
-        saveXdgSession(serializeCurrentSession());
-      }
-    };
-    window.addEventListener("beforeunload", flush);
-    return () => {
-      window.removeEventListener("beforeunload", flush);
-    };
-  }, []);
 
   const workspaceWindows = React.useMemo(
     () =>

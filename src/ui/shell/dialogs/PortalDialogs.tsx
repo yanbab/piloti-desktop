@@ -3,6 +3,7 @@ import * as React from "react";
 import { useVfsList } from "@/ui/hooks/use-vfs";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePiloti } from "@/platform/shared/piloti";
+import { useFocusTrap } from "@/ui/hooks/use-focus-trap";
 import { usePortalRequests } from "@domicile-desktop/react/portals";
 import {
   CastSource,
@@ -1105,7 +1106,7 @@ function PrintPortalDialog({
               ]}
               onValueChange={(val) => setSelectedPrinter(String(val))}
             >
-              <SelectTrigger size="lg" aria-label="Printer" className="mt-1 w-full">
+              <SelectTrigger size="lg" aria-label={_("Printer")} className="mt-1 w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1484,6 +1485,8 @@ export function PortalDialogs() {
   const current = requests?.find(
     (r) => r.kind !== PortalKind.Inhibit && !dismissedIds.has(r.id)
   );
+  const dialogRef = React.useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, Boolean(current));
 
   React.useEffect(() => {
     if (!current) return;
@@ -1516,72 +1519,69 @@ export function PortalDialogs() {
     );
   };
 
-  if (current.kind === PortalKind.Screenshot) {
-    return <ScreenshotPortalOverlay request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.ScreenCast) {
-    return <ScreenCastPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.FileChooser) {
-    return <FileChooserPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.AppChooser) {
-    return <AppChooserPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.DynamicLauncher) {
-    return <DynamicLauncherPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.GlobalShortcuts) {
-    return <GlobalShortcutsPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.RemoteDesktop) {
-    return <RemoteDesktopPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.Print) {
-    return <PrintPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.Agent) {
-    // Keyed: a new request starts with nothing chosen.
-    return <AgentPortalDialog key={current.id} request={current} onAnswer={answer} />;
-  }
-
-  if (current.kind === PortalKind.PickColor) {
-    return <PickColorPortalOverlay onAnswer={answer} />;
-  }
-
-  if (
-    current.kind === PortalKind.Access ||
-    current.kind === PortalKind.Account ||
-    current.kind === PortalKind.Wallpaper ||
-    current.kind === PortalKind.InputCapture ||
-    current.kind === PortalKind.Usb
-  ) {
-    return <PermissionPortalDialog request={current} onAnswer={answer} />;
-  }
-
-  // Fallback for unhandled portal request kinds (e.g. AppChooser / FileChooser / Print)
-  return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
-        <h3 className="text-ui-body font-bold">Application Portal Request</h3>
-        <p className="mt-1 text-ui-small text-ui-label-secondary">
-          {current.appId || "Application"} requested{" "}
-          {describePortalKind(current)}.
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="secondary" onClick={dismissFallback}>
-            Dismiss
-          </Button>
+  const renderDialog = () => {
+    if (current.kind === PortalKind.Screenshot) {
+      return <ScreenshotPortalOverlay request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.ScreenCast) {
+      return <ScreenCastPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.FileChooser) {
+      return <FileChooserPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.AppChooser) {
+      return <AppChooserPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.DynamicLauncher) {
+      return <DynamicLauncherPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.GlobalShortcuts) {
+      return <GlobalShortcutsPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.RemoteDesktop) {
+      return <RemoteDesktopPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.Print) {
+      return <PrintPortalDialog request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.Agent) {
+      // Keyed: a new request starts with nothing chosen.
+      return <AgentPortalDialog key={current.id} request={current} onAnswer={answer} />;
+    }
+    if (current.kind === PortalKind.PickColor) {
+      return <PickColorPortalOverlay onAnswer={answer} />;
+    }
+    if (
+      current.kind === PortalKind.Access ||
+      current.kind === PortalKind.Account ||
+      current.kind === PortalKind.Wallpaper ||
+      current.kind === PortalKind.InputCapture ||
+      current.kind === PortalKind.Usb
+    ) {
+      return <PermissionPortalDialog request={current} onAnswer={answer} />;
+    }
+    // Fallback for unhandled portal request kinds
+    return (
+      <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
+        <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+          <h3 className="text-ui-body font-bold">Application Portal Request</h3>
+          <p className="mt-1 text-ui-small text-ui-label-secondary">
+            {current.appId || "Application"} requested{" "}
+            {describePortalKind(current)}.
+          </p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={dismissFallback}>
+              Dismiss
+            </Button>
+          </div>
         </div>
       </div>
+    );
+  };
+
+  return (
+    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} className="outline-none">
+      {renderDialog()}
     </div>
   );
 }

@@ -20,13 +20,27 @@ const DEFERRED = [".cache/piloti/xdg-apps.json"];
 /** Text the shell reads back: not logs (only written), images or plugin code. */
 const isStateFile = (name: string) => /\.(ini|json|list)$/.test(name) || !/.\.[^.]+$/.test(name);
 
+export interface NativeStateStoreOptions {
+  /** Delay before accepting an empty file on disk as genuinely emptied (default 250ms). */
+  emptyConfirmMs?: number;
+  /** Called whenever a disk write or removal fails. */
+  onWriteError?: (path: string, error: unknown) => void;
+}
+
 export interface NativeStateStore extends StateSource {
   /** Resolves once the writes asked so far are on disk. */
   settled(): Promise<void>;
+  lastError(): { path: string; error: unknown } | null;
+  onWriteError(listener: (path: string, error: unknown) => void): () => void;
   dispose(): void;
 }
 
-export async function createNativeStateStore(vfs: Vfs, home: string): Promise<NativeStateStore> {
+export async function createNativeStateStore(
+  vfs: Vfs,
+  home: string,
+  options?: NativeStateStoreOptions,
+): Promise<NativeStateStore> {
+  const emptyConfirmMs = options?.emptyConfirmMs ?? 250;
   const configRoot = `${home}/.config/piloti`;
   /** Editor has its own folder, read by the shell too. */
   const textsRoot = `${home}/.config/piloti-texts`;
@@ -39,6 +53,35 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   const sessionWatches = new Map<string, () => void>();
   const subscriberWatches = new Map<string, { count: number; stop: () => void }>();
   const createdDirs = new Set<string>();
+  const emptyTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const errorListeners = new Set<(path: string, error: unknown) => void>();
+  let lastWriteError: { path: string; error: unknown } | null = null;
+  let disposed = false;
+
+  const cancelEmptyTimer = (path: string) => {
+    const timer = emptyTimers.get(path);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      emptyTimers.delete(path);
+    }
+  };
+
+  const emitWriteError = (path: string, error: unknown) => {
+    lastWriteError = { path, error };
+    console.warn("[piloti] cannot save", path, error);
+    try {
+      options?.onWriteError?.(path, error);
+    } catch {
+      // ignore error reporter failures
+    }
+    for (const listener of [...errorListeners]) {
+      try {
+        listener(path, error);
+      } catch {
+        // ignore listener errors
+      }
+    }
+  };
 
   const notify = (path: string) => {
     for (const listener of [...(listeners.get(path) ?? [])]) listener();
@@ -46,16 +89,46 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   };
 
   const refresh = async (path: string) => {
-    if (pending.get(path)) return;
+    if (disposed || pending.get(path)) return;
     const before = values.get(path);
     const text = await vfs.readText(path);
     // The shell wrote while we were reading: that is newer.
-    if (pending.get(path) || values.get(path) !== before) return;
+    if (disposed || pending.get(path) || values.get(path) !== before) return;
     if (text === null) {
+      cancelEmptyTimer(path);
       if (!values.delete(path)) return;
+    } else if (text === before) {
+      cancelEmptyTimer(path);
+      return;
+    } else if (!text.trim() && before !== undefined && before.trim() !== "") {
+      // Empty right after a write may mean an editor just truncated the file before rewriting it;
+      // confirm after a short delay before clearing the cached value.
+      if (!emptyTimers.has(path)) {
+        emptyTimers.set(
+          path,
+          setTimeout(() => {
+            emptyTimers.delete(path);
+            if (disposed || pending.get(path) || values.get(path) !== before) return;
+            void vfs
+              .readText(path)
+              .catch(() => undefined)
+              .then((confirmed) => {
+                if (disposed || pending.get(path) || values.get(path) !== before || confirmed === undefined) {
+                  return;
+                }
+                if (confirmed === null) {
+                  if (values.delete(path)) notify(path);
+                } else if (confirmed !== before) {
+                  values.set(path, confirmed);
+                  notify(path);
+                }
+              });
+          }, emptyConfirmMs),
+        );
+      }
+      return;
     } else {
-      // Empty: an editor truncated it and has not written yet.
-      if (text === before || !text.trim()) return;
+      cancelEmptyTimer(path);
       values.set(path, text);
     }
     notify(path);
@@ -66,11 +139,15 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
     });
 
   const persist = (path: string, op: () => Promise<void>) => {
+    cancelEmptyTimer(path);
     pending.set(path, (pending.get(path) ?? 0) + 1);
     // One after the other, so a removal never overtakes an earlier write.
     tail = tail
-      .then(op)
-      .catch((error) => console.warn("[piloti] cannot save", path, error))
+      .then(async () => {
+        await op();
+        if (lastWriteError?.path === path) lastWriteError = null;
+      })
+      .catch((error) => emitWriteError(path, error))
       .finally(() => pending.set(path, (pending.get(path) ?? 1) - 1));
   };
 
@@ -84,15 +161,22 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   };
   const deferred = new Map<string, Promise<void>>();
   for (const relative of DEFERRED) deferred.set(`${home}/${relative}`, Promise.resolve());
-  const loadTree = async (dir: string, depth: number): Promise<void> => {
+  type DiscoveredTree = { dirs: Array<{ dir: string; depth: number }>; files: string[] };
+  const loadTree = async (dir: string, depth: number, trackConfig?: DiscoveredTree): Promise<void> => {
     const entries = await vfs.list(dir).catch(() => null);
     await Promise.all(
       (entries ?? []).map(async (entry) => {
         if (entry.kind === "directory") {
-          if (depth < MAX_DEPTH) await loadTree(entry.path, depth + 1);
+          if (depth < MAX_DEPTH) {
+            trackConfig?.dirs.push({ dir: entry.path, depth: depth + 1 });
+            await loadTree(entry.path, depth + 1, trackConfig);
+          }
         } else if (!isStateFile(entry.name)) return;
-        else if (deferred.has(entry.path)) deferred.set(entry.path, load(entry.path));
-        else await load(entry.path);
+        else {
+          trackConfig?.files.push(entry.path);
+          if (deferred.has(entry.path)) deferred.set(entry.path, load(entry.path));
+          else await load(entry.path);
+        }
       }),
     );
   };
@@ -121,10 +205,11 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
     );
   };
 
+  const configTree: DiscoveredTree = { dirs: [], files: [] };
   const mimeapps = `${home}/.config/mimeapps.list`;
   await Promise.all([
-    loadTree(configRoot, 0),
-    loadTree(textsRoot, 0),
+    loadTree(configRoot, 0, configTree),
+    loadTree(textsRoot, 0, configTree),
     loadTree(`${home}/.local/state/piloti`, 0),
     loadTree(`${home}/.cache/piloti`, 0),
     load(`${home}/.piloti_history`),
@@ -132,6 +217,8 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
   ]);
   watchConfigDir(configRoot, 0);
   watchConfigDir(textsRoot, 0);
+  for (const sub of configTree.dirs) watchConfigDir(sub.dir, sub.depth);
+  for (const file of configTree.files) keepWatched(file);
   keepWatched(mimeapps);
 
   const add = (map: Map<string, Set<() => void>>, key: string, listener: () => void) => {
@@ -188,7 +275,18 @@ export async function createNativeStateStore(vfs: Vfs, home: string): Promise<Na
     subscribeDir: (dir, listener) => add(dirListeners, dir, listener),
     ready: (path) => deferred.get(path) ?? Promise.resolve(),
     settled: () => tail,
+    lastError: () => lastWriteError,
+    onWriteError(listener) {
+      errorListeners.add(listener);
+      return () => {
+        errorListeners.delete(listener);
+      };
+    },
     dispose() {
+      disposed = true;
+      for (const timer of emptyTimers.values()) clearTimeout(timer);
+      emptyTimers.clear();
+      errorListeners.clear();
       for (const stop of sessionWatches.values()) stop();
       for (const { stop } of subscriberWatches.values()) stop();
       sessionWatches.clear();

@@ -16,6 +16,7 @@ import { DesktopBackgroundLayers } from "@/ui/shell/desktop/DesktopBackgroundLay
 import { isCloseOnLeft } from "@/ui/components/ui/window";
 import { HoverCloseButton } from "@/ui/shell/windows/HoverCloseButton";
 import { slideTransition, useSlideShown } from "@/ui/fx/slide";
+import { useFocusTrap } from "@/ui/hooks/use-focus-trap";
 
 export { computeOverviewColumns } from "@/ui/shell/overview/overview-layout";
 
@@ -223,6 +224,9 @@ function WorkspaceOverview() {
   const [draggingWindowId, setDraggingWindowId] = React.useState<string | null>(
     null
   );
+  const overviewRef = React.useRef<HTMLDivElement | null>(null);
+  const cardRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+  useFocusTrap(overviewRef, overviewOpen, () => setOverviewOpen(false));
 
   const activeWindows = React.useMemo(
     () => windows.filter((w) => w.workspace === settings.activeWorkspace),
@@ -240,11 +244,14 @@ function WorkspaceOverview() {
 
   return (
     <div
+      ref={overviewRef}
       role="dialog"
-      aria-label="Overview"
+      aria-modal="true"
+      aria-label={_("Overview")}
+      tabIndex={-1}
       onClick={() => setOverviewOpen(false)}
       className={cn(
-        "fixed inset-0 z-[90] flex flex-col overflow-hidden transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)] animate-in fade-in motion-reduce:animate-none",
+        "fixed inset-0 z-[90] flex flex-col overflow-hidden outline-none transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)] animate-in fade-in motion-reduce:animate-none",
         !overviewOpen && "pointer-events-none opacity-0",
       )}
     >
@@ -257,14 +264,45 @@ function WorkspaceOverview() {
 
       {/* Transparent interactive hit overlays aligned with scaled real windows */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {activeWindows.map((win) => {
+        {activeWindows.map((win, cardIdx) => {
           const layout = layouts.get(win.id);
           if (!layout) return null;
           const resolvedIconUrl = win.iconUrl ?? getAppIconUrl(win.appId);
           return (
             <div
               key={win.id}
+              ref={(el) => {
+                cardRefs.current[cardIdx] = el;
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={win.title}
               draggable
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setOverviewOpen(false);
+                  focusWindow(win.id);
+                } else if (e.key === "Delete") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  closeWindow(win.id);
+                } else if (
+                  e.key === "ArrowRight" ||
+                  e.key === "ArrowDown" ||
+                  e.key === "ArrowLeft" ||
+                  e.key === "ArrowUp"
+                ) {
+                  e.preventDefault();
+                  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+                  const count = activeWindows.length;
+                  if (count > 0) {
+                    const nextIdx = (cardIdx + step + count) % count;
+                    cardRefs.current[nextIdx]?.focus({ preventScroll: true });
+                  }
+                }
+              }}
               onDragStart={(e) => {
                 e.dataTransfer.setData("text/piloti-window", win.id);
                 e.dataTransfer.effectAllowed = "move";
@@ -302,11 +340,11 @@ function WorkspaceOverview() {
                 width: `${layout.scaledWidth}px`,
                 height: `${layout.scaledHeight}px`,
               }}
-              className="group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent hover-fill:ring-white/85 select-none"
+              className="group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent outline-none hover-fill:ring-white/85 focus-visible:ring-white select-none"
             >
               <HoverCloseButton
                 closeOnLeft={closeOnLeft}
-                aria-label={`Close ${win.title}`}
+                aria-label={_("Close")}
                 onClick={(e) => {
                   e.stopPropagation();
                   closeWindow(win.id);

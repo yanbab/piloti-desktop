@@ -23,7 +23,7 @@
     outline: none;
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
     transition-duration: 150ms;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-timing-function: var(--fx-ease-standard);
   }
   .dark .ui-checkbox {
     border-color: rgb(255 255 255 / 0.25);

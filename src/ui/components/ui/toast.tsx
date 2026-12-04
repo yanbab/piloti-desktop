@@ -4,6 +4,7 @@ import * as React from "react"
 import { XIcon } from "@/ui/components/ui/symbols";
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 
+import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"
 
 export type ToastViewportPosition = "top-right"
@@ -125,7 +126,7 @@ function ToastClose({
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Dismiss notification banner"
+      aria-label={_("Dismiss notification banner")}
       className={cn(
         "flex size-5 shrink-0 items-center justify-center rounded-full bg-black/8 text-ui-label-secondary transition-colors hover-fill:bg-black/14 hover-fill:text-ui-label dark:bg-white/12 dark:hover-fill:bg-white/20",
         className
