@@ -1,11 +1,11 @@
-# Piloti boot splash. Edit this file and the PNGs next to it, then rebuild the
-# image (or the .deb). It mirrors Debian's "bgrt" theme (two-step module): the
-# firmware logo stays, the watermark (logo + name) and the spinner are Piloti's.
-# If this file is removed, the image build derives it from bgrt instead.
-# Images missing here (bgrt-fallback.png...) are copied from bgrt at build time.
+# Piloti boot splash: black background, white logo and "Pilöti" (watermark.png),
+# bgrt's spinner. Edit this file and watermark.png, then rebuild the .deb and
+# the image. It mirrors Debian's "bgrt" theme (two-step module, firmware logo kept).
+# The spinner frames (throbber-NNNN.png) and bgrt-fallback.png are not stored
+# here: the image hook copies them from bgrt's own folder at build time.
 [Plymouth Theme]
 Name=Piloti
-Description=Piloti Desktop boot splash, derived from bgrt: keeps the firmware logo, adds the Piloti logo and name.
+Description=Piloti Desktop boot splash: black, white logo and name, bgrt spinner.
 ModuleName=two-step
 
 [two-step]
@@ -14,8 +14,8 @@ HorizontalAlignment=.5
 VerticalAlignment=.5
 Transition=none
 TransitionDuration=0.0
-BackgroundStartColor=0x152c3f
-BackgroundEndColor=0x152c3f
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
 ProgressBarBackgroundColor=0x606060
 ProgressBarForegroundColor=0xffffff
 MessageBelowAnimation=true

@@ -121,64 +121,23 @@ Not tried here: the installer path is the least tested part of the image.
 
 Every ISO carries [Calamares](https://calamares.io/) (the same installer on trixie
 and sid; the old Debian installer option stays but is no longer needed). The live
-desktop shows an **Install Piloti** icon: `piloti-live-autologin.service` copies
-`/usr/lib/piloti-image/piloti-install.desktop` to the live user's Desktop folder at
-each live boot only, so an installed system never has it. The icon runs
-`launch-installer` (`sudo -E calamares`; the live user has passwordless sudo).
-
-- Config: `config/includes.chroot/etc/calamares/` (`settings.conf`, `modules/`,
-  `branding/piloti/` with the Piloti logo). It copies
-  `/run/live/medium/live/filesystem.squashfs`, partitions (erase disk by
-  default), creates the user, installs GRUB for UEFI and BIOS.
-- At the end, `shellprocess@cleanup` runs `/usr/lib/piloti-image/installed-cleanup.sh <user>`
-  in the new system: removes the live autologin service, drop-ins and launcher,
-  purges `live-boot`, `live-config` and `calamares`, writes
-  `/etc/greetd/config.toml` with an `initial_session` for the new user (Log Out shows
-  Piloti's login screen), and rebuilds the initramfs.
-- Installer log: `~/.cache/calamares/session.log` (as root on the live system).
-
-## Debian stable or sid?
-
-Stable (`trixie`) is the default: a given date gives the same packages.
-`sid` works with the same config but:
-
-- packages can break from one day to the next (a library is bumped, a package
-  is removed), so a build that worked yesterday can fail today;
-- two builds a day apart are different images: nothing is reproducible;
-- Domicile's repository is built for Debian 13+; on sid a newer library can
-  break it (run `--check --distribution sid` first, then boot the ISO);
-- sid has no security updates, and no Debian installer: live-build's installer
-  step needs `loadlin`, which sid no longer has, so `--installer live` is
-  ignored on sid (use trixie for an ISO with the installer).
-
-## X11 apps
-
-Piloti runs X11 apps through `xwayland-satellite` (which needs Debian's
-`xwayland`, already in the image). Debian may not package `xwayland-satellite`
-for your suite: `--check` prints which of the optional packages exist.
-Add the ones that do to `custom/packages.list`.
-
-## Live login
-
-The live user is `user`, password `live` (live-config's default). greetd logs it
-in by itself: `piloti-live-autologin.service` runs at every boot after
-live-config and before greetd, creates the user if it is missing and writes
-`/etc/greetd/config.toml` with an `initial_session` for it (`piloti-session`).
-greetd runs that session once; Log Out ends it and greetd shows Piloti's login
-screen (`piloti-greeter`, the same `LoginScreenApp` as `piloti-login`). If it
-asks for a login, use `user` / `live`, then read
-`journalctl -b -u piloti-live-autologin -u greetd`.
+desktop shows an install icon: `piloti-live-autologin.service` links Calamares' own
+launcher (`/usr/share/applications/calamares.desktop`) as `piloti-install.desktop`
+on the live user's Desktop folder at each live boot only, so an installed system
+never has it. The launcher runs `calamares_polkit`, which the image hook diverts
+to `launch-installer` (`sudo -E calamares`; the live user has passwordless sudo);
+`installed-cleanup.sh` removes the divert on the installed system.
 
 ## Boot splash
 
-The image boots with Plymouth. Its theme `piloti` lives in
-`data/files/usr/share/plymouth/themes/piloti/` (shipped by the `.deb`, so edit
-`piloti.plymouth` and the PNGs there, then rebuild the `.deb` and the image; a
-missing `piloti.plymouth` is derived from bgrt by the hook, which also copies
-any image the folder lacks): it is `bgrt`
-(Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the firmware
-logo stays) plus the Piloti logo and name as a watermark and a spinner, on the
-Piloti dark blue. Optionally regenerate the images with `sh scripts/generate-plymouth-theme.sh`.
+The image boots with Plymouth, on the installed system too (the theme comes from
+the `.deb`, so the Calamares copy of the live system has it). Its theme `piloti`
+lives in `data/files/usr/share/plymouth/themes/piloti/`: static files, edit
+`piloti.plymouth` and `watermark.png` there, then rebuild the `.deb` and the image.
+It is black, with a white logo and "Pilöti" as the watermark, and bgrt's own
+spinner (Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the
+firmware logo stays). The hook copies bgrt's spinner frames and fallback image
+into the theme folder at build time.
 The kernel line (`build-image.sh`, `--bootappend-live`) has `quiet splash
 loglevel=3 systemd.show_status=false`; `kernel.printk` and systemd's
 `ShowStatus=no` are set in `includes.chroot`. The GRUB and isolinux menus are

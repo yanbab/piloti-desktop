@@ -2,11 +2,12 @@
 # Runs inside the image while it is built: boot splash with the Piloti theme.
 #
 # The theme (images and piloti.plymouth) is data/files/usr/share/plymouth/themes/piloti,
-# shipped by the .deb: edit it there. This hook only fills in what is missing.
+# shipped by the .deb: edit it there. This hook only fills in what is missing:
+# bgrt's spinner frames (throbber-NNNN.png), bgrt-fallback.png and the like.
 # If piloti.plymouth is absent, it is derived from Debian's "bgrt": its .plymouth file is copied, so the
 # module, the firmware-logo handling and every other key stay whatever bgrt has
 # in this suite. Only the name, the image folder and a few keys are changed.
-# The Piloti images (watermark, spinner, from includes.chroot) win over bgrt's;
+# The Piloti images (watermark.png) win over bgrt's;
 # whatever Piloti does not provide (bgrt-fallback.png...) comes from bgrt.
 set -eu
 themes=/usr/share/plymouth/themes
