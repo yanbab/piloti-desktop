@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.7 — 2026-12-04
+
+Changes since v0.11.6.
+
+- `2bf21db` release: list the files that make the tree dirty; ignore try.sh worktrees (#73)
+- `724a04a` image workflow: take ownership of image/output before attaching the ISO (#74)
+
 ## 0.11.6 — 2026-12-04
 
 Changes since v0.11.5.
