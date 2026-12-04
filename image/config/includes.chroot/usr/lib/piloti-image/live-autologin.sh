@@ -32,7 +32,7 @@ mkdir -p /etc/greetd
 cat > /etc/greetd/config.toml <<CONF
 # Written at every live boot by piloti-live-autologin.service.
 [terminal]
-vt = 7
+vt = 1
 
 [default_session]
 command = "/usr/bin/piloti-greeter"

@@ -20,7 +20,7 @@ mkdir -p /etc/greetd
 {
   cat <<CONF
 [terminal]
-vt = 7
+vt = 1
 
 [default_session]
 command = "/usr/bin/piloti-greeter"

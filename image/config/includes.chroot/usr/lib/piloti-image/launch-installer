@@ -4,6 +4,9 @@
 # Calamares needs root for the disk work, so sudo (NOPASSWD for the live user)
 # starts it with the Wayland session variables passed explicitly; root can use
 # the user's socket. Qt tries Wayland first, then XWayland (xcb).
+# Appearance: root has no ~/.config/qt6ct, so Qt (qt6ct) and GTK read the
+# system-wide defaults in /etc/xdg (same values as Piloti Settings: Adwaita style,
+# Papirus icons, Adwaita Sans 11). XDG_CONFIG_DIRS is passed so sudo keeps it.
 # Log: /tmp/piloti-installer.log. To see errors, run this script in a terminal.
 LOG=/tmp/piloti-installer.log
 uid=$(id -u)
@@ -24,6 +27,9 @@ exec sudo env \
   XAUTHORITY="${XAUTHORITY:-}" \
   DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}" \
   QT_QPA_PLATFORM="wayland;xcb" \
-  QT_QPA_PLATFORMTHEME= \
+  QT_QPA_PLATFORMTHEME=qt6ct \
+  XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}" \
+  XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+  GDK_DEBUG=no-portals \
   QT_LOGGING_RULES="qt.qpa.*=true" \
   calamares -d >>"$LOG" 2>&1

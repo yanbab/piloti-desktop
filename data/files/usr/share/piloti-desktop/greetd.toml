@@ -5,7 +5,7 @@
 #   sudo systemctl enable --now greetd
 
 [terminal]
-# Matches Debian's greetd.service (Conflicts=getty@tty7.service)
+# The image runs greetd on VT 1 (where the boot leaves the user); Debian's unit conflicts with getty@tty7
 vt = 7
 
 [default_session]
