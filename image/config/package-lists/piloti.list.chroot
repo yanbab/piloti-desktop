@@ -48,7 +48,6 @@ fonts-cantarell
 
 # fonts
 fonts-noto-color-emoji
-fonts-ubuntu
 
 # Cli
 curl
