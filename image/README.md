@@ -132,6 +132,41 @@ and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… cala
 (the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
 run `/usr/lib/piloti-image/launch-installer` in a terminal on the live system.
 
+### Choosing software at install
+
+After the user page, Calamares shows a **Software** page (module `netinstall`). Its
+groups are read from one file, `config/includes.chroot/etc/calamares/netinstall.yaml`
+(`/etc/calamares/netinstall.yaml` on the live system). The choices are installed by the
+`packages` module (apt, inside the new system) right after `networkcfg`.
+
+**It needs a network.** The ISO only carries the base system, so the chosen packages are
+downloaded from the apt mirrors during the install (the Welcome page already tests the
+internet). Offline, the page still shows and the packages step is skipped
+(`skip_if_no_internet`); to make a package available offline, put it in
+`config/package-lists/piloti.list.chroot` or `custom/packages.list` instead, which puts it
+on every installed system.
+
+To customize, edit `netinstall.yaml`:
+
+- **Add a package**: add `- name` under the group's `packages:`. Use a name that exists on
+  both trixie and sid (`apt-cache policy name`): an unknown name fails the install step.
+- **Remove a package**: delete its line.
+- **Add a group**: copy a block with `name`, `description`, `selected`, `packages`.
+- **Ticked by default**: `selected: true`. **Cannot be unticked**: `immutable: true`.
+  **Not shown but applied**: `hidden: true` with `selected: true`. Nested lists: `subgroups:`.
+- **Remove the page**: delete `- netinstall`, `- shellprocess@network` and `- packages` from
+  `settings.conf`.
+
+Related files: `modules/netinstall.conf` (page title, path of the YAML),
+`modules/packages.conf` (apt options), `modules/shellprocess-network.conf` (gives the
+chroot a `resolv.conf`). `installed-cleanup.sh` runs after `packages` and only purges
+live-only packages, so the selection is kept.
+
+To test on the ISO: the Software page lists the 6 groups; "Essentials" is locked; tick Office
+and Development, install with network, then on the installed system check
+`dpkg -l libreoffice-writer build-essential`; install once with the network off and check
+that the install still finishes; check `/etc/resolv.conf` and login still work.
+
 ## Boot splash
 
 The image boots with Plymouth, on the installed system too (the theme comes from
