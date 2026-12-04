@@ -25,7 +25,7 @@ describe("theme spec", () => {
     const on = themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "graphite" }, "light");
     expect(on.gnomeAccent).toBe("slate");
     expect(on.accentHex).toBe("#6f8396");
-    expect(on.uiFont).toBe("Adwaita Sans 11");
+    expect(on.uiFont).toBe("Adwaita Sans 10");
     const off = themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "green", syncGnomeSettings: false }, "light");
     expect(off).toMatchObject({ gnomeAccent: null, accentHex: null, iconTheme: "", uiFont: "", gtkTheme: "Adwaita" });
   });
@@ -83,7 +83,7 @@ describe("writers", () => {
     expect(text).toContain("style=Adwaita-Dark");
     expect(text).toContain("icon_theme=Papirus");
     expect(text).toContain("color_scheme_path=/x");
-    expect(text).toContain('general="Adwaita Sans,11,-1,5,400');
+    expect(text).toContain('general="Adwaita Sans,10,-1,5,400');
     expect(text).toContain('fixed="Adwaita Mono,11,-1,5,400');
     expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true)).toBe(text);
     expect(qtFontString("Noto Sans 9.5")).toStartWith('"Noto Sans,9.5,');

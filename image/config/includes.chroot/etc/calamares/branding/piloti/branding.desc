@@ -3,7 +3,7 @@ componentName: piloti
 welcomeStyleCalamares: true
 welcomeExpandingLogo: true
 windowExpanding: normal
-windowSize: 800px,520px
+windowSize: 1024px,640px
 windowPlacement: center
 sidebar: widget
 navigation: widget

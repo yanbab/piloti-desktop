@@ -77,7 +77,7 @@
       <default>0.0</default>
     </key>
     <key name="gtk-font-name" type="s">
-      <default>'Adwaita Sans 11'</default>
+      <default>'Adwaita Sans 10'</default>
     </key>
     <key name="gtk-document-font-name" type="s">
       <default>'Sans 11'</default>

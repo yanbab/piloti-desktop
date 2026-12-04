@@ -6,7 +6,7 @@
 # use the user's socket. Qt tries Wayland first, then XWayland (xcb).
 # Appearance: root has no ~/.config/qt6ct, so Qt (qt6ct) and GTK read the
 # system-wide defaults in /etc/xdg (same values as Piloti Settings: Adwaita style,
-# Papirus icons, Adwaita Sans 11). XDG_CONFIG_DIRS is passed so sudo keeps it.
+# Papirus icons, Adwaita Sans 10). XDG_CONFIG_DIRS is passed so sudo keeps it.
 # Log: /tmp/piloti-installer.log. To see errors, run this script in a terminal.
 LOG=/tmp/piloti-installer.log
 uid=$(id -u)

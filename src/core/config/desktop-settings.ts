@@ -171,7 +171,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   cssFontSynthesis: "auto",
   cssLetterSpacingEm: 0,
   cssTextStrokePx: 0,
-  gtkFontName: "Adwaita Sans 11",
+  gtkFontName: "Adwaita Sans 10",
   gtkDocumentFontName: "Sans 11",
   gtkMonospaceFontName: "Adwaita Mono 11",
   gtkTextScalingFactor: 1,

@@ -190,7 +190,7 @@ fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
 
 greetd runs on VT 1 (where the boot leaves the user; `getty@tty1` is masked and
 greetd waits for Plymouth), so no Alt+F7 is needed. Qt and GTK appearance defaults
-(Adwaita style, Papirus icons, Adwaita Sans 11) are system-wide in `/etc/xdg`
+(Adwaita style, Papirus icons, Adwaita Sans 10) are system-wide in `/etc/xdg`
 (`data/files/etc/xdg`), so the installer started as root through sudo follows them.
 
 Debugging: add `piloti.verbose` to the kernel line (output stays on screen), press
