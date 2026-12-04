@@ -33,6 +33,9 @@ export interface IsolatedAppFrameProps {
   initialPath?: string;
   initialHash?: string;
   fallbackElement?: React.ReactNode;
+  active?: boolean;
+  onTitleChange?: (title: string) => void;
+  onClose?: () => void;
 }
 
 export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
@@ -43,6 +46,9 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   initialPath,
   initialHash,
   fallbackElement,
+  active = true,
+  onTitleChange,
+  onClose,
 }) => {
   const settings = useDesktopSettings(["accentColor", "fontMonoFamily", "fontSansFamily", "fontScale", "highContrast", "themeMode"]);
   const reducedMotion = useSettingsSelector((v) => v.reducedMotion);
@@ -66,8 +72,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   const updateSettings = useUpdateSettings();
   const { openPath } = useOpenPath();
   const piloti = usePiloti();
-  const live = React.useRef({ updateSettings, openPath, piloti });
-  live.current = { updateSettings, openPath, piloti };
+  const live = React.useRef({ updateSettings, openPath, piloti, active, onTitleChange, onClose });
+  live.current = { updateSettings, openPath, piloti, active, onTitleChange, onClose };
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const portalRootRef = React.useRef<Root | null>(null);
   const fallbackElementRef = React.useRef<React.ReactNode>(fallbackElement);
@@ -132,6 +138,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
 
   React.useEffect(() => {
     const onAppAction = (e: Event) => {
+      if (!live.current.active) return;
       const detail = (e as CustomEvent<{ windowId?: string; actionId?: string }>)
         .detail;
       if (!detail || detail.windowId !== windowId || !detail.actionId) return;
@@ -144,6 +151,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
       win.postMessage(msg, "*");
     };
     const onFileDropWindow = (e: Event) => {
+      if (!live.current.active) return;
       const detail = (e as CustomEvent<FileDropWindowDetail>).detail;
       if (!detail || detail.windowId !== windowId) return;
       for (const actionId of droppedActions(detail)) {
@@ -184,11 +192,13 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
         focusWindow(windowId);
       } else if (data.type === "piloti:window-control") {
         if (data.action === "close") {
-          emitShellEvent("piloti:request-animated-close", { windowId: windowId });
+          if (live.current.onClose) live.current.onClose();
+          else emitShellEvent("piloti:request-animated-close", { windowId: windowId });
         } else if (data.action === "minimize") minimizeWindow(windowId);
         else if (data.action === "maximize") toggleMaximizeWindow(windowId);
       } else if (data.type === "piloti:set-title") {
-        setWindowTitle(windowId, data.title);
+        if (live.current.onTitleChange) live.current.onTitleChange(data.title);
+        else setWindowTitle(windowId, data.title);
       } else if (data.type === "piloti:resize-window") {
         updateWindowGeometry(windowId, {
           size: { width: data.width, height: data.height },

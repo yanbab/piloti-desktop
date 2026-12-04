@@ -21,7 +21,6 @@ export interface DemoFiles {
   watchAll(onChange: () => void): () => void;
 
   // The demo's side of `engine/fs-bridge.ts`.
-  list(dir: string, options?: { includeHidden?: boolean }): WebVfsEntry[];
   templates(): WebVfsEntry[];
   /** From the demo's `user-dirs.dirs`. */
   templatesDir(): string;
@@ -47,7 +46,6 @@ const none: DemoFiles = {
   download: () => undefined,
   watchFolder: () => () => undefined,
   watchAll: () => () => undefined,
-  list: () => [],
   templates: () => [],
   templatesDir: () => "",
   createFromTemplate: () => {

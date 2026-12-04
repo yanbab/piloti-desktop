@@ -154,9 +154,9 @@ async function statEntry(piloti: Piloti, path: string): Promise<WebVfsEntry | nu
 }
 
 /**
- * Lists a folder: from the disk on Linux (with sizes and emblems),
- * from the browser VFS in the demo. `onNames` gets the entries as soon as names
- * and sizes are known, before the slower emblems.
+ * Lists a folder through `piloti.vfs` (disk on Linux, browser VFS + shipped
+ * system folders in the demo). `onNames` gets the entries as soon as names and
+ * sizes are known, before the slower emblems.
  */
 export async function listFsDir(
   piloti: Piloti,
@@ -164,8 +164,6 @@ export async function listFsDir(
   options?: { includeHidden?: boolean; onNames?: (entries: WebVfsEntry[]) => void },
 ): Promise<WebVfsEntry[]> {
   const dir = normalizeVfsPath(dirPath);
-  // The disk lists everything; the demo leaves hidden ones out unless asked.
-  if (!hasRealFilesystem()) return demoFiles().list(dir, options);
   const listed = await piloti.vfs.list(dir);
   if (!listed) return [];
   const isTrashDir = dir === WEB_VFS_TRASH;
@@ -196,7 +194,7 @@ export async function listFsDir(
     });
   options?.onNames?.(items.map((one) => toEntry(one)));
   // Thumbnails are not read here: the views ask for those of the items they show.
-  await syncEmblems(piloti, dir, listed).catch(() => undefined);
+  if (hasRealFilesystem()) await syncEmblems(piloti, dir, listed).catch(() => undefined);
   // New objects, so views also pick up the emblems.
   return items.map((one) => toEntry(one));
 }
@@ -650,10 +648,10 @@ export async function listFsRecentEntries(
     items
       .filter((item) => !seen.has(item.path) && seen.add(item.path))
       .map(async ({ path, time, mimeType }) => {
-        const found = hasRealFilesystem() ? await statEntry(piloti, path) : demoFiles().entry(path);
+        const found = await statEntry(piloti, path);
         if (!found && hasRealFilesystem()) return null;
         const thumbnail =
-          found?.kind === "file" && hasRealFilesystem()
+          found?.kind === "file"
             ? await piloti.vfs.thumbnail(path).catch(() => undefined)
             : undefined;
         return {

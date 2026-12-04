@@ -8,6 +8,7 @@ import {
   loadDataFiles,
   readShippedFile,
   setDataFiles,
+  statShippedFile,
 } from "@/platform/web/data-files";
 
 describe("shipped files", () => {
@@ -19,12 +20,18 @@ describe("shipped files", () => {
     globalThis.fetch = (async (url: URL) => {
       const path = url.pathname.replace("/__fs", "");
       asked.push(path);
-      return path === "/index.json" ? Response.json({ dirs: [], files }) : new Response(path);
+      return path === "/index.json"
+        ? Response.json({ dirs: [], files, sizes: { "/usr/share/c": 42 } })
+        : new Response(path);
     }) as unknown as typeof fetch;
     try {
       await loadDataFiles("http://demo/");
       expect(asked).toEqual(["/index.json", "/home/user/a.txt", "/etc/b"]);
+      expect(statShippedFile("/usr/share/c")).toEqual({ size: 42 });
+      expect(statShippedFile("/usr/share/absent")).toBeNull();
+      expect(asked).toHaveLength(3);
       expect(await readShippedFile("/usr/share/c")).toBe("/usr/share/c");
+      expect(statShippedFile("/usr/share/c")).toEqual({ size: "/usr/share/c".length });
       await readShippedFile("/usr/share/c");
       expect(asked.filter((p) => p === "/usr/share/c")).toHaveLength(1);
       expect(await readShippedFile("/usr/share/absent")).toBeUndefined();
@@ -39,6 +46,7 @@ describe("shipped files", () => {
     const index = indexDataFiles();
     expect(index.dirs).toContain("/usr/share/applications");
     expect(index.files.some((f: string) => f.endsWith(".DS_Store"))).toBe(false);
+    expect(index.sizes["/usr/share/applications/piloti-files.desktop"]).toBeGreaterThan(0);
   });
 
   it("lists shipped folders", () => {

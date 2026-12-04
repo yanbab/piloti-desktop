@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import { useWindowManager } from "@/ui/context/DesktopStateContext";
-import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { APP_MODULES } from "@/core/data/app-modules";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
@@ -43,7 +42,6 @@ export function BrowserNewTabButton({
 }) {
   const buttonClass = compact ? COMPACT_BUTTON : TOOLBAR_BUTTON;
   const { openBrowserTab, openModuleTab } = useWindowManager();
-  const { compositor } = useCapabilities();
   const tabApps = React.useMemo(
     () =>
       APP_MODULES.flatMap((m) => {
@@ -98,14 +96,13 @@ export function BrowserNewTabButton({
             <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4" />
             {_("Web Page")}
           </DropdownMenuItem>
-          {compositor && tabApps.length > 0 && <DropdownMenuSeparator />}
-          {compositor &&
-            tabApps.map((app) => (
-              <DropdownMenuItem key={app.id} onClick={() => openModuleTab(windowId, app.id)}>
-                <SymbolicAppIcon appId={app.appId} />
-                {app.name}
-              </DropdownMenuItem>
-            ))}
+          {tabApps.length > 0 && <DropdownMenuSeparator />}
+          {tabApps.map((app) => (
+            <DropdownMenuItem key={app.id} onClick={() => openModuleTab(windowId, app.id)}>
+              <SymbolicAppIcon appId={app.appId} />
+              {app.name}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

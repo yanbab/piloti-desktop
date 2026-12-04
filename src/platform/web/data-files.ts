@@ -7,6 +7,7 @@
 export interface DataFilesIndex {
   dirs: readonly string[];
   files: readonly string[];
+  sizes?: Readonly<Record<string, number>>;
 }
 
 export const DATA_FILES: Record<string, string> = {};
@@ -20,18 +21,35 @@ export interface DataDirEntry {
 let listings: Map<string, DataDirEntry[]> | null = null;
 /** Every shipped file, whether its content has been fetched or not. */
 let paths: readonly string[] = [];
+let pathSet = new Set<string>();
+let fileSizes: Readonly<Record<string, number>> = {};
 const requests = new Map<string, Promise<string | undefined>>();
 /** Fetches one file; set once the index is in. */
 let fetchFile: ((path: string) => Promise<string | undefined>) | null = null;
+const textEncoder = new TextEncoder();
 
-export function setDataFiles(dirs: readonly string[], files: Record<string, string>): void {
+export function setDataFiles(
+  dirs: readonly string[],
+  files: Record<string, string>,
+  sizes: Readonly<Record<string, number>> = {},
+): void {
   for (const key of Object.keys(DATA_FILES)) delete DATA_FILES[key];
   Object.assign(DATA_FILES, files);
   DATA_DIRS.splice(0, DATA_DIRS.length, ...dirs);
   paths = Object.keys(files);
+  pathSet = new Set(paths);
+  fileSizes = sizes;
   requests.clear();
   fetchFile = null;
   listings = null;
+}
+
+/** A shipped file's byte size without fetching its content over HTTP. */
+export function statShippedFile(path: string): { size: number } | null {
+  const loaded = DATA_FILES[path];
+  if (loaded !== undefined) return { size: textEncoder.encode(loaded).length };
+  if (pathSet.has(path)) return { size: fileSizes[path] ?? 0 };
+  return null;
 }
 
 /** A shipped file's content, fetching it the first time. */
@@ -39,7 +57,7 @@ export function readShippedFile(path: string): Promise<string | undefined> {
   const loaded = DATA_FILES[path];
   if (loaded !== undefined) return Promise.resolve(loaded);
   let request = requests.get(path);
-  if (!request && fetchFile && paths.includes(path)) {
+  if (!request && fetchFile && pathSet.has(path)) {
     request = fetchFile(path);
     requests.set(path, request);
   }
@@ -61,8 +79,9 @@ function demoBaseUrl(): string {
  */
 export async function loadDataFiles(base = demoBaseUrl()): Promise<void> {
   const index = (await (await fetch(new URL("__fs/index.json", base))).json()) as DataFilesIndex;
-  setDataFiles(index.dirs, {});
+  setDataFiles(index.dirs, {}, index.sizes ?? {});
   paths = index.files;
+  pathSet = new Set(index.files);
   fetchFile = async (path) => {
     const url = new URL(`__fs${path.split("/").map(encodeURIComponent).join("/")}`, base);
     try {

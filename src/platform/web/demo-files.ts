@@ -33,7 +33,6 @@ export const webDemoFiles: DemoFiles = {
   watchFolder: (dir, onChange) =>
     subscribeWebVfs(() => onChange(), { path: dir, mode: "children" }),
   watchAll: (onChange) => subscribeWebVfs(() => onChange()),
-  list: listVfsDir,
   templates: listVfsTemplates,
   templatesDir: resolveVfsTemplatesDir,
   createFromTemplate: (dir, template) =>

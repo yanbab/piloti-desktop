@@ -1,12 +1,12 @@
 import * as React from "react";
 import { mayHaveThumbnail } from "@/platform/shared/fs-bridge";
 import { usePiloti } from "@/platform/shared/piloti";
-import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 /**
- * The thumbnail of a file on a real disk: the shared XDG cache, or one made when
- * missing. Nothing is asked until `visible`, so a folder only pays for what shows.
- * An edited file (new `modifiedMs`) is asked again.
+ * The thumbnail of a file via `piloti.vfs.thumbnail` (shared XDG cache or
+ * generated on Linux, image data/thumbnail in the demo). Nothing is asked until
+ * `visible`, so a folder only pays for what shows. An edited file (new
+ * `modifiedMs`) is asked again.
  */
 export function useThumbnail(
   path: string,
@@ -16,9 +16,8 @@ export function useThumbnail(
   visible: boolean,
 ): string | undefined {
   const piloti = usePiloti();
-  const { realFilesystem } = useCapabilities();
   const [url, setUrl] = React.useState<string>();
-  const wanted = realFilesystem && kind === "file" && mayHaveThumbnail(name);
+  const wanted = kind === "file" && mayHaveThumbnail(name);
 
   React.useEffect(() => {
     setUrl(undefined);

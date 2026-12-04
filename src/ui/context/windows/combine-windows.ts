@@ -6,8 +6,9 @@ import type { DesktopSettings } from "@/ui/context/SettingsContext";
 import type { BrowserTab, DesktopWindowInstance, ExternalWindowMeta } from "./types";
 import type { FrameRoots } from "@/core/windows/layout/frames";
 import type { StackNode } from "@/core/windows/layout/types";
+import { APP_CATALOG } from "@/core/data/catalog";
 import { findMatchingWebApp, getWebAppFaviconUrl, resolveWebAppTitle } from "@/core/data/web-apps";
-import { resolveAppModuleByUrl, webViewAppId } from "@/core/data/app-modules";
+import { DEMO_APP_URL_PREFIX, resolveAppModuleByUrl, webViewAppId } from "@/core/data/app-modules";
 import { defaultMinWindowSize, resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame, type XdgDesktopEntry } from "xdg-desktop-entry";
 import { matchAppFromWayland } from "@/ui/context/AppsContext";
@@ -102,9 +103,9 @@ export function combineWindows({
         maxSize:
           constraints.maxWidth || constraints.maxHeight
             ? {
-                width: constraints.maxWidth ?? screenWidth,
-                height: constraints.maxHeight ?? screenHeight,
-              }
+              width: constraints.maxWidth ?? screenWidth,
+              height: constraints.maxHeight ?? screenHeight,
+            }
             : undefined,
         minimized: meta.minimized,
         maximized: meta.maximized,
@@ -147,8 +148,13 @@ export function combineWindows({
     // Domicile app modules (`domicile open --app <entry.js>`) are our own
     // isolated apps: take title and icon from the window / desktop entry.
     const mod = resolveAppModuleByUrl(bw.url);
-    const isAppModule = Boolean(mod || (bw.isApp && bw.url.startsWith("domicile://app-")));
+    const isAppModule = Boolean(
+      mod || (bw.isApp && (bw.url.startsWith("domicile://app-") || bw.url.startsWith(DEMO_APP_URL_PREFIX)))
+    );
     const appId = webViewAppId(bw, webAppMatch?.id);
+    const catalogApp = mod
+      ? APP_CATALOG.find((a) => a.id === appId || a.builtinComponent === mod.id)
+      : undefined;
     return {
       // Plain pages belong to the Browser (one Dock icon); app-mode
       // windows of sites that are not installed keep a tile of their own.
@@ -157,14 +163,14 @@ export function combineWindows({
       // Its opening size is not a minimum: the module can be made smaller.
       minSize: mod ? defaultMinWindowSize(mod.size) : undefined,
       title: isAppModule
-        ? browserTitles[bw.id] || bw.title || bw.appId || mod?.id || resolvedTitle
+        ? browserTitles[bw.id] || bw.title || catalogApp?.name || bw.appId || mod?.id || resolvedTitle
         : resolvedTitle,
       iconUrl: isAppModule
         ? (mod || bw.appId ? getAppIconUrl(appId) : undefined) ||
-          browserFavicons[bw.id]
+        browserFavicons[bw.id]
         : browserFavicons[bw.id] ||
-          webAppMatch?.iconUrl ||
-          getWebAppFaviconUrl(bw.url),
+        webAppMatch?.iconUrl ||
+        getWebAppFaviconUrl(bw.url),
     };
   };
   const browserById = new Map(browserWindows.map((bw) => [bw.id, bw]));

@@ -14,16 +14,16 @@ udisks2
 xdg-utils
 x11-xserver-utils
 python3
-qt6ct
-fonts-noto-color-emoji
 libgl1-mesa-dri
 mesa-vulkan-drivers
 locales
 keyboard-configuration
+
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
 live-config
 live-config-systemd
+
 # The installer, started by the "Install Piloti" icon of the live desktop. Its
 # configuration is in config/includes.chroot/etc/calamares.
 calamares
@@ -45,3 +45,21 @@ plymouth
 plymouth-label
 plymouth-themes
 fonts-cantarell
+
+# fonts
+fonts-noto-color-emoji
+fonts-ubuntu
+
+# Cli
+curl
+wget
+git
+htop
+fastfetch
+micro
+
+# X11
+xwayland
+
+# QT
+qt6ct

@@ -2,7 +2,7 @@ import { desktop, type Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import type { DomicileHost, DomicileNotification } from "@domicile-desktop/sdk/domicile-host";
 import { FakeDomicileHost } from "@domicile-desktop/sdk/fake-host";
 import { VFS_HOME } from "@/core/state/vfs-home";
-import { listDataDir, readShippedFile } from "./data-files";
+import { listDataDir, readShippedFile, statShippedFile } from "./data-files";
 import { installPortalSimulator } from "./portal-simulator";
 import {
   ensureVfsDir,
@@ -275,14 +275,25 @@ export function createBrowserDomicile(hostFallbackFiles?: Domicile["files"]): Do
                   });
                   return;
                 }
-                const bytes = await readStaticFileBytes(cleanStatic, hostFallbackFiles);
-                if (bytes !== null) {
+                const shippedStat = statShippedFile(cleanStatic);
+                if (shippedStat) {
                   dispatchSystemLine({
                     id,
                     type: "system_reply",
-                    reply: { kind: "stat", file_type: "file", size: bytes.length, modified_ms: 0 },
+                    reply: { kind: "stat", file_type: "file", size: shippedStat.size, modified_ms: 0 },
                   });
                   return;
+                }
+                if (hostFallbackFiles) {
+                  const bytes = await readStaticFileBytes(cleanStatic, hostFallbackFiles);
+                  if (bytes !== null) {
+                    dispatchSystemLine({
+                      id,
+                      type: "system_reply",
+                      reply: { kind: "stat", file_type: "file", size: bytes.length, modified_ms: 0 },
+                    });
+                    return;
+                  }
                 }
                 dispatchSystemLine({
                   id,

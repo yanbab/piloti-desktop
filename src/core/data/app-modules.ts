@@ -89,7 +89,15 @@ export async function initAppModules(): Promise<void> {
   }
 }
 
+export const DEMO_APP_URL_PREFIX = "piloti-app://";
+
+export const demoAppModuleUrl = (id: string): string => `${DEMO_APP_URL_PREFIX}${id}`;
+
 export function resolveAppModuleByUrl(url: string | undefined): AppModuleDef | undefined {
+  if (url?.startsWith(DEMO_APP_URL_PREFIX)) {
+    const id = url.slice(DEMO_APP_URL_PREFIX.length).split(/[?#/]/)[0];
+    return id ? APP_MODULES.find((m) => m.id === id) : undefined;
+  }
   const m = /^domicile:\/\/app-([0-9a-f]{32})/.exec(url ?? "");
   return m ? byHash.get(m[1]!) : undefined;
 }

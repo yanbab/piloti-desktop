@@ -11,9 +11,12 @@ import { BrowserTabBar } from "./BrowserTabBar";
 import { cn } from "@/core/util/utils";
 import { BrowserNewTabButton } from "@/ui/shell/windows/BrowserNewTabButton";
 import { WindowControls, WindowTitlebar } from "@/ui/components/ui/window";
+import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { HeaderEdgesContext, useAppChrome } from "@/ui/components/elements/app-chrome";
 import { WebViewSurface } from "@/ui/shell/windows/WebViewSurface";
 import { AppModuleSurface } from "@/ui/shell/windows/AppModuleSurface";
+import { IsolatedAppFrame } from "@/ui/shell/windows/IsolatedAppFrame";
+import { DEMO_APP_URL_PREFIX, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { followTornTab, TEAR_GRAB_Y } from "@/ui/shell/windows/browser-tab-tear";
 import { BROWSER_TAB_RELOAD_EVENT } from "@/ui/shell/windows/browser-shortcuts";
 import { TAB_DROP_ATTR } from "@/ui/shell/windows/browser-tab-drop";
@@ -52,9 +55,44 @@ export function BrowserTabContent({
   onToggleDarkReader: () => void;
 }) {
   const active = tab.id === win.browserWindowId;
+  const { setBrowserTitle, closeBrowserTab } = useWindowManager();
+  const isCsd = useAppChrome().decorations === "client";
+  const demoMod =
+    tab.isApp && tab.url.startsWith(DEMO_APP_URL_PREFIX)
+      ? resolveAppModuleByUrl(tab.url)
+      : undefined;
   return (
     <HeaderEdgesContext.Provider value={tabbed ? "none" : "both"}>
-      {tab.isApp && tab.url.startsWith("domicile://app-") ? (
+      {demoMod ? (
+        !tabbed && !demoMod.csd ? (
+          <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden bg-ui-window">
+            <HeaderBar>
+              <HeaderBar.Title>{tab.title}</HeaderBar.Title>
+            </HeaderBar>
+            <div className="min-h-0 flex-1">
+              <IsolatedAppFrame
+                appId={demoMod.id}
+                windowId={win.id}
+                title={tab.title}
+                isCsd={false}
+                active={active}
+                onTitleChange={(t) => setBrowserTitle(tab.id, t)}
+                onClose={() => closeBrowserTab(win.id, tab.id)}
+              />
+            </div>
+          </div>
+        ) : (
+          <IsolatedAppFrame
+            appId={demoMod.id}
+            windowId={win.id}
+            title={tab.title}
+            isCsd={!tabbed && isCsd && demoMod.csd}
+            active={active}
+            onTitleChange={(t) => setBrowserTitle(tab.id, t)}
+            onClose={() => closeBrowserTab(win.id, tab.id)}
+          />
+        )
+      ) : tab.isApp && tab.url.startsWith("domicile://app-") ? (
         // An app module as a tab: its own frame, the tab bar on top.
         <AppModuleSurface
           win={{
@@ -105,6 +143,7 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
     pinBrowserTab,
     updateWindowGeometry,
     openBrowserTab,
+    openModuleTab,
   } = useWindowManager();
   const tabs = browserTabsOf(win);
   const showTabBar = showsTabBarFor(tabs.length, win.appId);
@@ -177,35 +216,37 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
             <WindowMenuButton side="left" windowId={win.id} extraItems={pageMenu ?? undefined} />
           </div>
         )}
-      <BrowserTabBar
-        hidden={!showTabBar}
-        tabs={tabs}
-        activeId={win.browserWindowId}
-        onSelect={(id) => selectBrowserTab(win.id, id)}
-        onClose={(id) => closeBrowserTab(win.id, id)}
-        onReorder={(ids) => reorderBrowserTabs(win.id, ids)}
-        onDetach={(id) => detachBrowserTab(win.id, id)}
-        onTearOff={tearOff}
-        onDuplicate={(id) => {
-          const tab = tabs.find((t) => t.id === id);
-          if (tab?.url) openBrowserTab(win.id, tab.url);
-        }}
-        onReload={(id) => window.dispatchEvent(new CustomEvent(BROWSER_TAB_RELOAD_EVENT, { detail: { tabId: id } }))}
-        onCloseOthers={(id) => {
-          if (win.browserWindowId !== id) selectBrowserTab(win.id, id);
-          for (const t of tabs) if (t.id !== id && !t.pinned) closeBrowserTab(win.id, t.id);
-        }}
-        onCloseToRight={(id) => {
-          const at = tabs.findIndex((t) => t.id === id);
-          const right = tabs.slice(at + 1).filter((t) => !t.pinned);
-          if (right.some((t) => t.id === win.browserWindowId)) selectBrowserTab(win.id, id);
-          for (const t of right) closeBrowserTab(win.id, t.id);
-        }}
-        onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
-        trailing={
-          <BrowserNewTabButton windowId={win.id} appId={win.appId} className="px-1.5" compact />
-        }
-      />
+        <BrowserTabBar
+          hidden={!showTabBar}
+          tabs={tabs}
+          activeId={win.browserWindowId}
+          onSelect={(id) => selectBrowserTab(win.id, id)}
+          onClose={(id) => closeBrowserTab(win.id, id)}
+          onReorder={(ids) => reorderBrowserTabs(win.id, ids)}
+          onDetach={(id) => detachBrowserTab(win.id, id)}
+          onTearOff={tearOff}
+          onDuplicate={(id) => {
+            const tab = tabs.find((t) => t.id === id);
+            const mod = resolveAppModuleByUrl(tab?.url);
+            if (mod) openModuleTab(win.id, mod.id);
+            else if (tab?.url) openBrowserTab(win.id, tab.url);
+          }}
+          onReload={(id) => window.dispatchEvent(new CustomEvent(BROWSER_TAB_RELOAD_EVENT, { detail: { tabId: id } }))}
+          onCloseOthers={(id) => {
+            if (win.browserWindowId !== id) selectBrowserTab(win.id, id);
+            for (const t of tabs) if (t.id !== id && !t.pinned) closeBrowserTab(win.id, t.id);
+          }}
+          onCloseToRight={(id) => {
+            const at = tabs.findIndex((t) => t.id === id);
+            const right = tabs.slice(at + 1).filter((t) => !t.pinned);
+            if (right.some((t) => t.id === win.browserWindowId)) selectBrowserTab(win.id, id);
+            for (const t of right) closeBrowserTab(win.id, t.id);
+          }}
+          onPin={(id, pinned) => pinBrowserTab(win.id, id, pinned)}
+          trailing={
+            <BrowserNewTabButton windowId={win.id} appId={win.appId} className="px-1.5" compact />
+          }
+        />
         {client && (
           // The padding around the buttons drags the window; it is the header bar's, so
           // the buttons stay in place when the tab bar appears.
@@ -216,23 +257,23 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
         )}
       </WindowTitlebar>
       <div className="relative min-h-0 w-full flex-1">
-      {tabs.map((tab) => {
-        const active = tab.id === win.browserWindowId;
-        return (
-          <div
-            key={tab.id}
-            data-active-tab={active || undefined}
-            aria-hidden={!active || undefined}
-            className={cn(
-              "absolute inset-0 flex",
-              !active && "invisible pointer-events-none"
-            )}
-          >
-            {/* The tab's view is rendered by the window manager (`BrowserTabContent`). */}
-            <SurfaceSlot surfaceId={browserTabSurfaceId(tab.id)} className="flex h-full w-full" />
-          </div>
-        );
-      })}
+        {tabs.map((tab) => {
+          const active = tab.id === win.browserWindowId;
+          return (
+            <div
+              key={tab.id}
+              data-active-tab={active || undefined}
+              aria-hidden={!active || undefined}
+              className={cn(
+                "absolute inset-0 flex",
+                !active && "invisible pointer-events-none"
+              )}
+            >
+              {/* The tab's view is rendered by the window manager (`BrowserTabContent`). */}
+              <SurfaceSlot surfaceId={browserTabSurfaceId(tab.id)} className="flex h-full w-full" />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

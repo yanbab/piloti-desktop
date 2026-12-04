@@ -3,7 +3,7 @@
  * iframe, as a Domicile app module or web page, or as a native client
  * (Wayland, or X11 through xwayland-satellite).
  */
-import { moduleInstance } from "@/core/data/app-modules";
+import { DEMO_APP_URL_PREFIX, moduleInstance } from "@/core/data/app-modules";
 import type { PilotiWindowKind } from "@/core/ports/shell-api";
 import { _ } from "@/core/util/i18n";
 import type { DesktopWindowInstance } from "@/core/windows/types";
@@ -41,6 +41,7 @@ export function windowKind(
   }
   if (win.browserWindowId) {
     if (win.browserIsApp && win.browserUrl?.startsWith("domicile://app-")) return "module";
+    if (win.browserIsApp && win.browserUrl?.startsWith(DEMO_APP_URL_PREFIX)) return "frame";
     return win.browserIsApp ? "web-app" : "web-page";
   }
   if (win.builtinComponent && win.isolated) return "frame";
@@ -80,6 +81,8 @@ export function publicWindowKind(
   w: Pick<DesktopWindowInstance, "pid" | "waylandAppId" | "isolated" | "browserUrl">,
 ): PilotiWindowKind {
   if (w.pid || w.waylandAppId) return "native";
-  if (w.isolated || moduleInstance(w.browserUrl)) return "module";
+  if (w.isolated || moduleInstance(w.browserUrl) || w.browserUrl?.startsWith(DEMO_APP_URL_PREFIX)) {
+    return "module";
+  }
   return w.browserUrl ? "web" : "shell";
 }

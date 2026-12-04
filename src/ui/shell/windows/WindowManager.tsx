@@ -321,36 +321,6 @@ export function WindowManager() {
     y: number;
   } | null>(null);
 
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const preload = () => {
-      void import("@/ui/apps/files/FilesApp");
-      void import("@/ui/apps/texts/TextsApp");
-      void import("@/ui/apps/images/ImagesApp");
-      void import("@/ui/apps/terminal/XtermTerminalApp");
-      void import("@/ui/apps/settings/SettingsApp");
-    };
-    const ric = (
-      window as {
-        requestIdleCallback?: (
-          cb: () => void,
-          opts?: { timeout: number }
-        ) => number;
-        cancelIdleCallback?: (id: number) => void;
-      }
-    ).requestIdleCallback;
-    if (typeof ric === "function") {
-      const id = ric(preload, { timeout: 1500 });
-      return () => {
-        (
-          window as { cancelIdleCallback?: (id: number) => void }
-        ).cancelIdleCallback?.(id);
-      };
-    }
-    const timer = globalThis.setTimeout(preload, 800);
-    return () => globalThis.clearTimeout(timer);
-  }, []);
-
   const lastDomFocusedIdRef = React.useRef<string | null>(null);
   const workspaceWindowsRef = React.useRef(workspaceWindows);
   workspaceWindowsRef.current = workspaceWindows;

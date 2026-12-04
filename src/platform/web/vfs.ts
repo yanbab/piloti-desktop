@@ -81,6 +81,7 @@ function renameTo(entry: WebVfsEntry | null, to: string): void {
 }
 
 const MODE_KEY = "piloti::mode";
+const TRASH_INFO = `${parentPath(WEB_VFS_TRASH)}/info`;
 
 /** The demo keeps no real modes: folders and programs are 755, the rest 644, until changed. */
 function demoMode(entry: WebVfsEntry): number {
@@ -108,7 +109,24 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       const kind = st.fileType === 1 ? "directory" : "file";
       return { name: baseName(path), path, kind, size: st.size, modifiedMs: st.modifiedMs, realPath: path };
     }
-    const entry = resolve(normalizeVfsPath(path));
+    const raw = getVfsEntry(normalizeVfsPath(path));
+    if (!raw) return null;
+    let entry: WebVfsEntry | undefined = raw;
+    if (raw.isSymlink) {
+      let cur: WebVfsEntry | undefined = raw;
+      let hops = 0;
+      while (cur?.isSymlink) {
+        const target = cur.symlinkTarget;
+        if (!target || hops > 8) return null;
+        if (!inBrowserVfs(target)) {
+          const st = await stat(target);
+          return st ? { ...st, name: baseName(path), path } : null;
+        }
+        cur = getVfsEntry(normalizeVfsPath(target));
+        hops += 1;
+      }
+      entry = cur;
+    }
     if (!entry) return null;
     return {
       name: baseName(path),
@@ -128,7 +146,19 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
   return {
     readText: async (path) => {
       if (inProc(path)) return proc.read(path);
-      return inBrowserVfs(path) ? readContent(path) : ok(files.readText(path));
+      if (!inBrowserVfs(path)) return ok(files.readText(path));
+      const content = readContent(path);
+      if (content !== null) return content;
+      const norm = normalizeVfsPath(path);
+      if (norm.startsWith(`${TRASH_INFO}/`) && norm.endsWith(".trashinfo")) {
+        const name = norm.slice(TRASH_INFO.length + 1, -".trashinfo".length);
+        const trashed = getVfsEntry(`${WEB_VFS_TRASH}/${name}`);
+        if (trashed?.trashedFromPath) {
+          const encoded = trashed.trashedFromPath.split("/").map(encodeURIComponent).join("/");
+          return `[Trash Info]\nPath=${encoded}\n`;
+        }
+      }
+      return null;
     },
     async read(path) {
       if (inProc(path)) {
@@ -151,13 +181,16 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       if (inProc(dir)) return proc.list(dir)?.map((e) => ({ ...e, path: joinPath(dir, e.name) })) ?? null;
       if (!inBrowserVfs(dir)) {
         const entries = await ok(files.readDir(dir));
-        return (
-          entries?.map((e) => ({
-            name: e.name,
-            path: joinPath(dir, e.name),
-            kind: e.fileType === 1 ? ("directory" as const) : ("file" as const),
-          })) ?? null
-        );
+        if (!entries) return null;
+        const mapped = entries.map((e) => ({
+          name: e.name,
+          path: joinPath(dir, e.name),
+          kind: e.fileType === 1 ? ("directory" as const) : ("file" as const),
+        }));
+        if (dir === "/" && !mapped.some((e) => e.name === "proc")) {
+          mapped.push({ name: "proc", path: "/proc", kind: "directory" });
+        }
+        return mapped;
       }
       const folder = resolve(dir);
       if (folder?.kind !== "directory") return null;
