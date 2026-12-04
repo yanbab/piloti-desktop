@@ -28,6 +28,8 @@ export interface TerminalHost {
   launch(appId: string, payload?: string): void;
   /** Opens a file or folder with its application. */
   open(path: string, kind: "file" | "directory"): void;
+  /** Opens a clicked URL in the desktop browser / default handler. */
+  openUrl?(url: string): void;
   notify(notification: { summary: string; body?: string }): void;
   /** The desktop's settings: the prompt's accent, fonts, and `settings()` / `set()`. */
   desktop: {

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { _ } from "@/core/util/i18n";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   MenuEntryKind,
@@ -36,6 +37,9 @@ function TraySubmenuGroup({
         className="justify-between"
         onClick={(e) => {
           e.preventDefault();
+          if (!expanded) {
+            void watched?.aboutToShow(entry.id);
+          }
           setExpanded((v) => !v);
         }}
       >
@@ -153,7 +157,14 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
       <button
         type="button"
         aria-label={item.title}
+        title={item.title}
         onClick={() => piloti.tray.activate(item.id, "primary")}
+        onAuxClick={(e) => {
+          if (e.button === 1) {
+            e.preventDefault();
+            piloti.tray.activate(item.id, "secondary");
+          }
+        }}
         className="flex h-full shrink-0 cursor-default items-center justify-center rounded-ui-control px-1.5 outline-none select-none hover-fill:bg-black/8 active:bg-black/14 focus-visible:bg-black/10 dark:hover-fill:bg-white/10 dark:active:bg-white/18 dark:focus-visible:bg-white/12"
       >
         {iconEl}
@@ -173,10 +184,17 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
     >
       <DropdownMenuTrigger
         aria-label={item.title}
+        title={item.title}
         onClick={(e) => {
           if (!item.itemIsMenu) {
             e.preventDefault();
             piloti.tray.activate(item.id, "primary");
+          }
+        }}
+        onAuxClick={(e) => {
+          if (e.button === 1) {
+            e.preventDefault();
+            piloti.tray.activate(item.id, "secondary");
           }
         }}
         onContextMenu={(e) => {
@@ -190,7 +208,7 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[11rem]">
         {entries.length === 0 ? (
-          <DropdownMenuItem disabled>No menu actions</DropdownMenuItem>
+          <DropdownMenuItem disabled>{_("No menu actions")}</DropdownMenuItem>
         ) : (
           renderMenuEntries(entries, watchedRef.current)
         )}

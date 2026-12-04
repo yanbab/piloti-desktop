@@ -43,6 +43,7 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
         { createNativeEmblemStorage },
         { createNativeStateStore },
         { setStateSource },
+        { reportFsError },
         emblems,
       ] = await Promise.all([
         import("@/platform/native/vfs"),
@@ -50,6 +51,7 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
         import("@/platform/native/emblem-storage"),
         import("@/platform/native/state-store"),
         import("@/core/state/vfs-state"),
+        import("@/platform/shared/fs-bridge"),
         import("@/platform/shared/emblems"),
       ]);
       nativeVfs = createNativeVfs(piloti);
@@ -60,7 +62,11 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
       const statVfs = nativeVfs;
       const loadState = async () => {
         const finishPreload = startBootPhase("saved state files");
-        setStateSource(await createNativeStateStore(statVfs, home));
+        setStateSource(
+          await createNativeStateStore(statVfs, home, {
+            onWriteError: (path, error) => reportFsError("save", path, error),
+          }),
+        );
         // After the state store: the favorites are one of its files.
         emblems.setEmblemStorage(await createNativeEmblemStorage(statVfs));
         finishPreload();

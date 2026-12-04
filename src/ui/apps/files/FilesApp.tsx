@@ -1,17 +1,26 @@
 import { APPS_ROOT, appIdKey, parseAppsLocation } from "@/core/apps/app-link";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { hostFiles } from "@/core/files/host-files";
-import { ICON_SIZES } from "@/core/files/icon-sizes";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { ThumbnailFrame, useThumbnail } from "@/ui/hooks/use-thumbnail";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/ui/apps/files/folder-view";
+import {
+  FILES_SETTINGS,
+  filesViewMenuItems,
+  FOLDER_OPEN_DELAY_MS,
+  ICON_ZOOM_LEVELS,
+  LIST_ZOOM_LEVELS,
+  NO_ENTRIES,
+  shownRemote,
+  SOUND_SETTINGS,
+  topmostPaths,
+} from "@/ui/apps/files/files-constants";
+import { useGtkBookmarks } from "@/ui/apps/files/use-gtk-bookmarks";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
 import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
 import { useFolderTree } from "@/ui/hooks/use-folder-tree";
 import { topmostItems } from "@/core/files/folder-tree";
 import * as React from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsFileInfo, useVfsStat, useVfsText, useVfsWatch } from "@/ui/hooks/use-vfs";
+import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsFileInfo, useVfsStat, useVfsWatch } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePopupSurface } from "@/ui/hooks/popup-layer";
@@ -41,6 +50,7 @@ import {
   LIST_COLUMN_IDS,
   parseListColumns,
   toggleListColumn,
+  withLocationColumn,
 } from "@/core/files/list-columns";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { formatFileSize } from "@/core/files/file-size";
@@ -126,7 +136,6 @@ import {
   listFsTemplates,
   moveFsEntry,
   recordFsRecentFile,
-  writeFsTextFile,
   renameFsEntry,
   restoreFsEntry,
   subscribeFsErrors,
@@ -143,20 +152,6 @@ import {
 import { playSoundThemeEvent } from "@/core/system/sound-effects";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
-import {
-  addGtkBookmark,
-  GTK_BOOKMARKS_RELATIVE_PATH,
-  parseGtkBookmarks,
-  removeGtkBookmark,
-  serializeGtkBookmarks,
-  type GtkBookmark,
-} from "@/core/xdg/xdg-bookmarks";
-
-/** The address a folder under a mounted location is shown with (`smb://nas/share/dir`), if it is one. */
-function shownRemote(shown: { uri: string; path: string } | null, path: string): string | null {
-  if (!shown || (path !== shown.path && !path.startsWith(`${shown.path}/`))) return null;
-  return shown.uri.replace(/\/+$/, "") + path.slice(shown.path.length);
-}
 
 interface XdgPlaceItem {
   id: string;
@@ -251,49 +246,6 @@ function buildXdgPlaces(
   },
   ];
 }
-
-const ICON_ZOOM_LEVELS = [
-  { cellWidth: 148, cellHeight: 24, iconSize: 16 },
-  { cellWidth: 158, cellHeight: 30, iconSize: 24 },
-  // Icon views: tight like Finder (64px icons ≈ 112×112 cells).
-  { cellWidth: 80, cellHeight: 84, iconSize: 32 },
-  { cellWidth: 100, cellHeight: 100, iconSize: 48 },
-  { cellWidth: 104, cellHeight: 104, iconSize: 56 },
-  { cellWidth: 112, cellHeight: 112, iconSize: 64 },
-  { cellWidth: 144, cellHeight: 150, iconSize: 96 },
-  { cellWidth: 176, cellHeight: 184, iconSize: 128 },
-  { cellWidth: 248, cellHeight: 260, iconSize: 192 },
-  { cellWidth: 312, cellHeight: 324, iconSize: 256 },
-  { cellWidth: 376, cellHeight: 388, iconSize: 320 },
-  { cellWidth: 440, cellHeight: 452, iconSize: 384 },
-] as const;
-
-// List rows step through the shared icon size scale, with 24px between 16 and 32 as in the icon view.
-const LIST_ZOOM_LEVELS = [ICON_SIZES[0], 24, ...ICON_SIZES.slice(1)] as const;
-
-/** A folder shows its opening this long before Folders navigates into it. */
-const FOLDER_OPEN_DELAY_MS = 180;
-
-const topmostPaths = (paths: readonly string[]) =>
-  topmostItems(paths.map((path) => ({ path }))).map((i) => i.path);
-
-const NO_ENTRIES: WebVfsEntry[] = [];
-
-/** The Folders View menu, shared with the menu bar (catalog). */
-const filesViewMenuItems = () =>
-  APP_CATALOG.find((app) => app.id === "nautilus")?.menus.find(
-    (section) => section.title === "View"
-  )?.items ?? [];
-
-const FILES_SETTINGS = [
-  "accentColor",
-  "computerModel",
-  "debugMode",
-  "fileActivationMode",
-  "installedWebApps",
-] as const;
-
-const SOUND_SETTINGS = ["muted", "volume"] as const;
 
 const lastFsErrorNotified = { key: "", time: 0 };
 
@@ -1115,7 +1067,6 @@ export function FilesApp({
     const gridItems = toItems(vfsEntries, treeSearches ? undefined : q);
     return isDesktopView ? sortDesktopItems(gridItems) : gridItems;
   }, [
-    currentPath,
     getAppIconUrl,
     installedXdgApps,
     isAppsView,
@@ -1202,31 +1153,7 @@ export function FilesApp({
   );
 
   // Sidebar bookmarks: the same GTK file Nautilus and file choosers use.
-  const bookmarksFile = `${WEB_VFS_HOME}/${GTK_BOOKMARKS_RELATIVE_PATH}`;
-  const bookmarksText = useVfsText(bookmarksFile).data;
-  const bookmarks = React.useMemo(
-    () => parseGtkBookmarks(bookmarksText ?? ""),
-    [bookmarksText],
-  );
-  const queryClient = useQueryClient();
-  const saveBookmarks = React.useCallback(
-    async (next: GtkBookmark[]) => {
-      const text = serializeGtkBookmarks(next);
-      // Shown at once; the watch confirms once the file is written.
-      queryClient.setQueryData(vfsKeys.text(bookmarksFile), text);
-      if (realFilesystem) await hostFiles(piloti).createDir(".config/gtk-3.0").catch(() => undefined);
-      void writeFsTextFile(piloti, bookmarksFile, text);
-    },
-    [bookmarksFile, piloti, queryClient, realFilesystem],
-  );
-  const bookmarkedPaths = React.useMemo(() => new Set(bookmarks.map((b) => b.path)), [bookmarks]);
-  const toggleBookmark = React.useCallback(
-    (path: string) =>
-      void saveBookmarks(
-        bookmarkedPaths.has(path) ? removeGtkBookmark(bookmarks, path) : addGtkBookmark(bookmarks, path),
-      ),
-    [bookmarkedPaths, bookmarks, saveBookmarks],
-  );
+  const { bookmarks, bookmarkedPaths, toggleBookmark } = useGtkBookmarks(piloti, realFilesystem);
 
   const placesList = React.useMemo<XdgPlaceItem[]>(
     () => {
@@ -2453,8 +2380,31 @@ export function FilesApp({
               setSortBy(next.by as typeof sortBy);
               setSortDir(next.dir);
             }}
-            columns={listColumns}
-            onColumnsChange={(next) => setListColumns(formatListColumns(next))}
+            columns={
+              isTrashView || isRecentsView || isFavoritesView
+                ? withLocationColumn(listColumns)
+                : listColumns
+            }
+            onColumnsChange={(next) =>
+              setListColumns(
+                formatListColumns(
+                  isTrashView || isRecentsView || isFavoritesView
+                    ? next.filter((c) => c !== "location")
+                    : next,
+                ),
+              )
+            }
+            locationLabel={isTrashView ? _("Original Location") : _("Location")}
+            locationOf={
+              isTrashView || isRecentsView || isFavoritesView
+                ? (item) => {
+                    const source = isTrashView ? item.trashedFromPath : item.path;
+                    return source && source.startsWith("/")
+                      ? tildePath(parentPath(source), WEB_VFS_HOME)
+                      : undefined;
+                  }
+                : undefined
+            }
             onHeaderContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -2633,7 +2583,7 @@ export function FilesApp({
             onClick={(e) => e.stopPropagation()}
             className={cn(MENU_POPUP_CLASS, "fixed min-w-44 overflow-visible")}
           >
-            {LIST_COLUMN_IDS.filter((id) => id !== "name").map((id) => (
+            {LIST_COLUMN_IDS.filter((id) => id !== "name" && id !== "location").map((id) => (
               <button
                 key={id}
                 type="button"

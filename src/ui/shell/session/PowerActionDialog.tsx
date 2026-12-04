@@ -43,20 +43,21 @@ export function PowerActionDialog() {
   const { pendingPowerAction, cancelPowerAction, confirmPowerAction } =
     useSystemBackends();
 
-  const lastPowerActionRef = React.useRef<"logout" | "restart" | "poweroff">(
-    "logout"
-  );
+  const lastPowerActionRef = React.useRef<
+    "logout" | "suspend" | "restart" | "poweroff"
+  >("logout");
   if (pendingPowerAction !== null) {
     lastPowerActionRef.current = pendingPowerAction;
   }
   const activePowerAction = pendingPowerAction ?? lastPowerActionRef.current;
 
+  const hasInhibitors = inhibitors.length > 0;
   const [secondsLeft, setSecondsLeft] = React.useState(AUTO_CONFIRM_SECONDS);
   const restoreRef = React.useRef(settings.restoreWindowsOnLogin);
   restoreRef.current = settings.restoreWindowsOnLogin;
 
   React.useEffect(() => {
-    if (pendingPowerAction === null) {
+    if (pendingPowerAction === null || hasInhibitors) {
       setSecondsLeft(AUTO_CONFIRM_SECONDS);
       return;
     }
@@ -74,22 +75,27 @@ export function PowerActionDialog() {
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [confirmPowerAction, pendingPowerAction]);
+  }, [confirmPowerAction, hasInhibitors, pendingPowerAction]);
 
   const title =
     activePowerAction === "logout"
       ? _("Log Out")
-      : activePowerAction === "restart"
-        ? _("Restart")
-        : _("Turn Off");
+      : activePowerAction === "suspend"
+        ? _("Suspend")
+        : activePowerAction === "restart"
+          ? _("Restart")
+          : _("Turn Off");
 
   const unit = secondsLeft === 1 ? _("second") : _("seconds");
-  const description =
-    activePowerAction === "logout"
+  const description = hasInhibitors
+    ? _("Automatic action is paused while applications inhibit it.")
+    : activePowerAction === "logout"
       ? _("The session will log out automatically in %d %s.", secondsLeft, unit)
-      : activePowerAction === "restart"
-        ? _("This computer will restart automatically in %d %s.", secondsLeft, unit)
-        : _("This computer will turn off automatically in %d %s.", secondsLeft, unit);
+      : activePowerAction === "suspend"
+        ? _("This computer will suspend automatically in %d %s.", secondsLeft, unit)
+        : activePowerAction === "restart"
+          ? _("This computer will restart automatically in %d %s.", secondsLeft, unit)
+          : _("This computer will turn off automatically in %d %s.", secondsLeft, unit);
 
   return (
     <Dialog
@@ -129,18 +135,20 @@ export function PowerActionDialog() {
           </div>
         )}
 
-        <label className="flex cursor-default items-center justify-center gap-2.5 rounded-ui-control px-2.5 py-2.5 select-none">
-          <Checkbox
-            aria-label={_("Restore open windows")}
-            checked={settings.restoreWindowsOnLogin}
-            onCheckedChange={(checked) =>
-              updateSettings({ restoreWindowsOnLogin: Boolean(checked) })
-            }
-          />
-          <span className="text-ui-body font-normal text-ui-label">
-            {_("Restore open windows")}
-          </span>
-        </label>
+        {activePowerAction !== "suspend" && (
+          <label className="flex cursor-default items-center justify-center gap-2.5 rounded-ui-control px-2.5 py-2.5 select-none">
+            <Checkbox
+              aria-label={_("Restore open windows")}
+              checked={settings.restoreWindowsOnLogin}
+              onCheckedChange={(checked) =>
+                updateSettings({ restoreWindowsOnLogin: Boolean(checked) })
+              }
+            />
+            <span className="text-ui-body font-normal text-ui-label">
+              {_("Restore open windows")}
+            </span>
+          </label>
+        )}
 
         <DialogFooter className="grid grid-cols-2 gap-2 pt-2 sm:justify-stretch">
           <Button

@@ -53,14 +53,14 @@ export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: st
   const settings = useSettingsSelector((v) => v.settings);
   const updateSettings = useUpdateSettings();
   const { pushNotification } = useSystemBackends();
-  const { launchApp } = useWindowActions();
+  const { launchApp, openWebUrl } = useWindowActions();
   const { installedXdgApps } = useApps();
   const { openPath } = useOpenPath();
   const desktop = useWatchable<DesktopSettings>(settings);
   const focus = useWatchable(useWindowManagerSelector((wm) => wm.focusedWindowId === windowId));
   // Read through refs: the host stays the same, so the session does not restart.
-  const live = React.useRef({ installedXdgApps, openPath, launchApp, pushNotification, updateSettings });
-  live.current = { installedXdgApps, openPath, launchApp, pushNotification, updateSettings };
+  const live = React.useRef({ installedXdgApps, openPath, launchApp, openWebUrl, pushNotification, updateSettings });
+  live.current = { installedXdgApps, openPath, launchApp, openWebUrl, pushNotification, updateSettings };
 
   const host = React.useMemo<TerminalHost>(
     () => ({
@@ -71,6 +71,7 @@ export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: st
       apps: { list: async () => live.current.installedXdgApps },
       launch: (appId, payload) => live.current.launchApp(appId, { payload }),
       open: (path, kind) => void live.current.openPath(path, { kind }),
+      openUrl: (url) => live.current.openWebUrl(url),
       notify: ({ summary, body = "" }) =>
         live.current.pushNotification({ appName: "Piloti shell", summary, body }),
       desktop: { ...desktop, update: (patch) => live.current.updateSettings(patch) },
@@ -107,6 +108,7 @@ export const FrameTerminalApp = ({ windowId, initialPath }: { windowId: string; 
       apps: createShellAppHost(piloti).apps,
       launch: (appId, payload) => void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       open: (path, kind) => request({ do: "open", path, kind }),
+      openUrl: (url) => void shellCalls.openUrl(url),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
       desktop: frameDesktop(windowId),
       computerInfo: () => probeComputerInfo(piloti, true),

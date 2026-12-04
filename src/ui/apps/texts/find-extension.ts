@@ -59,3 +59,40 @@ export function stepFind(view: EditorView, query: string, forward: boolean): num
   }
   return matches.length;
 }
+
+/** Replaces the selected match (or next match) with `replacement` and steps to the next match. */
+export function replaceCurrentMatch(
+  view: EditorView,
+  query: string,
+  replacement: string,
+): boolean {
+  const matches = findMatches(view.state.doc.toString(), query);
+  if (matches.length === 0) return false;
+  const sel = view.state.selection.main;
+  const current =
+    matches.find((m) => m.from === sel.from && m.to === sel.to) ??
+    stepMatch(matches, sel, true);
+  if (!current) return false;
+  const nextAnchor = current.from + replacement.length;
+  view.dispatch({
+    changes: { from: current.from, to: current.to, insert: replacement },
+    selection: { anchor: nextAnchor },
+    effects: EditorView.scrollIntoView(nextAnchor, { y: "center" }),
+  });
+  stepFind(view, query, true);
+  return true;
+}
+
+/** Replaces every occurrence of `query` in the document with `replacement`. */
+export function replaceAllMatches(
+  view: EditorView,
+  query: string,
+  replacement: string,
+): number {
+  const matches = findMatches(view.state.doc.toString(), query);
+  if (matches.length === 0) return 0;
+  view.dispatch({
+    changes: matches.map((m) => ({ from: m.from, to: m.to, insert: replacement })),
+  });
+  return matches.length;
+}

@@ -9,7 +9,7 @@ function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sources(path);
-    return /\.(ts|tsx)$/.test(name) ? [path] : [];
+    return /\.(ts|tsx|css)$/.test(name) ? [path] : [];
   });
 }
 
@@ -39,7 +39,7 @@ describe("piloti-fx", () => {
 
   test("no curve is written out outside piloti-fx", () => {
     const offenders = sources(join(root, "src"))
-      .filter((path) => !path.includes("/ui/fx/"))
+      .filter((path) => !path.endsWith("/ui/fx/motion.ts") && !path.endsWith("/ui/fx/fx.css"))
       .filter((path) => /cubic-bezier\(/.test(readFileSync(path, "utf8")))
       .map((path) => path.slice(root.length + 1));
     expect(offenders).toEqual([]);

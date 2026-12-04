@@ -25,6 +25,8 @@ export const FX_EASE = {
   bounce: "cubic-bezier(0.28, 0.84, 0.42, 1)",
   /** A wrong password shaking the field. */
   shake: "cubic-bezier(0.36, 0.07, 0.19, 0.97)",
+  /** Standard UI control transitions (inputs, checkboxes, switches, rows). */
+  standard: "cubic-bezier(0.4, 0, 0.2, 1)",
 } as const;
 
 const BASE_DURATION = {

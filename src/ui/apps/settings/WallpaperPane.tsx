@@ -994,7 +994,7 @@ export function WallpaperPane() {
                   </Select>
                   <input
                     type="color"
-                    aria-label="Primary Background Color"
+                    aria-label={_("Primary Background Color")}
                     value={primaryColorPicker.draft}
                     onChange={(e) => primaryColorPicker.onChange(e.target.value)}
                     onBlur={primaryColorPicker.flush}
@@ -1003,7 +1003,7 @@ export function WallpaperPane() {
                   {gnomeBg.colorShadingType !== "solid" && (
                     <input
                       type="color"
-                      aria-label="Secondary Background Color"
+                      aria-label={_("Secondary Background Color")}
                       value={secondaryColorPicker.draft}
                       onChange={(e) => secondaryColorPicker.onChange(e.target.value)}
                       onBlur={secondaryColorPicker.flush}

@@ -356,6 +356,11 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "File",
       items: [
+        { label: "New", shortcut: "Ctrl+N", actionId: "texts:new" },
+        { label: "Open…", shortcut: "Ctrl+O", actionId: "texts:open" },
+        { label: "Save", shortcut: "Ctrl+S", actionId: "texts:save" },
+        { label: "Save As…", shortcut: "Ctrl+Shift+S", actionId: "texts:save-as", separatorAfter: true },
+        { label: "Find & Replace…", shortcut: "Ctrl+H", actionId: "texts:find-replace", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },
       ],
     },
@@ -409,6 +414,9 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "File",
       items: [
+        { label: "Save", shortcut: "Ctrl+S", actionId: "images:save" },
+        { label: "Save As…", shortcut: "Ctrl+Shift+S", actionId: "images:save-as", separatorAfter: true },
+        { label: "Info Panel", shortcut: "Ctrl+I", actionId: "images:toggle-info", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },
       ],
     },

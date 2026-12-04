@@ -10,6 +10,7 @@
   --fx-ease-genie: cubic-bezier(0.4, 0, 0.9, 0.8);
   --fx-ease-bounce: cubic-bezier(0.28, 0.84, 0.42, 1);
   --fx-ease-shake: cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  --fx-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --fx-duration-fade: 150ms;
   --fx-duration-quick: 200ms;
   --fx-duration-folder-open: 220ms;

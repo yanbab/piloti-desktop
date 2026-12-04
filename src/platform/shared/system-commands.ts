@@ -49,12 +49,12 @@ export const LOG_OUT = [
   'if [ -n "$XDG_SESSION_ID" ]; then loginctl terminate-session "$XDG_SESSION_ID"; else loginctl terminate-user "$USER"; fi',
 ].join("; ");
 
-/** Ends the session, restarts or powers off. */
-export function runPowerAction(piloti: Host, action: "logout" | "restart" | "poweroff") {
+/** Ends the session, suspends, restarts or powers off. */
+export function runPowerAction(piloti: Host, action: "logout" | "suspend" | "restart" | "poweroff") {
   return piloti.processes.run(
     action === "logout"
       ? ["sh", "-c", LOG_OUT]
-      : ["systemctl", action === "restart" ? "reboot" : "poweroff"],
+      : ["systemctl", action === "restart" ? "reboot" : action],
   );
 }
 

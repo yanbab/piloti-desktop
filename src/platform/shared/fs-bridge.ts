@@ -9,6 +9,7 @@ import {
   WEB_VFS_TRASH,
   type WebVfsEntry,
 } from "@/core/files/vfs-paths";
+import { parseTrashInfo } from "@/core/xdg/xdg-trash";
 import {
   parseRecentlyUsedXbel,
   serializeRecentlyUsedXbel,
@@ -167,6 +168,7 @@ export async function listFsDir(
   if (!hasRealFilesystem()) return demoFiles().list(dir, options);
   const listed = await piloti.vfs.list(dir);
   if (!listed) return [];
+  const isTrashDir = dir === WEB_VFS_TRASH;
   const items = await Promise.all(
     listed.map(async (item) => {
       const needsStat = item.kind === "file" || item.isSymlink;
@@ -175,14 +177,19 @@ export async function listFsDir(
         item.kind === "file" && item.name === ".hidden"
           ? await piloti.vfs.readText(item.path).catch(() => null)
           : null;
-      return { item, st, hidden };
+      const trashInfoRaw = isTrashDir
+        ? await piloti.vfs.readText(`${TRASH_INFO}/${item.name}.trashinfo`).catch(() => null)
+        : null;
+      const trashedFromPath = trashInfoRaw ? parseTrashInfo(trashInfoRaw)?.originalPath : undefined;
+      return { item, st, hidden, trashedFromPath };
     }),
   );
-  const toEntry = ({ item, st, hidden }: (typeof items)[number]) =>
+  const toEntry = ({ item, st, hidden, trashedFromPath }: (typeof items)[number]) =>
     entryFor(item.path, item.kind, {
       size: st?.size,
       updatedAt: st?.modifiedMs ?? Date.now(),
       ...(hidden !== null ? { content: hidden } : {}),
+      ...(trashedFromPath ? { trashedFromPath } : {}),
       ...(item.isSymlink
         ? { isSymlink: true, symlinkTarget: st?.realPath, isBrokenSymlink: !st }
         : {}),

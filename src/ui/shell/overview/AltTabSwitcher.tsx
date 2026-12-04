@@ -3,6 +3,7 @@ import {
   useApps,
   useWindowManagerSelector,
 } from "@/ui/context/DesktopStateContext";
+import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
 
@@ -48,7 +49,7 @@ export function AltTabSwitcher() {
         ) : (
           <div
             role="listbox"
-            aria-label="Window switcher"
+            aria-label={_("Window switcher")}
             aria-activedescendant={mruWindows[altTabIndex]?.id ? `alttab-${mruWindows[altTabIndex].id}` : undefined}
             className="flex max-w-full items-start gap-3 overflow-x-auto px-4 pt-1 pb-8"
           >

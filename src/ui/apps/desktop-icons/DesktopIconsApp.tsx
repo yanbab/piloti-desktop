@@ -141,7 +141,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         .filter((e) => !e.name.startsWith(".") && !hidden.has(e.name))
         .map((e) => vfsEntryToGridItem(e, getAppIconUrl)),
     );
-  }, [desktopDirPath, entries, getAppIconUrl]);
+  }, [entries, getAppIconUrl]);
 
   React.useEffect(() => {
     const candidates = entries.flatMap((e) => [...entryVisual(e).iconCandidates]);
