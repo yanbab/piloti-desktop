@@ -132,6 +132,40 @@ and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… cala
 (the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
 run `/usr/lib/piloti-image/launch-installer` in a terminal on the live system.
 
+### Choosing software at install
+
+After the user page, Calamares shows a **Software** page (module `packagechooser`,
+method `packages`): Minimal, Standard (default) or Complete. The chosen set's packages go
+to the `packages` module (apt, inside the new system), run right after `networkcfg`.
+Everything is in `config/includes.chroot/etc/calamares/modules/packagechooser.conf`.
+
+**It uses the network.** The ISO only carries the base system, so the chosen packages are
+downloaded from the apt mirrors during the install (the Welcome page already tests the
+internet). Offline, the page shows and the packages step is skipped
+(`skip_if_no_internet`), which gives a Minimal system. To make something available
+offline and on every install, put it in `config/package-lists/piloti.list.chroot` or
+`custom/packages.list` (it then grows the ISO).
+
+To customize, edit `packagechooser.conf`:
+
+- **Add or remove a package**: edit the item's `packages:` list. Use names that exist on
+  both trixie and sid (`apt-cache policy name`): an unknown name fails the install step.
+- **Add an option**: copy an `items:` block (`id`, `name`, `description`, `packages`).
+  Optional `screenshot: /etc/calamares/branding/piloti/x.png` shows an image.
+- **Default**: `default: <id>`. **Selection mode**: `mode: required` (exactly one),
+  `optional` (one or none), `requiredmultiple` / `optionmultiple` (checkboxes).
+- **Remove the page**: delete `- packagechooser`, `- shellprocess@network` and `- packages`
+  from `settings.conf`.
+
+Related files: `modules/packages.conf` (apt options), `modules/shellprocess-network.conf`
+(gives the chroot a `resolv.conf`). `installed-cleanup.sh` runs after `packages` and only
+purges live-only packages, so the selection is kept.
+
+To test on the ISO: the Software page shows the 3 options with Standard selected; install
+Standard with network and check `dpkg -l libreoffice-writer chromium`; install Complete
+and check `build-essential`; install Minimal; install with the network off and check it
+still finishes; check `/etc/resolv.conf` and login still work.
+
 ## Boot splash
 
 The image boots with Plymouth, on the installed system too (the theme comes from
