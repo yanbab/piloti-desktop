@@ -11,8 +11,12 @@ Changes since v0.11.4. The image and boot changes (Calamares, Plymouth, greetd, 
 - Plymouth boot splash (Piloti theme based on bgrt), quiet boot, greetd with piloti-greeter instead of SDDM.
 - Live image: autologin and live user password fixes; sid builds without the Debian installer.
 - Default files consolidated: skel config and Templates come from `data/files`.
+- Silent boot: hidden menus, no console output, Domicile logs to the journal.
+- `try.sh` website mode (serves a branch's Jekyll site).
 - Dialogs and portals unified on ModalSheet and ui-material-menu; window fullscreen and always-on-top; file conflict handling; suspend and inhibitor pause.
 
+- `9fc2b4b` Make boot silent: hidden menus, no console output, Domicile logs to the journal (#63)
+- `470b15a` try.sh: add a website mode (serve the Jekyll site of a branch) (#64)
 - `37fc4a8` ui: unify dialogs and portals on ModalSheet and ui-material-menu
 - `492ed82` style: fix code indentation and formatting across UI components
 - `74ad6e6` Single source for default files: skel config and Templates come from data/files (#62)
