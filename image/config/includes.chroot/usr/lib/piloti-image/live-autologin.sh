@@ -42,3 +42,12 @@ user = "_greetd"
 command = "$session"
 user = "$user"
 CONF
+
+# "Install Piloti" icon on the live user's desktop (this script only runs on the
+# live system: the installer removes it). Piloti shows the XDG Desktop folder.
+desktop=$(runuser -u "$user" -- sh -c 'xdg-user-dir DESKTOP 2>/dev/null' || true)
+[ -n "$desktop" ] && [ "$desktop" != "/home/$user" ] || desktop="/home/$user/Desktop"
+if [ -x /usr/bin/calamares ]; then
+  install -d -o "$user" -g "$user" "$desktop"
+  install -o "$user" -g "$user" -m 0755 /usr/lib/piloti-image/piloti-install.desktop "$desktop/piloti-install.desktop"
+fi

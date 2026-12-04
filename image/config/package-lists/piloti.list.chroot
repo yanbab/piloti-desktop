@@ -24,8 +24,24 @@ keyboard-configuration
 live-boot
 live-config
 live-config-systemd
+# The installer, started by the "Install Piloti" icon of the live desktop. Its
+# configuration is in config/includes.chroot/etc/calamares.
+calamares
+# What it needs to partition, copy and make the installed system boot (both BIOS and UEFI).
+grub-efi-amd64-bin
+grub-pc-bin
+grub-common
+efibootmgr
+dosfstools
+e2fsprogs
+rsync
+squashfs-tools
+os-prober
+xdg-user-dirs
+sudo
 
-# Boot splash (theme "piloti" is in includes.chroot, set by hooks/live/0090).
+# Boot splash (theme "piloti" derives from bgrt, built by hooks/live/0090).
 plymouth
 plymouth-label
+plymouth-themes
 fonts-cantarell
