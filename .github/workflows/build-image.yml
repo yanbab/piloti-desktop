@@ -1,9 +1,13 @@
 name: Build image
 
 # Builds the Debian live image of image/ on GitHub's runners (free on a public
-# repository). By hand only (Actions > Build image > Run workflow): a release
-# does not start it. To attach the ISO to a release, tick "attach_to_release".
+# repository). A published release starts it (its .deb goes in the image and the
+# ISO is attached to the release); the website and demo are deployed by
+# deploy-pages.yml, since the release script pushes to main. By hand too
+# (Actions > Build image > Run workflow), where "attach_to_release" is optional.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       release:
@@ -39,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      RELEASE: ${{ inputs.release || 'latest' }}
+      RELEASE: ${{ github.event.release.tag_name || inputs.release || 'latest' }}
       DISTRIBUTION: ${{ inputs.distribution || 'trixie' }}
       INSTALLER: ${{ inputs.installer && 'live' || 'none' }}
       GH_TOKEN: ${{ github.token }}
@@ -81,7 +85,7 @@ jobs:
           retention-days: 14
 
       - name: Attach the ISO to the release
-        if: ${{ !inputs.check_only && (inputs.attach_to_release && inputs.release != 'latest') }}
+        if: ${{ !inputs.check_only && (github.event_name == 'release' || (inputs.attach_to_release && inputs.release != 'latest')) }}
         run: |
           cd image/output
           # A release asset is limited to 2 GiB: cut a bigger ISO in parts
