@@ -1315,5 +1315,9 @@
   "Dismiss notification banner": "Fermer la bannière de notification",
   "Primary Background Color": "Couleur d’arrière-plan principale",
   "Secondary Background Color": "Couleur d’arrière-plan secondaire",
-  "Original Location": "Emplacement d’origine"
+  "Original Location": "Emplacement d’origine",
+  "Credentials": "Identifiants",
+  "Confirm": "Confirmation",
+  "File conflict": "Conflit de fichier",
+  "Delete item?": "Supprimer l’élément ?"
 }

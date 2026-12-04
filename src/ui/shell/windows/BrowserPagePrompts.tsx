@@ -3,6 +3,8 @@ import * as React from "react";
 import { XIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { Button } from "@/ui/components/ui/button";
+import { Input } from "@/ui/components/ui/input";
+import { ModalSheet } from "@/ui/components/ui/modal-sheet";
 import { _ } from "@/core/util/i18n";
 
 function siteName(origin: string): string {
@@ -127,49 +129,45 @@ export function PageDialog({
   };
   const unload = type === "beforeunload";
   return (
-    <div className="absolute inset-0 z-30 flex items-start justify-center bg-black/25 p-6 pt-10">
-      <form
-        role="alertdialog"
-        aria-label={siteName(dialog.origin)}
-        data-slot="browser-page-dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          accept();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            dismiss();
-          }
-        }}
-        className="w-96 max-w-full rounded-ui-box border border-ui-separator p-4 text-ui-label shadow-ui-menu ui-material-menu"
-      >
-        <div className="text-ui-body font-semibold">
-          {unload ? _("Leave this page?") : _("%s says", siteName(dialog.origin))}
-        </div>
-        <p className="mt-1.5 max-h-60 overflow-auto text-ui-body whitespace-pre-wrap break-words text-ui-label-secondary">
-          {unload ? _("Changes you made may not be saved.") : dialog.message}
-        </p>
-        {type === "prompt" && (
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            aria-label={dialog.message || _("Answer")}
-            className="mt-3 h-8 w-full rounded-ui-control border border-ui-border bg-black/5 px-2.5 text-ui-body outline-none focus:border-ui-accent dark:bg-white/8"
-          />
-        )}
-        <div className="mt-4 flex justify-end gap-2">
-          {type !== "alert" && (
-            <Button type="button" size="sm" variant="secondary" onClick={dismiss}>
-              {unload ? _("Stay") : _("Cancel")}
-            </Button>
-          )}
-          <Button ref={okRef} type="submit" size="sm">
-            {unload ? _("Leave") : _("OK")}
+    <ModalSheet
+      as="form"
+      role="alertdialog"
+      align="top"
+      size="sm"
+      ariaLabel={siteName(dialog.origin)}
+      dataSlot="browser-page-dialog"
+      onDismiss={dismiss}
+      onSubmit={(e) => {
+        e.preventDefault();
+        accept();
+      }}
+      cardClassName="p-4"
+    >
+      <div className="text-ui-body font-semibold">
+        {unload ? _("Leave this page?") : _("%s says", siteName(dialog.origin))}
+      </div>
+      <p className="mt-1.5 max-h-60 overflow-auto text-ui-body whitespace-pre-wrap break-words text-ui-label-secondary">
+        {unload ? _("Changes you made may not be saved.") : dialog.message}
+      </p>
+      {type === "prompt" && (
+        <Input
+          ref={inputRef}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={dialog.message || _("Answer")}
+          className="mt-3"
+        />
+      )}
+      <div className="ui-modal-actions mt-4">
+        {type !== "alert" && (
+          <Button type="button" size="sm" variant="secondary" onClick={dismiss}>
+            {unload ? _("Stay") : _("Cancel")}
           </Button>
-        </div>
-      </form>
-    </div>
+        )}
+        <Button ref={okRef} type="submit" size="sm">
+          {unload ? _("Leave") : _("OK")}
+        </Button>
+      </div>
+    </ModalSheet>
   );
 }

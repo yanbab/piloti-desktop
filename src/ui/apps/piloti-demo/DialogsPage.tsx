@@ -12,6 +12,9 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
+import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
+import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
 import { FileChangedDialog, UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { useSystemBackends, useWindowActions } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
@@ -37,7 +40,9 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 export function DialogsPage() {
   const { lockSession, requestPowerAction, pushNotification } = useSystemBackends();
   const { setAboutOpen } = useWindowActions();
-  const [shown, setShown] = React.useState<"unsaved" | "changed" | "login" | null>(null);
+  const [shown, setShown] = React.useState<
+    "unsaved" | "changed" | "confirm" | "conflict" | "credentials" | "login" | null
+  >(null);
   const close = () => setShown(null);
   const action = (label: string, onClick: () => void) => (
     <Button size="sm" variant="secondary" onClick={onClick}>
@@ -77,6 +82,9 @@ export function DialogsPage() {
           <Row title={_("About Computer")}>{action(_("Show"), () => setAboutOpen(true))}</Row>
           <Row title={_("Unsaved changes")}>{action(_("Show"), () => setShown("unsaved"))}</Row>
           <Row title={_("File Changed on Disk")}>{action(_("Show"), () => setShown("changed"))}</Row>
+          <Row title={_("Confirm")}>{action(_("Show"), () => setShown("confirm"))}</Row>
+          <Row title={_("File conflict")}>{action(_("Show"), () => setShown("conflict"))}</Row>
+          <Row title={_("Credentials")}>{action(_("Show"), () => setShown("credentials"))}</Row>
           <Row title={_("Notification")}>
             {action(_("Normal"), () =>
               pushNotification({ appName: "Piloti", summary: _("Test notification"), body: _("A normal notification.") }),
@@ -103,6 +111,33 @@ export function DialogsPage() {
       {/* These cover the window they are in. */}
       {shown === "unsaved" && <UnsavedChangesDialog onSave={close} onDiscard={close} onCancel={close} />}
       {shown === "changed" && <FileChangedDialog onOverwrite={close} onReload={close} onCancel={close} />}
+      {shown === "confirm" && (
+        <ConfirmDialog
+          title={_("Delete item?")}
+          description={_("This action cannot be undone.")}
+          confirmLabel={_("Delete")}
+          destructive
+          onConfirm={close}
+          onCancel={close}
+        />
+      )}
+      {shown === "conflict" && (
+        <FileConflictDialog
+          conflictNames={["Notes.txt"]}
+          action="copy"
+          onResolve={close}
+          onCancel={close}
+        />
+      )}
+      {shown === "credentials" && (
+        <CredentialsDialog
+          location="smb://files.example.local/shared"
+          fields={["user", "domain", "password"]}
+          allowAnonymous
+          onSubmit={close}
+          onCancel={close}
+        />
+      )}
     </GroupedForm>
   );
 }

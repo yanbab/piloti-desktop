@@ -21,6 +21,7 @@ import { useApps, useSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { setDefaultMimeApp } from "@/core/xdg/xdg-mimeapps";
 import { Button } from "@/ui/components/ui/button";
+import { ModalSheet } from "@/ui/components/ui/modal-sheet";
 import {
   Select,
   SelectContent,
@@ -193,8 +194,11 @@ function ScreenCastPortalDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[460px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="lg"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           <VideoIcon className="size-5 text-ui-accent" />
           <div>
@@ -275,8 +279,7 @@ function ScreenCastPortalDialog({
             Share Selected
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -396,8 +399,11 @@ export function FileChooserPortalDialog({
   ];
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="flex max-h-[82vh] w-full max-w-[600px] flex-col overflow-hidden rounded-ui-box text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="xl"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="flex items-center justify-between gap-2 border-b border-ui-separator px-4 py-3">
           <div className="min-w-0">
             <h3 className="text-ui-body font-bold">
@@ -650,8 +656,7 @@ export function FileChooserPortalDialog({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -684,8 +689,11 @@ function AppChooserPortalDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="sm"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           <AppWindowIcon className="size-5 text-ui-accent" />
           <div className="min-w-0">
@@ -747,8 +755,7 @@ function AppChooserPortalDialog({
             {_("Open")}
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -761,8 +768,11 @@ function DynamicLauncherPortalDialog({
 }) {
   const [name, setName] = React.useState(request.body.name);
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="sm"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-3">
           {request.body.icon ? (
             <img
@@ -803,8 +813,7 @@ function DynamicLauncherPortalDialog({
             Add
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -855,8 +864,11 @@ function GlobalShortcutsPortalDialog({
   }, [request.body.taken]);
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[460px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="lg"
+      onDismiss={() => (recordingId ? setRecordingId(null) : onAnswer(PortalAnswer.Canceled()))}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           <KeyboardIcon className="size-5 text-ui-accent" />
           <div>
@@ -972,8 +984,7 @@ function GlobalShortcutsPortalDialog({
             {_("Save")}
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -992,8 +1003,11 @@ function RemoteDesktopPortalDialog({
   const [clipboard, setClipboard] = React.useState(request.body.clipboard);
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="sm"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           <MonitorIcon className="size-5 text-ui-accent" />
           <div>
@@ -1065,8 +1079,7 @@ function RemoteDesktopPortalDialog({
             Allow
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -1089,8 +1102,11 @@ function PrintPortalDialog({
   const isPdf = selectedPrinter === pdfTarget.name;
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[400px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="md"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           <PrinterIcon className="size-5 text-ui-accent" />
           <h3 className="text-ui-body font-bold">{request.body.title || "Print"}</h3>
@@ -1171,8 +1187,7 @@ function PrintPortalDialog({
             {request.body.acceptLabel || "Print"}
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -1341,8 +1356,11 @@ function PermissionPortalDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-[400px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
+    <ModalSheet
+      scope="portal"
+      size="md"
+      onDismiss={() => onAnswer(PortalAnswer.Canceled())}
+    >
         <div className="mb-3 flex items-center gap-2.5">
           {icon}
           <div className="min-w-0">
@@ -1455,8 +1473,7 @@ function PermissionPortalDialog({
             {grantLabel}
           </Button>
         </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -1485,24 +1502,22 @@ export function PortalDialogs() {
   const current = requests?.find(
     (r) => r.kind !== PortalKind.Inhibit && !dismissedIds.has(r.id)
   );
+  const isCaptureOverlay =
+    current?.kind === PortalKind.Screenshot ||
+    current?.kind === PortalKind.PickColor;
   const dialogRef = React.useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, Boolean(current));
+  useFocusTrap(dialogRef, isCaptureOverlay);
 
   React.useEffect(() => {
-    if (!current) return;
+    if (!isCaptureOverlay || !current) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
-      piloti.portals.answer(
-        current.id,
-        current.kind === PortalKind.Unknown
-          ? PortalAnswer.Refused()
-          : PortalAnswer.Canceled()
-      );
+      piloti.portals.answer(current.id, PortalAnswer.Canceled());
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [current, piloti.portals]);
+  }, [current, isCaptureOverlay, piloti.portals]);
 
   if (!current) return null;
 
@@ -1562,27 +1577,28 @@ export function PortalDialogs() {
     }
     // Fallback for unhandled portal request kinds
     return (
-      <div className="fixed inset-0 z-[800] flex items-center justify-center bg-black/45 p-4">
-        <div className="w-full max-w-[380px] rounded-ui-box p-5 text-ui-label shadow-ui-menu ui-material-menu">
-          <h3 className="text-ui-body font-bold">Application Portal Request</h3>
-          <p className="mt-1 text-ui-small text-ui-label-secondary">
-            {current.appId || "Application"} requested{" "}
-            {describePortalKind(current)}.
-          </p>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="secondary" onClick={dismissFallback}>
-              Dismiss
-            </Button>
-          </div>
+      <ModalSheet scope="portal" size="sm" onDismiss={dismissFallback}>
+        <h3 className="text-ui-body font-bold">Application Portal Request</h3>
+        <p className="mt-1 text-ui-small text-ui-label-secondary">
+          {current.appId || "Application"} requested{" "}
+          {describePortalKind(current)}.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={dismissFallback}>
+            Dismiss
+          </Button>
         </div>
-      </div>
+      </ModalSheet>
     );
   };
 
-  return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} className="outline-none">
-      {renderDialog()}
-    </div>
-  );
+  if (isCaptureOverlay) {
+    return (
+      <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1} className="outline-none">
+        {renderDialog()}
+      </div>
+    );
+  }
+  return renderDialog();
 }
 

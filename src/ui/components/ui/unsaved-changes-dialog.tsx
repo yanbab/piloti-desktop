@@ -1,5 +1,7 @@
 import * as React from "react";
 import { _ } from "@/core/util/i18n";
+import { Button } from "@/ui/components/ui/button";
+import { ModalSheet } from "@/ui/components/ui/modal-sheet";
 
 /**
  * Modal "Save Changes?" prompt rendered inside an app window.
@@ -14,48 +16,28 @@ export function UnsavedChangesDialog({
   onDiscard: () => void;
   onCancel: () => void;
 }) {
+  const titleId = React.useId();
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="unsaved-changes-title"
-      className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-    >
-      <div className="w-full max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl">
-        <h2
-          id="unsaved-changes-title"
-          className="text-ui-title font-semibold text-ui-label"
-        >
-          {_("Save Changes?")}
-        </h2>
-        <p className="mt-1.5 text-ui-body text-ui-label-secondary">
-          {_("This document has unsaved changes. Save before closing?")}
-        </p>
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onDiscard}
-            className="rounded-ui-control bg-red-500/12 px-3 py-1.5 text-ui-body font-medium text-red-500 transition-colors hover-fill:bg-red-500/20"
-          >
-            {_("Discard")}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-ui-control bg-black/8 px-3 py-1.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/14 dark:bg-white/10 dark:hover-fill:bg-white/16"
-          >
-            {_("Cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={onSave}
-            className="rounded-ui-control bg-ui-accent px-3 py-1.5 text-ui-body font-medium text-white transition-opacity hover-fill:opacity-90"
-          >
-            {_("Save")}
-          </button>
-        </div>
+    <ModalSheet labelledBy={titleId} onDismiss={onCancel}>
+      <h2 id={titleId} className="ui-modal-title">
+        {_("Save Changes?")}
+      </h2>
+      <p className="ui-modal-description">
+        {_("This document has unsaved changes. Save before closing?")}
+      </p>
+      <div className="ui-modal-actions">
+        <Button type="button" variant="destructive" onClick={onDiscard}>
+          {_("Discard")}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          {_("Cancel")}
+        </Button>
+        <Button autoFocus type="button" onClick={onSave}>
+          {_("Save")}
+        </Button>
       </div>
-    </div>
+    </ModalSheet>
   );
 }
 
@@ -69,47 +51,29 @@ export function FileChangedDialog({
   onReload: () => void;
   onCancel: () => void;
 }) {
+  const titleId = React.useId();
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="file-changed-title"
-      className="absolute inset-0 z-30 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-    >
-      <div className="w-full max-w-xs rounded-2xl border border-ui-border bg-ui-overlay/95 p-5 shadow-2xl backdrop-blur-2xl">
-        <h2
-          id="file-changed-title"
-          className="text-ui-title font-semibold text-ui-label"
-        >
-          {_("File Changed on Disk")}
-        </h2>
-        <p className="mt-1.5 text-ui-body text-ui-label-secondary">
-          {_("Another program changed this file. Overwrite it with your text, or reload it and drop your edits.")}
-        </p>
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onReload}
-            className="rounded-ui-control bg-red-500/12 px-3 py-1.5 text-ui-body font-medium text-red-500 transition-colors hover-fill:bg-red-500/20"
-          >
-            {_("Reload")}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-ui-control bg-black/8 px-3 py-1.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/14 dark:bg-white/10 dark:hover-fill:bg-white/16"
-          >
-            {_("Cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={onOverwrite}
-            className="rounded-ui-control bg-ui-accent px-3 py-1.5 text-ui-body font-medium text-white transition-opacity hover-fill:opacity-90"
-          >
-            {_("Overwrite")}
-          </button>
-        </div>
+    <ModalSheet labelledBy={titleId} onDismiss={onCancel}>
+      <h2 id={titleId} className="ui-modal-title">
+        {_("File Changed on Disk")}
+      </h2>
+      <p className="ui-modal-description">
+        {_(
+          "Another program changed this file. Overwrite it with your text, or reload it and drop your edits.",
+        )}
+      </p>
+      <div className="ui-modal-actions">
+        <Button type="button" variant="destructive" onClick={onReload}>
+          {_("Reload")}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          {_("Cancel")}
+        </Button>
+        <Button autoFocus type="button" onClick={onOverwrite}>
+          {_("Overwrite")}
+        </Button>
       </div>
-    </div>
+    </ModalSheet>
   );
 }
