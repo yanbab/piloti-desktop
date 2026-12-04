@@ -815,8 +815,7 @@ export const MenuBar = React.memo(function MenuBar() {
           </MenubarMenu>
 
           {/* Active Application Bold Menu */}
-          {!bare && (
-            <MenubarMenu>
+          <MenubarMenu>
               <MenubarTrigger app>
                 <span className="max-w-[180px] truncate">
                   {_(activeAppDef.shortName)}
@@ -885,7 +884,6 @@ export const MenuBar = React.memo(function MenuBar() {
                 )}
               </MenubarContent>
             </MenubarMenu>
-          )}
 
           {/* Contextual App Menus (live XDG/D-Bus menus when exported, else catalog fallback) */}
           {remoteMenu && remoteMenu.sections.length > 0
