@@ -15,8 +15,9 @@ images for VMs, and everything here would be hand-written).
 ## Easiest: GitHub builds it for you
 
 *Actions ▸ Build image ▸ Run workflow* (`.github/workflows/build-image.yml`).
-It does not run on a release: start it by hand. Tick `attach_to_release` to attach
-the ISO to a release. The ISO comes out under *Artifacts* of the run (kept 14 days). Nothing runs on your
+A published release (`npm run release`) starts it by itself: it builds `trixie` and
+`sid` and attaches both ISOs to that release. To build by hand, or again, run it from
+there and tick `attach_to_release` to attach the ISO to a release. The ISO comes out under *Artifacts* of the run (kept 14 days). Nothing runs on your
 computer. This repository is public: standard runners are free there
 (4 vCPU, 16 GB RAM, 14 GB SSD according to GitHub's docs). A private repository
 gets 2 vCPU / 8 GB and a monthly money allowance instead.
