@@ -7,7 +7,7 @@
 # Piloti logo and name as a watermark plus a spinner, on the Piloti dark blue.
 set -eu
 cd "$(dirname "$0")/.."
-out=image/config/includes.chroot/usr/share/plymouth/themes/piloti
+out=data/files/usr/share/plymouth/themes/piloti
 logo=data/files/usr/share/icons/hicolor/scalable/apps/piloti-desktop.svg
 mkdir -p "$out"
 rm -f "$out"/*.png

@@ -51,7 +51,7 @@ image/
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
-│   ├── includes.chroot/etc/…                Piloti Plymouth theme, quiet console settings, systemd unit for the autologin
+│   ├── includes.chroot/etc/…                quiet console settings, systemd unit for the autologin
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
 ├── custom/                   YOURS: what you add
@@ -172,10 +172,13 @@ asks for a login, use `user` / `live`, then read
 ## Boot splash
 
 The image boots with Plymouth. Its theme `piloti` lives in
-`config/includes.chroot/usr/share/plymouth/themes/piloti/`: it is `bgrt`
+`data/files/usr/share/plymouth/themes/piloti/` (shipped by the `.deb`, so edit
+`piloti.plymouth` and the PNGs there, then rebuild the `.deb` and the image; a
+missing `piloti.plymouth` is derived from bgrt by the hook, which also copies
+any image the folder lacks): it is `bgrt`
 (Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the firmware
 logo stays) plus the Piloti logo and name as a watermark and a spinner, on the
-Piloti dark blue. Regenerate the images with `sh scripts/generate-plymouth-theme.sh`.
+Piloti dark blue. Optionally regenerate the images with `sh scripts/generate-plymouth-theme.sh`.
 The kernel line (`build-image.sh`, `--bootappend-live`) has `quiet splash
 loglevel=3 systemd.show_status=false`; `kernel.printk` and systemd's
 `ShowStatus=no` are set in `includes.chroot`. The GRUB and isolinux menus are
