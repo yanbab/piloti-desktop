@@ -44,3 +44,6 @@ playwright-report/
 scripts/try.local.conf
 docs/_site/
 docs/.jekyll-cache/
+
+# try.sh worktrees
+/.claude/worktrees/
