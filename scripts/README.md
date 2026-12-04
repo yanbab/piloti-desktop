@@ -23,7 +23,8 @@ Needs `gh` logged in. Cloud sessions cannot push tags or create releases: run it
 The image and the site are built by GitHub, not by this script, so it works the same
 without your machine afterwards:
 
-- the push of `main` starts *Build, Test & Deploy Website Demo*: Jekyll site and web demo,
+- the push of `main` starts *Build, Test & Deploy Website Demo*: Jekyll site, web demo,
+  and the signed APT repository (`/apt`, when `APT_GPG_PRIVATE_KEY` is configured),
   deployed to Pages (Pages only deploys from `main`, which is why the release commit
   goes there);
 - the published release starts *Build image*: builds the `trixie` ISO (45 to 90 min),
@@ -107,6 +108,7 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 
 | Script | Run | What it does |
 |---|---|---|
+| `build-apt-repo.sh` | `bash scripts/build-apt-repo.sh _site/apt` | Builds the signed static APT repository from release `.deb` assets for GitHub Pages. |
 | `build-deb.mjs` | `npm run build:deb` | `.deb` from `data/files/`, `dist/shell.js` and `debian/`. Flags: `--skip-build`, `--stage-only`, `--stage-dir <dir>`, `--out <file.deb>`. Works on macOS and Linux. |
 | `generate-gschemas.ts` | `npm run generate:gschemas` | GSettings schema from the settings table. Run after changing `core/config/piloti-settings-ini.ts` (a test checks). |
 | `generate-piloti-icons.mjs` | `npm run generate:icons` | Icons and default tree, after changing `data/files/`. |

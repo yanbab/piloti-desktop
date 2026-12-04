@@ -25,6 +25,8 @@ describe("Debian packaging (data/files -> .deb)", () => {
     expect(shouldIncludeDataFile("usr/share/icons/Piloti/index.theme")).toBe(true);
     expect(shouldIncludeDataFile("usr/share/icons/Piloti/animated/places/folder.json")).toBe(true);
     expect(shouldIncludeDataFile("usr/share/icons/hicolor/scalable/apps/piloti-desktop.svg")).toBe(true);
+    expect(shouldIncludeDataFile("etc/apt/sources.list.d/piloti.sources")).toBe(true);
+    expect(shouldIncludeDataFile("usr/share/keyrings/piloti-archive-keyring.gpg")).toBe(true);
 
     // Must exclude paths owned by other Debian packages or browser-only VFS
     expect(shouldIncludeDataFile("home/user/Documents/Notes.txt")).toBe(false);
@@ -74,6 +76,8 @@ describe("Debian packaging (data/files -> .deb)", () => {
       expect(rels.has("usr/share/piloti-desktop/greeter.js")).toBe(true);
       expect(rels.has("usr/share/icons/Piloti/index.theme")).toBe(true);
       expect(rels.has("usr/share/icons/hicolor/scalable/apps/piloti-desktop.svg")).toBe(true);
+      expect(rels.has("etc/apt/sources.list.d/piloti.sources")).toBe(true);
+      expect(rels.has("usr/share/keyrings/piloti-archive-keyring.gpg")).toBe(true);
 
       // No conflicting files staged
       expect(rels.has("usr/share/icons/Adwaita/index.theme")).toBe(false);

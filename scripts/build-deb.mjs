@@ -375,6 +375,16 @@ function writeDebianMeta(stageDir, { version, files, repoRoot }) {
     { mode: 0o644 }
   );
 
+  // Mark /etc/* files as conffiles so dpkg preserves admin edits across upgrades.
+  const conffiles = files.filter((f) => f.rel.startsWith("etc/")).map((f) => `/${f.rel}`);
+  if (conffiles.length > 0) {
+    fs.writeFileSync(
+      path.join(debianDir, "conffiles"),
+      `${conffiles.join("\n")}\n`,
+      { mode: 0o644 }
+    );
+  }
+
   // Maintainer scripts (strip #DEBHELPER# token when building directly)
   for (const scriptName of ["postinst", "postrm"]) {
     const src = path.join(repoRoot, "debian", `piloti-desktop.${scriptName}`);

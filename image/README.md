@@ -7,7 +7,10 @@ login screen, autologin on the live system) with the Piloti session, a French Ma
 It does **not compile anything**. The image is assembled from `.deb` files that
 already exist: Debian's packages, Domicile's apt repository
 (`https://packages.domicile-desktop.com/apt current main`) and the
-`piloti-desktop` `.deb` of a GitHub release. Tool: [live-build](https://live-team.pages.debian.net/live-manual/)
+`piloti-desktop` `.deb` of a GitHub release (which also ships
+`/etc/apt/sources.list.d/piloti.sources` and `/usr/share/keyrings/piloti-archive-keyring.gpg`
+so installed systems update Piloti from `https://yanbab.github.io/piloti-desktop/apt`
+via `apt upgrade`). Tool: [live-build](https://live-team.pages.debian.net/live-manual/)
 (chosen over debos: it makes the bootable hybrid ISO with GRUB/EFI, a package
 list, hooks and an `includes.chroot` folder out of the box; debos makes disk
 images for VMs, and everything here would be hand-written).

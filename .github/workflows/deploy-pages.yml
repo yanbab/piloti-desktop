@@ -61,6 +61,21 @@ jobs:
         run: bundle exec jekyll build --destination ../_site
         working-directory: docs
 
+      - name: Build APT repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "${APT_GPG_PRIVATE_KEY:-}" ]; then
+            echo "APT_GPG_PRIVATE_KEY is not set; skipping APT repository build."
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dpkg-dev apt-utils gnupg
+          bash scripts/build-apt-repo.sh _site/apt
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
