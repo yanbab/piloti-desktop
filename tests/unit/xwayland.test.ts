@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import type { Piloti } from "@/platform/shared/piloti";
 import {
   ensureXwaylandSatellite,
+  isSocketActivatedSatellite,
+  socketActivatedSatelliteArgv,
   parseRunningSatelliteDisplay,
   parseX11DisplaySockets,
   pickAvailableXDisplay,
@@ -59,5 +61,22 @@ describe("root access to the display", () => {
     const grants = calls.filter((argv) => argv[2]?.includes("xhost +si:localuser:root"));
     expect(grants.map((argv) => argv.at(-1))).toEqual([":3"]);
     resetXwaylandCacheForTest();
+  });
+});
+
+describe("socket-activated satellite", () => {
+  it("listens on the display socket and starts satellite on the first X11 client", () => {
+    const argv = socketActivatedSatelliteArgv("/usr/bin/xwayland-satellite", ":4");
+    expect(argv.slice(0, 4)).toEqual(["systemd-socket-activate", "-l", "/tmp/.X11-unix/X4", "sh"]);
+    expect(argv.slice(-3)).toEqual(["sh", "/usr/bin/xwayland-satellite", ":4"]);
+    expect(argv[5]).toContain("-listenfd 3");
+    expect(argv[5]).not.toContain("\n");
+  });
+
+  it("recognises the wrapper, and still finds its display", () => {
+    const line = socketActivatedSatelliteArgv("/usr/bin/xwayland-satellite", ":4").join(" ");
+    expect(isSocketActivatedSatellite(line)).toBe(true);
+    expect(isSocketActivatedSatellite("/usr/bin/xwayland-satellite :4")).toBe(false);
+    expect(parseRunningSatelliteDisplay(line)).toBe(":4");
   });
 });
