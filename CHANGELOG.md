@@ -2,6 +2,20 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.13 — 2026-12-04
+
+Changes since v0.11.12.
+
+- `4a8edcc` fix(image,apps): drop chvt ExecStartPost race and complete locale strings
+- `71377f3` feat: add extensible file preview system with archive support and boot fade in login screen
+- `94cd078` style: format code with prettier in files app and icon grid
+- `4969538` feat: add git status emblems and file preview in files app
+- `2798eca` feat: add support for file annotations, directory access flags, and bookmark reordering in Files app
+- `4cb22ee` feat: add System info/tools, Applications details, and MIME app discovery
+- `bf21861` refactor: remove security pane and integrate app permissions into applications view
+- `dd18844` fix(menubar): restore Desktop menu when no window is focused
+- `72162ac` feat: add Sharing settings pane, apt:// install links, and image fixes
+
 ## 0.11.12 — 2026-12-04
 
 Changes since v0.11.11.
