@@ -49,5 +49,5 @@ desktop=$(runuser -u "$user" -- sh -c 'xdg-user-dir DESKTOP 2>/dev/null' || true
 [ -n "$desktop" ] && [ "$desktop" != "/home/$user" ] || desktop="/home/$user/Desktop"
 if [ -x /usr/bin/calamares ]; then
   install -d -o "$user" -g "$user" "$desktop"
-  install -o "$user" -g "$user" -m 0755 /usr/lib/piloti-image/piloti-install.desktop "$desktop/piloti-install.desktop"
+  ln -sf /usr/share/applications/calamares.desktop "$desktop/piloti-install.desktop"
 fi
