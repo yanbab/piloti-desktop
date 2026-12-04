@@ -66,11 +66,8 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Devtools:** the next step is excluded for now.
 - **Menubar:** global search in menus (to verify).
 - **Idle CPU:** the gpu-process uses about 6 % at rest (needs a VM measurement).
-- **Retina:** the real fix waits for `displays.setScale` from Domicile; until then Settings ▸ Displays ▸ Interface scale is a temporary workaround (see HIDPI.md).
+- **Retina:** waits for `displays.setScale` from Domicile (see HIDPI.md); the temporary `--force-device-scale-factor` workaround was removed because it breaks DRM output on `vmwgfx`.
 - **Qt portals:** architecture decision (Opus, user approval required).
-- **Retina workaround (VM):** Settings ▸ Displays ▸ Interface scale = 200%, log out and in: the shell, windows and text are twice as big and sharp (`ps aux | grep chrome` shows `--force-device-scale-factor=2`); 100% restores the original look.
-- **Retina workaround (VM):** with 200%, open Folders, Browser, Terminal and a GTK app (`gnome-text-editor`): none is blurry or cut off, pointer clicks land on the right widgets, window drag and resize follow the pointer.
-- **Retina workaround (VM):** 150% and `PILOTI_SCALE=2 piloti` from a text console also work; no scale in the ini and no `PILOTI_SCALE` leaves the session unchanged.
 
 ### 4. Suggestions kept (by domain)
 

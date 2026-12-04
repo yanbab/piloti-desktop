@@ -138,36 +138,6 @@ start_session() {
       devtools_enabled=1
     fi
   fi
-  # TEMPORARY HiDPI workaround (remove once Domicile ships displays.setScale):
-  # Settings > Displays > Interface scale, or PILOTI_SCALE=1|1.5|2. Forces the
-  # engine's device scale factor and tells GTK and Qt apps the same.
-  scale="${PILOTI_SCALE:-}"
-  if [ -z "${scale}" ] && command -v gsettings >/dev/null 2>&1; then
-    scale="$(gsettings get org.piloti.desktop.system display-scale 2>/dev/null | tr -d "'" || true)"
-  fi
-  if [ -z "${scale}" ] || [ "${scale}" = "1" ]; then
-    settings_ini="${XDG_CONFIG_HOME:-${HOME}/.config}/piloti/settings.ini"
-    if [ -f "${settings_ini}" ]; then
-      ini_scale="$(sed -n 's/^[[:space:]]*display-scale[[:space:]]*=[[:space:]]*\([0-9.]*\)[[:space:]]*$/\1/p' "${settings_ini}" | head -n 1)"
-      [ -n "${ini_scale}" ] && scale="${ini_scale}"
-    fi
-  fi
-  case "${scale}" in
-    1.5|2)
-      case " ${DOMICILE_ENGINE_ARGS:-} " in
-        *" --force-device-scale-factor"*) ;;
-        *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--force-device-scale-factor=${scale}" ;;
-      esac
-      export QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-${scale}}"
-      # GDK_SCALE takes integers only; 1.5 is rounded up and GDK_DPI_SCALE corrects it.
-      if [ "${scale}" = "2" ]; then
-        export GDK_SCALE="${GDK_SCALE:-2}"
-      else
-        export GDK_SCALE="${GDK_SCALE:-2}" GDK_DPI_SCALE="${GDK_DPI_SCALE:-0.75}"
-      fi
-      ;;
-  esac
-
   if [ "${devtools_enabled}" = "1" ]; then
     case " ${DOMICILE_ENGINE_ARGS:-} " in
       *" --remote-debugging-port"*) ;;

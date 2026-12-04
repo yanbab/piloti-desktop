@@ -1,18 +1,13 @@
 # HiDPI (retina) support
 
-Status: no real support yet; a temporary workaround exists.
+Status: no real support yet; waits for displays.setScale from Domicile.
 
-## Temporary workaround (remove with Domicile's fix)
+## Removed workaround
 
-Settings > Displays > Interface scale (100% / 150% / 200%), stored as
-`display-scale` in `org.piloti.desktop.system` / `settings.ini`. At login the
-`piloti` launcher (`start_session`) reads it, or `PILOTI_SCALE=1|1.5|2`, and
-passes `--force-device-scale-factor=<n>` to the engine through
-`DOMICILE_ENGINE_ARGS`, and exports `QT_SCALE_FACTOR` and `GDK_SCALE` (with
-`GDK_DPI_SCALE=0.75` at 150%) for child apps. It applies to every output and
-needs a new login. To remove it: delete the block marked TEMPORARY in
-`data/files/usr/bin/piloti`, the `displayScale` setting (type, default, ini table,
-gschema key) and the "HiDPI (temporary)" section of `DisplaysPane.tsx`.
+A previous `--force-device-scale-factor` workaround (`display-scale` in
+`org.piloti.desktop.system` / `settings.ini` and `PILOTI_SCALE`) was removed
+because forcing Chromium's device scale factor under `ozone-platform=drm`
+breaks DRM scanout/viewport on `vmwgfx` (cropped output and black screen).
 
 
 ## What exists

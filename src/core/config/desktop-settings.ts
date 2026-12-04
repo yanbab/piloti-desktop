@@ -113,8 +113,6 @@ export interface DesktopSettings {
   debugMode: boolean;
   /** Expose Chrome DevTools on localhost:9222 on next login. */
   remoteDevtools: boolean;
-  /** TEMPORARY HiDPI workaround, read by `piloti` at login: "1", "1.5" or "2". Remove once Domicile ships `displays.setScale`. */
-  displayScale: "1" | "1.5" | "2";
   enabledPluginIds: string[];
   computerModel: "mac" | "pc";
   /** Keymap name chosen in Settings; empty leaves the compositor's. */
@@ -208,7 +206,6 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   darkReaderWebEnabled: false,
   debugMode: false,
   remoteDevtools: false,
-  displayScale: "1",
   enabledPluginIds: ["app-indicator", "picture-in-picture", "app-dark-mode"],
   keyboardLayout: "",
   computerModel:

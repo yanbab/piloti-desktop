@@ -3,13 +3,11 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti } from "@/platform/shared/piloti";
 import { Button } from "@/ui/components/ui/button";
-import { Segmented } from "@/ui/components/ui/segmented";
 import {
   GroupedForm,
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
-  GroupedFormRowDescription,
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
@@ -44,7 +42,7 @@ const DEMO_EXTERNAL_SCREEN: ScreenEntry = {
 export function DisplaysPane() {
   const piloti = usePiloti();
   const displays = useDisplays() ?? [];
-  const settings = useDesktopSettings(["activeWorkspace", "workspaceCount", "displayScale"]);
+  const settings = useDesktopSettings(["activeWorkspace", "workspaceCount"]);
   const updateSettings = useUpdateSettings();
   const { systemServices } = useCapabilities();
   const { pushNotification } = useSystemBackends();
@@ -164,32 +162,6 @@ export function DisplaysPane() {
               >
                 {addingVirtual ? _("Adding…") : _("Add 1080p Virtual")}
               </Button>
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      {/* TEMPORARY: remove with the displayScale setting once Domicile ships displays.setScale. */}
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("HiDPI (temporary)")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Interface scale")}</GroupedFormRowTitle>
-              <GroupedFormRowDescription>
-                {_("Workaround until Domicile can scale displays. Takes effect on next login.")}
-              </GroupedFormRowDescription>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Segmented
-                value={settings.displayScale}
-                onChange={(displayScale) => updateSettings({ displayScale })}
-                options={[
-                  { id: "1", label: "100%" },
-                  { id: "1.5", label: "150%" },
-                  { id: "2", label: "200%" },
-                ]}
-              />
             </GroupedFormRowControl>
           </GroupedFormRow>
         </GroupedFormGroup>
