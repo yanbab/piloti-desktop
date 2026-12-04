@@ -119,12 +119,26 @@ export function useOpenPath() {
           launchApp("applications", { payload: `install:${action.format}:${action.path}`, forceNew: true });
           return;
         case "web-file": {
+          const name = action.path.split("/").pop() ?? action.path;
+          const mime = inferMimeType(name, "file");
+          const browserNative =
+            mime === "text/html" ||
+            mime === "application/xhtml+xml" ||
+            mime === "application/pdf";
           if (systemServices) {
+            if (!browserNative && mime && mime !== "application/octet-stream") {
+              launchApp("applications", { payload: `mime:${mime}`, forceNew: true });
+              return;
+            }
             launchDesktopCommand(piloti, ["xdg-open", action.path]);
             return;
           }
           const entry = demoFiles().entry(action.path);
           if (!entry || entry.kind !== "file") return;
+          if (!browserNative && mime && mime !== "application/octet-stream" && !entry.content) {
+            launchApp("applications", { payload: `mime:${mime}`, forceNew: true });
+            return;
+          }
           openWebUrl(demoFiles().pageUrl(entry), { asApp: true, appId: `file:${entry.path}`, title: entry.name });
           return;
         }

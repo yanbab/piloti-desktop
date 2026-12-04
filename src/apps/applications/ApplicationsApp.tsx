@@ -15,7 +15,9 @@ import {
   BriefcaseIcon,
   CheckCircle2Icon,
   Code2Icon,
+  ExternalLinkIcon,
   LayersIcon,
+  Loader2Icon,
   SparklesIcon,
 } from "lucide-react";
 import type { ApplicationsHost } from "@/apps/applications/host";
@@ -51,13 +53,13 @@ const FLATPAK_PERMISSION_DEFS: ReadonlyArray<{
   key: keyof FlatpakPermissionsState;
   label: string;
 }> = [
-    { key: "network", label: "Network Access" },
-    { key: "homeFiles", label: "Home Folder" },
-    { key: "hostFiles", label: "Host Filesystem" },
-    { key: "wayland", label: "Wayland Display" },
-    { key: "audio", label: "Audio & Microphone" },
-    { key: "devices", label: "Devices & USB" },
-  ];
+  { key: "network", label: "Network Access" },
+  { key: "homeFiles", label: "Home Folder" },
+  { key: "hostFiles", label: "Host Filesystem" },
+  { key: "wayland", label: "Wayland Display" },
+  { key: "audio", label: "Audio & Microphone" },
+  { key: "devices", label: "Devices & USB" },
+];
 import { _ } from "@/core/util/i18n";
 import {
   setXdgAppBadgeCount,
@@ -67,8 +69,11 @@ import {
 import { publishWindowMenuState } from "@/platform/shared/app-bridge";
 import {
   ensureFlathubRemote,
+  findFlatpaksByMimeType,
   formatFlatpakStatusMessage,
+  getFlatpakAppDetails,
   getFlatpakPermissions,
+  type FlatpakAppDetails,
   getPopularFlathubApps,
   installAptPackage,
   installDebPackage,
@@ -126,33 +131,33 @@ const PRIMARY_SIDEBAR_KEYS: Array<{
   label: string;
   icon: React.ReactNode;
 }> = [
-    { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
-    { id: "installed", label: "Installed", icon: <CheckCircle2Icon className="size-4" /> },
-    { id: "updates", label: "Updates", icon: <ArrowUpCircleIcon className="size-4" /> },
-  ];
+  { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
+  { id: "installed", label: "Installed", icon: <CheckCircle2Icon className="size-4" /> },
+  { id: "updates", label: "Updates", icon: <ArrowUpCircleIcon className="size-4" /> },
+];
 
 const COLLECTION_SIDEBAR_KEYS: Array<{
   id: "gnome-apps" | "kde-apps";
   label: string;
   icon: React.ReactNode;
 }> = [
-    { id: "gnome-apps", label: "GNOME", icon: <LayersIcon className="size-4" /> },
-    { id: "kde-apps", label: "KDE", icon: <Code2Icon className="size-4" /> },
-  ];
+  { id: "gnome-apps", label: "GNOME", icon: <LayersIcon className="size-4" /> },
+  { id: "kde-apps", label: "KDE", icon: <Code2Icon className="size-4" /> },
+];
 
 const GENRE_SIDEBAR_KEYS: Array<{
   id: ApplicationsCategory;
   label: string;
   icon: React.ReactNode;
 }> = [
-    { id: "Games", label: "Games", icon: <Gamepad2Icon className="size-4" /> },
-    { id: "Graphics", label: "Graphics", icon: <PaletteIcon className="size-4" /> },
-    { id: "Development", label: "Development", icon: <Code2Icon className="size-4" /> },
-    { id: "Productivity", label: "Productivity", icon: <BriefcaseIcon className="size-4" /> },
-    { id: "Multimedia", label: "Multimedia", icon: <MusicIcon className="size-4" /> },
-    { id: "Science", label: "Science", icon: <FlaskConicalIcon className="size-4" /> },
-    { id: "Utilities", label: "Utilities", icon: <WrenchIcon className="size-4" /> },
-  ];
+  { id: "Games", label: "Games", icon: <Gamepad2Icon className="size-4" /> },
+  { id: "Graphics", label: "Graphics", icon: <PaletteIcon className="size-4" /> },
+  { id: "Development", label: "Development", icon: <Code2Icon className="size-4" /> },
+  { id: "Productivity", label: "Productivity", icon: <BriefcaseIcon className="size-4" /> },
+  { id: "Multimedia", label: "Multimedia", icon: <MusicIcon className="size-4" /> },
+  { id: "Science", label: "Science", icon: <FlaskConicalIcon className="size-4" /> },
+  { id: "Utilities", label: "Utilities", icon: <WrenchIcon className="size-4" /> },
+];
 
 const NAV_ITEM_IDS = [
   ...PRIMARY_SIDEBAR_KEYS,
@@ -361,6 +366,12 @@ export function ApplicationsApp({
   const isBusy = activeOp?.status === "running";
 
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
+  const [appDetails, setAppDetails] = React.useState<FlatpakAppDetails | null>(null);
+  const [mimeFilter, setMimeFilter] = React.useState<{
+    mimeType: string;
+    loading: boolean;
+    apps: FlatpakAppEntry[];
+  } | null>(null);
   const [appPermsMap, setAppPermsMap] = React.useState<AppPermissionsMap>(() =>
     readAppPermissionsMap(),
   );
@@ -570,6 +581,25 @@ export function ApplicationsApp({
   }, [catalogSyncVersion, installedEntries, installedSet, popularLoaded, searchResults]);
 
   const filteredItems = React.useMemo(() => {
+    if (mimeFilter) {
+      return mimeFilter.apps.map((entry) => {
+        const installed = installedSet.has(entry.appId);
+        return {
+          id: `flatpak:${entry.appId}`,
+          appId: entry.appId,
+          title: entry.name,
+          subtitle: entry.description || entry.appId,
+          category: classifyFlatpakCategory(entry.mainCategories),
+          origin: entry.origin || "flathub",
+          version: entry.version,
+          installed,
+          installation: entry.installation,
+          iconUrl: entry.iconUrl || flathubIconUrl(entry.appId),
+          mainCategories: entry.mainCategories,
+          flatpak: entry,
+        } satisfies FlatpakCatalogItem;
+      });
+    }
     const q = query.trim().toLowerCase();
     const list = catalogItems.filter((item) => {
       if (category === "installed" && !item.installed) return false;
@@ -615,21 +645,48 @@ export function ApplicationsApp({
     [catalogItems, selectedId],
   );
 
-  // Load permissions for installed Flatpak items when InfoPane is shown.
+  // Load permissions and app details when InfoPane is shown.
   const infoPane = useInfoPane("applications-info");
+  const selectItem = React.useCallback(
+    (id: string | null) => {
+      setSelectedId(id);
+      if (id) infoPane.setOpen(true);
+    },
+    [infoPane],
+  );
   React.useEffect(() => {
-    if (!systemServices || !infoPane.open || !selectedItem?.installed) {
+    if (!infoPane.open || !selectedItem) {
+      setAppDetails(null);
       setPermissions(null);
       return;
     }
     let alive = true;
-    void getFlatpakPermissions(piloti, selectedItem.appId).then((perms) => {
-      if (alive) setPermissions(perms);
+    void getFlatpakAppDetails(
+      piloti,
+      selectedItem.appId,
+      selectedItem.installed,
+      selectedItem.origin,
+    ).then((details) => {
+      if (alive) setAppDetails(details);
     });
+    if (systemServices && selectedItem.installed) {
+      void getFlatpakPermissions(piloti, selectedItem.appId).then((perms) => {
+        if (alive) setPermissions(perms);
+      });
+    } else {
+      setPermissions(null);
+    }
     return () => {
       alive = false;
     };
-  }, [infoPane.open, piloti, selectedItem?.appId, selectedItem?.installed, systemServices]);
+  }, [
+    infoPane.open,
+    piloti,
+    selectedItem?.appId,
+    selectedItem?.installed,
+    selectedItem?.origin,
+    systemServices,
+  ]);
 
   // Helper to run an exclusive streaming Flatpak command cleanly.
   const startOperation = React.useCallback(
@@ -711,11 +768,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                ...prev,
-                status: "canceled",
-                statusMessage: _("Operation canceled"),
-                logs: [...prev.logs, nextLog(_("Operation canceled"), "stderr")],
-              }
+                  ...prev,
+                  status: "canceled",
+                  statusMessage: _("Operation canceled"),
+                  logs: [...prev.logs, nextLog(_("Operation canceled"), "stderr")],
+                }
               : prev,
           );
           if (!progressExpandedRef.current) setActiveOp(null);
@@ -730,11 +787,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                ...prev,
-                status: "done",
-                progress: 100,
-                statusMessage: _("Done"),
-              }
+                  ...prev,
+                  status: "done",
+                  progress: 100,
+                  statusMessage: _("Done"),
+                }
               : prev,
           );
           if (!progressExpandedRef.current) setActiveOp(null);
@@ -743,11 +800,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                ...prev,
-                status: "error",
-                statusMessage: errMsg,
-                logs: [...prev.logs, nextLog(errMsg, "stderr")],
-              }
+                  ...prev,
+                  status: "error",
+                  statusMessage: errMsg,
+                  logs: [...prev.logs, nextLog(errMsg, "stderr")],
+                }
               : prev,
           );
           setProgressExpanded(true);
@@ -1054,9 +1111,21 @@ export function ApplicationsApp({
     const parsed = parseFlatpakPayload(initialPayload);
     if (!parsed) return;
     if (parsed.kind === "app") {
+      setMimeFilter(null);
       setCategory("all");
       setQuery(parsed.appId);
-      setSelectedId(`flatpak:${parsed.appId}`);
+      selectItem(`flatpak:${parsed.appId}`);
+      return;
+    }
+    if (parsed.kind === "mime") {
+      const mimeType = parsed.mimeType;
+      setCategory("all");
+      setQuery("");
+      setMimeFilter({ mimeType, loading: true, apps: [] });
+      void findFlatpaksByMimeType(piloti, mimeType).then((apps) => {
+        setMimeFilter({ mimeType, loading: false, apps });
+        if (apps[0]) selectItem(`flatpak:${apps[0].appId}`);
+      });
       return;
     }
     if (parsed.kind === "apt") {
@@ -1184,7 +1253,7 @@ export function ApplicationsApp({
         if (parsed?.kind === "app") {
           setCategory("all");
           setQuery(parsed.appId);
-          setSelectedId(`flatpak:${parsed.appId}`);
+          selectItem(`flatpak:${parsed.appId}`);
         }
         return;
       }
@@ -1274,9 +1343,17 @@ export function ApplicationsApp({
       header={
         <HeaderBar>
           <HeaderBar.Start>
-            <HeaderHeading className="px-2">
-              {_(CATEGORY_LABELS[category])}
-            </HeaderHeading>
+            <div className="flex items-center gap-2 px-2">
+              <HeaderHeading>
+                {_(CATEGORY_LABELS[category])}
+              </HeaderHeading>
+              {isBusy && (
+                <Loader2Icon
+                  className="size-4 animate-spin opacity-70"
+                  aria-label={_("Loading…")}
+                />
+              )}
+            </div>
           </HeaderBar.Start>
           <HeaderBar.End>
             <HeaderSearch
@@ -1351,6 +1428,27 @@ export function ApplicationsApp({
 
               <InfoPaneRows>
                 <InfoPaneRow label={_("Category")} value={_(selectedItem.category)} />
+                <InfoPaneRow
+                  label={_("Platform")}
+                  value={
+                    appDetails?.arch
+                      ? `Flatpak · ${appDetails.arch}`
+                      : "Flatpak"
+                  }
+                />
+                {appDetails?.runtime && (
+                  <InfoPaneRow
+                    label={_("Runtime")}
+                    value={appDetails.runtime}
+                    title={appDetails.runtime}
+                  />
+                )}
+                {(appDetails?.installedSize || appDetails?.downloadSize) && (
+                  <InfoPaneRow
+                    label={_("Size")}
+                    value={appDetails.installedSize ?? appDetails.downloadSize}
+                  />
+                )}
                 <InfoPaneRow label={_("Remote")} value={selectedItem.origin} />
                 <InfoPaneRow
                   label={_("ID")}
@@ -1362,8 +1460,54 @@ export function ApplicationsApp({
                 )}
                 <InfoPaneRow
                   label={_("Status")}
-                  value={selectedItem.installed ? _("Installed") : _("Available")}
+                  value={
+                    <span className="inline-flex items-center gap-1.5">
+                      {isBusy && activeOp?.id.includes(selectedItem.appId) && (
+                        <Loader2Icon className="size-3 animate-spin" />
+                      )}
+                      {selectedItem.installed ? _("Installed") : _("Available")}
+                    </span>
+                  }
                 />
+                <InfoPaneRow
+                  label="Flathub"
+                  value={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-auto px-1.5 py-0.5 text-xs"
+                      onClick={() =>
+                        launchApp("browser", {
+                          payload: `https://flathub.org/apps/${encodeURIComponent(selectedItem.appId)}`,
+                        })
+                      }
+                    >
+                      {_("Open")}
+                      <ExternalLinkIcon className="ml-1 size-3" />
+                    </Button>
+                  }
+                />
+                {appDetails?.homepage && (
+                  <InfoPaneRow
+                    label={_("Website")}
+                    value={
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-auto px-1.5 py-0.5 text-xs"
+                        title={appDetails.homepage}
+                        onClick={() =>
+                          launchApp("browser", { payload: appDetails.homepage })
+                        }
+                      >
+                        {_("Open")}
+                        <ExternalLinkIcon className="ml-1 size-3" />
+                      </Button>
+                    }
+                  />
+                )}
               </InfoPaneRows>
 
               {selectedItem.installed && (
@@ -1488,10 +1632,10 @@ export function ApplicationsApp({
                         data-selected={selectedId === id ? "true" : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedId(id);
+                          selectItem(id);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") setSelectedId(id);
+                          if (e.key === "Enter") selectItem(id);
                         }}
                         className="piloti-apps-row"
                       >
@@ -1551,8 +1695,25 @@ export function ApplicationsApp({
             </section>
           ) : (
             <>
-              {category === "all" && !query.trim() && featuredItems.length > 0 && (
-                <FeaturedBanner items={featuredItems} onSelect={setSelectedId} />
+              {mimeFilter && (
+                <div className="piloti-apps-updates-header">
+                  <span>
+                    {mimeFilter.loading
+                      ? _("Finding apps for %s…", mimeFilter.mimeType)
+                      : _("Apps supporting %s", mimeFilter.mimeType)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setMimeFilter(null)}
+                  >
+                    {_("Show All")}
+                  </Button>
+                </div>
+              )}
+              {!mimeFilter && category === "all" && !query.trim() && featuredItems.length > 0 && (
+                <FeaturedBanner items={featuredItems} onSelect={selectItem} />
               )}
 
               {filteredItems.length === 0 ? (
@@ -1596,7 +1757,7 @@ export function ApplicationsApp({
                             width: "100%",
                             transform: `translateY(${vRow.start}px)`,
                           }}
-                          onSelect={setSelectedId}
+                          onSelect={selectItem}
                           onInstall={handleInstall}
                           onOpen={handleOpen}
                           onUpdate={handleUpdateOne}

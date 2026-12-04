@@ -1392,5 +1392,19 @@
   "Edit…": "Modifier…",
   "Shared folder:": "Dossier partagé :",
   "Enter a name for this computer on the local network.": "Saisissez un nom pour cet ordinateur sur le réseau local.",
-  "Files, web, remote login & hostname": "Fichiers, web, session à distance et nom d’hôte"
+  "Files, web, remote login & hostname": "Fichiers, web, session à distance et nom d’hôte",
+  "About": "À propos",
+  "Desktop Tools": "Outils du bureau",
+  "GNOME Settings": "Paramètres GNOME",
+  "Official GNOME system & GTK configuration": "Configuration système GNOME et GTK officielle",
+  "Qt 6 Settings": "Paramètres Qt 6",
+  "Qt 6 widget style, fonts & icon theme": "Style de widgets, polices et thème d’icônes Qt 6",
+  "Qt 5 Settings": "Paramètres Qt 5",
+  "Qt 5 widget style, fonts & icon theme": "Style de widgets, polices et thème d’icônes Qt 5",
+  "dconf Editor": "Éditeur dconf",
+  "Browse and edit GSettings / dconf keys": "Parcourir et modifier les clés GSettings / dconf",
+  "Volume Control": "Contrôle du volume",
+  "PipeWire & PulseAudio streams and devices": "Flux et périphériques PipeWire et PulseAudio",
+  "Bluetooth Manager": "Gestionnaire Bluetooth",
+  "Manage paired Bluetooth devices": "Gérer les appareils Bluetooth jumelés"
 }

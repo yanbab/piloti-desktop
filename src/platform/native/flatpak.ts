@@ -6,6 +6,7 @@ import {
 import type { Piloti } from "@/platform/shared/piloti";
 import { Signal } from "@domicile-desktop/sdk/system";
 import { hostFiles } from "@/core/files/host-files";
+import { getEngine } from "@/core/ports/engine";
 import { commandExists, runText } from "./exec";
 
 export type { FlatpakAppEntry };
@@ -691,6 +692,163 @@ function parseFlatpakPermissionLines(raw: string): Partial<FlatpakPermissionsSta
     }
   }
   return result;
+}
+
+export interface FlatpakAppDetails {
+  homepage?: string;
+  installedSize?: string;
+  downloadSize?: string;
+  runtime?: string;
+  arch?: string;
+}
+
+const detailsCache = new Map<string, FlatpakAppDetails>();
+
+/** Fetches size, runtime, arch, and homepage metadata for a Flatpak app. */
+/** Finds Flatpak apps whose AppStream metadata declares support for `mimeType`. */
+export async function findFlatpaksByMimeType(
+  piloti: Pick<Piloti, "processes">,
+  mimeType: string
+): Promise<FlatpakAppEntry[]> {
+  const target = mimeType.trim().toLowerCase();
+  if (!target) return [];
+
+  if (getEngine().capabilities.systemServices) {
+    const py = `
+import glob, gzip, json, os, sys, xml.etree.ElementTree as ET
+mime = sys.argv[1].lower()
+paths = glob.glob("/var/lib/flatpak/appstream/*/*/active/appstream.xml.gz") + glob.glob(os.path.expanduser("~/.local/share/flatpak/appstream/*/*/active/appstream.xml.gz"))
+seen = set()
+out = []
+for p in paths:
+  try:
+    with gzip.open(p, "rb") as f:
+      for ev, el in ET.iterparse(f, events=("end",)):
+        if el.tag != "component":
+          continue
+        if el.attrib.get("type") in ("desktop-application", "desktop", None):
+          mimes = [m.text.strip().lower() for m in el.findall(".//mediatype") + el.findall(".//mimetype") if m.text]
+          if mime in mimes:
+            cid = (el.findtext("id") or "").strip()
+            if cid.endswith(".desktop"):
+              cid = cid[:-8]
+            name = (el.findtext("name") or cid).strip()
+            summary = (el.findtext("summary") or "").strip()
+            if cid and cid not in seen:
+              seen.add(cid)
+              out.append({"appId": cid, "name": name, "summary": summary, "origin": "flathub"})
+        el.clear()
+  except Exception:
+    pass
+print(json.dumps(out[:50]))
+`;
+    try {
+      const res = await piloti.processes.run(["python3", "-c", py, target]);
+      const jsonText = res.match({
+        Ok: (ran) => (ran.code === 0 ? ran.stdout ?? "[]" : "[]"),
+        Err: () => "[]",
+      });
+      const parsed = JSON.parse(jsonText) as Array<{
+        appId: string;
+        name: string;
+        summary?: string;
+        origin?: string;
+      }>;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((h) => ({
+          appId: h.appId,
+          name: h.name,
+          description: h.summary ?? "",
+          origin: h.origin || "flathub",
+          installed: false,
+        }));
+      }
+    } catch {
+      // fall through to keyword fallback
+    }
+  }
+
+  // Fallback / browser demo: match popular hits by MIME subtype keywords
+  const sub = target.split("/")[1] ?? target;
+  const keywords = sub.includes("spreadsheet")
+    ? ["spreadsheet", "calc", "excel", "office"]
+    : sub.includes("document") || sub.includes("word")
+      ? ["document", "writer", "word", "office"]
+      : sub.includes("presentation")
+        ? ["presentation", "impress", "office"]
+        : [sub.replace(/^vnd\./, "").split(".")[0] || sub];
+
+  return popularHits
+    .filter((h) => {
+      const hay = `${h.name} ${h.summary ?? ""} ${h.app_id}`.toLowerCase();
+      return keywords.some((k) => k && hay.includes(k));
+    })
+    .slice(0, 20)
+    .map((hit) => ({
+      appId: hit.app_id,
+      name: hit.name,
+      description: hit.summary ?? "",
+      origin: "flathub",
+      installed: false,
+      ...(hit.icon ? { iconUrl: hit.icon } : {}),
+    }));
+}
+
+export async function getFlatpakAppDetails(
+  piloti: Pick<Piloti, "processes">,
+  appId: string,
+  installed: boolean,
+  remote = "flathub"
+): Promise<FlatpakAppDetails> {
+  const cacheKey = `${appId}:${installed ? 1 : 0}`;
+  const cached = detailsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const details: FlatpakAppDetails = {};
+  if (getEngine().capabilities.systemServices) {
+    try {
+      const argv = installed
+        ? ["flatpak", "info", appId]
+        : ["flatpak", "remote-info", remote || "flathub", appId];
+      const res = await piloti.processes.run(argv);
+      const out = res.match({
+        Ok: (ran) => (ran.code === 0 ? ran.stdout ?? "" : ""),
+        Err: () => "",
+      });
+      for (const line of out.split("\n")) {
+        const idx = line.indexOf(":");
+        if (idx <= 0) continue;
+        const key = line.slice(0, idx).trim().toLowerCase();
+        const val = line.slice(idx + 1).trim();
+        if (!val) continue;
+        if (key === "installed" || key === "installed size") {
+          details.installedSize = val;
+        } else if (key === "download" || key === "download size") {
+          details.downloadSize = val;
+        } else if (key === "runtime") {
+          details.runtime = val;
+        } else if (key === "arch") {
+          details.arch = val;
+        } else if (key === "homepage" || key === "url") {
+          details.homepage = val;
+        }
+      }
+    } catch {
+      // ignore flatpak info errors
+    }
+  }
+
+  if (!details.homepage) {
+    const appstream = await fetchFlathubJson<{
+      urls?: { homepage?: string };
+    }>(`/appstream/${encodeURIComponent(appId)}`);
+    if (appstream?.urls?.homepage) {
+      details.homepage = appstream.urls.homepage;
+    }
+  }
+
+  detailsCache.set(cacheKey, details);
+  return details;
 }
 
 export async function getFlatpakPermissions(

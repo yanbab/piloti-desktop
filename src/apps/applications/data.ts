@@ -109,6 +109,7 @@ export function parseFlatpakPayload(
 ):
   | { kind: "file" | "deb"; path: string }
   | { kind: "apt"; packageName: string }
+  | { kind: "mime"; mimeType: string }
   | { kind: "app"; appId: string }
   | null {
   if (!payload) return null;
@@ -121,6 +122,10 @@ export function parseFlatpakPayload(
     return { kind: "file", path: fileMatch[1] };
   }
   const trimmed = payload.trim();
+  if (/^mime:/i.test(trimmed)) {
+    const mimeType = trimmed.slice("mime:".length).trim();
+    return mimeType ? { kind: "mime", mimeType } : null;
+  }
   if (/^apt:\/\//i.test(trimmed)) {
     const pkg = trimmed.slice("apt://".length).replace(/^\/+/, "").split(/[/?#]/)[0];
     return pkg ? { kind: "apt", packageName: pkg } : null;

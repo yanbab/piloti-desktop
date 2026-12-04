@@ -29,6 +29,31 @@ export async function hasArchiver(piloti: Piloti): Promise<boolean> {
   return commandExists(piloti, "bsdtar").catch(() => false);
 }
 
+/** Returns the subset of `commands` found in `$PATH` (one subprocess). */
+export async function probeAvailableCommands(
+  piloti: Host,
+  commands: readonly string[],
+): Promise<Set<string>> {
+  if (commands.length === 0) return new Set();
+  const res = await piloti.processes.run([
+    "sh",
+    "-c",
+    'for c in "$@"; do command -v "$c" >/dev/null 2>&1 && printf "%s\\n" "$c"; done',
+    "sh",
+    ...commands,
+  ]);
+  return res.match({
+    Ok: (ran) =>
+      new Set(
+        (ran.stdout ?? "")
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    Err: () => new Set(),
+  });
+}
+
 /** Starts the first of these programs that is installed; `false` if none is. */
 async function launchFirst(piloti: Piloti, commands: readonly string[][]): Promise<boolean> {
   for (const argv of commands) {

@@ -1,5 +1,7 @@
 /** Flatpak and package updates as UI code asks for them (`engine-native/flatpak.ts`). */
 export {
+  findFlatpaksByMimeType,
+  getFlatpakAppDetails,
   getFlatpakPermissions,
   listInstalledFlatpaks,
   setFlatpakPermissionOverride,
@@ -28,6 +30,7 @@ export {
 } from "@/platform/native/flatpak";
 export type {
   AptUpdatePackage,
+  FlatpakAppDetails,
   FlatpakAppEntry,
   FlatpakCapabilities,
   FlatpakStreamUpdate,
