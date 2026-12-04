@@ -16,8 +16,22 @@ npm run release -- patch --notes summary.md   # add a summary paragraph to the n
 On `main`, clean and up to date with origin: bumps `package.json`, `package-lock.json`,
 `debian/changelog` and `CHANGELOG.md` (commits since the last tag), builds the `.deb`,
 commits `Release vX.Y.Z`, tags, pushes `main` and the tag, and runs `gh release create`
-with the `.deb`. `--no-build` skips the `.deb`, `--no-push` stops after the local tag.
+with the `.deb`. `--no-build` skips the `.deb`, `--no-push` stops after the local tag,
+`--watch` follows the workflow runs below until they end.
 Needs `gh` logged in. Cloud sessions cannot push tags or create releases: run it on the Mac.
+
+The image and the site are built by GitHub, not by this script, so it works the same
+without your machine afterwards:
+
+- the push of `main` starts *Build, Test & Deploy Website Demo*: Jekyll site and web demo,
+  deployed to Pages (Pages only deploys from `main`, which is why the release commit
+  goes there);
+- the published release starts *Build image*: ISOs for `trixie` and `sid` (45 to 90 min,
+  in parallel), attached to the release with `SHA256SUMS-<suite>` (an ISO over 2 GB is
+  cut in `.iso.part-NN`). `sid` may fail without failing the run.
+
+`gh run list --limit 5` shows them; a failed image build is re-run by hand from
+*Actions ▸ Build image ▸ Run workflow* (release `vX.Y.Z`, `attach_to_release`).
 
 ## Try a branch (Mac)
 

@@ -1,8 +1,9 @@
 name: Build, Test & Deploy Website Demo
 
-# Every push to main builds docs/ with Jekyll (website) with a fresh docs/demo/. Tags and
-# releases don't trigger it: Pages only deploys from main, and a tag run would
-# cancel the main one.
+# Every push to main builds docs/ with Jekyll (website) with a fresh docs/demo/. A
+# release is covered: `npm run release` pushes its commit to main, which runs this.
+# Tags and releases don't trigger it: Pages only deploys from main, and a tag run
+# would cancel the main one.
 
 on:
   push:

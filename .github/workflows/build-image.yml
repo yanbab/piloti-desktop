@@ -1,10 +1,10 @@
 name: Build image
 
 # Builds the Debian live image of image/ on GitHub's runners (free on a public
-# repository). A published release starts it (its .deb goes in the image and the
-# ISO is attached to the release); the website and demo are deployed by
-# deploy-pages.yml, since the release script pushes to main. By hand too
-# (Actions > Build image > Run workflow), where "attach_to_release" is optional.
+# repository). Two ways to start it:
+# - A published release (`npm run release`) builds trixie and sid and attaches
+#   both ISOs to that release. sid is allowed to fail (it moves).
+# - By hand (Actions > Build image > Run workflow), with the inputs below.
 on:
   release:
     types: [published]
@@ -42,13 +42,33 @@ jobs:
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        # A release builds both suites; a manual run builds the chosen one.
+        distribution: ${{ github.event_name == 'release' && fromJSON('["trixie","sid"]') || fromJSON(format('["{0}"]', inputs.distribution)) }}
+    # sid moves: its failure does not fail a release run.
+    continue-on-error: ${{ matrix.distribution == 'sid' && github.event_name == 'release' }}
     env:
       RELEASE: ${{ github.event.release.tag_name || inputs.release || 'latest' }}
-      DISTRIBUTION: ${{ inputs.distribution || 'trixie' }}
+      DISTRIBUTION: ${{ matrix.distribution }}
       INSTALLER: ${{ inputs.installer && 'live' || 'none' }}
+      ATTACH: ${{ github.event_name == 'release' || inputs.attach_to_release }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A release builds the image of the tagged commit.
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Wait for the .deb of the release
+        if: ${{ github.event_name == 'release' }}
+        run: |
+          for i in $(seq 1 30); do
+            gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '^piloti-desktop_.*_all\.deb$' && exit 0
+            echo "no .deb in $RELEASE yet ($i/30)"; sleep 20
+          done
+          echo "no piloti-desktop .deb in release $RELEASE" >&2; exit 1
 
       - name: Free disk space
         run: |
@@ -71,7 +91,7 @@ jobs:
         if: ${{ !inputs.check_only && always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: build-log
+          name: build-log-${{ env.DISTRIBUTION }}
           path: image/build/build.log
           if-no-files-found: ignore
 
@@ -85,7 +105,7 @@ jobs:
           retention-days: 14
 
       - name: Attach the ISO to the release
-        if: ${{ !inputs.check_only && (github.event_name == 'release' || (inputs.attach_to_release && inputs.release != 'latest')) }}
+        if: ${{ !inputs.check_only && env.ATTACH == 'true' && env.RELEASE != 'latest' }}
         run: |
           cd image/output
           # A release asset is limited to 2 GiB: cut a bigger ISO in parts
@@ -95,5 +115,5 @@ jobs:
               split -b 1900M -d "$iso" "$iso.part-" && rm "$iso"
             fi
           done
-          sha256sum * | grep -v '\.sha256$' > SHA256SUMS
+          sha256sum *.iso* | grep -v '\.sha256$' > "SHA256SUMS-$DISTRIBUTION"
           gh release upload "$RELEASE" * --clobber --repo "$GITHUB_REPOSITORY"
