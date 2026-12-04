@@ -8,7 +8,7 @@ import {
   type SharingState,
 } from "@/platform/shared/system-commands";
 import { useWindowActions } from "@/ui/context/DesktopStateContext";
-import { Badge } from "@/ui/components/ui/badge";
+import { StatusDot } from "@/ui/components/ui/badge";
 import { Banner } from "@/ui/components/ui/banner";
 import { Button } from "@/ui/components/ui/button";
 import {
@@ -30,7 +30,9 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
+import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Input } from "@/ui/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { Switch } from "@/ui/components/ui/switch";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
@@ -43,7 +45,6 @@ export function SharingPane() {
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [infoId, setInfoId] = React.useState<string | null>(null);
 
   const [editHostOpen, setEditHostOpen] = React.useState(false);
   const [hostDraft, setHostDraft] = React.useState("");
@@ -90,77 +91,123 @@ export function SharingPane() {
     await refresh();
   };
 
-  const infoService = infoId && state
-    ? state.services.find((s) => s.id === infoId) ?? null
-    : null;
-
   return (
     <GroupedForm>
-      <GroupedFormSection>
-        <div className="flex items-center justify-between gap-2">
-          <GroupedFormSectionTitle>{_("Sharing")}</GroupedFormSectionTitle>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="size-7 p-0"
-            title={_("Refresh")}
-            disabled={loading}
-            onClick={() => void refresh()}
-          >
-            <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} />
-          </Button>
-        </div>
+      <HeaderBar.Portal>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="size-7 p-0"
+          title={_("Refresh")}
+          disabled={loading}
+          onClick={() => void refresh()}
+        >
+          <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} />
+        </Button>
+      </HeaderBar.Portal>
 
+      <GroupedFormSection>
         {error && <Banner>{error}</Banner>}
 
         <GroupedFormGroup>
           {(state?.services ?? []).map((svc) => {
             const busy = busyId === svc.id;
+            const status = !svc.installed
+              ? "unavailable"
+              : svc.active
+                ? "on"
+                : "off";
+            const statusLabel = !svc.installed
+              ? _("Not installed")
+              : svc.active
+                ? _("On")
+                : _("Off");
+
             return (
               <GroupedFormRow key={svc.id}>
                 <GroupedFormRowLabel>
-                  <GroupedFormRowTitle>{_(svc.title)}</GroupedFormRowTitle>
+                  <GroupedFormRowTitle>
+                    {_(svc.title)}
+                  </GroupedFormRowTitle>
                   <GroupedFormRowDescription>
                     {_(svc.description)}
                   </GroupedFormRowDescription>
                 </GroupedFormRowLabel>
                 <GroupedFormRowControl className="flex items-center gap-2">
-                  {!svc.installed && svc.aptPackage ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() =>
-                        launchApp("applications", {
-                          payload: `apt://${svc.aptPackage}`,
-                          forceNew: true,
-                        })
-                      }
-                    >
-                      {_("Install")}
-                    </Button>
-                  ) : (
-                    <Badge tone={svc.installed && svc.active ? "accent" : "neutral"}>
-                      {!svc.installed
-                        ? _("Not installed")
-                        : svc.active
-                          ? _("On")
-                          : _("Off")}
-                    </Badge>
-                  )}
+                  <StatusDot status={status} title={statusLabel} />
                   <Switch
                     checked={svc.active}
                     disabled={!svc.installed || busy}
                     onCheckedChange={(checked) => void handleToggle(svc.id, checked)}
                   />
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="size-7 p-0"
-                    aria-label={_("Details")}
-                    onClick={() => setInfoId(svc.id)}
-                  >
-                    <InfoIcon className="size-4" />
-                  </Button>
+                  <Popover>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="size-7 p-0"
+                          aria-label={_("Details")}
+                        />
+                      }
+                    >
+                      <InfoIcon className="size-4" />
+                    </PopoverTrigger>
+                    <PopoverContent>
+                      <div className="space-y-2.5">
+                        <div>
+                          <GroupedFormRowTitle>{_(svc.title)}</GroupedFormRowTitle>
+                          <p className="text-xs opacity-80">{_(svc.description)}</p>
+                        </div>
+                        {!svc.installed ? (
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs opacity-80">{_(svc.installHint)}</p>
+                            {svc.aptPackage && (
+                              <Button
+                                size="sm"
+                                onClick={() =>
+                                  launchApp("applications", {
+                                    payload: `apt://${svc.aptPackage}`,
+                                    forceNew: true,
+                                  })
+                                }
+                              >
+                                {_("Install")}
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            {svc.address && (
+                              <code className="block break-all text-xs">
+                                {svc.address}
+                              </code>
+                            )}
+                            {svc.usesPublicDir && state && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs opacity-80">
+                                  {_("Shared folder:")} {state.publicDir}
+                                </span>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() =>
+                                    launchApp("nautilus", {
+                                      payload: state.publicDir,
+                                      forceNew: true,
+                                    })
+                                  }
+                                >
+                                  <FolderOpenIcon className="mr-1.5 size-3.5" />
+                                  {_("Open")}
+                                </Button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </GroupedFormRowControl>
               </GroupedFormRow>
             );
@@ -173,7 +220,9 @@ export function SharingPane() {
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Local hostname")}</GroupedFormRowTitle>
+              <GroupedFormRowTitle>
+                {_("Local hostname")}
+              </GroupedFormRowTitle>
               <GroupedFormRowDescription>
                 {_(
                   "Computers on your local network can access your computer at this address.",
@@ -199,75 +248,6 @@ export function SharingPane() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
-
-      <Dialog open={Boolean(infoService)} onOpenChange={(open) => !open && setInfoId(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{infoService ? _(infoService.title) : ""}</DialogTitle>
-            <DialogDescription>
-              {infoService ? _(infoService.description) : ""}
-            </DialogDescription>
-          </DialogHeader>
-
-          {infoService && state && (
-            <div className="space-y-3">
-              {!infoService.installed ? (
-                <div className="flex items-center justify-between gap-2">
-                  <p>{_(infoService.installHint)}</p>
-                  {infoService.aptPackage && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setInfoId(null);
-                        launchApp("applications", {
-                          payload: `apt://${infoService.aptPackage}`,
-                          forceNew: true,
-                        });
-                      }}
-                    >
-                      {_("Install")}
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {infoService.address && (
-                    <code className="block break-all text-xs">
-                      {infoService.address}
-                    </code>
-                  )}
-                  {infoService.usesPublicDir && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs">
-                        {_("Shared folder:")} {state.publicDir}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          launchApp("nautilus", {
-                            payload: state.publicDir,
-                            forceNew: true,
-                          })
-                        }
-                      >
-                        <FolderOpenIcon className="mr-1.5 size-3.5" />
-                        {_("Open")}
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setInfoId(null)}>
-              {_("Done")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={editHostOpen} onOpenChange={setEditHostOpen}>
         <DialogContent className="max-w-sm">

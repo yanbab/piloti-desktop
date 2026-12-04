@@ -76,7 +76,6 @@ export function AppearancePane() {
   return (
     <GroupedForm>
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Appearance")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>

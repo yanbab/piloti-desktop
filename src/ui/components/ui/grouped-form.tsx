@@ -85,7 +85,7 @@ function GroupedFormRowLabel({
   return (
     <div
       data-slot="grouped-form-row-label"
-      className={cn("ui-form-row-label", className)}
+      className={cn("ui-form-row-label min-w-0 flex-1", className)}
       {...props}
     />
   )
@@ -98,7 +98,7 @@ function GroupedFormRowTitle({
   return (
     <div
       data-slot="grouped-form-row-title"
-      className={cn("ui-form-row-title", className)}
+      className={cn("ui-form-row-title truncate", className)}
       {...props}
     />
   )
@@ -112,7 +112,7 @@ function GroupedFormRowDescription({
     <p
       data-slot="grouped-form-row-description"
       className={cn(
-        "ui-form-row-description",
+        "ui-form-row-description truncate",
         className
       )}
       {...props}
@@ -128,7 +128,7 @@ function GroupedFormRowControl({
   return (
     <div
       data-slot="grouped-form-row-control"
-      className={cn("ui-form-row-control", className)}
+      className={cn("ui-form-row-control shrink-0", className)}
       {...props}
     />
   )

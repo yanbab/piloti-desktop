@@ -11,7 +11,6 @@ import {
   KeyboardIcon,
   MonitorIcon,
   PaletteIcon,
-  ShieldCheckIcon,
   SlidersHorizontalIcon,
   TypeIcon,
 } from "lucide-react";
@@ -44,7 +43,6 @@ type SettingsPaneId =
   | "displays"
   | "notifications"
   | "keyboard"
-  | "security"
   | "wallpaper"
   | "sharing"
   | "system"
@@ -55,80 +53,80 @@ const PANES: {
   label: string;
   subtitle: string;
   icon: React.ReactNode;
+  separatorAfter?: boolean;
 }[] = [
-  {
-    id: "appearance",
-    label: "Appearance",
-    subtitle: "Theme, accent color, desktop",
-    icon: <SymbolicIcon name="preferences-desktop-appearance" fallback={PaletteIcon} />,
-  },
-  {
-    id: "fonts",
-    label: "Fonts",
-    subtitle: "Typeface, size, style & rendering",
-    icon: <SymbolicIcon name="preferences-desktop-font" fallback={TypeIcon} />,
-  },
-  {
-    id: "dock",
-    label: "Dock",
-    subtitle: "Size, position, zoom",
-    icon: <LucideDockIcon />,
-  },
-  {
-    id: "topbar",
-    label: "Menubar",
-    subtitle: "Clock, date, seconds, battery",
-    icon: <SymbolicIcon name="preferences-system" fallback={SlidersHorizontalIcon} />,
-  },
-  {
-    id: "displays",
-    label: "Displays",
-    subtitle: "Monitors, virtual cast & workspaces",
-    icon: <SymbolicIcon name="video-display" fallback={MonitorIcon} />,
-  },
-  {
-    id: "keyboard",
-    label: "Keyboard",
-    subtitle: "Language & shortcut keys",
-    icon: <SymbolicIcon name="input-keyboard" fallback={KeyboardIcon} />,
-  },
-  {
-    id: "notifications",
-    label: "Notifications",
-    subtitle: "Banners, previews & history",
-    icon: <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon} />,
-  },
-  {
-    id: "security",
-    label: "Permissions",
-    subtitle: "Flatpak permissions, notifications & search",
-    icon: <SymbolicIcon name="security-high" fallback={ShieldCheckIcon} />,
-  },
-  {
-    id: "wallpaper",
-    label: "Wallpaper",
-    subtitle: "Dynamic meshes & custom backgrounds",
-    icon: <SymbolicIcon name="image-x-generic" fallback={ImageIcon} />,
-  },
-  {
-    id: "sharing",
-    label: "Sharing",
-    subtitle: "Files, web, remote login & hostname",
-    icon: <Share2Icon />,
-  },
-  {
-    id: "system",
-    label: "System",
-    subtitle: "Language",
-    icon: <GlobeIcon />,
-  },
-  {
-    id: "extensions",
-    label: "Extensions",
-    subtitle: "Web extensions & desktop plugins",
-    icon: <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} />,
-  },
-];
+    // Group 1: Appearance & Shell (alphabetical)
+    {
+      id: "appearance",
+      label: "Appearance",
+      subtitle: "Theme, accent color, desktop",
+      icon: <SymbolicIcon name="preferences-desktop-appearance" fallback={PaletteIcon} />,
+    },
+    {
+      id: "dock",
+      label: "Dock",
+      subtitle: "Size, position, zoom",
+      icon: <LucideDockIcon />,
+    },
+    {
+      id: "fonts",
+      label: "Fonts",
+      subtitle: "Typeface, size, style & rendering",
+      icon: <SymbolicIcon name="preferences-desktop-font" fallback={TypeIcon} />,
+    },
+    {
+      id: "topbar",
+      label: "Menubar",
+      subtitle: "Clock, date, seconds, battery",
+      icon: <SymbolicIcon name="preferences-system" fallback={SlidersHorizontalIcon} />,
+    },
+    {
+      id: "wallpaper",
+      label: "Wallpaper",
+      subtitle: "Dynamic meshes & custom backgrounds",
+      icon: <SymbolicIcon name="image-x-generic" fallback={ImageIcon} />,
+      separatorAfter: true,
+    },
+    // Group 2: Hardware & Input (alphabetical)
+    {
+      id: "displays",
+      label: "Displays",
+      subtitle: "Monitors, virtual cast & workspaces",
+      icon: <SymbolicIcon name="video-display" fallback={MonitorIcon} />,
+    },
+    {
+      id: "keyboard",
+      label: "Keyboard",
+      subtitle: "Language & shortcut keys",
+      icon: <SymbolicIcon name="input-keyboard" fallback={KeyboardIcon} />,
+      separatorAfter: true,
+    },
+    // Group 3: System (alphabetical)
+    {
+      id: "extensions",
+      label: "Extensions",
+      subtitle: "Web extensions & desktop plugins",
+      icon: <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} />,
+    },
+    {
+      id: "notifications",
+      label: "Notifications",
+      subtitle: "Banners, previews & history",
+      icon: <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon} />,
+    },
+    {
+      id: "sharing",
+      label: "Sharing",
+      subtitle: "Files, web, remote login & hostname",
+      icon: <Share2Icon />,
+    },
+    {
+      id: "system",
+      label: "System",
+      subtitle: "Language",
+      icon: <GlobeIcon />,
+    },
+  ];
 
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
@@ -139,7 +137,6 @@ const DockPane = React.lazy(() => import("./DockPane").then((m) => ({ default: m
 const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default: m.FontsPane })));
 const KeyboardPane = React.lazy(() => import("./KeyboardPane").then((m) => ({ default: m.KeyboardPane })));
 const NotificationsPane = React.lazy(() => import("./NotificationsPane").then((m) => ({ default: m.NotificationsPane })));
-const SecurityPane = React.lazy(() => import("./SecurityPane").then((m) => ({ default: m.SecurityPane })));
 const SharingPane = React.lazy(() => import("./SharingPane").then((m) => ({ default: m.SharingPane })));
 const TopBarPane = React.lazy(() => import("./TopBarPane").then((m) => ({ default: m.TopBarPane })));
 const WallpaperPane = React.lazy(() => import("./WallpaperPane").then((m) => ({ default: m.WallpaperPane })));
@@ -243,6 +240,7 @@ export function SettingsApp({
     label: _(pane.label),
     icon: pane.icon,
     selected: highlightedPane === pane.id,
+    separatorAfter: pane.separatorAfter,
     onClick: () => setActivePane(pane.id),
   }));
 
@@ -288,18 +286,17 @@ export function SettingsApp({
           )}
         >
           <React.Suspense fallback={null}>
-          {activePane === "appearance" && <AppearancePane />}
-          {activePane === "fonts" && <FontsPane />}
-          {activePane === "dock" && <DockPane />}
-          {activePane === "topbar" && <TopBarPane />}
-          {activePane === "displays" && <DisplaysPane />}
-          {activePane === "keyboard" && <KeyboardPane />}
-          {activePane === "notifications" && <NotificationsPane />}
-          {activePane === "security" && <SecurityPane />}
-          {activePane === "wallpaper" && <WallpaperPane />}
-          {activePane === "sharing" && <SharingPane />}
-          {activePane === "system" && <SystemPane />}
-          {activePane === "extensions" && <ExtensionsPane />}
+            {activePane === "appearance" && <AppearancePane />}
+            {activePane === "fonts" && <FontsPane />}
+            {activePane === "dock" && <DockPane />}
+            {activePane === "topbar" && <TopBarPane />}
+            {activePane === "displays" && <DisplaysPane />}
+            {activePane === "keyboard" && <KeyboardPane />}
+            {activePane === "notifications" && <NotificationsPane />}
+            {activePane === "wallpaper" && <WallpaperPane />}
+            {activePane === "sharing" && <SharingPane />}
+            {activePane === "system" && <SystemPane />}
+            {activePane === "extensions" && <ExtensionsPane />}
           </React.Suspense>
         </div>
       )}

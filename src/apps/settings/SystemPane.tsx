@@ -7,7 +7,6 @@ import {
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
-  GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import {
   Select,
@@ -56,7 +55,6 @@ export function SystemPane() {
   return (
     <GroupedForm>
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("System")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>

@@ -39,19 +39,25 @@ import { FeaturedBanner, FlatpakAppIcon } from "@/apps/applications/FeaturedBann
 import { ProgressFooter } from "@/apps/applications/ProgressFooter";
 import { COLLECTION_APPS } from "@/core/data/app-store-collections";
 import { readVfsStateJson, VFS_STATE_PATHS, writeVfsStateJson } from "@/core/state/vfs-state";
+import {
+  getAppSecurityPrefs,
+  readAppPermissionsMap,
+  writeAppPermissionsMap,
+  type AppPermissionsMap,
+} from "@/core/system/app-permissions";
 import type { FlatpakPermissionsState } from "@/core/system/flatpak-permissions";
 
 const FLATPAK_PERMISSION_DEFS: ReadonlyArray<{
   key: keyof FlatpakPermissionsState;
   label: string;
 }> = [
-  { key: "network", label: "Network Access" },
-  { key: "homeFiles", label: "Home Folder" },
-  { key: "hostFiles", label: "Host Filesystem" },
-  { key: "wayland", label: "Wayland Display" },
-  { key: "audio", label: "Audio & Microphone" },
-  { key: "devices", label: "Devices & USB" },
-];
+    { key: "network", label: "Network Access" },
+    { key: "homeFiles", label: "Home Folder" },
+    { key: "hostFiles", label: "Host Filesystem" },
+    { key: "wayland", label: "Wayland Display" },
+    { key: "audio", label: "Audio & Microphone" },
+    { key: "devices", label: "Devices & USB" },
+  ];
 import { _ } from "@/core/util/i18n";
 import {
   setXdgAppBadgeCount,
@@ -120,33 +126,33 @@ const PRIMARY_SIDEBAR_KEYS: Array<{
   label: string;
   icon: React.ReactNode;
 }> = [
-  { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
-  { id: "installed", label: "Installed", icon: <CheckCircle2Icon className="size-4" /> },
-  { id: "updates", label: "Updates", icon: <ArrowUpCircleIcon className="size-4" /> },
-];
+    { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
+    { id: "installed", label: "Installed", icon: <CheckCircle2Icon className="size-4" /> },
+    { id: "updates", label: "Updates", icon: <ArrowUpCircleIcon className="size-4" /> },
+  ];
 
 const COLLECTION_SIDEBAR_KEYS: Array<{
   id: "gnome-apps" | "kde-apps";
   label: string;
   icon: React.ReactNode;
 }> = [
-  { id: "gnome-apps", label: "GNOME", icon: <LayersIcon className="size-4" /> },
-  { id: "kde-apps", label: "KDE", icon: <Code2Icon className="size-4" /> },
-];
+    { id: "gnome-apps", label: "GNOME", icon: <LayersIcon className="size-4" /> },
+    { id: "kde-apps", label: "KDE", icon: <Code2Icon className="size-4" /> },
+  ];
 
 const GENRE_SIDEBAR_KEYS: Array<{
   id: ApplicationsCategory;
   label: string;
   icon: React.ReactNode;
 }> = [
-  { id: "Games", label: "Games", icon: <Gamepad2Icon className="size-4" /> },
-  { id: "Graphics", label: "Graphics", icon: <PaletteIcon className="size-4" /> },
-  { id: "Development", label: "Development", icon: <Code2Icon className="size-4" /> },
-  { id: "Productivity", label: "Productivity", icon: <BriefcaseIcon className="size-4" /> },
-  { id: "Multimedia", label: "Multimedia", icon: <MusicIcon className="size-4" /> },
-  { id: "Science", label: "Science", icon: <FlaskConicalIcon className="size-4" /> },
-  { id: "Utilities", label: "Utilities", icon: <WrenchIcon className="size-4" /> },
-];
+    { id: "Games", label: "Games", icon: <Gamepad2Icon className="size-4" /> },
+    { id: "Graphics", label: "Graphics", icon: <PaletteIcon className="size-4" /> },
+    { id: "Development", label: "Development", icon: <Code2Icon className="size-4" /> },
+    { id: "Productivity", label: "Productivity", icon: <BriefcaseIcon className="size-4" /> },
+    { id: "Multimedia", label: "Multimedia", icon: <MusicIcon className="size-4" /> },
+    { id: "Science", label: "Science", icon: <FlaskConicalIcon className="size-4" /> },
+    { id: "Utilities", label: "Utilities", icon: <WrenchIcon className="size-4" /> },
+  ];
 
 const NAV_ITEM_IDS = [
   ...PRIMARY_SIDEBAR_KEYS,
@@ -355,6 +361,24 @@ export function ApplicationsApp({
   const isBusy = activeOp?.status === "running";
 
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
+  const [appPermsMap, setAppPermsMap] = React.useState<AppPermissionsMap>(() =>
+    readAppPermissionsMap(),
+  );
+
+  const toggleAppPerm = React.useCallback(
+    (appId: string, key: "notifications" | "search", checked: boolean) => {
+      setAppPermsMap((prev) => {
+        const current = getAppSecurityPrefs(appId, prev);
+        const next: AppPermissionsMap = {
+          ...prev,
+          [appId]: { ...current, [key]: checked },
+        };
+        writeAppPermissionsMap(next);
+        return next;
+      });
+    },
+    [],
+  );
 
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
@@ -687,11 +711,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                  ...prev,
-                  status: "canceled",
-                  statusMessage: _("Operation canceled"),
-                  logs: [...prev.logs, nextLog(_("Operation canceled"), "stderr")],
-                }
+                ...prev,
+                status: "canceled",
+                statusMessage: _("Operation canceled"),
+                logs: [...prev.logs, nextLog(_("Operation canceled"), "stderr")],
+              }
               : prev,
           );
           if (!progressExpandedRef.current) setActiveOp(null);
@@ -706,11 +730,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                  ...prev,
-                  status: "done",
-                  progress: 100,
-                  statusMessage: _("Done"),
-                }
+                ...prev,
+                status: "done",
+                progress: 100,
+                statusMessage: _("Done"),
+              }
               : prev,
           );
           if (!progressExpandedRef.current) setActiveOp(null);
@@ -719,11 +743,11 @@ export function ApplicationsApp({
           setActiveOp((prev) =>
             prev && prev.id === id
               ? {
-                  ...prev,
-                  status: "error",
-                  statusMessage: errMsg,
-                  logs: [...prev.logs, nextLog(errMsg, "stderr")],
-                }
+                ...prev,
+                status: "error",
+                statusMessage: errMsg,
+                logs: [...prev.logs, nextLog(errMsg, "stderr")],
+              }
               : prev,
           );
           setProgressExpanded(true);
@@ -1342,26 +1366,41 @@ export function ApplicationsApp({
                 />
               </InfoPaneRows>
 
-              {selectedItem.installed && permissions && (
+              {selectedItem.installed && (
                 <InfoPaneSection title={_("Permissions")} defaultOpen={false}>
-                  {FLATPAK_PERMISSION_DEFS.map((perm) => (
-                    <InfoPaneSwitchRow
-                      key={perm.key}
-                      label={_(perm.label)}
-                      checked={permissions[perm.key]}
-                      onChange={(checked) => {
-                        setPermissions((prev) =>
-                          prev ? { ...prev, [perm.key]: checked } : prev,
-                        );
-                        void setFlatpakPermissionOverride(
-                          piloti,
-                          selectedItem.appId,
-                          perm.key,
-                          checked,
-                        );
-                      }}
-                    />
-                  ))}
+                  <InfoPaneSwitchRow
+                    label={_("Notifications")}
+                    checked={getAppSecurityPrefs(selectedItem.appId, appPermsMap).notifications}
+                    onChange={(checked) =>
+                      toggleAppPerm(selectedItem.appId, "notifications", checked)
+                    }
+                  />
+                  <InfoPaneSwitchRow
+                    label={_("Show in Search")}
+                    checked={getAppSecurityPrefs(selectedItem.appId, appPermsMap).search}
+                    onChange={(checked) =>
+                      toggleAppPerm(selectedItem.appId, "search", checked)
+                    }
+                  />
+                  {permissions &&
+                    FLATPAK_PERMISSION_DEFS.map((perm) => (
+                      <InfoPaneSwitchRow
+                        key={perm.key}
+                        label={_(perm.label)}
+                        checked={permissions[perm.key]}
+                        onChange={(checked) => {
+                          setPermissions((prev) =>
+                            prev ? { ...prev, [perm.key]: checked } : prev,
+                          );
+                          void setFlatpakPermissionOverride(
+                            piloti,
+                            selectedItem.appId,
+                            perm.key,
+                            checked,
+                          );
+                        }}
+                      />
+                    ))}
                 </InfoPaneSection>
               )}
             </div>

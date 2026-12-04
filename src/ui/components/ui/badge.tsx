@@ -20,3 +20,31 @@ export function Badge({
     />
   );
 }
+
+/** A fixed-size status dot (`on` = bright green, `off` = dark red, `unavailable` = muted). */
+export function StatusDot({
+  status,
+  title,
+  className,
+}: {
+  status: "on" | "off" | "unavailable";
+  title?: string;
+  className?: string;
+}) {
+  return (
+    <span
+      role="status"
+      aria-label={title}
+      title={title}
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        status === "on"
+          ? "bg-emerald-500"
+          : status === "off"
+            ? "bg-red-800 dark:bg-red-700"
+            : "bg-ui-label-tertiary",
+        className,
+      )}
+    />
+  );
+}
