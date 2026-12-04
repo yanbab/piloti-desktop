@@ -18,6 +18,7 @@ libgl1-mesa-dri
 mesa-vulkan-drivers
 locales
 keyboard-configuration
+kbd
 
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
