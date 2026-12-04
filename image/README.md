@@ -122,12 +122,13 @@ Not tried here: the installer path is the least tested part of the image.
 
 Every ISO carries [Calamares](https://calamares.io/) (the same installer on trixie
 and sid; the old Debian installer option stays but is no longer needed). The live
-desktop shows an install icon: `piloti-live-autologin.service` links Calamares' own
-launcher (`/usr/share/applications/calamares.desktop`) as `piloti-install.desktop`
-on the live user's Desktop folder at each live boot only, so an installed system
-never has it. The launcher runs `calamares_polkit`, which the image hook diverts
-to `launch-installer` (`sudo -E calamares`; the live user has passwordless sudo);
-`installed-cleanup.sh` removes the divert on the installed system.
+desktop shows an install icon: `piloti-live-autologin.service` writes
+`piloti-install.desktop` on the live user's Desktop folder at each live boot only,
+so an installed system never has it. Its `Exec` is `launch-installer`, which runs as
+the live user (never pkexec: it drops the session environment, so Qt finds no display)
+and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… calamares -d`
+(the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
+run `/usr/lib/piloti-image/launch-installer` in a terminal on the live system.
 
 ## Boot splash
 

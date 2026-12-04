@@ -64,6 +64,8 @@ xwayland
 # qt6-wayland: Wayland platform plugin (without it Calamares and any Qt 6 app cannot start in the session);
 # libqt6svg6: SVG icons and images (Calamares branding); qt6ct + adwaita-qt6: platform theme and Adwaita style.
 qt6-wayland
+# xcb fallback of the Qt platform (needs libxcb-cursor0 + xwayland above):
+libxcb-cursor0
 libqt6svg6
 qt6ct
 adwaita-qt6
