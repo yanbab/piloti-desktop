@@ -8,7 +8,26 @@ import {
 } from "@/core/apps/module-channel";
 import { devlog } from "@/core/devlog/devlog";
 import type { Piloti } from "@/platform/shared/piloti";
-import { emitShellSignal } from "@/platform/shared/system-commands";
+import {
+  emitShellSignal,
+  type ModuleIpcBridge,
+  startModuleIpcBridge,
+} from "@/platform/shared/system-commands";
+
+let activeBridge: ModuleIpcBridge | null = null;
+
+/** Starts the persistent D-Bus bridge for module IPC and returns a cleanup handle. */
+export function connectModuleIpc(piloti: Pick<Piloti, "processes">): () => void {
+  activeBridge?.stop();
+  const bridge = startModuleIpcBridge(piloti, (words) => {
+    void receiveModuleCommand(words);
+  });
+  activeBridge = bridge;
+  return () => {
+    if (activeBridge === bridge) activeBridge = null;
+    bridge.stop();
+  };
+}
 
 const states = new Map<string, ModuleWindowState>();
 const lastStates = new Map<string, string>();
@@ -59,5 +78,7 @@ export function onModuleRequest(listener: (id: string, request: ModuleRequest) =
 
 export function sendToModule(piloti: Pick<Piloti, "processes">, message: ShellMessage): void {
   if (message.type !== "reply") devlog("ipc", "info", () => `shell → ${message.to}: ${message.type}`);
-  emitShellSignal(piloti, JSON.stringify(message));
+  const payload = JSON.stringify(message);
+  if (activeBridge?.send(payload)) return;
+  emitShellSignal(piloti, payload);
 }

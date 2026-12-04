@@ -297,14 +297,15 @@ File operations are not in the Folders undo history. Code:
 
 `useSettings()` re-renders on any change and is for contexts only (tested).
 
-## Known issues
+## Notes on app-module IPC
 
-- **Calls from an app module are slow.** Each call (`piloti.apps.launch`,
-  `windows.close`…) starts a `piloti send` program, so a module's request costs
-  a process launch (tested on the VM, 2026-11-29: noticeably slow). To fix:
-  keep one process open and send the calls as lines on its input, as Domicile's
-  own Settings does with `domicile-app-host` (`processes.spawn` with `stdin`).
-  The contract does not change; only the carrier in `core/apps/module-channel.ts`.
-  Measured 2026-11-29: `piloti send` ~95 ms a call, a direct socket from one
-  process ~4 ms, but that protocol is not documented by Domicile. Meanwhile
-  window-state changes made while a send waits share it.
+- **Calls from an app module** use a persistent D-Bus bridge
+  (`data/files/usr/share/piloti-desktop/piloti-ipc-bridge.py`), started once by
+  the shell (`connectModuleIpc` in `platform/shared/module-ipc.ts`). Modules
+  send via native `dbus.call` to `org.piloti.Shell.Send` (no process spawn) and
+  receive replies/events via `dbus.match` on `org.piloti.Shell.Message`, which
+  the bridge emits directly over the open session bus connection. Before the
+  bridge is ready or in tests, `createModuleChannel` falls back to
+  `piloti send` and `sendToModule` falls back to `gdbus emit`.
+  Previously, every call spawned `piloti send` (~95 ms) and every reply spawned
+  `gdbus emit`; `stateQueued` still coalesces overlapping state updates.

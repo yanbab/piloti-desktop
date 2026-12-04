@@ -13,10 +13,16 @@ security boundary: any program of the session can send these.
 
 ## Module → shell
 
+When the shell's D-Bus bridge (`org.piloti.Shell`,
+`data/files/usr/share/piloti-desktop/piloti-ipc-bridge.py`) is running, modules
+send calls and state via native `dbus.call` (`org.piloti.Shell.Send`, single
+JSON string argument `JSON.stringify(words)`) with zero process spawns, falling
+back to `piloti send` otherwise:
+
 | What | Carried by | Message |
 |---|---|---|
-| Window state (sent whole, merged by the module) | `piloti send piloti-ipc <id> <state>` | `ModuleWindowState`: `menu` (checked, disabled, hidden per action), `size`, `ready`, `dragRegions`, `watch` |
-| A request, answered once | `piloti send piloti-ipc-do <id> <request>` | `ModuleRequest` below |
+| Window state (sent whole, merged by the module) | `org.piloti.Shell.Send` (fallback `piloti send piloti-ipc <id> <state>`) | `ModuleWindowState`: `menu` (checked, disabled, hidden per action), `size`, `ready`, `dragRegions`, `watch` |
+| A request, answered once | `org.piloti.Shell.Send` (fallback `piloti send piloti-ipc-do <id> <request>`) | `ModuleRequest` below |
 
 `ModuleRequest`:
 
@@ -32,7 +38,9 @@ and `piloti:notify` and `piloti:set-title` messages.
 
 ## Shell → module
 
-By the D-Bus signal `org.piloti.Shell.Message` (JSON; `to` is the module):
+By the D-Bus signal `org.piloti.Shell.Message` (emitted directly through the
+open bridge connection when ready, falling back to `gdbus emit`; JSON, `to` is
+the module):
 
 | `type` | Fields | Meaning |
 |---|---|---|

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { Ok } from "@cprussin/option-result";
+import { Err, Ok } from "@cprussin/option-result";
 import { documentHash, moduleDocument, moduleInstance } from "@/core/data/app-modules";
 import {
   createModuleChannel,
+  IPC_SEND,
+  IPC_SERVICE,
   newModuleId,
   parseAppDragEvent,
   parseRequestWords,
@@ -146,6 +148,70 @@ describe("module channel", () => {
     // A drag's paths; none (or none usable) ends it.
     expect(read({ do: "drag-items", paths: ["/a", "b"] })).toEqual({ do: "drag-items", paths: ["/a"] });
     expect(read({ do: "drag-items", paths: "x" })).toEqual({ do: "drag-items", paths: [] });
+  });
+
+  test("uses dbus.call when available without spawning piloti send", async () => {
+    const ran: string[][] = [];
+    const dbusCalls: unknown[] = [];
+    const items = new ReadableStream({ start() {} });
+    const host = {
+      processes: {
+        run: async (argv: string[]) => {
+          ran.push(argv);
+          return Ok({ code: 0, stdout: "", stderr: "" });
+        },
+      },
+      dbus: {
+        match: async () => Ok({ items }),
+        call: async (req: unknown) => {
+          dbusCalls.push(req);
+          return Ok([]);
+        },
+      },
+    } as never;
+
+    const channel = createModuleChannel(host, "a-1");
+    await channel.publish({ ready: true });
+    await channel.request({ do: "open", path: "/home/user/a.txt" });
+
+    expect(ran).toEqual([]);
+    expect(dbusCalls).toHaveLength(2);
+    expect(dbusCalls[0]).toMatchObject({
+      destination: IPC_SERVICE,
+      ...IPC_SEND,
+      signature: "s",
+    });
+    const sentWords = JSON.parse(
+      (dbusCalls[1] as { body: [string] }).body[0],
+    ) as string[];
+    expect(parseRequestWords(sentWords)?.request).toEqual({
+      do: "open",
+      path: "/home/user/a.txt",
+    });
+  });
+
+  test("falls back to piloti send when dbus.call fails", async () => {
+    const ran: string[][] = [];
+    const items = new ReadableStream({ start() {} });
+    const host = {
+      processes: {
+        run: async (argv: string[]) => {
+          ran.push(argv);
+          return Ok({ code: 0, stdout: "", stderr: "" });
+        },
+      },
+      dbus: {
+        match: async () => Ok({ items }),
+        call: async () => Err({ kind: 7, message: "org.freedesktop.DBus.Error.ServiceUnknown" }),
+      },
+    } as never;
+
+    const channel = createModuleChannel(host, "a-1");
+    await channel.publish({ ready: true });
+
+    expect(ran).toHaveLength(1);
+    expect(ran[0]!.slice(0, 2)).toEqual(["piloti", "send"]);
+    expect(parseStateWords(ran[0]!.slice(2))?.state).toEqual({ ready: true });
   });
 });
 

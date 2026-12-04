@@ -43,7 +43,7 @@ import {
   shellCommandWords,
   type PilotiShellCommandHandlers,
 } from "@/shell/desktop/shell-commands";
-import { receiveModuleCommand } from "@/platform/shared/module-ipc";
+import { connectModuleIpc, receiveModuleCommand } from "@/platform/shared/module-ipc";
 import {
   installWebAppDesktopEntry,
   removeWebAppDesktopEntry,
@@ -470,6 +470,7 @@ function DomicileShellCommandBridge() {
     if (typeof piloti.shell?.commands !== "function") return;
     let stopped = false;
     let stopListening: (() => void) | null = null;
+    const stopBridge = connectModuleIpc(piloti);
 
     void piloti.shell
       .commands(PILOTI_SHELL_COMMAND_HELP, [])
@@ -507,6 +508,7 @@ function DomicileShellCommandBridge() {
 
     return () => {
       stopped = true;
+      stopBridge();
       stopListening?.();
     };
   }, [piloti, systemServices]);

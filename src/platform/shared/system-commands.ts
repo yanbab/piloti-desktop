@@ -170,6 +170,117 @@ export function emitShellSignal(piloti: Pick<Piloti, "processes">, message: stri
   ]);
 }
 
+export interface ModuleIpcBridge {
+  send: (message: string) => boolean;
+  stop: () => void;
+}
+
+const IPC_BRIDGE_SCRIPT = "/usr/share/piloti-desktop/piloti-ipc-bridge.py";
+
+/**
+ * Starts the persistent D-Bus bridge so shell ⇄ module IPC runs over a single
+ * open session bus connection instead of spawning processes per call.
+ */
+export function startModuleIpcBridge(
+  piloti: Pick<Piloti, "processes">,
+  onWords: (words: readonly string[]) => void,
+): ModuleIpcBridge {
+  let ready = false;
+  let stopped = false;
+  let proc: {
+    write: (data: string) => void;
+    closeStdin: () => void;
+    kill: () => void;
+  } | null = null;
+
+  void (async () => {
+    try {
+      const res = await piloti.processes.spawn(
+        ["python3", "-u", IPC_BRIDGE_SCRIPT],
+        { stdin: true },
+      );
+      const child = res.match({ Ok: (p) => p, Err: () => null });
+      if (!child) return;
+      if (stopped) {
+        try {
+          child.closeStdin();
+          child.kill();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      proc = child;
+      void child.exited.then(() => {
+        ready = false;
+        if (proc === child) proc = null;
+      });
+      const reader = child.stdout.getReader();
+      const decoder = new TextDecoder();
+      let carry = "";
+      while (!stopped) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        carry += decoder.decode(value, { stream: true });
+        const lines = carry.split(/\r?\n/);
+        carry = lines.pop() ?? "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          try {
+            const parsed = JSON.parse(trimmed) as unknown;
+            if (Array.isArray(parsed) && parsed.every((w) => typeof w === "string")) {
+              onWords(parsed);
+            } else if (
+              parsed &&
+              typeof parsed === "object" &&
+              (parsed as { ready?: unknown }).ready === true
+            ) {
+              ready = true;
+            }
+          } catch {
+            // ignore malformed bridge output
+          }
+        }
+      }
+    } catch {
+      // No python3 / bridge unavailable: callers fall back to `emitShellSignal`.
+    }
+  })();
+
+  return {
+    send(message: string) {
+      if (stopped || !ready || !proc) return false;
+      try {
+        proc.write(`${message.replace(/[\r\n]+/g, " ")}\n`);
+        return true;
+      } catch {
+        ready = false;
+        return false;
+      }
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      ready = false;
+      const current = proc;
+      proc = null;
+      if (!current) return;
+      try {
+        current.closeStdin();
+      } catch {
+        // ignore
+      }
+      try {
+        current.kill();
+      } catch {
+        // ignore
+      }
+    },
+  };
+}
+
 export interface RendererMemory {
   count: number;
   /** Resident memory of all of them. */

@@ -23,6 +23,12 @@ export type WatchKey = "windows";
 export const IPC_COMMAND = "piloti-ipc";
 /** A request to the shell, answered once: close or focus a window. */
 export const IPC_REQUEST = "piloti-ipc-do";
+export const IPC_SERVICE = "org.piloti.Shell";
+export const IPC_SEND = {
+  path: "/org/piloti/Shell",
+  interface: "org.piloti.Shell",
+  member: "Send",
+} as const;
 export const IPC_SIGNAL = {
   path: "/org/piloti/Shell",
   interface: "org.piloti.Shell",
@@ -223,7 +229,7 @@ export function parseRequestWords(
 
 export interface ChannelHost {
   processes: Pick<Processes, "run">;
-  dbus: Pick<Dbus, "match">;
+  dbus: Pick<Dbus, "match"> & Partial<Pick<Dbus, "call">>;
 }
 
 /** The module's end. */
@@ -237,6 +243,20 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const watching = new Set<WatchKey>();
 
   const run = async (words: string[]) => {
+    if (typeof dbus.call === "function") {
+      try {
+        const called = await dbus.call({
+          bus: Bus.Session,
+          destination: IPC_SERVICE,
+          ...IPC_SEND,
+          signature: "s",
+          body: [JSON.stringify(words)],
+        });
+        if (called.isOk()) return;
+      } catch {
+        // Fall through to `piloti send` before the bridge is ready.
+      }
+    }
     try {
       const ran = await processes.run(["piloti", "send", ...words]);
       const problem = ran.match({
