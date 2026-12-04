@@ -2,11 +2,7 @@
 export {
   readGnomeBackgroundBlob,
   listSystemWallpapers,
-  syncGtkIconTheme,
-  syncGtkTheme,
-  syncGtkCursorTheme,
-  syncQtStyle,
-  syncColorScheme,
+  applyTheme,
   runXdgAutostartOnce,
   ensurePolkitAgent,
   openAppModule,

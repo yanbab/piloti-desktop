@@ -1,4 +1,3 @@
-import { followsScheme } from "@/core/config/color-scheme";
 import { hostFiles } from "@/core/files/host-files";
 import * as React from "react";
 import { currentAppId, renameBoundsKeys } from "@/core/config/renamed-apps";
@@ -64,10 +63,9 @@ import {
 import { clampHistoryLimit } from "@/core/system/notifications";
 import {
   readGnomeBackgroundBlob,
-  syncGtkCursorTheme,
-  syncQtStyle,
-  syncColorScheme,
+  applyTheme,
 } from "@/platform/shared/desktop-integration";
+import { themeSpecFromSettings } from "@/core/theme";
 import { hardware } from "@/platform/shared/hardware";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
 import { startBootPhase } from "@/core/util/perf-log";
@@ -436,14 +434,6 @@ export function useSettingsValue(options?: {
       changed: Partial<DesktopSettings>
     ) => {
       if (systemServices) {
-        // GNOME keys follow through the settings links; GTK 3/4 files don't.
-        if (next.syncGnomeSettings && changed.cursorTheme !== undefined) {
-          void syncGtkCursorTheme(piloti, next.cursorTheme);
-        }
-        if (changed.qtStyle !== undefined) {
-          void syncQtStyle(piloti, next.qtStyle);
-        }
-
         if (changed.nightLight !== undefined) {
           piloti.displays
             .setColorTemperature(next.nightLight ? 4200 : 6500)
@@ -839,16 +829,13 @@ export function useSettingsValue(options?: {
     piloti.theme,
   ]);
 
-  // GTK 3/4, Chromium "use GTK" and Qt6 read their own config: tell them (debounced).
+  // GTK 3/4, GNOME, Chromium "use GTK" and Qt 5/6 read their own config: one
+  // debounced trigger hands them the whole look (`core/theme`), which skips
+  // whatever is already current.
   React.useEffect(() => {
     if (!systemServices) return;
     const t = setTimeout(() => {
-      void syncColorScheme(piloti, resolvedTheme, {
-        highContrast: settings.highContrast,
-        qt: followsScheme(settings.qtStyle),
-        gtkTheme: settings.syncGnomeSettings ? settings.gtkTheme : "",
-        iconTheme: settings.syncGnomeSettings ? settings.iconTheme : "",
-      });
+      void applyTheme(piloti, themeSpecFromSettings(settingsRef.current, resolvedTheme));
     }, 300);
     return () => clearTimeout(t);
   }, [
@@ -859,6 +846,11 @@ export function useSettingsValue(options?: {
     settings.qtStyle,
     settings.gtkTheme,
     settings.iconTheme,
+    settings.cursorTheme,
+    settings.accentColor,
+    settings.customAccentHex,
+    settings.gtkFontName,
+    settings.gtkMonospaceFontName,
     settings.syncGnomeSettings,
   ]);
 

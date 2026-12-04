@@ -1,0 +1,97 @@
+import { GTK_DIRS, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, type QtVersion } from "./targets";
+import { themeSpecKey, type ThemeSpec } from "./spec";
+
+/** What the theme writers need from the system; paths are relative to `$HOME`. */
+export interface ThemeHost {
+  /** Text of a file; `null` when it doesn't exist. */
+  readText(path: string): Promise<string | null>;
+  /** Creates the folder if needed; false when the write failed. */
+  writeText(path: string, text: string): Promise<boolean>;
+  /** Current value of a GNOME key, unquoted; `null` when the key doesn't exist. */
+  gsettingsGet(schema: string, key: string): Promise<string | null>;
+  gsettingsSet(schema: string, key: string, value: string): Promise<boolean>;
+  /** Whether the Adwaita-Qt style plugin is installed for that Qt version. */
+  adwaitaQtAvailable(version: QtVersion): Promise<boolean>;
+}
+
+export interface ThemeApplyResult {
+  /** What changed: file paths and `schema key` names. Empty when everything was current. */
+  changed: string[];
+  warnings: string[];
+}
+
+/**
+ * The one entry point for how light/dark, accent, fonts, icons and cursor reach
+ * toolkits that read their own config. Applying is idempotent: a spec equal to
+ * the last one is skipped, files and GNOME keys already holding the value are
+ * not written.
+ */
+export function createThemeApplier(host: ThemeHost) {
+  let lastKey: string | null = null;
+  let running: Promise<ThemeApplyResult> | null = null;
+  let queued: ThemeSpec | null = null;
+  /** Keys GNOME doesn't have (accent-color before GNOME 47): not retried. */
+  const unsupported = new Set<string>();
+  const qtAvailable = new Map<QtVersion, boolean>();
+
+  async function writeIfChanged(path: string, build: (current: string) => string, changed: string[]) {
+    const current = (await host.readText(path)) ?? "";
+    const next = build(current);
+    if (next === current || (!current && !next)) return;
+    if (await host.writeText(path, next)) changed.push(path);
+  }
+
+  async function run(spec: ThemeSpec): Promise<ThemeApplyResult> {
+    const changed: string[] = [];
+    const warnings: string[] = [];
+
+    for (const dir of GTK_DIRS) {
+      await writeIfChanged(`${dir}/settings.ini`, (text) => gtkSettingsIni(text, spec), changed);
+      await writeIfChanged(`${dir}/gtk.css`, (text) => gtkAccentCss(text, spec), changed);
+    }
+
+    for (const { schema, key, value } of gsettingsEntries(spec)) {
+      const id = `${schema} ${key}`;
+      if (unsupported.has(id)) continue;
+      const current = await host.gsettingsGet(schema, key);
+      if (current === null) {
+        // Without the key (or without gsettings) there is nothing to set.
+        unsupported.add(id);
+        continue;
+      }
+      if (current === value) continue;
+      if (await host.gsettingsSet(schema, key, value)) changed.push(id);
+    }
+
+    for (const version of [5, 6] as const) {
+      if (!qtAvailable.has(version)) qtAvailable.set(version, await host.adwaitaQtAvailable(version));
+      const available = qtAvailable.get(version)!;
+      const { dir, file } = QT_CONF[version];
+      await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available), changed);
+      if (!available) warnings.push(`Adwaita-Qt for Qt ${version} is not installed: Qt ${version} apps use Fusion.`);
+    }
+    return { changed, warnings };
+  }
+
+  /** Applies `spec`; calls during a run collapse into one more run with the latest spec. */
+  async function apply(spec: ThemeSpec): Promise<ThemeApplyResult> {
+    const key = themeSpecKey(spec);
+    if (running) {
+      queued = spec;
+      return running;
+    }
+    if (key === lastKey) return { changed: [], warnings: [] };
+    lastKey = key;
+    running = run(spec).finally(() => {
+      running = null;
+      const next = queued;
+      queued = null;
+      if (next) void apply(next);
+    });
+    return running;
+  }
+
+  return { apply };
+}
+
+export type ThemeApplier = ReturnType<typeof createThemeApplier>;
