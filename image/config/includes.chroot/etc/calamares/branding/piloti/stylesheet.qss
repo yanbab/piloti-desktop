@@ -1,0 +1,32 @@
+#sidebarApp,
+#sidebarMenuApp {
+    background-color: #241f31;
+    color: #ffffff;
+}
+
+#sidebarMenuApp::item {
+    color: #deddda;
+    background-color: transparent;
+}
+
+#sidebarMenuApp::item:selected {
+    color: #ffffff;
+    background-color: #3584e4;
+}
+
+QTabBar::tab {
+    background-color: #2c2c2e;
+    color: #deddda;
+    padding: 6px 12px;
+}
+
+QTabBar::tab:hover {
+    background-color: #38383c;
+    color: #ffffff;
+}
+
+QTabBar::tab:selected {
+    background-color: #3584e4;
+    color: #ffffff;
+}
+
