@@ -2,6 +2,18 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.6 — 2026-12-04
+
+Changes since v0.11.5.
+
+- `39579a3` feat: restructure desktop environment with modular apps and shell components
+- `3724df9` Release builds the images, site and demo on GitHub; add the missing scripts/release.mjs (#72)
+- `20c27f6` Build the image when a release is published (#71)
+- `72cb335` Image: Qt 6 Wayland plugin, Adwaita-Qt6, theme defaults; installer launcher names the Qt platform (#69)
+- `08a8ae1` Move theme sync into one core/theme engine
+- `7a7540e` Add npm run release; remove vm-update.sh and vm-dev.sh; scripts print help by default
+- `ef28dc9` image: drop fonts-ubuntu (not available in Debian sid main)
+
 ## 0.11.5 — 2026-12-04
 
 Changes since v0.11.4. The image and boot changes (Calamares, Plymouth, greetd, live autologin) are untested on hardware.
