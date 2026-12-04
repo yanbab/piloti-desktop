@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/core";
 import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
-import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
+import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";

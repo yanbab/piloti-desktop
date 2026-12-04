@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { appTimings, logAppLaunch, recordAppReady, setAppMemory } from "@/core/util/perf-log";
 import { parseRendererMemory } from "@/platform/shared/system-commands";
-import { describeStarts } from "@/ui/apps/console/AppsModule";
+import { describeStarts } from "@/apps/console/AppsModule";
 
 describe("app start measures", () => {
   test("counts each launch once, by the way the app ran", () => {

@@ -43,9 +43,9 @@ in `piloti-macos.css`.
 
 | Folder | Holds |
 |---|---|
-| `ui/apps/<app>/` | One built-in app: its components and the helpers only it uses. `main.tsx` is its isolated module entry |
-| `ui/shell/<feature>/` | Desktop, menu bar, Dock, launcher, overview, windows, notifications, session, dialogs |
-| `ui/components/` | `ui/` widgets, `elements/` app chrome, `common/` pieces shared by apps and shell |
+| `apps/<app>/` | One built-in app: its components and the helpers only it uses. `main.tsx` is its isolated module entry |
+| `shell/<feature>/` | Desktop, menu bar, Dock, launcher, overview, windows, notifications, session, dialogs |
+| `ui/components/` | `ui/` widgets, `elements/` app chrome & Piloti pieces shared by apps and shell |
 | `ui/context/`, `ui/hooks/`, `ui/dnd/` | Shared state, hooks, drag and drop |
 | `platform/` | Adapters: `shared/` (what UI code calls), `native/` (Linux), `web/` (demo) |
 | `core/ports/` | Interfaces: `Piloti`, `vfs`, settings, hardware, the public shell API, `AppHost` and `Apps` |
@@ -56,26 +56,26 @@ in `piloti-macos.css`.
 
 | Area | Files |
 |---|---|
-| Window manager, frame | `ui/shell/windows/WindowManager.tsx`, `ui/components/ui/window.tsx`; window contents: `WindowBody.tsx` and `*Surface.tsx` |
-| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `ui/shell/windows/WindowBody.tsx`, `launchApp` and `builtinExecMap` in `ui/context/WindowsContext.tsx` |
-| Menus | `ui/shell/menubar/MenuBar.tsx`, `ui/components/common/AppMenuItems.tsx`, `publishWindowMenuState` (`platform/shared/app-bridge.ts`) |
+| Window manager, frame | `shell/windows/WindowManager.tsx`, `ui/components/ui/window.tsx`; window contents: `WindowBody.tsx` and `*Surface.tsx` |
+| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` and `builtinExecMap` in `ui/context/WindowsContext.tsx` |
+| Menus | `shell/menubar/MenuBar.tsx`, `ui/components/elements/AppMenuItems.tsx`, `publishWindowMenuState` (`platform/shared/app-bridge.ts`) |
 | Popups (one at a time) | `ui/hooks/popup-layer.ts` |
-| Floating windows | `core/windows/floating-window.ts`, `ui/dnd/pointer-drag.ts`, `ui/shell/windows/PresentationOverlay.tsx` |
+| Floating windows | `core/windows/floating-window.ts`, `ui/dnd/pointer-drag.ts`, `shell/windows/PresentationOverlay.tsx` |
 | Window presentations | `core/windows/window-presentation.ts`, `ui/context/PluginsContext.tsx`, `core/plugins/types.ts` |
 | Bundled plugins | `data/files/usr/share/piloti/plugins/`; the demo-only example is in `data/files/home/user/.config/piloti/plugins/` |
 | Icon grid | `ui/components/ui/icon-grid.tsx`, `core/files/desktop-icons.ts`, `ui/fx/drag-feedback.ts` |
 | Folders tree | `ui/components/ui/folder-tree-view.tsx`, `ui/hooks/use-folder-tree.ts`, `core/files/folder-tree.ts` |
 | Effects (piloti-fx) | `ui/fx/motion.ts` (curves, durations, `fxTransition`), `ui/fx/fx.css` (`--fx-*`), `ui/fx/slide.ts` (edge panels), `ui/fx/drag-feedback.ts` |
-| Item drag and drop | `ui/dnd/{item-drop,drag-ghost}.ts`, `ui/shell/dock/dock-pins.ts` |
+| Item drag and drop | `ui/dnd/{item-drop,drag-ghost}.ts`, `shell/dock/dock-pins.ts` |
 | Folder views | `ui/components/ui/folder-icon-view.tsx`, `ui/hooks/{use-folder-ops,use-external-file-drop,use-launcher-items}.ts`, `core/files/folder-items.ts` |
 | Icons ([details](#icons)) | `core/xdg/xdg-icon-theme.ts`, `core/icons/{icon-accent-tint,shell-icon-names}.ts` |
 | UI symbols ([details](./SYMBOLIC-ICONS.md)) | `ui/components/ui/symbolic-icon.tsx`, `core/icons/symbolic-icons.ts` |
 | Web browser | `WebViewSurface.tsx`, `BrowserTabsSurface.tsx`, `BrowserTabBar.tsx`; tabs as layout trees (`core/windows/layout/`, held in `WindowsContext.tsx`). A tab is a Domicile browser window; iframes must not move on reorder |
 | Settings | `ui/context/SettingsContext.tsx`, `piloti-settings-ini.ts` |
-| Separate apps | `ui/apps/module-app.tsx` (module runtime); hosts in `platform/shared/app-{shell,module}-host.ts`; `core/apps/module-channel.ts`; list in `core/data/app-modules.ts` |
-| App chrome | `ui/components/elements/` (`AppWindow`, `HeaderBar`, `AppSplitView`…), fed by `ui/shell/windows/WindowAppChrome.tsx`. Apps only lay out content (`tests/unit/app-styling.test.ts`) |
+| Separate apps | `apps/module-app.tsx` (module runtime); hosts in `platform/shared/app-{shell,module}-host.ts`; `core/apps/module-channel.ts`; list in `core/data/app-modules.ts` |
+| App chrome | `ui/components/elements/` (`AppWindow`, `HeaderBar`, `AppSplitView`…), fed by `shell/windows/WindowAppChrome.tsx`. Apps only lay out content (`tests/unit/app-styling.test.ts`) |
 | Sidebar apps | `ui/components/ui/adw-split-view.tsx` |
-| On-screen keyboard | `ui/shell/osk/` (panel, shell-field target), layouts in `core/osk/osk-layouts.ts`, target interface `core/ports/text-input.ts` |
+| On-screen keyboard | `shell/osk/` (panel, shell-field target), layouts in `core/osk/osk-layouts.ts`, target interface `core/ports/text-input.ts` |
 
 ## Checking in the demo
 

@@ -9,7 +9,7 @@ import {
   frameHistoryList,
   goFrame,
   stepFrame,
-} from "@/ui/shell/windows/demo-frame-history";
+} from "@/shell/windows/demo-frame-history";
 
 const steps: string[] = [];
 const history = { back: () => steps.push("back"), forward: () => steps.push("forward") };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { HISTORY_MENU_LIMIT, historyMenuEntries } from "@/ui/shell/windows/browser-history-menu";
+import { HISTORY_MENU_LIMIT, historyMenuEntries } from "@/shell/windows/browser-history-menu";
 
 describe("historyMenuEntries", () => {
   test("one side, nearest first, title or address", () => {

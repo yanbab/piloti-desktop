@@ -32,7 +32,7 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "@/ui/components/ui/symbols";
-import { AppSquircleIcon } from "@/ui/components/common/AppSymbol";
+import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import type { ListViewSort } from "@/ui/components/ui/list-view";
 import { DynamicFileIcon, useOpenFolderPaths } from "@/ui/components/folder-icons";

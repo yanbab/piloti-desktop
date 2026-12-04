@@ -5,7 +5,7 @@ import {
   formatDownloadSize,
   freeDownloadPath,
   numberedFileName,
-} from "@/ui/shell/windows/browser-downloads";
+} from "@/shell/windows/browser-downloads";
 
 const dl = (state: DownloadState, receivedBytes: number, totalBytes: number): Download => ({
   id: String(Math.random()),

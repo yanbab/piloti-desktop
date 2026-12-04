@@ -6,8 +6,8 @@ import {
   serializeHistory,
   withAliases,
   HISTORY_LIMIT,
-} from "@/ui/apps/terminal/piloti-shell-config";
-import { createShellCommands } from "@/ui/apps/terminal/piloti-commands";
+} from "@/apps/terminal/piloti-shell-config";
+import { createShellCommands } from "@/apps/terminal/piloti-commands";
 
 describe("piloti shell config", () => {
   test("defaults apply until the file has an [alias] section", () => {

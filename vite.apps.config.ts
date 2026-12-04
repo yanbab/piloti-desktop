@@ -12,7 +12,7 @@ const id = process.env.APP ?? "calculator";
 // What a module may not need up front (a language, the Lottie player, the app
 // itself for Folders) is a chunk of its own, next to the entry: the .deb copies
 // the module's directory flat. Folders learns `$HOME` before loading the app
-// (`src/ui/apps/files/main.tsx`), which the build checks.
+// (`src/apps/files/main.tsx`), which the build checks.
 const HOME_FIRST = new Set(["files", "app-store", "terminal"]);
 
 export default defineConfig({
@@ -22,7 +22,7 @@ export default defineConfig({
   },
   base: "./",
   plugins: [
-    moduleCssSources(`src/ui/apps/${id}/main.tsx`, path.resolve(__dirname, "src")),
+    moduleCssSources(`src/apps/${id}/main.tsx`, path.resolve(__dirname, "src")),
     react(),
     tailwindcss(),
     cssInTheModule(),
@@ -36,7 +36,7 @@ export default defineConfig({
     cssCodeSplit: false,
     modulePreload: false,
     rollupOptions: {
-      input: `src/ui/apps/${id}/main.tsx`,
+      input: `src/apps/${id}/main.tsx`,
       output: { entryFileNames: `${id}.js`, chunkFileNames: `${id}-[name]-[hash].js` },
       preserveEntrySignatures: "exports-only",
     },

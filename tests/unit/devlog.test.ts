@@ -4,7 +4,7 @@ import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers, vfsWatchInfo } fr
 import { traceApi } from "@/core/devlog/trace-api";
 import { runShellCall } from "@/core/ports/shell-calls";
 import type { Vfs } from "@/core/ports/vfs";
-import { appendLogEntries, matchesLogFilter } from "@/ui/apps/logs/filter";
+import { appendLogEntries, matchesLogFilter } from "@/apps/logs/filter";
 
 beforeEach(() => {
   resetDevlog();

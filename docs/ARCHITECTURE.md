@@ -17,15 +17,18 @@ src/
   core/        plain TypeScript: ports/ (interfaces), apps/, config/, xdg/,
                files/, windows/, system/, state/, data/, locales/, util/
   platform/    adapters: shared/ (what UI code calls), native/ (Linux), web/ (demo)
-  ui/          React: apps/, shell/, components/, context/, hooks/, dnd/, styles/
-  piloti-*.tsx entry points: they pick the platform and mount the UI
+  ui/          shared React: components/, context/, hooks/, dnd/, fx/, styles/
+  shell/       desktop shell: desktop/, menubar/, dock/, launcher/, overview/, windows/, notifications/, session/, dialogs/, osk/
+  apps/        built-in apps: one folder per app, `main.tsx` is its isolated module entry
+  piloti-*.tsx entry points: they pick the platform and mount the shell or greeter
 ```
 
 | Layer | May import | Never |
 |---|---|---|
-| `core/` | `core/` | `platform/`, `ui/` |
-| `platform/` | `core/`, `platform/` | `ui/` |
-| `ui/` | `core/`, `platform/shared/` | `platform/native`, `platform/web` (types excepted) |
+| `core/` | `core/` | `platform/`, `ui/`, `shell/`, `apps/` |
+| `platform/` | `core/`, `platform/` | `ui/`, `shell/`, `apps/` |
+| `ui/` | `core/`, `platform/shared/`, `ui/` | `shell/`, `apps/`, `platform/native`, `platform/web` (types excepted) |
+| `shell/`, `apps/` | `core/`, `platform/shared/`, `ui/` | `platform/native`, `platform/web` (types excepted) |
 
 `tests/unit/engine-boundary.test.ts` checks it.
 
@@ -63,7 +66,7 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 | What | API | Stored in |
 |---|---|---|
 | Files | `piloti.vfs`; views use `useVfsList` / `useVfsText`… | the disk |
-| Settings | schema + key (`defineSettings`, `useDesktopSettings`) | desktop: dconf (Linux, schema installed) or `settings.ini`; apps: `ui/apps/<app>.ini` |
+| Settings | schema + key (`defineSettings`, `useDesktopSettings`) | desktop: dconf (Linux, schema installed) or `settings.ini`; apps: `apps/<app>.ini` |
 | Shell state | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
 
 - **Default files, one source.** Whatever a normal install needs (including
@@ -118,14 +121,14 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
 - Windows keep their DOM order and are hidden with CSS, so iframes don't reload.
 - A window's view, and each web tab's, is rendered once in a flat list and
-  shown in its window through a slot (`ui/shell/windows/surface-host.tsx`):
+  shown in its window through a slot (`shell/windows/surface-host.tsx`):
   a tab moving to another window keeps its React state (an iframe moved
   between windows still reloads). Presses and double-clicks in a view are
   handed to its window (`WindowHandle.pointerDown`, `doubleClick`).
 - Bounds and workspace are saved per URL, document or app.
 - Folders opened on a folder keeps view, sort and zoom per folder
   (`metadata::piloti-view`); opened without one, a single view in
-  `apps/folders.ini`, with the info pane (`ui/apps/files/folder-view.ts`).
+  `apps/folders.ini`, with the info pane (`apps/files/folder-view.ts`).
 - New webview windows stay hidden until ready (2.5 s limit).
 
 ## Built-in apps
@@ -218,7 +221,7 @@ demo's iframe it has Piloti Shell only, and asks the page around it for the
 settings, launching and opening (`FrameRequest` in `app-bridge.ts`). Every
 module should have such an iframe entry, so it can be tried in the demo.
 
-The App Store (`app-store`) takes an `AppStoreHost` (`ui/apps/app-store/host.ts`:
+The App Store (`app-store`) takes an `AppStoreHost` (`apps/app-store/host.ts`:
 settings, icons, launch and open, notifications, plugins), the same way: the shell
 provides one from its contexts (`shell-host.tsx`); the module and the iframe build
 one with `standalone-host.ts`, which reads the settings, the icon themes, the
@@ -232,7 +235,7 @@ Folders (`files`, windows of the app `nautilus`) and the views it shares with
 the Desktop (icon grid, folder layout, item menu, path label) take a `FilesHost`
 (`ui/components/files-host.ts`): settings, apps and icons, launch and open, the
 windows. The shell provides it to all its views (`ui/context/ShellFilesHost.tsx`);
-the module and the demo's iframe build one with `ui/apps/files/standalone-host.ts`
+the module and the demo's iframe build one with `apps/files/standalone-host.ts`
 and ask the shell to launch and open (`launch` and `open` requests), as the
 shell's Folders would. Its paths are real ones, so its `main.tsx` learns `$HOME`
 before loading the app, which is a chunk of its own (`HOME_FIRST` in
@@ -245,7 +248,7 @@ Domicile each pointer move goes to the surface under the pointer, so the
 module only reports its drag (`drag-items`). The same for a button in a
 module's titlebar: pressed and moved past the threshold, the page sends
 `drag-window` and the shell starts the window's move from there (GNOME-style;
-`watchControlDrags` in `ui/apps/module-overlay.ts`). Once the pointer leaves the
+`watchControlDrags` in `apps/module-overlay.ts`). Once the pointer leaves the
 window the shell owns the drag, as a compositor does: a layer over the whole
 screen takes the pointer, the shell draws the items, lights its targets and
 drops (`ui/dnd/app-drag.ts`). Over a module window it tells that module where
@@ -258,7 +261,7 @@ Its undo history is its own window's. Folders stays in the shell by default
 until dragging out of its own process is tried on Linux.
 
 **Porting an app:** a `host.ts` with what it needs, a `shell-host.tsx` for the
-shell, a `main.tsx` calling `mountModuleApp` (`ui/apps/module-app.tsx`), a line in
+shell, a `main.tsx` calling `mountModuleApp` (`apps/module-app.tsx`), a line in
 `core/data/app-modules.ts` and `run-mode.ts`, and its name in `build:apps`. The
 runtime gives every module the desktop's look and language (read from dconf as
 the shell does, and followed), its settings and state, notifications

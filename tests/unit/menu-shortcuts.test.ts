@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildIssueUrl } from "@/ui/shell/menubar/app-help-links";
+import { buildIssueUrl } from "@/shell/menubar/app-help-links";
 import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 
 describe("menu shortcuts", () => {

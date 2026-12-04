@@ -20,7 +20,7 @@ import {
   shouldShowNotificationBanner,
   toToastId,
 } from "@/core/system/notifications";
-import { pilotiToastManager } from "@/ui/shell/notifications/toast-manager";
+import { pilotiToastManager } from "@/ui/context/backends/toast-manager";
 import type { DesktopSettings } from "@/ui/context/SettingsContext";
 
 let nextNotifCounter = 5000;

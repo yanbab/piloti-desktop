@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { describePermissions } from "@/ui/shell/windows/BrowserPagePrompts";
+import { describePermissions } from "@/shell/windows/BrowserPagePrompts";
 
 describe("permission request text", () => {
   it("joins camera and microphone, and names the others", () => {

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { complete } from "@/ui/apps/terminal/piloti-completion";
-import { createRepl, expandAliases, formatValue, runLine, type ProgramRunner } from "@/ui/apps/terminal/piloti-repl";
-import { createShellCommands } from "@/ui/apps/terminal/piloti-commands";
-import { runTop } from "@/ui/apps/terminal/piloti-top";
-import { runInTerminal } from "@/ui/apps/terminal/piloti-run";
+import { complete } from "@/apps/terminal/piloti-completion";
+import { createRepl, expandAliases, formatValue, runLine, type ProgramRunner } from "@/apps/terminal/piloti-repl";
+import { createShellCommands } from "@/apps/terminal/piloti-commands";
+import { runTop } from "@/apps/terminal/piloti-top";
+import { runInTerminal } from "@/apps/terminal/piloti-run";
 import { parseMimeAppsList } from "@/core/xdg/xdg-mimeapps";
 import type { Vfs } from "@/core/ports/vfs";
 

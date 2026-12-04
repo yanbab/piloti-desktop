@@ -158,15 +158,15 @@ describe("engine kind", () => {
 describe("plain backend boundary", () => {
   it("core/apps imports no React, UI or platform", () => {
     const offenders = sources(path.join(SRC, "core/apps"))
-      .filter((file) => /from "(react|@\/(ui|platform)\/)/.test(code(file)))
+      .filter((file) => /from "(react|@\/(ui|shell|apps|platform)\/)/.test(code(file)))
       .map((file) => path.relative(SRC, file));
     expect(offenders).toEqual([]);
   });
 });
 
 /**
- * `core/` is plain TypeScript, `platform/` its adapters, `ui/` the React shell
- * and apps. Imports go down only.
+ * `core/` is plain TypeScript, `platform/` its adapters, `ui/` shared React,
+ * `shell/` and `apps/` the desktop shell and built-in apps. Imports go down only.
  */
 describe("layers", () => {
   /** Files of `layer` that import from `forbidden`, types included or not. */
@@ -187,8 +187,8 @@ describe("layers", () => {
       .sort();
   };
 
-  it("core imports neither platform nor UI", () => {
-    expect(importers("core", "platform|ui")).toEqual([]);
+  it("core imports none of platform, UI, shell or apps", () => {
+    expect(importers("core", "platform|ui|shell|apps")).toEqual([]);
   });
 
   it("core uses no React", () => {
@@ -198,11 +198,19 @@ describe("layers", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("platform imports no UI", () => {
-    expect(importers("platform", "ui")).toEqual([]);
+  it("platform imports none of UI, shell or apps", () => {
+    expect(importers("platform", "ui|shell|apps")).toEqual([]);
   });
 
-  it("UI imports the shared part of the platform, not an engine", () => {
-    expect(importers("ui", "platform/(native|web)", { types: false })).toEqual([]);
+  it("UI imports neither shell nor apps", () => {
+    expect(importers("ui", "shell|apps")).toEqual([]);
+  });
+
+  it("UI, shell and apps import the shared part of the platform, not an engine", () => {
+    expect([
+      ...importers("ui", "platform/(native|web)", { types: false }),
+      ...importers("shell", "platform/(native|web)", { types: false }),
+      ...importers("apps", "platform/(native|web)", { types: false }),
+    ]).toEqual([]);
   });
 });

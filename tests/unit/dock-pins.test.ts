@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { placeAt } from "@/ui/dnd/list-drop";
-import { dockPinIdFor, isAppLauncherItem } from "@/ui/shell/dock/dock-pins";
+import { dockPinIdFor, isAppLauncherItem } from "@/shell/dock/dock-pins";
 
 const catalog = {
   builtins: [{ id: "nautilus", command: "piloti-files", builtinComponent: "files" }],

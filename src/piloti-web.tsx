@@ -31,40 +31,40 @@ setVfsSeed(demoVfsSeed);
 installDynamicFavicon();
 import { AppChromeProvider } from "./ui/components/elements/app-chrome";
 import { PilotiQueryProvider } from "./platform/shared/query-client";
-import { ShellErrorBoundary } from "./ui/shell/desktop/ShellErrorBoundary";
+import { ShellErrorBoundary } from "./shell/desktop/ShellErrorBoundary";
 
 const TextsApp = React.lazy(() =>
-  import("./ui/apps/texts/shell-host").then((m) => ({
+  import("./apps/texts/shell-host").then((m) => ({
     default: m.ShellTextsApp,
   })),
 );
 
 const CalculatorApp = React.lazy(() =>
-  import("./ui/apps/calculator/FrameCalculatorApp").then((m) => ({
+  import("./apps/calculator/FrameCalculatorApp").then((m) => ({
     default: m.FrameCalculatorApp,
   })),
 );
 
 const ImagesApp = React.lazy(() =>
-  import("./ui/apps/images/shell-host").then((m) => ({ default: m.ShellImagesApp })),
+  import("./apps/images/shell-host").then((m) => ({ default: m.ShellImagesApp })),
 );
 const SelfiesApp = React.lazy(() =>
-  import("./ui/apps/selfies/shell-host").then((m) => ({ default: m.ShellSelfiesApp })),
+  import("./apps/selfies/shell-host").then((m) => ({ default: m.ShellSelfiesApp })),
 );
 const TerminalApp = React.lazy(() =>
-  import("./ui/apps/terminal/shell-host").then((m) => ({ default: m.FrameTerminalApp })),
+  import("./apps/terminal/shell-host").then((m) => ({ default: m.FrameTerminalApp })),
 );
 const FilesApp = React.lazy(() =>
-  import("./ui/apps/files/frame-host").then((m) => ({ default: m.FrameFilesApp })),
+  import("./apps/files/frame-host").then((m) => ({ default: m.FrameFilesApp })),
 );
 const AppStoreApp = React.lazy(() =>
-  import("./ui/apps/app-store/frame-host").then((m) => ({ default: m.FrameAppStoreApp })),
+  import("./apps/app-store/frame-host").then((m) => ({ default: m.FrameAppStoreApp })),
 );
 const LogsApp = React.lazy(() =>
-  import("./ui/apps/logs/shell-host").then((m) => ({ default: m.FrameLogsApp })),
+  import("./apps/logs/shell-host").then((m) => ({ default: m.FrameLogsApp })),
 );
 const MonitorApp = React.lazy(() =>
-  import("./ui/apps/monitor/shell-host").then((m) => ({ default: m.FrameMonitorApp })),
+  import("./apps/monitor/shell-host").then((m) => ({ default: m.FrameMonitorApp })),
 );
 
 const root = document.getElementById("root");

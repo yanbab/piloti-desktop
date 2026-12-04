@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasStoredPermissions, sitePermissionRows } from "@/ui/shell/windows/browser-site-permissions";
+import { hasStoredPermissions, sitePermissionRows } from "@/shell/windows/browser-site-permissions";
 
 describe("sitePermissionRows", () => {
   test("no site, no rows", () => {

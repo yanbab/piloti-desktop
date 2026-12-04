@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildPageMenuItems, type PageMenuCommands } from "@/ui/shell/windows/BrowserPageMenu";
+import { buildPageMenuItems, type PageMenuCommands } from "@/shell/windows/BrowserPageMenu";
 
 const commands: PageMenuCommands = {
   canGoBack: false,

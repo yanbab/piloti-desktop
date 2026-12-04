@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SETTINGS, type DesktopSettings } from "@/core/config/desktop-settings";
-import { createStandaloneStoreHost, type StandaloneStorePort } from "@/ui/apps/app-store/standalone-host";
+import { createStandaloneStoreHost, type StandaloneStorePort } from "@/apps/app-store/standalone-host";
 
 function setup() {
   const updates: Partial<DesktopSettings>[] = [];

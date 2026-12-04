@@ -6,15 +6,15 @@ import {
   findTerminalMatches,
   findUrlsInLine,
   stepTerminalMatch,
-} from "@/ui/apps/terminal/terminal-utils";
-import { replaceAllMatches, replaceCurrentMatch } from "@/ui/apps/texts/find-extension";
+} from "@/apps/terminal/terminal-utils";
+import { replaceAllMatches, replaceCurrentMatch } from "@/apps/texts/find-extension";
 import {
   decodeBase64DataUrlBytes,
   imageFormatLabel,
   isNavigableImageName,
   parseJpegExif,
   sortImageSiblings,
-} from "@/ui/apps/images/image-utils";
+} from "@/apps/images/image-utils";
 
 function makeFakeView(initialDoc: string, selection?: { anchor: number; head?: number }) {
   let state = EditorState.create({

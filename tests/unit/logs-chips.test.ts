@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readDevlog, resetDevlog } from "@/core/devlog/devlog";
 import { traceApi } from "@/core/devlog/trace-api";
-import { chipSelection } from "@/ui/apps/logs/filter";
+import { chipSelection } from "@/apps/logs/filter";
 
 const ALL = ["a", "b", "c"] as const;
 

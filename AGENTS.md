@@ -36,7 +36,7 @@ After changing:
 ## Code rules
 
 - **Layers.** `core/` (plain TypeScript) ← `platform/` (adapters) ← `ui/`
-  (React). Imports go down only; a test checks. See `docs/ARCHITECTURE.md`.
+  (shared React) ← `shell/` & `apps/`. Imports go down only; a test checks. See `docs/ARCHITECTURE.md`.
 - **Backends.** Logic any app needs is plain TypeScript in `core/<domain>/` with
   its interface in `core/ports/`: no React, no engine, the host passed in (a test
   checks `core/apps/`).
@@ -46,7 +46,7 @@ After changing:
   `systemServices`, `simulatedHardware`, `compositor`) over checking the engine. The native
   bundle imports neither the web engine nor the demo files.
 - **Layout.** A helper only one app or shell feature uses stays in its folder
-  (`ui/apps/<app>/`, `ui/shell/<feature>/`); shared logic goes in `core/<topic>/`,
+  (`apps/<app>/`, `shell/<feature>/`); shared logic goes in `core/<topic>/`,
   shared UI in `ui/components/`.
 - **Domicile** is received as `piloti: Piloti` (`usePiloti()`), not `domicile`.
 - **Files:** `piloti.vfs`. Domicile's own file calls go through

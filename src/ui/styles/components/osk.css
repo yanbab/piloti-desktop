@@ -1,5 +1,5 @@
 /*
- * On-screen keyboard (ui/shell/osk/OnScreenKeyboard.tsx), in plain CSS.
+ * On-screen keyboard (shell/osk/OnScreenKeyboard.tsx), in plain CSS.
  *
  * simple-keyboard draws `.hg-row` and `.hg-button` inside the element with the
  * theme class `ui-osk-keys`; its own stylesheet is not loaded.

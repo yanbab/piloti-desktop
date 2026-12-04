@@ -3,8 +3,8 @@ import {
   browserShortcut,
   browserTabTarget,
   type ShortcutKey,
-} from "@/ui/shell/windows/browser-shortcuts";
-import { formatBrowserZoom, nextBrowserZoom } from "@/ui/shell/windows/browser-zoom";
+} from "@/shell/windows/browser-shortcuts";
+import { formatBrowserZoom, nextBrowserZoom } from "@/shell/windows/browser-zoom";
 
 const key = (k: string, mods: Partial<ShortcutKey> = {}): ShortcutKey => ({
   key: k,
