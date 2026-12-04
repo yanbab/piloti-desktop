@@ -18,26 +18,12 @@ export function activate(ctx) {
     },
   });
 
-  // 2. Programmatic CSS Animated Wallpaper registration
+  // 2. Programmatic still wallpaper registration
   ctx.wallpapers.register({
-    id: "showcase-teal-pulse",
-    name: "Teal Pulse (JS Plugin)",
-    subtitle: "Programmatic CSS animated wallpaper",
-    kind: "css",
+    id: "showcase-teal-depth",
+    name: "Teal Depth (JS Plugin)",
+    subtitle: "Programmatic still wallpaper",
     backgroundCss: "linear-gradient(160deg, #07131a 0%, #0d2b36 100%)",
-    cssAnimation: `
-      @keyframes piloti-showcase-pulse {
-        0%, 100% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.72; }
-        50% { transform: scale(1.08) translate3d(2%, -2%, 0); opacity: 1; }
-      }
-      .piloti-wp-anim {
-        background:
-          radial-gradient(65% 60% at 30% 35%, rgba(33, 144, 164, 0.45) 0%, transparent 65%),
-          radial-gradient(60% 55% at 75% 75%, rgba(53, 132, 228, 0.35) 0%, transparent 70%),
-          linear-gradient(170deg, #050b14 0%, #091c28 100%);
-        animation: piloti-showcase-pulse 16s ease-in-out infinite;
-      }
-    `,
   });
 
   // 3. Custom Launcher Search Provider

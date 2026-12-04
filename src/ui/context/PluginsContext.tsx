@@ -359,37 +359,14 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (plugin.wallpapers && plugin.wallpapers.length > 0) {
-          const readOpt = async (rel?: string) => {
-            if (!rel) return undefined;
-            const res = await hostFiles(piloti).readText(rel);
-            return res.match({ Ok: (t) => t, Err: () => undefined });
-          };
           for (const wp of plugin.wallpapers) {
-            const [cssAnimation, cssAnimationDark, htmlSrcDoc, htmlSrcDocDark] =
-              await Promise.all([
-                readOpt(wp.style),
-                readOpt(wp.darkStyle),
-                readOpt(wp.html),
-                readOpt(wp.darkHtml),
-              ]);
-            const kind =
-              wp.type === "html" || htmlSrcDoc || htmlSrcDocDark
-                ? "html"
-                : wp.type === "css" || cssAnimation || cssAnimationDark
-                  ? "css"
-                  : "static";
             ctx.wallpapers.register({
               id: wp.id,
               name: wp.name,
               subtitle: wp.subtitle,
-              kind,
               backgroundCss:
                 wp.backgroundCss ??
                 "linear-gradient(175deg, #050811 0%, #0c1424 100%)",
-              ...(cssAnimation ? { cssAnimation } : {}),
-              ...(cssAnimationDark ? { cssAnimationDark } : {}),
-              ...(htmlSrcDoc ? { htmlSrcDoc } : {}),
-              ...(htmlSrcDocDark ? { htmlSrcDocDark } : {}),
               ...(wp.image
                 ? { imageUrl: `file://${VFS_HOME}/${wp.image.replace(/^\/+/, "")}` }
                 : {}),

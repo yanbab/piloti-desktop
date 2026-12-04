@@ -3,6 +3,8 @@ import { WALLPAPERS } from "@/core/data/catalog";
 import { resolveInitialSettings } from "@/ui/context/SettingsContext";
 import {
   DEFAULT_GNOME_BACKGROUND,
+  WAVES_BACKGROUND,
+  isAnimatedPictureUri,
   buildGnomeShadingCss,
   fileUriToLocalPath,
   isGnomeBackgroundConfigured,
@@ -142,8 +144,25 @@ describe("GNOME background spec helpers", () => {
 
   test("preserves Piloti preset when initialized fresh and merges saved gnomeBackground", () => {
     const fresh = resolveInitialSettings(null, false);
-    expect(fresh.wallpaperId).toBe("aurora-drift:aurora-drift");
-    expect(fresh.gnomeBackground).toEqual(DEFAULT_GNOME_BACKGROUND);
+    expect(fresh.wallpaperId).toBe("gnome");
+    expect(fresh.gnomeBackground).toEqual(WAVES_BACKGROUND);
+
+    // Animated wallpapers are gone: a saved one falls back to the waves.
+    for (const saved of [
+      { wallpaperId: "aurora-drift:aurora-drift" },
+      { wallpaperId: "dynamic-accent" },
+      { wallpaperId: "gnome", gnomeBackground: { pictureUri: "file:///home/u/live.html" } },
+      { wallpaperColorMode: "animated" },
+    ]) {
+      const migrated = resolveInitialSettings(JSON.stringify(saved), false);
+      if (saved.wallpaperColorMode) {
+        expect(migrated.wallpaperColorMode).toBe("solid");
+        continue;
+      }
+      expect(migrated.wallpaperId).toBe("gnome");
+      expect(migrated.gnomeBackground.pictureUri).toBe(WAVES_BACKGROUND.pictureUri);
+      expect(migrated.gnomeBackground.pictureUriDark).toBe(WAVES_BACKGROUND.pictureUriDark);
+    }
 
     const legacyCustom = resolveInitialSettings(
       JSON.stringify({ customWallpaperUrl: "https://example.com/bg.webp" }),
@@ -154,7 +173,7 @@ describe("GNOME background spec helpers", () => {
     );
   });
 
-  test("parses gnome-background-properties XML and resolves CSS/HTML animated wallpapers", () => {
+  test("parses gnome-background-properties XML and ", () => {
     const propsXml = `<?xml version="1.0" encoding="UTF-8"?>
 <wallpapers>
   <wallpaper deleted="false">
@@ -173,43 +192,10 @@ describe("GNOME background spec helpers", () => {
       },
     ]);
 
-    const cssSpec = resolveBackgroundRenderSpec({
-      wallpaperId: "aurora-drift",
-      gnomeBackground: DEFAULT_GNOME_BACKGROUND,
-      activeWallpaper: {
-        id: "aurora-drift",
-        name: "Aurora Drift",
-        subtitle: "Animated",
-        category: "Dynamic",
-        backgroundCss: "#dbeafe",
-        kind: "css",
-        cssAnimation: ".piloti-wp-anim { opacity: 0.9; }",
-        cssAnimationDark: ".piloti-wp-anim { opacity: 0.7; }",
-      },
-      resolvedTheme: "dark",
-    });
-    expect(cssSpec.animatedCss).toEqual({
-      id: "aurora-drift",
-      cssText: ".piloti-wp-anim { opacity: 0.7; }",
-    });
-
-    const htmlSpec = resolveBackgroundRenderSpec({
-      wallpaperId: "showcase-starlight",
-      gnomeBackground: DEFAULT_GNOME_BACKGROUND,
-      activeWallpaper: {
-        id: "showcase-starlight",
-        name: "Starlight",
-        subtitle: "HTML",
-        category: "Dynamic",
-        backgroundCss: "#050811",
-        kind: "html",
-        htmlSrcDoc: "<html><body>stars</body></html>",
-      },
-      resolvedTheme: "light",
-    });
-    expect(htmlSpec.htmlLayer).toEqual({
-      srcDoc: "<html><body>stars</body></html>",
-    });
+    // A page or stylesheet is never drawn as a wallpaper.
+    expect(isAnimatedPictureUri("file:///home/u/live.html")).toBe(true);
+    expect(isAnimatedPictureUri("file:///home/u/w.css?x")).toBe(true);
+    expect(isAnimatedPictureUri("file:///usr/share/backgrounds/piloti/piloti-waves-l.svg")).toBe(false);
   });
 });
 

@@ -100,7 +100,7 @@
   </schema>
   <schema id="org.piloti.desktop.background" path="/org/piloti/desktop/background/">
     <key name="wallpaper-id" type="s">
-      <default>'aurora-drift:aurora-drift'</default>
+      <default>'gnome'</default>
     </key>
     <key name="custom-wallpaper-url" type="s">
       <default>''</default>
@@ -112,10 +112,10 @@
       <default>'solid'</default>
     </key>
     <key name="picture-uri" type="s">
-      <default>''</default>
+      <default>'file:///usr/share/backgrounds/piloti/piloti-waves-l.svg'</default>
     </key>
     <key name="picture-uri-dark" type="s">
-      <default>''</default>
+      <default>'file:///usr/share/backgrounds/piloti/piloti-waves-d.svg'</default>
     </key>
     <key name="picture-options" type="s">
       <default>'zoom'</default>
@@ -286,7 +286,7 @@
       <default>'1'</default>
     </key>
     <key name="enabled-plugins" type="as">
-      <default>['aurora-drift', 'app-indicator', 'picture-in-picture', 'app-dark-mode']</default>
+      <default>['app-indicator', 'picture-in-picture', 'app-dark-mode']</default>
     </key>
     <key name="web-apps-seeded" type="b">
       <default>false</default>

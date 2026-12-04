@@ -2,7 +2,7 @@
 layout: home
 title: Piloti Desktop
 tagline: A Linux desktop. Built with the web. Runs on Wayland.
-description: A Wayland desktop for Linux, built with web technology. Animated icons, live wallpapers, GNOME and XDG compatible.
+description: A Wayland desktop for Linux, built with web technology. Animated icons, GNOME and XDG compatible.
 status: Alpha. Early preview, not ready for daily use.
 intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Wayland compositor. It allows nice experiments when boundaries between web and native apps are not so important anymore.
 ---

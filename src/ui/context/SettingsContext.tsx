@@ -49,6 +49,9 @@ import {
 } from "@/platform/shared/web-apps-store";
 import {
   DEFAULT_GNOME_BACKGROUND,
+  WAVES_BACKGROUND,
+  isAnimatedPictureUri,
+  isRemovedAnimatedWallpaperId,
   type BackgroundRenderSpec,
   type GnomeBackgroundSettings,
   type WallpaperColorMode,
@@ -263,8 +266,7 @@ export function resolveInitialSettings(
 
         const wallpaperColorMode: WallpaperColorMode =
           parsed.wallpaperColorMode === "linear" ||
-          parsed.wallpaperColorMode === "circular" ||
-          parsed.wallpaperColorMode === "animated"
+          parsed.wallpaperColorMode === "circular"
             ? parsed.wallpaperColorMode
             : "solid";
         const customWallpaperColors = Array.isArray(parsed.customWallpaperColors)
@@ -273,9 +275,21 @@ export function resolveInitialSettings(
             )
           : [];
 
+        // Animated wallpapers are gone: a saved one shows the waves.
+        const animatedGone =
+          isRemovedAnimatedWallpaperId(parsed.wallpaperId) ||
+          isAnimatedPictureUri(gnomeBackground.pictureUri) ||
+          isAnimatedPictureUri(gnomeBackground.pictureUriDark);
+        if (animatedGone) {
+          gnomeBackground.pictureUri = WAVES_BACKGROUND.pictureUri;
+          gnomeBackground.pictureUriDark = WAVES_BACKGROUND.pictureUriDark;
+          gnomeBackground.pictureOptions = WAVES_BACKGROUND.pictureOptions;
+        }
+
         return {
           ...DEFAULT_SETTINGS,
           ...parsed,
+          ...(animatedGone ? { wallpaperId: "gnome", customWallpaperUrl: "" } : {}),
           // No wallpaper chosen in Piloti yet: take GNOME's if there is one.
           ...(!parsed.wallpaperId && parsed.gnomeBackground && isGnomeBackgroundConfigured(gnomeBackground)
             ? { wallpaperId: "gnome" }
@@ -890,8 +904,6 @@ export function useSettingsValue(options?: {
   const [resolvedLocalPicture, setResolvedLocalPicture] = React.useState<{
     raw: string;
     blobUrl: string;
-    cssText?: string;
-    htmlText?: string;
   }>({ raw: "", blobUrl: "" });
   const activeBlobUrlRef = React.useRef("");
 
@@ -912,32 +924,6 @@ export function useSettingsValue(options?: {
     const loadLocal = async () => {
       let targetPath = localPicturePath;
       const lower = targetPath.toLowerCase();
-
-      if (lower.endsWith(".html") || lower.endsWith(".htm")) {
-        const res = await hostFiles(piloti).readText(targetPath);
-        const htmlText = res.match({ Ok: (t) => t, Err: () => "" });
-        if (cancelled) return;
-        if (activeBlobUrlRef.current) {
-          URL.revokeObjectURL(activeBlobUrlRef.current);
-          activeBlobUrlRef.current = "";
-        }
-        setResolvedLocalPicture({ raw: activePictureUri, blobUrl: "", htmlText });
-        finishBg(htmlText ? `${Math.round(htmlText.length / 1024)} KB html` : "empty");
-        return;
-      }
-
-      if (lower.endsWith(".css")) {
-        const res = await hostFiles(piloti).readText(targetPath);
-        const cssText = res.match({ Ok: (t) => t, Err: () => "" });
-        if (cancelled) return;
-        if (activeBlobUrlRef.current) {
-          URL.revokeObjectURL(activeBlobUrlRef.current);
-          activeBlobUrlRef.current = "";
-        }
-        setResolvedLocalPicture({ raw: activePictureUri, blobUrl: "", cssText });
-        finishBg(cssText ? `${Math.round(cssText.length / 1024)} KB css` : "empty");
-        return;
-      }
 
       let blob: Blob | null = null;
       if (realFilesystem) {
@@ -1015,16 +1001,6 @@ export function useSettingsValue(options?: {
       : ""
     : activePictureUri;
 
-  const resolvedAnimatedCssText =
-    isLocalPictureUri && resolvedLocalPicture.raw === activePictureUri
-      ? resolvedLocalPicture.cssText
-      : undefined;
-
-  const resolvedHtmlSrcDoc =
-    isLocalPictureUri && resolvedLocalPicture.raw === activePictureUri
-      ? resolvedLocalPicture.htmlText
-      : undefined;
-
   const resolvedActiveWallpaper = React.useMemo(() => {
     const accentHex =
       ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hex ?? "#3584e4";
@@ -1050,13 +1026,9 @@ export function useSettingsValue(options?: {
             ? resolvedActiveWallpaper.imageUrlDark
             : resolvedActiveWallpaper?.imageUrl) ||
           "",
-        resolvedAnimatedCssText,
-        resolvedHtmlSrcDoc,
       }),
     [
       resolvedActiveWallpaper,
-      resolvedAnimatedCssText,
-      resolvedHtmlSrcDoc,
       resolvedPictureSrc,
       resolvedTheme,
       settings.customWallpaperUrl,
