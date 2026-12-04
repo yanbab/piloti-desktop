@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Applications
+Comment=Browse and install Flatpak applications
+Exec=piloti-applications %u
+Icon=system-software-install
+Categories=System;PackageManager;
+OnlyShowIn=Piloti;
+X-Piloti-AppId=applications
+X-Piloti-Component=applications
+X-Piloti-ShortName=Applications
+X-Piloti-Category=System
+X-Piloti-Order=61
+X-Piloti-Pinned=false
+X-Piloti-IconName=sparkles
+X-Piloti-XdgIcons=system-software-install;org.gnome.Software;software-store;piloti-applications;
+X-Piloti-Size=880x580
+X-Piloti-MinSize=320x400
+

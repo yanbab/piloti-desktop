@@ -22,6 +22,12 @@ echo "$user:live" | chpasswd
 passwd -u "$user" >/dev/null 2>&1 || true
 echo "live-autologin: live user is '$user' (password: live)"
 
+if [ ! -d "/home/$user/.local/share/flatpak" ] && [ -d /etc/skel/.local/share/flatpak ]; then
+  install -d -o "$user" -g "$user" "/home/$user/.local/share"
+  cp -a /etc/skel/.local/share/flatpak "/home/$user/.local/share/flatpak"
+  chown -R "$user:$user" "/home/$user/.local/share/flatpak"
+fi
+
 # greetd runs initial_session once, at the first start: that is the autologin.
 # Log Out ends the session and greetd falls back to default_session, Piloti's
 # own login screen (piloti-greeter).

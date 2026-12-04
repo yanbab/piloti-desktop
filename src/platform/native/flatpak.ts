@@ -19,9 +19,11 @@ export interface FlatpakCapabilities {
 export interface FlatpakStreamUpdate {
   line: string;
   progress: number | null;
+  stream?: "stdout" | "stderr";
 }
 
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const PROGRESS_GLYPHS_RE = /[=#>─━█▓▒░-]{3,}/g;
 
 /**
  * Cleans a raw terminal chunk/line from `flatpak` stdout/stderr by stripping
@@ -41,6 +43,41 @@ export function parseFlatpakProgressPercent(line: string): number | null {
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value < 0 || value > 100) return null;
   return value;
+}
+
+/**
+ * Parses progress from a Flatpak output line: explicit `%` first, then
+ * step ratios like `Installing 2/5…`, or `100` on completion lines.
+ */
+export function parseFlatpakProgress(line: string): number | null {
+  const pct = parseFlatpakProgressPercent(line);
+  if (pct !== null) return pct;
+  const stepMatch = line.match(
+    /\b(?:Installing|Updating|Uninstalling|Downloading|Fetching)\b[^0-9]*(\d+)\s*\/\s*(\d+)\b/i
+  );
+  if (stepMatch) {
+    const step = Number(stepMatch[1]);
+    const total = Number(stepMatch[2]);
+    if (total > 0 && step >= 1 && step <= total) {
+      return Math.min(99, Math.max(1, Math.round(((step - 0.5) / total) * 100)));
+    }
+  }
+  if (/\b(?:Installation|Update|Uninstall(?:ation)?)\s+complete\.?/i.test(line)) {
+    return 100;
+  }
+  return null;
+}
+
+/**
+ * Normalizes a Flatpak command line for single-line progress status display by
+ * stripping ANSI codes and ASCII/Unicode bar blocks.
+ */
+export function formatFlatpakStatusMessage(line: string): string {
+  return cleanFlatpakOutputLine(line)
+    .replace(/\[?\s*[=#>─━█▓▒░-]{3,}\s*\]?/g, " ")
+    .replace(PROGRESS_GLYPHS_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -356,7 +393,8 @@ async function runStreamingFlatpakCommand(
               else lastStdoutLine = cleaned;
               onUpdate?.({
                 line: cleaned,
-                progress: parseFlatpakProgressPercent(cleaned),
+                progress: parseFlatpakProgress(cleaned),
+                stream: isStderr ? "stderr" : "stdout",
               });
             }
           }
@@ -366,7 +404,8 @@ async function runStreamingFlatpakCommand(
             else lastStdoutLine = trailing;
             onUpdate?.({
               line: trailing,
-              progress: parseFlatpakProgressPercent(trailing),
+              progress: parseFlatpakProgress(trailing),
+              stream: isStderr ? "stderr" : "stdout",
             });
           }
         } catch {
@@ -413,7 +452,11 @@ async function runStreamingFlatpakCommand(
           (ran.stderr || ran.stdout || "").split(/[\r\n]+/).filter(Boolean).pop() ?? ""
         );
         if (tail) {
-          onUpdate?.({ line: tail, progress: parseFlatpakProgressPercent(tail) });
+          onUpdate?.({
+            line: tail,
+            progress: parseFlatpakProgress(tail),
+            stream: ran.stderr && !ran.stdout ? "stderr" : "stdout",
+          });
         }
         return ran.code === 0
           ? { ok: true }
@@ -784,31 +827,37 @@ export async function installDebPackage(
 /** Installs a `.flatpakref` / `.flatpak` file for the current user. */
 export async function installFlatpakFile(
   piloti: Piloti,
-  filePath: string
-): Promise<{ ok: boolean; error?: string }> {
+  filePath: string,
+  options?: {
+    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    signal?: AbortSignal;
+  }
+): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
   if (!filePath || filePath.startsWith("-") || /[\0\r\n]/.test(filePath)) {
     return { ok: false, error: "Invalid flatpak file path" };
   }
-  try {
-    const res = await piloti.processes.run([
-      "flatpak",
-      "install",
-      "--user",
-      "-y",
-      "--noninteractive",
-      "--",
-      filePath,
-    ]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0
-          ? { ok: true }
-          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
-      Err: (err) => ({ ok: false, error: String(err) }),
-    });
-  } catch (err) {
-    return { ok: false, error: String(err) };
+  return runStreamingFlatpakCommand(
+    piloti,
+    ["flatpak", "install", "--user", "-y", "--noninteractive", "--", filePath],
+    options?.onUpdate,
+    options?.signal
+  );
+}
+
+/** Refreshes Flatpak AppStream metadata without requiring root privileges. */
+export async function refreshFlatpakAppstream(
+  piloti: Piloti,
+  options?: {
+    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    signal?: AbortSignal;
   }
+): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+  return runStreamingFlatpakCommand(
+    piloti,
+    ["flatpak", "update", "--appstream", "-y", "--noninteractive"],
+    options?.onUpdate,
+    options?.signal
+  );
 }
 
 export { DEFAULT_FLATPAK_PERMISSIONS, type FlatpakPermissionsState };

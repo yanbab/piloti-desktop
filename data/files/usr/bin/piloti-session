@@ -25,12 +25,20 @@ export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
 # read settings.ini and gsettings, which Piloti keeps in step). Remove with the Domicile fix.
 case ",${GDK_DEBUG:-}," in *,no-portals,*) ;; *) export GDK_DEBUG="${GDK_DEBUG:+${GDK_DEBUG},}no-portals" ;; esac
 
+flatpak_user_exports="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/exports/share"
+flatpak_sys_exports="/var/lib/flatpak/exports/share"
+xdg_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+case ":$xdg_dirs:" in *":$flatpak_sys_exports:"*) ;; *) xdg_dirs="$flatpak_sys_exports:$xdg_dirs" ;; esac
+case ":$xdg_dirs:" in *":$flatpak_user_exports:"*) ;; *) xdg_dirs="$flatpak_user_exports:$xdg_dirs" ;; esac
+export XDG_DATA_DIRS="$xdg_dirs"
+
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
   dbus-update-activation-environment --systemd \
     XDG_CURRENT_DESKTOP \
     XDG_SESSION_DESKTOP \
     DESKTOP_SESSION \
     XDG_SESSION_TYPE \
+    XDG_DATA_DIRS \
     QT_QPA_PLATFORMTHEME \
     GDK_DEBUG 2>/dev/null || true
 fi

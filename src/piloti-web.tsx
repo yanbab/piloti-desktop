@@ -60,6 +60,9 @@ const FilesApp = React.lazy(() =>
 const AppStoreApp = React.lazy(() =>
   import("./apps/app-store/frame-host").then((m) => ({ default: m.FrameAppStoreApp })),
 );
+const ApplicationsApp = React.lazy(() =>
+  import("./apps/applications/frame-host").then((m) => ({ default: m.FrameApplicationsApp })),
+);
 const LogsApp = React.lazy(() =>
   import("./apps/logs/shell-host").then((m) => ({ default: m.FrameLogsApp })),
 );
@@ -111,6 +114,8 @@ async function start(root: HTMLElement) {
                 <FilesApp windowId={windowId} initialPath={initialPath} />
               ) : isolatedApp === "app-store" ? (
                 <AppStoreApp windowId={windowId} initialPayload={initialPayload} />
+              ) : isolatedApp === "applications" ? (
+                <ApplicationsApp windowId={windowId} initialPayload={initialPayload} />
               ) : isolatedApp === "logs" ? (
                 <LogsApp windowId={windowId} />
               ) : isolatedApp === "monitor" ? (

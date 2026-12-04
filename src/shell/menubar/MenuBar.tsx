@@ -629,7 +629,7 @@ export const MenuBar = React.memo(function MenuBar() {
     add([shellMenu], _("About Computer"), () => setAboutOpen(true));
     add([shellMenu], _("Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
     add([shellMenu], _("App Store"), () => launchApp("app-store"));
-    add([shellMenu], _("Reload desktop"), () => window.location.reload());
+    add([_("Desktop")], _("Reload desktop"), () => window.location.reload());
     add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
     add([shellMenu], _("Suspend…"), () => requestPowerAction("suspend"));
     add([shellMenu], _("Restart…"), () => requestPowerAction("restart"));
@@ -790,11 +790,6 @@ export const MenuBar = React.memo(function MenuBar() {
               >
                 {_("App Store")}
               </MenubarItem>
-              {/* The shell is a web page: reloading it restarts the desktop.
-                  Devtools stays in the Launcher. */}
-              <MenubarItem onClick={() => window.location.reload()}>
-                {_("Reload desktop")}
-              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>
                 {altHeld ? _("Suspend") : _("Suspend…")}
@@ -862,6 +857,11 @@ export const MenuBar = React.memo(function MenuBar() {
                             shortcut="Alt+,"
                             model={settings.computerModel}
                           />
+                        </MenubarItem>
+                        <MenubarSeparator />
+                        {/* The shell is a web page: reloading it restarts the desktop. */}
+                        <MenubarItem onClick={() => window.location.reload()}>
+                          {_("Reload desktop")}
                         </MenubarItem>
                       </>
                     )}

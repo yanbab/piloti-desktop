@@ -29,7 +29,7 @@ describe("shell-commands (domicile send-shell dispatcher)", () => {
   test("resolves piloti-* wrapper commands and friendly aliases to built-in app IDs", () => {
     expect(resolvePilotiCommandAppId("piloti-files")).toBe("nautilus");
     expect(resolvePilotiCommandAppId("piloti-texts")).toBe("texts");
-    expect(resolvePilotiCommandAppId("piloti-applications")).toBe("app-store");
+    expect(resolvePilotiCommandAppId("piloti-applications")).toBe("applications");
     expect(resolvePilotiCommandAppId("piloti-console")).toBe("console");
     expect(resolvePilotiCommandAppId("piloti-desktop")).toBe("console");
     expect(resolvePilotiCommandAppId("piloti-shell")).toBe("terminal");

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Preconfigure Flathub for both system-wide and per-user installations.
+set -eu
+test -x /usr/bin/flatpak
+
+FLATHUB_REPO="https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+# System-wide remote (available to all users and CLI usage).
+flatpak remote-add --if-not-exists --system flathub "$FLATHUB_REPO"
+
+# User-level remote in /etc/skel so live-config and Calamares-created users
+# can install Flatpaks with `--user` (no password prompt) out of the box.
+mkdir -p /etc/skel/.local/share/flatpak
+FLATPAK_USER_DIR=/etc/skel/.local/share/flatpak \
+  flatpak remote-add --if-not-exists --user flathub "$FLATHUB_REPO"
+

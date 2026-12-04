@@ -19,6 +19,7 @@
 @import "./components/modal-prompt.css";
 @import "./components/file-path-dialog.css";
 @import "./components/replace-bar.css";
+@import "./components/applications.css";
 
 @layer base {
   html,

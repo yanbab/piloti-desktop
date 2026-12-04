@@ -230,6 +230,7 @@ export type BuiltinAppId =
   | "texts"
   | "terminal"
   | "app-store"
+  | "applications"
   | "calculator"
   | "images"
   | "selfies"
@@ -385,6 +386,19 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Sort by Category", actionId: "app-store:sort-category", checked: false },
         { label: "Sort by Installed", actionId: "app-store:sort-installed", checked: false, separatorAfter: true },
         { label: "Refresh Software Catalog", actionId: "app-store:refresh", separatorAfter: true },
+        { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
+      ],
+    },
+  ],
+  applications: [
+    {
+      title: "View",
+      items: [
+        { label: "Sort by Default", actionId: "applications:sort-default", checked: true },
+        { label: "Sort by Name", actionId: "applications:sort-name", checked: false },
+        { label: "Sort by Category", actionId: "applications:sort-category", checked: false },
+        { label: "Sort by Installed", actionId: "applications:sort-installed", checked: false, separatorAfter: true },
+        { label: "Refresh Software Catalog", actionId: "applications:refresh", separatorAfter: true },
         { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
       ],
     },

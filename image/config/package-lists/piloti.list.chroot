@@ -67,3 +67,11 @@ qt6-wayland
 libqt6svg6
 qt6ct
 adwaita-qt6
+
+# Flatpak (installed without recommends, so portal and mime helpers are named)
+flatpak
+ca-certificates
+desktop-file-utils
+shared-mime-info
+xdg-desktop-portal
+xdg-desktop-portal-gtk

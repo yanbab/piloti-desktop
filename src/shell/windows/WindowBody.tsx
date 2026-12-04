@@ -72,6 +72,12 @@ const AppStoreApp = React.lazy(() =>
   }))
 );
 
+const ApplicationsApp = React.lazy(() =>
+  import("@/apps/applications/shell-host").then((m) => ({
+    default: m.ShellApplicationsApp,
+  }))
+);
+
 const SettingsApp = React.lazy(() =>
   import("@/apps/settings/SettingsApp").then((m) => ({
     default: m.SettingsApp,
@@ -92,6 +98,7 @@ const BUILTIN_APPS: Partial<
   >
 > = {
   "app-store": (win) => <AppStoreApp windowId={win.id} initialPayload={win.payload} />,
+  applications: (win) => <ApplicationsApp windowId={win.id} initialPayload={win.payload} />,
   calculator: (win) => <CalculatorApp windowId={win.id} />,
   console: (win) => <ConsoleApp initialModule={win.payload} />,
   files: (win) => <FilesApp initialPath={win.payload} windowId={win.id} />,

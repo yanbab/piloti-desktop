@@ -1,0 +1,5 @@
+#!/bin/sh
+# piloti-applications — Open Piloti Applications (Flatpak)
+set -eu
+exec /usr/bin/piloti open applications "$@"
+

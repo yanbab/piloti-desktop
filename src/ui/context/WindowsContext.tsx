@@ -1729,7 +1729,7 @@ export function useWindowsValue(
         "piloti-images": "images",
         "piloti-login": "login-screen",
         "piloti-appstore": "app-store",
-        "piloti-applications": "app-store",
+        "piloti-applications": "applications",
         "piloti-app-store": "app-store",
         "piloti-console": "console",
         "piloti-desktop": "console",
