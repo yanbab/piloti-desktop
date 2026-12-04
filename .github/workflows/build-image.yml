@@ -107,6 +107,8 @@ jobs:
       - name: Attach the ISO to the release
         if: ${{ !inputs.check_only && env.ATTACH == 'true' && env.RELEASE != 'latest' }}
         run: |
+          # live-build ran as root in Docker: image/output belongs to root.
+          sudo chown -R "$(id -u):$(id -g)" image/output
           cd image/output
           # A release asset is limited to 2 GiB: cut a bigger ISO in parts
           # (rejoin with: cat <name>.iso.part-* > <name>.iso).
