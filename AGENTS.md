@@ -184,5 +184,5 @@ adds the `debian/changelog` entry (signed yanbab) and the `CHANGELOG.md` entry
 (latest first: version, date, notes, commits since the last tag), builds the
 `.deb`, commits `Release vX.Y.Z`, tags, pushes, and runs `gh release create`
 with the `.deb`; GitHub then builds the site and demo (push to `main`) and the
-trixie and sid images (published release). Cloud sessions can't push tags or create releases: the user
+trixie image (published release). Cloud sessions can't push tags or create releases: the user
 runs it. Details: [scripts/README.md](./scripts/README.md).

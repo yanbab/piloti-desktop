@@ -26,9 +26,9 @@ without your machine afterwards:
 - the push of `main` starts *Build, Test & Deploy Website Demo*: Jekyll site and web demo,
   deployed to Pages (Pages only deploys from `main`, which is why the release commit
   goes there);
-- the published release starts *Build image*: ISOs for `trixie` and `sid` (45 to 90 min,
-  in parallel), attached to the release with `SHA256SUMS-<suite>` (an ISO over 2 GB is
-  cut in `.iso.part-NN`). `sid` may fail without failing the run.
+- the published release starts *Build image*: builds the `trixie` ISO (45 to 90 min),
+  attached to the release with `SHA256SUMS-trixie` (an ISO over 2 GB is cut in
+  `.iso.part-NN`; `sid` can still be built manually via *Run workflow*).
 
 `gh run list --limit 5` shows them; a failed image build is re-run by hand from
 *Actions ▸ Build image ▸ Run workflow* (release `vX.Y.Z`, `attach_to_release`).

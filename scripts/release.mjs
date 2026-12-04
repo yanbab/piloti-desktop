@@ -17,7 +17,7 @@ pushes main and the tag, and runs "gh release create" with the .deb.
 
 GitHub then builds, with nothing more to do here:
   - the website and the web demo (Build, Test & Deploy Website Demo, from the push to main);
-  - the Debian images, trixie and sid, attached to the release (Build image, from the release).
+  - the Debian image (trixie), attached to the release (Build image, from the release).
 
 Options:
   --dry-run        check and print the notes, write nothing
@@ -159,7 +159,7 @@ show("gh", ["release", "create", tag, ...(noBuild ? [] : [deb]), "--title", tag,
 console.log(`
 Released ${tag}. GitHub now builds, without your machine:
   - website and demo: Build, Test & Deploy Website Demo (push to main)
-  - Debian images (trixie, sid), attached to the release when done: Build image (release)
+  - Debian image (trixie), attached to the release when done: Build image (release)
 Follow them: gh run list --limit 5   or   gh run watch`);
 if (watch) {
   await new Promise((r) => setTimeout(r, 15000)); // let the runs appear

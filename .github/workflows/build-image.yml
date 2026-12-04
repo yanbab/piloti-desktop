@@ -2,8 +2,8 @@ name: Build image
 
 # Builds the Debian live image of image/ on GitHub's runners (free on a public
 # repository). Two ways to start it:
-# - A published release (`npm run release`) builds trixie and sid and attaches
-#   both ISOs to that release. sid is allowed to fail (it moves).
+# - A published release (`npm run release`) builds trixie and attaches the
+#   ISO to that release. sid can still be built manually via workflow_dispatch.
 # - By hand (Actions > Build image > Run workflow), with the inputs below.
 on:
   release:
@@ -71,10 +71,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A release builds both suites; a manual run builds the chosen one.
-        distribution: ${{ github.event_name == 'release' && fromJSON('["trixie","sid"]') || fromJSON(format('["{0}"]', inputs.distribution)) }}
-    # sid moves: its failure does not fail a release run.
-    continue-on-error: ${{ matrix.distribution == 'sid' && github.event_name == 'release' }}
+        # A release builds trixie only; a manual run builds the chosen suite.
+        distribution: ${{ github.event_name == 'release' && fromJSON('["trixie"]') || fromJSON(format('["{0}"]', inputs.distribution)) }}
     env:
       RELEASE: ${{ github.event.release.tag_name || inputs.release || 'latest' }}
       DISTRIBUTION: ${{ matrix.distribution }}
