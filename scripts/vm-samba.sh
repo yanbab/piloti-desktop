@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Run on the test VM (needs sudo): sets up Samba shares to try Folders' network://.
+# Run on the test VM (needs sudo): `vm-samba.sh run`: sets up Samba shares to try Folders' network://.
 #   [public]  guest read/write, no login        -> /srv/piloti-guest
 #   [private] needs a login (user piloti)       -> /srv/piloti-private
 # Password for `piloti` is "piloti" (test VM only). Safe to run again.
 set -euo pipefail
+
+if [ "${1:-}" != run ]; then
+  sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
 
 sudo apt-get install -y samba >/dev/null
 sudo mkdir -p /srv/piloti-guest /srv/piloti-private

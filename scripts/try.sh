@@ -3,7 +3,7 @@
 #
 #   scripts/try.sh --all [mode]       main + every GitHub branch with work not in main, merged
 #                                     in a scratch worktree (conflicting ones skipped), then vm and web
-#   scripts/try.sh                    this folder as it is, on the VM and in the web demo
+#   scripts/try.sh . [mode]           this folder as it is (uncommitted too), default: vm, then web
 #   scripts/try.sh <branch> [web|website|vm|shell|deb|all]
 #
 #     web    web demo of the branch in its own worktree, opened in the browser (default)
@@ -37,7 +37,7 @@ TREES="$ROOT/${PILOTI_TREES:-$PILOTI_TREES_DEFAULT}"
 die() { echo "try: $*" >&2; exit 1; }
 
 case "${1:-}" in
-  -h | --help)
+  "" | -h | --help)
     sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
@@ -58,7 +58,7 @@ case "${1:-}" in
     ;;
 esac
 
-BRANCH="${1:-.}"
+BRANCH="$1"
 case "$BRANCH" in --all) BRANCH="+" ;; esac
 if [ "$BRANCH" = "." ] || [ "$BRANCH" = "+" ]; then MODE="${2:-all}"; else MODE="${2:-web}"; fi
 case "$MODE" in web | website | vm | shell | deb | all | full) ;; *) die "unknown mode '$MODE' (web, website, vm, shell, deb, all, full)" ;; esac

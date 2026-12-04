@@ -16,7 +16,11 @@
 # there, and the checkout would switch the Mac's folder.
 set -eu
 
-MODE="${1:?dev, shell or deb}"
+case "${1:-}" in
+  dev | shell | deb) ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+MODE="$1"
 REF="${2:?branch or --local}"
 REPO="${PILOTI_REPO:?PILOTI_REPO (set by try.sh from scripts/try.conf)}"
 cd "$HOME"

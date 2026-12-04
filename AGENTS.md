@@ -22,14 +22,15 @@ Bun may not be on PATH: use `~/.bun/bin/bun`.
   `bun test tests/unit/xdg-mimeapps.test.ts` (`-t "name"` to filter).
 - `npm run lint`: React hooks rules, warnings only; add none.
 - `npm run test:e2e` and the VM are long: only when asked.
+- `npm run release -- X.Y.Z [--dry-run]`: whole release (below), on the user's Mac only.
 - `npm run build` (web → `docs/demo/`, shell → `dist/shell.js`), `build:greeter`,
   `build:apps`, `build:deb` (→ `dist/piloti-desktop_<ver>-1_all.deb`).
 
 After changing:
 
-- `data/files/` (icons, default tree): `node scripts/generate-piloti-icons.mjs`.
+- `data/files/` (icons, default tree): `npm run generate:icons`.
 - the settings table (`core/config/piloti-settings-ini.ts`) or its defaults:
-  `bun scripts/generate-gschemas.ts` (a test checks).
+  `npm run generate:gschemas` (a test checks).
 - the shell API: update `docs/API.md`.
 
 ## Code rules
@@ -105,7 +106,7 @@ Paths without a root are under `src/`.
 
 - VM: `/Users/yanbab/Virtual Machines.localized/Debian with Piloti` (VMware).
 - From the Mac, `scripts/try.sh <branch> [web|website|vm|deb|all]` tries a GitHub branch
-  (or `.` for the working folder): `web` runs the demo in its own worktree, `website` serves the Jekyll site (`docs/`) on :4000, `vm`
+  (or `.` for the working folder; no argument prints the help): `web` runs the demo in its own worktree, `website` serves the Jekyll site (`docs/`) on :4000, `vm`
   rebuilds the shell on the VM and reloads it, `deb` builds and installs the
   `.deb` there. Over ssh; address, folder and repo are in `scripts/try.conf`; the VM keeps its own clone. `--list`
   shows recent branches, `--clean` removes the worktrees.
@@ -115,7 +116,7 @@ Paths without a root are under `src/`.
   [scripts/README.md](./scripts/README.md).
 - All scripts: [scripts/README.md](./scripts/README.md).
 - Inside the VM: `scripts/vm-build.sh` (the shared `node_modules` are macOS
-  ones). `scripts/vm-dev.sh` is the edit loop without a `.deb`.
+  ones; run it as `vm-build.sh run`). `try.sh . shell` is the edit loop without a `.deb`.
 - `vm` rebuilds only the shell: app modules (`/usr/share/piloti-desktop/apps`)
   come from the `.deb`, so test a module change with `deb`.
 
@@ -177,10 +178,10 @@ A cloud session gets there through a Remote Control session on the Mac.
 
 ## Release
 
-Bump `package.json`, add a `debian/changelog` entry signed
-` -- yanbab <yanbab@gmail.com>  <date>`, `build:deb`, commit, tag `vX.Y.Z`,
-`gh release create` with the `.deb`. Author is yanbab.
-
-Update `CHANGELOG.md` in the release commit (latest first): version, date,
-release notes, and the commits since the last tag
-(``git log --no-merges --format='- `%h` %s' vPREV..HEAD``).
+`npm run release -- X.Y.Z` (or `patch`, `minor`, `major`; `--dry-run` first) does it
+all from an up-to-date, clean `main`: bumps `package.json` and the lock file,
+adds the `debian/changelog` entry (signed yanbab) and the `CHANGELOG.md` entry
+(latest first: version, date, notes, commits since the last tag), builds the
+`.deb`, commits `Release vX.Y.Z`, tags, pushes, and runs `gh release create`
+with the `.deb`. Cloud sessions can't push tags or create releases: the user
+runs it. Details: [scripts/README.md](./scripts/README.md).
