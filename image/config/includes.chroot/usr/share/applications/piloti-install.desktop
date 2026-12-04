@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install Piloti
+Comment=Install Piloti to this computer
+Icon=calamares
+Exec=/usr/lib/piloti-image/launch-installer
+Terminal=false
+Categories=System;
+StartupNotify=true
+StartupWMClass=io.calamares.calamares
+

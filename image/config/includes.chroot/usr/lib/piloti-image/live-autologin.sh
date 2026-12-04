@@ -53,19 +53,9 @@ CONF
 # live system: the installer removes it). Piloti shows the XDG Desktop folder.
 desktop=$(runuser -u "$user" -- sh -c 'xdg-user-dir DESKTOP 2>/dev/null' || true)
 [ -n "$desktop" ] && [ "$desktop" != "/home/$user" ] || desktop="/home/$user/Desktop"
-if [ -x /usr/bin/calamares ]; then
+if [ -x /usr/bin/calamares ] && [ -f /usr/share/applications/piloti-install.desktop ]; then
   install -d -o "$user" -g "$user" "$desktop"
-  # Own launcher (Calamares' one runs pkexec): runs as the live user, no polkit.
-  cat > "$desktop/piloti-install.desktop" <<DESK
-[Desktop Entry]
-Type=Application
-Name=Install Piloti
-Comment=Install Piloti to this computer
-Icon=calamares
-Exec=/usr/lib/piloti-image/launch-installer
-Terminal=false
-Categories=System;
-DESK
-  chown "$user:$user" "$desktop/piloti-install.desktop"
-  chmod 0755 "$desktop/piloti-install.desktop"
+  # Symlink to /usr/share/applications/piloti-install.desktop (removed on install).
+  ln -sfn /usr/share/applications/piloti-install.desktop "$desktop/piloti-install.desktop"
+  chown -h "$user:$user" "$desktop/piloti-install.desktop"
 fi

@@ -4,6 +4,8 @@
 greetd
 dbus-user-session
 network-manager
+wpasupplicant
+dnsmasq-base
 pipewire
 pipewire-pulse
 wireplumber
@@ -57,6 +59,8 @@ git
 htop
 fastfetch
 micro
+openssh-server
+chromium
 
 # X11
 xwayland

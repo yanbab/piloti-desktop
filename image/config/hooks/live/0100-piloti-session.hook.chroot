@@ -5,6 +5,7 @@ set -e
 echo /usr/sbin/greetd > /etc/X11/default-display-manager
 systemctl enable greetd.service || true
 systemctl enable NetworkManager.service || true
+rm -f /etc/network/interfaces.d/*
 # Piloti's session and greeter must exist, or nobody can log in.
 test -f /usr/share/wayland-sessions/piloti.desktop
 test -x /usr/bin/piloti-session
@@ -29,8 +30,9 @@ systemctl enable piloti-live-autologin.service
 # The installer is Calamares (config in /etc/calamares): its launcher is copied to the
 # live desktop at boot, and the live user may run it as root.
 test -x /usr/bin/calamares
-# The desktop icon (written at boot by live-autologin.sh) runs
+# The desktop icon (symlinked at boot by live-autologin.sh) runs
 # /usr/lib/piloti-image/launch-installer as the live user: no pkexec, no polkit.
+test -f /usr/share/applications/piloti-install.desktop
 test -x /usr/lib/piloti-image/launch-installer
 mkdir -p /etc/sudoers.d
 printf 'user ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/live
