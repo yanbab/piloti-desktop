@@ -144,8 +144,9 @@ export function inferFileBadge(
     return "video";
   }
   if (
-    /^(zip|tar|gz|xz|zst|7z|deb|rpm|flatpakref)$/.test(ext) ||
-    iconCandidates?.includes("package-x-generic")
+    /^(zip|tar|gz|tgz|bz2|tbz2|xz|txz|zst|7z|rar|cab|iso|lz|lzma|deb|rpm|flatpakref)$/.test(ext) ||
+    iconCandidates?.includes("package-x-generic") ||
+    iconCandidates?.includes("application-x-archive")
   ) {
     return "archive";
   }

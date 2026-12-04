@@ -3,6 +3,8 @@
  * command line or calls `piloti.processes` itself
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
+import { getEngine } from "@/core/ports/engine";
+import { listAnnotations, setAnnotation } from "@/platform/native/gio";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
@@ -52,6 +54,82 @@ export async function probeAvailableCommands(
       ),
     Err: () => new Set(),
   });
+}
+
+export interface DirEntryAccess {
+  readable: boolean;
+  writable: boolean;
+  executable: boolean;
+}
+
+/** Batch-probes read/write/execute flags for entries in `dirPath` (one subprocess). */
+export async function readDirAccessFlags(
+  piloti: Host,
+  dirPath: string,
+): Promise<Record<string, DirEntryAccess>> {
+  const res = await piloti.processes.run([
+    "sh",
+    "-c",
+    'cd "$1" 2>/dev/null || exit 0; for f in .* *; do [ "$f" = "." ] || [ "$f" = ".." ] || [ ! -e "$f" ] && continue; [ -r "$f" ] && r=1 || r=0; [ -w "$f" ] && w=1 || w=0; [ -x "$f" ] && [ -f "$f" ] && x=1 || x=0; [ "$r$w$x" != "110" ] && printf "%s\\t%s%s%s\\n" "$f" "$r" "$w" "$x"; done',
+    "sh",
+    dirPath,
+  ]);
+  return res.match({
+    Ok: (ran) => {
+      const out: Record<string, DirEntryAccess> = {};
+      for (const line of (ran.stdout ?? "").split("\n")) {
+        const tab = line.indexOf("\t");
+        if (tab <= 0) continue;
+        const name = line.slice(0, tab);
+        const flags = line.slice(tab + 1).trim();
+        if (flags.length >= 3) {
+          out[name] = {
+            readable: flags[0] === "1",
+            writable: flags[1] === "1",
+            executable: flags[2] === "1",
+          };
+        }
+      }
+      return out;
+    },
+    Err: () => ({}),
+  });
+}
+
+const demoAnnotations = new Map<string, string>();
+
+/** Reads GVfs `metadata::annotation` notes for entries inside `dirPath`. */
+export async function readDirAnnotations(
+  piloti: Host,
+  dirPath: string,
+): Promise<Record<string, string>> {
+  if (!getEngine().capabilities.systemServices) {
+    const prefix = dirPath.endsWith("/") ? dirPath : `${dirPath}/`;
+    const out: Record<string, string> = {};
+    for (const [p, note] of demoAnnotations) {
+      if (p.startsWith(prefix)) {
+        const name = p.slice(prefix.length);
+        if (name && !name.includes("/")) out[name] = note;
+      }
+    }
+    return out;
+  }
+  return (await listAnnotations(piloti.processes, dirPath)) ?? {};
+}
+
+/** Sets or clears GVfs `metadata::annotation` on `path`. */
+export async function setFileAnnotation(
+  piloti: Host,
+  path: string,
+  note: string,
+): Promise<void> {
+  const trimmed = note.trim();
+  if (!getEngine().capabilities.systemServices) {
+    if (trimmed) demoAnnotations.set(path, trimmed);
+    else demoAnnotations.delete(path);
+    return;
+  }
+  await setAnnotation(piloti.processes, path, trimmed);
 }
 
 /** Starts the first of these programs that is installed; `false` if none is. */

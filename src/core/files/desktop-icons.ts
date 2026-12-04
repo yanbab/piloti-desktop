@@ -59,6 +59,12 @@ export interface IconGridItem {
   desktopEntry?: XdgDesktopEntry;
   /** An app of the Applications view: its `.desktop` file, which a drop links to. */
   appFile?: string;
+  /** Dynamic permission emblems. */
+  isUnreadable?: boolean;
+  isUnwritable?: boolean;
+  isExecutable?: boolean;
+  /** GVfs `metadata::annotation` note. */
+  annotation?: string;
 }
 
 export const DESKTOP_ICON_CELL_WIDTH = 96;

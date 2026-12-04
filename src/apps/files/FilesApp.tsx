@@ -53,6 +53,13 @@ import {
   withLocationColumn,
 } from "@/core/files/list-columns";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
+import { Input } from "@/ui/components/ui/input";
+import {
+  readDirAccessFlags,
+  readDirAnnotations,
+  setFileAnnotation,
+  type DirEntryAccess,
+} from "@/platform/shared/system-commands";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
 import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
@@ -901,6 +908,44 @@ export function FilesApp({
     return () => cancelAnimationFrame(frame);
   }, [searchOpen]);
 
+  const [dirAccess, setDirAccess] = React.useState<Record<string, DirEntryAccess>>({});
+  React.useEffect(() => {
+    if (!realFilesystem || isVirtualView || isTrashView || !currentPath.startsWith("/")) {
+      setDirAccess({});
+      return;
+    }
+    let alive = true;
+    void readDirAccessFlags(piloti, currentPath).then((flags) => {
+      if (alive) setDirAccess(flags);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [piloti, realFilesystem, isVirtualView, isTrashView, currentPath]);
+
+  const [dirAnnotations, setDirAnnotations] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    if (isVirtualView || isTrashView || !currentPath.startsWith("/")) {
+      setDirAnnotations({});
+      return;
+    }
+    let alive = true;
+    void readDirAnnotations(piloti, currentPath).then((notes) => {
+      if (alive) setDirAnnotations(notes);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [piloti, isVirtualView, isTrashView, currentPath]);
+
+  const [emblemTick, setEmblemTick] = React.useState(0);
+  React.useEffect(() => subscribeEmblems(() => setEmblemTick((n) => n + 1)), []);
+  const isCurrentFavorite = React.useMemo(
+    () => getEmblems(currentPath).includes("favorite"),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [currentPath, emblemTick],
+  );
+
   React.useEffect(() => {
     // Virtual views depend on emblems/access counts anywhere, so they listen to
     // everything. Real folders and templates are watched by their queries.
@@ -965,8 +1010,25 @@ export function FilesApp({
 
   const toItems = React.useCallback(
     (entries: readonly WebVfsEntry[], query?: string) =>
-      folderEntriesToItems(entries, { showHidden, query, sortBy, sortDir, getAppIconUrl }),
-    [getAppIconUrl, showHidden, sortBy, sortDir],
+      folderEntriesToItems(entries, { showHidden, query, sortBy, sortDir, getAppIconUrl }).map(
+        (item) => {
+          const acc = dirAccess[item.name];
+          const annotation = dirAnnotations[item.name];
+          if (!acc && !annotation) return item;
+          return {
+            ...item,
+            ...(acc
+              ? {
+                  isUnreadable: !acc.readable,
+                  isUnwritable: !acc.writable,
+                  isExecutable: acc.executable,
+                }
+              : {}),
+            ...(annotation ? { annotation } : {}),
+          };
+        },
+      ),
+    [dirAccess, dirAnnotations, getAppIconUrl, showHidden, sortBy, sortDir],
   );
   // The tree searches its open folders too, so it filters its own rows.
   const treeSearches = viewMode === "list" && !isVirtualView && !isTrashView;
@@ -1153,7 +1215,7 @@ export function FilesApp({
   );
 
   // Sidebar bookmarks: the same GTK file Nautilus and file choosers use.
-  const { bookmarks, bookmarkedPaths, toggleBookmark } = useGtkBookmarks(piloti, realFilesystem);
+  const { bookmarks, bookmarkedPaths, toggleBookmark, moveBookmark } = useGtkBookmarks(piloti, realFilesystem);
 
   const placesList = React.useMemo<XdgPlaceItem[]>(
     () => {
@@ -1234,6 +1296,8 @@ export function FilesApp({
           separatorAfter:
             place.id === "favorites" || (place.id === "videos" && bookmarks.length > 0),
           pinnedBottom: Boolean(drive),
+          bookmarkPath: place.id.startsWith("bookmark:") ? place.path : undefined,
+          onBookmarkReorder: place.id.startsWith("bookmark:") ? moveBookmark : undefined,
           trailingAction: place.id.startsWith("bookmark:")
             ? {
                 icon: <XIcon className="size-3.5" />,
@@ -1254,7 +1318,7 @@ export function FilesApp({
           },
         };
       }),
-    [activeSidebarPath, placesList, bookmarks.length, toggleBookmark, drives, openDrive, ejectDrive]
+    [activeSidebarPath, placesList, bookmarks.length, toggleBookmark, moveBookmark, drives, openDrive, ejectDrive]
   );
 
   // Back and Forward walk the folders visited in this window.
@@ -2112,6 +2176,35 @@ export function FilesApp({
               </InfoPaneSection>
             )}
             {inspectedPath && !isTrashView && !isVirtualView && (
+              <InfoPaneSection
+                key={`note:${inspectedPath}`}
+                title={_("Note")}
+                defaultOpen={Boolean(inspectedItem?.annotation)}
+              >
+                <div className="px-2.5">
+                  <Input
+                    defaultValue={inspectedItem?.annotation ?? ""}
+                    placeholder={_("Add a note…")}
+                    onBlur={(e) => {
+                      const nextNote = e.currentTarget.value.trim();
+                      const name = inspectedItem?.name;
+                      if (!name || nextNote === (inspectedItem?.annotation ?? "")) return;
+                      setDirAnnotations((prev) => {
+                        const copy = { ...prev };
+                        if (nextNote) copy[name] = nextNote;
+                        else delete copy[name];
+                        return copy;
+                      });
+                      void setFileAnnotation(piloti, inspectedPath, nextNote);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
+                  />
+                </div>
+              </InfoPaneSection>
+            )}
+            {inspectedPath && !isTrashView && !isVirtualView && (
               <InfoPanePermissions
                 path={inspectedPath}
                 isFolder={!inspectedItem || inspectedItem.kind === "directory"}
@@ -2222,20 +2315,20 @@ export function FilesApp({
                   !isVirtualView && !isTrashView && (
                     <button
                       type="button"
-                      aria-pressed={bookmarkedPaths.has(currentPath)}
-                      title={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
-                      aria-label={bookmarkedPaths.has(currentPath) ? _("Remove from Bookmarks") : _("Add to Bookmarks")}
+                      aria-pressed={isCurrentFavorite}
+                      title={isCurrentFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
+                      aria-label={isCurrentFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => toggleBookmark(currentPath)}
+                      onClick={() => toggleEmblem(currentPath, "favorite")}
                       className={cn(
                         "flex items-center justify-center transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
-                        bookmarkedPaths.has(currentPath) ? "text-ui-accent" : "opacity-70"
+                        isCurrentFavorite ? "text-ui-accent" : "opacity-70"
                       )}
                     >
                       <SymbolicIcon
-                        name={bookmarkedPaths.has(currentPath) ? "starred" : "non-starred"}
+                        name={isCurrentFavorite ? "starred" : "non-starred"}
                         fallback={LucideStarIcon}
-                        className={cn("size-4", bookmarkedPaths.has(currentPath) && "fill-current")}
+                        className={cn("size-4", isCurrentFavorite && "fill-current")}
                       />
                     </button>
                   )

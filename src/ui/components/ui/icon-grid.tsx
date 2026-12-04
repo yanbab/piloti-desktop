@@ -20,7 +20,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { BriefcaseIcon, StarIcon, TagIcon } from "lucide-react";
+import { BanIcon, BriefcaseIcon, LockIcon, PlayIcon, StarIcon, StickyNoteIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
@@ -45,6 +45,7 @@ import {
   DynamicFileIcon,
   getAccentFolderIconUrl,
   getAccentHtmlIconUrl,
+  inferFileBadge,
   useOpenFolderPaths,
 } from "@/ui/components/folder-icons";
 import {
@@ -1261,7 +1262,9 @@ export function IconGrid({
                 }
                 if (item.kind === "file") {
                   const normFile = item.path?.replace(/\/+$/, "") || "/";
-                  if (item.iconUrl) {
+                  const isArchive =
+                    inferFileBadge(item.name, item.iconCandidates, item.isEmpty) === "archive";
+                  if (item.iconUrl && !isArchive) {
                     if (isLottieIconUrl(item.iconUrl)) {
                       return (
                         <LottieIcon
@@ -1316,6 +1319,50 @@ export function IconGrid({
                   </svg>
                 </span>
               )}
+              {(item.isUnreadable || item.isUnwritable || (item.kind === "file" && item.isExecutable) || item.annotation) && (
+                <div className="pointer-events-none absolute -top-1 -left-1 z-10 flex flex-col items-center gap-0.5">
+                  {item.annotation && (
+                    <span
+                      aria-label={item.annotation}
+                      title={item.annotation}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-yellow-400 text-zinc-900 shadow-xs ring-1 ring-black/25"
+                    >
+                      <StickyNoteIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {item.isUnreadable && (
+                    <span
+                      aria-label={_("Unreadable")}
+                      title={_("Unreadable")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-red-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <BanIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {!item.isUnreadable && item.isUnwritable && (
+                    <span
+                      aria-label={_("Read-only")}
+                      title={_("Read-only")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-amber-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <LockIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                  {item.kind === "file" && item.isExecutable && (
+                    <span
+                      aria-label={_("Executable")}
+                      title={_("Executable")}
+                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
+                      className="flex items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs ring-1 ring-black/25"
+                    >
+                      <PlayIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
+                    </span>
+                  )}
+                </div>
+              )}
               {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
                 <div
                   className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
@@ -1368,7 +1415,7 @@ export function IconGrid({
                   const cleanExt = ext.replace(/^\./, "").toUpperCase();
                   if (!cleanExt || cleanExt.length > 6) return null;
                   return (
-                    <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-10 rounded bg-ui-hud-dark px-1 py-0.5 text-ui-caption leading-none font-bold tracking-wide text-ui-hud-dark-label shadow-xs ring-1 ring-ui-hud-dark-border">
+                    <span className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-10 rounded bg-zinc-900/90 px-1 py-0.5 text-ui-caption leading-none font-bold tracking-wide !text-white shadow-xs ring-1 ring-white/15">
                       {cleanExt}
                     </span>
                   );

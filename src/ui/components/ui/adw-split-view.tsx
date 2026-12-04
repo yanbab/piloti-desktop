@@ -25,6 +25,9 @@ export interface AdwSplitSidebarItem {
   dropPath?: string;
   separatorAfter?: boolean;
   pinnedBottom?: boolean;
+  /** Bookmark path when this sidebar item is a user bookmark (supports drag-reorder). */
+  bookmarkPath?: string;
+  onBookmarkReorder?: (fromPath: string, toIndex: number) => void;
   badge?: string | number;
   trailingAction?: {
     icon: React.ReactNode;
@@ -387,7 +390,8 @@ export function AdwSplitView({
                   <div
                     data-slot="sidebar-item-group"
                     data-selected={item.selected ? "" : undefined}
-                    className="ui-sidebar-item-group"
+                    data-bookmark-path={item.bookmarkPath}
+                    className="ui-sidebar-item-group group"
                   >
                     {baseBtn}
                     <button
@@ -398,7 +402,7 @@ export function AdwSplitView({
                         e.stopPropagation();
                         item.trailingAction?.onClick();
                       }}
-                      className="absolute right-1.5 flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary transition-colors hover-fill:bg-black/10 hover-fill:text-ui-label dark:hover-fill:bg-white/12 [&_svg]:size-3.5"
+                      className="absolute right-1.5 flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover-fill:bg-black/10 hover-fill:text-ui-label dark:hover-fill:bg-white/12 [&_svg]:size-3.5"
                     >
                       {item.trailingAction.icon}
                     </button>

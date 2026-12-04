@@ -49,6 +49,36 @@ export function useGtkBookmarks(piloti: Piloti, realFilesystem: boolean) {
     [bookmarkedPaths, bookmarks, saveBookmarks],
   );
 
-  return { bookmarks, bookmarkedPaths, toggleBookmark };
+  const addBookmark = React.useCallback(
+    (path: string, atIndex?: number) => {
+      const next = addGtkBookmark(bookmarks, path);
+      if (atIndex === undefined || atIndex < 0 || atIndex >= next.length) {
+        void saveBookmarks(next);
+        return;
+      }
+      const moved = next.find((b) => b.path === path);
+      if (!moved) return;
+      const without = next.filter((b) => b.path !== path);
+      without.splice(Math.min(atIndex, without.length), 0, moved);
+      void saveBookmarks(without);
+    },
+    [bookmarks, saveBookmarks],
+  );
+
+  const moveBookmark = React.useCallback(
+    (path: string, toIndex: number) => {
+      const idx = bookmarks.findIndex((b) => b.path === path);
+      if (idx < 0) return;
+      const copy = [...bookmarks];
+      const [item] = copy.splice(idx, 1);
+      if (!item) return;
+      const clamped = Math.max(0, Math.min(toIndex, copy.length));
+      copy.splice(clamped, 0, item);
+      void saveBookmarks(copy);
+    },
+    [bookmarks, saveBookmarks],
+  );
+
+  return { bookmarks, bookmarkedPaths, toggleBookmark, addBookmark, moveBookmark };
 }
 
