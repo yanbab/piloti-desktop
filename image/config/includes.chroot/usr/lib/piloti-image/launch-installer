@@ -1,3 +1,10 @@
 #!/bin/sh
 # Starts Calamares as root on the live desktop (Wayland socket kept via -E).
-exec sudo -E env XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" calamares
+# Qt needs the platform named: Wayland first, XWayland (xcb) as the fallback.
+# The user's qt6ct theme is not loaded for root (no qt6ct config in /root).
+exec sudo -E env \
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}" \
+  QT_QPA_PLATFORM="wayland;xcb" \
+  QT_QPA_PLATFORMTHEME= \
+  calamares

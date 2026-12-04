@@ -22,6 +22,7 @@ Recommends:
  xwayland-satellite,
  qt5ct,
  qt6ct,
+ adwaita-qt6,
  fonts-adwaita,
  fonts-noto-color-emoji,
  xdg-utils,
