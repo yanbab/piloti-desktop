@@ -25,7 +25,8 @@ live-boot
 live-config
 live-config-systemd
 
-# Boot splash (theme "piloti" is in includes.chroot, set by hooks/live/0090).
+# Boot splash (theme "piloti" derives from bgrt, built by hooks/live/0090).
 plymouth
 plymouth-label
+plymouth-themes
 fonts-cantarell
