@@ -51,7 +51,7 @@ image/
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
-│   ├── includes.chroot/etc/…                quiet console settings, systemd unit for the autologin
+│   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, Calamares (installed-system defaults go in data/files)
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
 ├── custom/                   YOURS: what you add
