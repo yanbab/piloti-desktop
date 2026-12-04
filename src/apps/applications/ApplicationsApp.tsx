@@ -633,7 +633,7 @@ export function ApplicationsApp({
       }
       return a.title.localeCompare(b.title);
     });
-  }, [catalogItems, category, query, sortMode]);
+  }, [catalogItems, category, installedSet, mimeFilter, query, sortMode]);
 
   const featuredItems = React.useMemo(() => {
     const withIcons = catalogItems.filter((item) => Boolean(item.iconUrl));
@@ -654,8 +654,11 @@ export function ApplicationsApp({
     },
     [infoPane],
   );
+  const selectedAppId = selectedItem?.appId;
+  const selectedInstalled = selectedItem?.installed;
+  const selectedOrigin = selectedItem?.origin;
   React.useEffect(() => {
-    if (!infoPane.open || !selectedItem) {
+    if (!infoPane.open || !selectedAppId) {
       setAppDetails(null);
       setPermissions(null);
       return;
@@ -663,14 +666,14 @@ export function ApplicationsApp({
     let alive = true;
     void getFlatpakAppDetails(
       piloti,
-      selectedItem.appId,
-      selectedItem.installed,
-      selectedItem.origin,
+      selectedAppId,
+      Boolean(selectedInstalled),
+      selectedOrigin,
     ).then((details) => {
       if (alive) setAppDetails(details);
     });
-    if (systemServices && selectedItem.installed) {
-      void getFlatpakPermissions(piloti, selectedItem.appId).then((perms) => {
+    if (systemServices && selectedInstalled) {
+      void getFlatpakPermissions(piloti, selectedAppId).then((perms) => {
         if (alive) setPermissions(perms);
       });
     } else {
@@ -682,9 +685,9 @@ export function ApplicationsApp({
   }, [
     infoPane.open,
     piloti,
-    selectedItem?.appId,
-    selectedItem?.installed,
-    selectedItem?.origin,
+    selectedAppId,
+    selectedInstalled,
+    selectedOrigin,
     systemServices,
   ]);
 
@@ -1229,7 +1232,7 @@ export function ApplicationsApp({
       successNotify: { summary: _("Installed %s", name), body: filePath },
       errorNotify: { summary: _("Failed to install %s", name), fallbackBody: _("Flatpak file install failed") },
     });
-  }, [initialPayload, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices]);
+  }, [initialPayload, piloti, refreshApps, refreshInstalled, refreshUpdatesList, selectItem, startOperation, systemServices]);
 
   // Menu commands integration (`piloti:app-action` + `publishWindowMenuState`).
   React.useEffect(() => {
@@ -1277,7 +1280,7 @@ export function ApplicationsApp({
     };
     window.addEventListener("piloti:app-action", onAction);
     return () => window.removeEventListener("piloti:app-action", onAction);
-  }, [handleRefreshCatalog, windowId]);
+  }, [handleRefreshCatalog, selectItem, windowId]);
 
   const {
     highlightedId,

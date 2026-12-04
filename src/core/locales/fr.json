@@ -1406,5 +1406,19 @@
   "Volume Control": "Contrôle du volume",
   "PipeWire & PulseAudio streams and devices": "Flux et périphériques PipeWire et PulseAudio",
   "Bluetooth Manager": "Gestionnaire Bluetooth",
-  "Manage paired Bluetooth devices": "Gérer les appareils Bluetooth jumelés"
+  "Manage paired Bluetooth devices": "Gérer les appareils Bluetooth jumelés",
+  "Website": "Site web",
+  "Finding apps for %s…": "Recherche d’applications pour %s…",
+  "Apps supporting %s": "Applications compatibles avec %s",
+  "Show All": "Tout afficher",
+  "Note": "Note",
+  "Add a note…": "Ajouter une note…",
+  "Git conflict": "Conflit Git",
+  "Git modified": "Modifié (Git)",
+  "Git staged": "Indexé (Git)",
+  "Git untracked": "Non suivi (Git)",
+  "Unreadable": "Illisible",
+  "Read-only": "Lecture seule",
+  "Executable": "Exécutable",
+  "System file": "Fichier système"
 }
