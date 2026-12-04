@@ -6,7 +6,8 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { ArrowLeftIcon, ArrowRightIcon, BatteryChargingIcon, BatteryIcon, CheckIcon, ChevronDownIcon, MonitorIcon, PowerIcon, UserIcon, UserPlusIcon, WifiIcon, WifiOffIcon } from "@/ui/components/ui/symbols";
 import { SoundVolumeIcon } from "@/ui/components/elements/SoundVolumeIcon";
 import { AuthPasswordCard } from "@/shell/session/AuthPasswordCard";
-import { DesktopBackgroundLayers } from "@/shell/desktop/DesktopBackgroundLayers";
+import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
+import { fadeRoot } from "@/ui/fx/boot-fade";
 import { KeyboardLayoutSwitcher } from "@/shell/session/KeyboardLayoutSwitcher";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import {
@@ -170,9 +171,9 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     initialState.lastLoggedUserId,
   );
   const [manualUsername, setManualUsername] = React.useState("");
-  const [view, setView] = React.useState<
-    "password" | "users" | "other-user" | "authenticated"
-  >("password");
+  const [view, setView] = React.useState<"password" | "users" | "other-user">("password");
+  const [succeeded, setSucceeded] = React.useState(false);
+  const [fadeVisible, setFadeVisible] = React.useState(false);
   const [keyboardLayout, setKeyboardLayout] = React.useState(
     initialState.keyboardLayout,
   );
@@ -224,6 +225,13 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       active = false;
     };
   }, [piloti, systemServices]);
+
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(() =>
+      requestAnimationFrame(() => setFadeVisible(true)),
+    );
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -365,11 +373,13 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       }
       setPassword("");
       setLastLoggedUserId(selectedUser.id);
-      setView("authenticated");
+      setSucceeded(true);
+      setFadeVisible(false);
+      fadeRoot(false);
       // Per greetd-ipc(7), the user session starts once the greeter exits.
       window.setTimeout(() => {
         void finishGreetdGreeter(piloti);
-      }, 120);
+      }, FX_DURATION.fade + 40);
       return;
     }
 
@@ -390,7 +400,12 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     setAuthError(null);
     setPassword("");
     setLastLoggedUserId(selectedUser.id);
-    setView("authenticated");
+    setSucceeded(true);
+    setFadeVisible(false);
+    window.setTimeout(() => {
+      setSucceeded(false);
+      setFadeVisible(true);
+    }, FX_DURATION.fade + 300);
   };
 
   const handleSelectUser = (userId: string) => {
@@ -412,7 +427,14 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
   };
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-ui-window text-white select-none">
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white select-none">
+      <div
+        style={{
+          opacity: fadeVisible ? 1 : 0,
+          transition: fxTransition(FX_DURATION.fade, "fade", "opacity"),
+        }}
+        className="relative flex h-full w-full flex-col"
+      >
       <style>{`
         @keyframes piloti-gdm-shake {
           0%, 100% { transform: translate3d(0, 0, 0); }
@@ -424,14 +446,10 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         }
       `}</style>
 
-      {/* Desktop Wallpaper + LockScreen-style Blur Veil */}
-      <DesktopBackgroundLayers />
-      <div className="pointer-events-none absolute inset-0 bg-black/55 backdrop-blur-2xl" />
-
-      {/* Top Greeter Menu Bar (same material & height as Piloti Desktop MenuBar) */}
+      {/* Top Greeter Menu Bar (transparent over black background) */}
       <header
         data-window-drag-region={showWindowChrome ? "" : undefined}
-        className="relative z-20 grid h-[30px] w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2 text-ui-body text-ui-label ui-material-hud dark:text-white"
+        className="relative z-20 grid h-[30px] w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-transparent px-2 text-ui-body text-white"
       >
         {/* Left: Window menu (preview only), Session & Keyboard selectors */}
         <div className="flex items-center gap-1" data-window-no-drag>
@@ -662,6 +680,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
             }
             submitLabel={_("Sign In")}
             loading={authenticating}
+            succeeded={succeeded}
             error={authError}
             shakeTick={shakeTick}
             onBack={() => {
@@ -673,40 +692,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
             inputRef={passwordInputRef}
           />
         )}
-
-        {view === "authenticated" && (
-          <div className="flex w-[320px] max-w-[calc(100vw-32px)] flex-col items-center gap-3.5 rounded-[22px] bg-white/10 p-6 text-center text-white shadow-2xl ring-1 ring-white/20 animate-in fade-in-0 zoom-in-95 duration-150">
-            <div className="flex size-14 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40">
-              <CheckIcon className="size-7" />
-            </div>
-            <div className="text-ui-body font-medium">
-              {greetdAvailable
-                ? _(
-                    "Starting session for %s…",
-                    selectedUser.name?.trim()
-                      ? _(selectedUser.name)
-                      : selectedUser.username,
-                  )
-                : _(
-                    "Signed in as %s",
-                    selectedUser.name?.trim()
-                      ? _(selectedUser.name)
-                      : selectedUser.username,
-                  )}
-            </div>
-            {!greetdAvailable && (
-              <button
-                type="button"
-                aria-label={_("Return to Greeter")}
-                title={_("Return to Greeter")}
-                onClick={() => setView("password")}
-                className="flex size-8 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover-fill:bg-white/20"
-              >
-                <ArrowLeftIcon className="size-4" />
-              </button>
-            )}
-          </div>
-        )}
+      </div>
       </div>
     </div>
   );

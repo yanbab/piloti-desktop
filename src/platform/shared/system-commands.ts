@@ -206,6 +206,27 @@ export async function readDirGitStatus(
   });
 }
 
+/** Lists up to `limit` entries inside an archive via `bsdtar -tf`. */
+export async function listArchiveEntries(
+  piloti: Host,
+  path: string,
+  limit = 30,
+): Promise<string[] | null> {
+  if (!getEngine().capabilities.systemServices) return null;
+  const res = await piloti.processes.run(["bsdtar", "-tf", path]);
+  return res.match({
+    Ok: (ran) => {
+      if (ran.code !== 0) return null;
+      return (ran.stdout ?? "")
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .slice(0, limit);
+    },
+    Err: () => null,
+  });
+}
+
 /** Starts the first of these programs that is installed; `false` if none is. */
 async function launchFirst(piloti: Piloti, commands: readonly string[][]): Promise<boolean> {
   for (const argv of commands) {

@@ -52,9 +52,9 @@ import {
   toggleListColumn,
   withLocationColumn,
 } from "@/core/files/list-columns";
+import { InfoPaneFilePreview } from "@/apps/files/info-previews";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
 import { Input } from "@/ui/components/ui/input";
-import { isTextEditableVfsFile } from "@/core/files/file-types";
 import {
   readDirAccessFlags,
   readDirAnnotations,
@@ -2154,12 +2154,13 @@ export function FilesApp({
             {inspectedPath &&
               !isTrashView &&
               !isVirtualView &&
-              inspectedItem?.kind === "file" &&
-              (inspectedThumbnail || isTextEditableVfsFile(inspectedItem.name)) && (
-                <InfoPanePreview
+              inspectedItem?.kind === "file" && (
+                <InfoPaneFilePreview
                   path={inspectedPath}
+                  name={inspectedItem.name}
                   thumbnailUrl={inspectedThumbnail}
-                  isText={isTextEditableVfsFile(inspectedItem.name)}
+                  piloti={piloti}
+                  systemServices={realFilesystem}
                 />
               )}
             {inspectedPath && !isTrashView && (
@@ -2805,54 +2806,5 @@ export function FilesApp({
       )}
       <UndoSnackbar active={!windowId || focusedWindowId === windowId} />
     </AppSplitView>
-  );
-}
-
-function InfoPanePreview({
-  path,
-  thumbnailUrl,
-  isText,
-}: {
-  path: string;
-  thumbnailUrl?: string;
-  isText: boolean;
-}) {
-  const piloti = usePiloti();
-  const [text, setText] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!isText || thumbnailUrl) {
-      setText(null);
-      return;
-    }
-    let alive = true;
-    void piloti.vfs
-      .readText(path)
-      .then((raw) => {
-        if (!alive) return;
-        setText(raw ? raw.split("\n").slice(0, 14).join("\n").slice(0, 1024) : "");
-      })
-      .catch(() => {
-        if (alive) setText(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [isText, path, piloti, thumbnailUrl]);
-
-  if (!thumbnailUrl && !text) return null;
-
-  return (
-    <InfoPaneSection title={_("Preview")}>
-      {thumbnailUrl ? (
-        <div className="px-2.5">
-          <img src={thumbnailUrl} alt="" className="max-h-40 w-full object-contain" />
-        </div>
-      ) : (
-        <pre className="max-h-40 overflow-hidden whitespace-pre-wrap break-words px-2.5 text-xs">
-          {text}
-        </pre>
-      )}
-    </InfoPaneSection>
   );
 }

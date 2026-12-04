@@ -1,6 +1,6 @@
 import { FX_DURATION, FX_EASE } from "@/ui/fx/motion";
 import * as React from "react";
-import { Loader2Icon } from "lucide-react";
+import { CheckIcon, Loader2Icon } from "lucide-react";
 import { ArrowLeftIcon, ArrowRightIcon, EyeIcon, EyeOffIcon } from "@/ui/components/ui/symbols";
 import { Button } from "@/ui/components/ui/button";
 import { _ } from "@/core/util/i18n";
@@ -17,6 +17,7 @@ export interface AuthPasswordCardProps {
   submitLabel?: string;
   disabled?: boolean;
   loading?: boolean;
+  succeeded?: boolean;
   showPasswordInput?: boolean;
   error?: string | null;
   shakeTick?: number;
@@ -41,6 +42,7 @@ export function AuthPasswordCard({
   submitLabel,
   disabled = false,
   loading = false,
+  succeeded = false,
   showPasswordInput = true,
   error,
   shakeTick = 0,
@@ -171,11 +173,16 @@ export function AuthPasswordCard({
               </button>
               <button
                 type="submit"
-                disabled={disabled || loading}
+                disabled={disabled || loading || succeeded}
                 aria-label={submitLabel ?? _("Sign In")}
-                className="flex size-6 items-center justify-center rounded-ui-control bg-ui-accent text-white transition-all hover-fill:brightness-110 active:scale-95 disabled:opacity-60"
+                className={cn(
+                  "flex size-6 items-center justify-center rounded-ui-control text-white transition-all hover-fill:brightness-110 active:scale-95 disabled:opacity-80",
+                  succeeded ? "bg-emerald-500" : "bg-ui-accent",
+                )}
               >
-                {loading ? (
+                {succeeded ? (
+                  <CheckIcon className="size-3.5" />
+                ) : loading ? (
                   <Loader2Icon className="size-3.5 animate-spin" />
                 ) : (
                   <ArrowRightIcon className="size-3.5" />
