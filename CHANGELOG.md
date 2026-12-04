@@ -2,6 +2,84 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.5 — 2026-12-04
+
+Changes since v0.11.4. The image and boot changes (Calamares, Plymouth, greetd, live autologin) are untested on hardware.
+
+- HiDPI: a temporary interface scale setting (100/150/200%) until Domicile ships setScale.
+- Calamares installer with an Install Piloti icon on the live desktop; sidebar and tab contrast fixes.
+- Plymouth boot splash (Piloti theme based on bgrt), quiet boot, greetd with piloti-greeter instead of SDDM.
+- Live image: autologin and live user password fixes; sid builds without the Debian installer.
+- Default files consolidated: skel config and Templates come from `data/files`.
+- Dialogs and portals unified on ModalSheet and ui-material-menu; window fullscreen and always-on-top; file conflict handling; suspend and inhibitor pause.
+
+- `37fc4a8` ui: unify dialogs and portals on ModalSheet and ui-material-menu
+- `492ed82` style: fix code indentation and formatting across UI components
+- `74ad6e6` Single source for default files: skel config and Templates come from data/files (#62)
+- `2acfe6c` web: collapse shared micro-chunks and parallelize startup
+- `f0d41c9` image: fix Calamares unselected sidebar and tab text contrast
+- `7f827d1` refactor: support demo app URL prefix and unified virtual file system listings
+- `05893fa` image: Plymouth theme in data/files (black, bgrt spinner), installer icon linked to Calamares (#61)
+- `7e896d4` ui: move new dialog, empty-state and replace-bar styles to component CSS
+- `36fbf9f` image: fix the Plymouth hook's module check, fall back to bgrt on error
+- `3d5621d` image: derive the Plymouth theme from bgrt, install plymouth-themes
+- `d3b2f5e` refactor: clean lint warnings, centralize fx curves, complete i18n, extract hooks, and add location column
+- `82acd2b` image: Plymouth boot splash (Piloti theme based on bgrt), quiet boot, greetd with piloti-greeter instead of SDDM
+- `e76ff76` image: install with Calamares, add an Install Piloti icon on the live desktop
+- `41c3bd6` feat: upgrade Terminal, Texts, Images, and native state store
+- `3498db1` image: always set the live user's password to "live" at boot
+- `162a755` image: configure SDDM autologin at boot for the live user
+- `c454101` feat: add suspend, inhibitor pause, SNI tray fixes, focus traps, and iframe a11y sync
+- `87f2c27` feat: add window fullscreen and always-on-top management support
+- `b4bef59` feat: add file conflict handling, folder size computation, and broken symlink support
+- `6b6aa70` fix: improve file system error handling, keyboard navigation, and dialog components for desktop apps
+- `904104f` image: install and set the Maldives SDDM greeter theme with its QML modules
+- `b53ce7a` refactor: remove legacy storage fallback paths, settings, and gnome panels support
+- `85550fa` fix: repair locale files after merging main
+- `03c5b9c` image: build sid without the Debian installer (no loadlin package)
+- `72a7b53` fix: sanitize inputs and arguments for flatpak, vfs, and system commands
+- `a3f88cd` feat: temporary HiDPI interface scale (100/150/200%) until Domicile ships setScale
+- `2984ca8` refactor: optimize performance in dock component and desktop app state management
+- `f028b7d` refactor: optimize performance and caching across core files and utilities
+- `6da93cf` Logs draws its own title bar; module apps show title tooltips
+- `6cc4ac9` image: install ca-certificates in the chroot so Domicile's https apt repo resolves
+- `c1ff15f` Login dialog text colour; hide smb shares ending in $
+- `8f3fa34` Logs: title at the start, DevTools as an icon button
+- `1b9a8f3` Dock: no gap after a drive is removed; Folders: network errors, gvfs in the package, Samba test script
+- `5363f86` Settings: no description on the Alternating List Rows row
+- `c0195ee` Logs: no appearance classes in the app (watcher count in the Verbose tooltip)
+- `db707d7` Interface theme only changes the stylesheet; icons follow the icon theme; Advanced is a standard row
+- `f5e0f83` piloti-session: correct the no-portals comment
+- `b977fec` Logs: search, pause, verbose in the header bar; Settings: Advanced is the last row of Appearance; session: GDK_DEBUG=no-portals until Domicile publishes icon-theme
+- `9a2fe6e` Papirus is a theme of its own in the icon theme list
+- `84649f3` Icon theme chosen in Settings wins over the interface theme; Logs toolbar: icon buttons, Verbose switch, DevTools button
+- `088f5b7` Use the shared XDG thumbnail cache for system wallpaper previews
+- `1621239` MenuBar: keep one empty menu-state object so a focus change doesn't re-render for nothing
+- `3882b42` docs: evaluate gnome-settings-daemon and gvfs for Piloti
+- `70b979a` docs: theme support table by toolkit (THEMES.md)
+- `015f962` Themes: always name the GTK and icon themes (no high-contrast fallback); Wallpapers: list GNOME and Debian system wallpapers (#44)
+- `bef3f8b` Monitor header fill, Logs: search field, chip selection, API/IPC/window lines; Infos: Windows in Performance, no Displays, lazy .ini accordion (#45)
+- `431e23d` Folders: XDG thumbnails (cache, on-demand generation) and a MIME-accurate Open With menu (#43)
+- `cee7bee` DevTools step 6: Logs polish (#42)
+- `5efa75f` DevTools: split ConsoleApp.tsx into one file per section (#41)
+- `60fcf70` DevTools step 4: one State view, Apps folded into Performance (#40)
+- `08b4d2d` Fix .deb build when an app module directory has subdirectories
+- `e462cce` UI batch: Editor/Viewer rename, PDF viewer, icons, Folders split view button, startup flash (#37)
+- `3c8fbaa` docs: update bug tracker and task list in BUGS.md
+- `a01e352` Clean up BUGS.md: open items first, done work archived in piloti-docs (#36)
+- `aa62cb2` Pause the animated wallpaper when the page is drawn by the CPU (#35)
+- `578ea60` DevTools: remove System Backends, Installed Apps and Notifications sections
+- `8173112` DevTools: remove the Events tab, Logs is the one log
+- `6ec3684` Remove unused REPL code from DevTools and console-store
+- `e9c685b` Add plan to simplify and unify Logs and DevTools
+- `4f9f2b2` HiDPI: request displays.setScale from Domicile, note on icons
+- `6205578` Add HiDPI support notes
+- `7cdba32` Fix a batch of Folders, Terminal, Browser and Settings bugs
+- `b897a47` Piloti Shell: saved aliases, about command, persistent history
+- `7e4f588` Restore Browser tabs after a restart; Ctrl+Shift+T reopens a closed tab from app tabs too
+- `6fd1916` Folders: rubber-band and type-to-find in the list view, multi-letter type-ahead, Undo snackbar
+- `c81f086` Follow light/dark in GTK 3, Chromium and Qt6; set QT_QPA_PLATFORMTHEME=qt6ct (#25)
+
 ## 0.11.4 — 2026-12-02
 
 Changes since v0.11.3.
