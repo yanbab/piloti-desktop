@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.11 — 2026-12-04
+
+Changes since v0.11.10.
+
+- `7e7eeb8` docs: update README and website index
+- `1f215d5` fix(image): fix VT1 hand-off, Calamares installer, networking, and Plymouth splash
+- `2e1db0a` feat(apt): add signed GitHub Pages APT repository and deb source
+
 ## 0.11.10 — 2026-12-04
 
 Changes since v0.11.9.
