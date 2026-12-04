@@ -55,6 +55,45 @@ export function parseRunningSatelliteDisplay(psOutput: string): string | null {
 }
 
 /**
+ * True when the running satellite line is the socket-activation wrapper of
+ * `socketActivatedSatelliteArgv`: the display exists but Xwayland has not started.
+ */
+export function isSocketActivatedSatellite(psOutput: string): boolean {
+  return psOutput
+    .split(/\r?\n/)
+    .some((l) => l.includes("systemd-socket-activate") && l.includes("xwayland-satellite"));
+}
+
+/**
+ * Command that listens on the X display socket and starts `xwayland-satellite`
+ * (so Xwayland) only when a first X11 client connects. `systemd-socket-activate`
+ * (package systemd) gives the socket as fd 3, which satellite hands to Xwayland
+ * with `-listenfd`. Once satellite is up, a retry loop grants root the display
+ * (see `allowRootOnDisplay`); doing it here would connect and start it at once.
+ */
+export function socketActivatedSatelliteArgv(bin: string, display: string): string[] {
+  // One line: `ps` would otherwise cut the argument at a newline.
+  const script =
+    'bin=$1; d=$2; "$bin" "$d" -listenfd 3 & pid=$!; ' +
+    'if command -v xhost >/dev/null; then i=0; ' +
+    'while [ "$i" -lt 50 ] && kill -0 "$pid" 2>/dev/null; do ' +
+    'DISPLAY="$d" timeout 3 xhost +si:localuser:root >/dev/null 2>&1 && break; ' +
+    "i=$((i+1)); sleep 0.2; done; fi; " +
+    'wait "$pid"';
+  return [
+    "systemd-socket-activate",
+    "-l",
+    `/tmp/.X11-unix/X${display.slice(1)}`,
+    "sh",
+    "-c",
+    script,
+    "sh",
+    bin,
+    display,
+  ];
+}
+
+/**
  * Resolves `xwayland-satellite` from `$PATH` first, then standard debug/release build locations.
  */
 export async function detectXwaylandSatelliteBinary(
@@ -79,6 +118,15 @@ export async function detectXwaylandSatelliteBinary(
     return found;
   } catch {
     return null;
+  }
+}
+
+async function hasSocketActivation(piloti: Piloti): Promise<boolean> {
+  try {
+    const res = await piloti.processes.run(["sh", "-c", "command -v systemd-socket-activate"]);
+    return res.match({ Ok: (r) => r.code === 0, Err: () => false });
+  } catch {
+    return false;
   }
 }
 
@@ -136,7 +184,8 @@ export async function ensureXwaylandSatellite(
       const [topPart = "", psPart = ""] = probeOut.split("---");
       const runningDisplay = parseRunningSatelliteDisplay(psPart);
       if (runningDisplay) {
-        await allowRootOnDisplay(piloti, runningDisplay);
+        // A socket-activated satellite is not started yet: connecting would start it.
+        if (!isSocketActivatedSatellite(psPart)) await allowRootOnDisplay(piloti, runningDisplay);
         cachedDisplay = runningDisplay;
         return runningDisplay;
       }
@@ -157,7 +206,8 @@ export async function ensureXwaylandSatellite(
 
       const display = pickAvailableXDisplay(sockets);
       const sockPath = `/tmp/.X11-unix/X${display.slice(1)}`;
-      piloti.processes.launch([bin, display]);
+      const activate = await hasSocketActivation(piloti);
+      piloti.processes.launch(activate ? socketActivatedSatelliteArgv(bin, display) : [bin, display]);
 
       // Wait briefly for Xwayland socket creation so first X11 app succeeds immediately
       let ready = false;
@@ -178,7 +228,7 @@ export async function ensureXwaylandSatellite(
         .catch(() => undefined);
 
       if (ready) {
-        await allowRootOnDisplay(piloti, display);
+        if (!activate) await allowRootOnDisplay(piloti, display);
         cachedDisplay = display;
       }
       return display;

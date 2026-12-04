@@ -139,17 +139,6 @@ app {
   height: 100%;
 }
 
-@keyframes piloti-accent-mesh-drift {
-  0%, 100% {
-    background-position: 0% 50%;
-    filter: saturate(1);
-  }
-  50% {
-    background-position: 100% 50%;
-    filter: saturate(1.12);
-  }
-}
-
 @keyframes piloti-indeterminate {
   0% {
     transform: translateX(-100%);

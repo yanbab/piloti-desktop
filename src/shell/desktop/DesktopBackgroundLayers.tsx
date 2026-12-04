@@ -6,23 +6,9 @@ import {
   type BackgroundRenderSpec,
 } from "@/core/system/gnome-background";
 import type { WallpaperOption } from "@/core/data/catalog";
-import { _ } from "@/core/util/i18n";
-import { isSoftwareRendering } from "@/ui/fx/software-rendering";
-
-/** Plain base shown while a plugin wallpaper loads (Aurora Drift's base tones). */
-const PLUGIN_WALLPAPER_PLACEHOLDER: WallpaperOption = {
-  id: "plugin-loading",
-  name: "",
-  subtitle: "",
-  category: "Dynamic",
-  backgroundCss:
-    "color-mix(in srgb, var(--ui-active-accent, #007aff) 14%, #eef4ff)",
-  backgroundCssDark:
-    "color-mix(in srgb, var(--ui-active-accent, #007aff) 10%, #050811)",
-};
 
 /**
- * Resolves the active `BackgroundRenderSpec`, honoring any CSS/HTML/image
+ * Resolves the active `BackgroundRenderSpec`, honoring any still
  * wallpaper registered by enabled plugins (`pluginWallpapers`).
  */
 export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
@@ -31,28 +17,12 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
   const backgroundSpec = useSettingsSelector((v) => v.backgroundSpec);
   const pluginsCtx = useOptionalPlugins();
   const pluginWallpapers = pluginsCtx?.pluginWallpapers;
-  const pluginsLoading = Boolean(pluginsCtx && !pluginsCtx.ready);
 
   return React.useMemo(() => {
     const pluginWp = pluginWallpapers?.find(
       (w) => w.fullId === settings.wallpaperId || w.id === settings.wallpaperId
     );
-    if (!pluginWp) {
-      // A plugin wallpaper before plugins are loaded: show a plain base
-      // (the shell's own wallpaper would flash first, then switch), and fade
-      // into the plugin's wallpaper once it registers.
-      const isPluginWallpaper = settings.wallpaperId.includes(":");
-      if (isPluginWallpaper && pluginsLoading) {
-        return resolveBackgroundRenderSpec({
-          wallpaperId: settings.wallpaperId,
-          wallpaperColorMode: "solid",
-          gnomeBackground: settings.gnomeBackground,
-          activeWallpaper: PLUGIN_WALLPAPER_PLACEHOLDER,
-          resolvedTheme,
-        });
-      }
-      return backgroundSpec;
-    }
+    if (!pluginWp) return backgroundSpec;
 
     const option: WallpaperOption = {
       id: pluginWp.fullId,
@@ -63,11 +33,6 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
         pluginWp.backgroundCss ??
         "linear-gradient(175deg, #050811 0%, #0c1424 100%)",
       backgroundCssDark: pluginWp.backgroundCssDark,
-      kind: pluginWp.kind,
-      cssAnimation: pluginWp.cssAnimation,
-      cssAnimationDark: pluginWp.cssAnimationDark,
-      htmlSrcDoc: pluginWp.htmlSrcDoc,
-      htmlSrcDocDark: pluginWp.htmlSrcDocDark,
       imageUrl: pluginWp.imageUrl,
       imageUrlDark: pluginWp.imageUrlDark,
       pluginId: pluginWp.pluginId,
@@ -83,7 +48,6 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
   }, [
     backgroundSpec,
     pluginWallpapers,
-    pluginsLoading,
     resolvedTheme,
     settings.gnomeBackground,
     settings.wallpaperColorMode,
@@ -91,14 +55,9 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
   ]);
 }
 
-function scopeWallpaperCss(scopeId: string, cssText: string): string {
-  const safeId = scopeId.replace(/[^a-zA-Z0-9_-]/g, "_");
-  return cssText.replace(/\.piloti-wp-anim\b/g, `[data-wp-scope="${safeId}"] .piloti-wp-anim`);
-}
-
 /**
  * Renders the layered desktop background (shading/preset base + optional
- * dynamic mesh overlay + CSS/HTML animated layers + GNOME `picture-options` /
+ * GNOME `picture-options` /
  * `picture-opacity` image layer) with smooth cross-fade transitions.
  */
 export function DesktopBackgroundLayers({
@@ -107,14 +66,9 @@ export function DesktopBackgroundLayers({
   spec?: BackgroundRenderSpec;
 }) {
   const effectiveSpec = useResolvedDesktopBackgroundSpec();
-  const reducedMotion = useSettingsSelector((v) => v.reducedMotion);
-  // Without a GPU the drifting wallpaper costs a full core: show it still.
-  const pauseAnimation = reducedMotion || isSoftwareRendering();
   // Debug mode has no entrances: the wallpaper is there with the first frame.
   const { debugMode } = useDesktopSettings(["debugMode"]);
   const active = spec ?? effectiveSpec;
-  const reactId = React.useId();
-  const scopeId = `${active.animatedCss?.id ?? "bg"}-${reactId}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 
   const [previousLayer, setPreviousLayer] = React.useState<
     BackgroundRenderSpec["pictureLayer"] | undefined
@@ -151,15 +105,6 @@ export function DesktopBackgroundLayers({
     return () => cancelAnimationFrame(raf);
   }, [isDesktopRoot]);
 
-  const htmlSrcDoc = React.useMemo(() => {
-    if (!active.htmlLayer?.srcDoc) return undefined;
-    if (!reducedMotion) return active.htmlLayer.srcDoc;
-    return active.htmlLayer.srcDoc.replace(
-      "</head>",
-      "<style>*,*::before,*::after{animation-play-state:paused!important;transition:none!important;}</style></head>"
-    );
-  }, [active.htmlLayer?.srcDoc, reducedMotion]);
-
   return (
     <div
       aria-hidden
@@ -183,32 +128,6 @@ export function DesktopBackgroundLayers({
           aria-hidden
           className="pointer-events-none absolute inset-0"
           style={{ background: active.overlayCss }}
-        />
-      )}
-      {active.animatedCss && (
-        <div
-          key={`css-${active.animatedCss.id}-${scopeId}`}
-          data-wp-scope={scopeId}
-          aria-hidden
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <style>{scopeWallpaperCss(scopeId, active.animatedCss.cssText)}</style>
-          <div
-            className="piloti-wp-anim pointer-events-none absolute inset-0"
-            style={pauseAnimation ? { animationPlayState: "paused" } : undefined}
-          />
-        </div>
-      )}
-      {active.htmlLayer && (
-        <iframe
-          key={`html-${htmlSrcDoc ? active.htmlLayer.srcDoc?.slice(0, 64) : active.htmlLayer.src}`}
-          title={_("Live Wallpaper")}
-          sandbox="allow-scripts"
-          srcDoc={htmlSrcDoc}
-          src={!htmlSrcDoc ? active.htmlLayer.src : undefined}
-          tabIndex={-1}
-          aria-hidden
-          className="pointer-events-none absolute inset-0 h-full w-full border-0"
         />
       )}
       {previousLayer && (

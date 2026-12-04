@@ -100,7 +100,7 @@ describe("discoverPlugins", () => {
     expect(custom?.enabled).toBe(true);
   });
 
-  test("discovers declarative animated wallpapers in plugin manifests", async () => {
+  test("discovers declarative image wallpapers in plugin manifests", async () => {
     const files = createMockFiles({
       ".config/piloti/plugins/aurora/manifest.json": JSON.stringify({
         id: "aurora",
@@ -109,14 +109,12 @@ describe("discoverPlugins", () => {
           {
             id: "aurora-wp",
             name: "Aurora",
-            type: "css",
-            style: "wallpaper.css",
-            darkStyle: "wallpaper-dark.css",
+            type: "image",
+            image: "wallpaper.png",
+            darkImage: "wallpaper-dark.png",
           },
         ],
       }),
-      ".config/piloti/plugins/aurora/wallpaper.css": ".piloti-wp-anim {}",
-      ".config/piloti/plugins/aurora/wallpaper-dark.css": ".piloti-wp-anim {}",
     });
 
     const list = await discoverPlugins(files, ["aurora"]);
@@ -125,9 +123,9 @@ describe("discoverPlugins", () => {
       {
         id: "aurora-wp",
         name: "Aurora",
-        type: "css",
-        style: ".config/piloti/plugins/aurora/wallpaper.css",
-        darkStyle: ".config/piloti/plugins/aurora/wallpaper-dark.css",
+        type: "image",
+        image: ".config/piloti/plugins/aurora/wallpaper.png",
+        darkImage: ".config/piloti/plugins/aurora/wallpaper-dark.png",
       },
     ]);
   });

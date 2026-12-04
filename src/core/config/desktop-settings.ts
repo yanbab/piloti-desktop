@@ -3,7 +3,7 @@ import { type AccentColorId, APP_CATALOG } from "@/core/data/catalog";
 import type { InstalledWebApp } from "@/core/data/web-apps";
 import type { DesktopIconAlign } from "@/core/files/desktop-icons";
 import {
-  DEFAULT_GNOME_BACKGROUND,
+  WAVES_BACKGROUND,
   type GnomeBackgroundSettings,
   type WallpaperColorMode,
 } from "@/core/system/gnome-background";
@@ -135,11 +135,11 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   accentColor: "teal",
   customAccentHex: "",
   highContrast: false,
-  wallpaperId: "aurora-drift:aurora-drift",
+  wallpaperId: "gnome",
   customWallpaperUrl: "",
   customWallpaperColors: [],
   wallpaperColorMode: "solid",
-  gnomeBackground: { ...DEFAULT_GNOME_BACKGROUND },
+  gnomeBackground: { ...WAVES_BACKGROUND },
   dockSize: 52,
   dockPosition: "bottom",
   dockMagnification: false,
@@ -209,7 +209,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   debugMode: false,
   remoteDevtools: false,
   displayScale: "1",
-  enabledPluginIds: ["aurora-drift", "app-indicator", "picture-in-picture", "app-dark-mode"],
+  enabledPluginIds: ["app-indicator", "picture-in-picture", "app-dark-mode"],
   keyboardLayout: "",
   computerModel:
     typeof navigator !== "undefined" &&

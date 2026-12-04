@@ -54,6 +54,7 @@ image/
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
 │   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, Calamares (installed-system defaults go in data/files)
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
+│   └── hooks/live/0095-piloti-adwaita-colors.hook.chroot  installs the Adwaita-colors icon variants
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0105-piloti-flatpak.hook.chroot   adds Flathub (--system and --user in /etc/skel)
 ├── custom/                   YOURS: what you add
@@ -123,12 +124,13 @@ Not tried here: the installer path is the least tested part of the image.
 
 Every ISO carries [Calamares](https://calamares.io/) (the same installer on trixie
 and sid; the old Debian installer option stays but is no longer needed). The live
-desktop shows an install icon: `piloti-live-autologin.service` links Calamares' own
-launcher (`/usr/share/applications/calamares.desktop`) as `piloti-install.desktop`
-on the live user's Desktop folder at each live boot only, so an installed system
-never has it. The launcher runs `calamares_polkit`, which the image hook diverts
-to `launch-installer` (`sudo -E calamares`; the live user has passwordless sudo);
-`installed-cleanup.sh` removes the divert on the installed system.
+desktop shows an install icon: `piloti-live-autologin.service` writes
+`piloti-install.desktop` on the live user's Desktop folder at each live boot only,
+so an installed system never has it. Its `Exec` is `launch-installer`, which runs as
+the live user (never pkexec: it drops the session environment, so Qt finds no display)
+and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… calamares -d`
+(the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
+run `/usr/lib/piloti-image/launch-installer` in a terminal on the live system.
 
 ## Boot splash
 
@@ -149,6 +151,11 @@ fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
 (`journalctl -t piloti-greeter`). The ISO menus are hidden by
 `hooks/live/0110-piloti-hide-menu.hook.binary`.
 
+greetd runs on VT 1 (where the boot leaves the user; `getty@tty1` is masked and
+greetd waits for Plymouth), so no Alt+F7 is needed. Qt and GTK appearance defaults
+(Adwaita style, Papirus icons, Adwaita Sans 11) are system-wide in `/etc/xdg`
+(`data/files/etc/xdg`), so the installer started as root through sudo follows them.
+
 Debugging: add `piloti.verbose` to the kernel line (output stays on screen), press
 Esc in Plymouth for the text log, hold Shift (BIOS) or press Esc (UEFI) for the
 GRUB menu, or use Ctrl+Alt+F2 for a login prompt.
@@ -164,3 +171,15 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
   its own user in (see above); a system installed with the Debian
   installer shows Piloti's login screen (greetd).
 - The Calamares installer has not been run yet: see the *Tests VM* lines in `docs/BUGS.md`.
+
+## xwayland-satellite and Adwaita-colors
+
+Debian packages neither.
+- **xwayland-satellite** (X11 apps): `.github/workflows/build-image.yml` builds a
+  `.deb` from upstream's source with `image/xwayland-satellite/build-deb.sh`
+  (version pinned in the workflow), feeds it to the image through `custom/debs`
+  and attaches it to the release. To build it by hand: run the script in a
+  `rust:1-trixie` container, then copy the `.deb` into `image/custom/debs/`.
+- **Adwaita-colors** (accent icon variants): `hooks/live/0095-...` downloads a
+  pinned upstream tag and runs its `setup -i -g` on the Adwaita theme of the
+  image. It never fails the build. Neither was built yet: check the first run.

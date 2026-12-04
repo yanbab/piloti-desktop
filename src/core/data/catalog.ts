@@ -69,11 +69,6 @@ export interface WallpaperOption {
   overlayCss?: string;
   imageUrl?: string;
   imageUrlDark?: string;
-  kind?: "static" | "css" | "html";
-  cssAnimation?: string;
-  cssAnimationDark?: string;
-  htmlSrcDoc?: string;
-  htmlSrcDocDark?: string;
   pluginId?: string;
 }
 
@@ -82,9 +77,6 @@ export function resolveDynamicWallpaperCss(
   accentHex = "#3584e4",
   hour = new Date().getHours()
 ): string | null {
-  if (id === "dynamic-accent") {
-    return `radial-gradient(85% 65% at 50% 92%, color-mix(in srgb, ${accentHex} 58%, #111827) 0%, transparent 65%), radial-gradient(65% 45% at 50% 100%, color-mix(in srgb, ${accentHex} 40%, #090d16) 0%, transparent 60%), linear-gradient(180deg, #05070d 0%, color-mix(in srgb, ${accentHex} 18%, #090d16) 72%, #06080f 100%)`;
-  }
   if (id === "dynamic-time") {
     if (hour >= 6 && hour < 10) {
       // Morning sunrise (dark top, centered dock-upward glow)
@@ -111,14 +103,6 @@ export const WALLPAPERS: WallpaperOption[] = [
     subtitle: "Shifts with Morning, Day, Dusk & Night",
     category: "Dynamic",
     backgroundCss: resolveDynamicWallpaperCss("dynamic-time")!,
-  },
-  {
-    id: "dynamic-accent",
-    name: "Accent Mesh",
-    subtitle: "Animated Accent Color Mesh",
-    category: "Dynamic",
-    backgroundCss: resolveDynamicWallpaperCss("dynamic-accent")!,
-    cssAnimation: "piloti-accent-mesh-drift 18s ease-in-out infinite",
   },
   {
     id: "piloti-aurora",

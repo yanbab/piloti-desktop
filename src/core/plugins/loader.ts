@@ -177,18 +177,6 @@ export async function discoverPlugins(
           )
           .map((w) => ({
             ...w,
-            ...(w.style
-              ? { style: normalizeRelativeChild(entryPath, w.style) }
-              : {}),
-            ...(w.darkStyle
-              ? { darkStyle: normalizeRelativeChild(entryPath, w.darkStyle) }
-              : {}),
-            ...(w.html
-              ? { html: normalizeRelativeChild(entryPath, w.html) }
-              : {}),
-            ...(w.darkHtml
-              ? { darkHtml: normalizeRelativeChild(entryPath, w.darkHtml) }
-              : {}),
             ...(w.image
               ? { image: normalizeRelativeChild(entryPath, w.image) }
               : {}),

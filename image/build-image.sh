@@ -132,6 +132,8 @@ if [ "$MODE" = check ]; then
   work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
   mkdir -p "$work/debs"; fetch_piloti_deb "$work/debs"
   [ -n "$(ls "$work/debs" 2>/dev/null)" ] || cp "$here"/custom/debs/piloti-desktop_*.deb "$work/debs/"
+  # Your .debs (xwayland-satellite...) are checked too, as the build installs them.
+  find "$here/custom/debs" -name '*.deb' ! -name 'piloti-desktop_*' -exec cp {} "$work/debs/" \;
   log "Bootstrapping a minimal $DISTRIBUTION"
   debootstrap --variant=minbase --include=ca-certificates,gnupg "$DISTRIBUTION" "$work/root" "$MIRROR"
   curl -fsSL "$DOMICILE_KEY" | gpg --dearmor > "$work/root/etc/apt/trusted.gpg.d/domicile.gpg"
@@ -147,7 +149,7 @@ if [ "$MODE" = check ]; then
       printf "%-20s %s\n" "$p" "$(apt-cache policy "$p" | sed -n "s/^  Candidate: //p")"
     done
     echo "--- Simulated install:"
-    apt-get install -s --no-install-recommends /tmp/piloti-desktop_*.deb $(cat /tmp/list)'
+    apt-get install -s --no-install-recommends /tmp/*.deb $(cat /tmp/list)'
   log "OK: the .deb and the package lists install on $DISTRIBUTION"
   exit 0
 fi

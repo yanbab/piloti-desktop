@@ -38,7 +38,7 @@ mkdir -p /etc/greetd
 cat > /etc/greetd/config.toml <<CONF
 # Written at every live boot by piloti-live-autologin.service.
 [terminal]
-vt = 7
+vt = 1
 
 [default_session]
 command = "/usr/bin/piloti-greeter"
@@ -55,5 +55,17 @@ desktop=$(runuser -u "$user" -- sh -c 'xdg-user-dir DESKTOP 2>/dev/null' || true
 [ -n "$desktop" ] && [ "$desktop" != "/home/$user" ] || desktop="/home/$user/Desktop"
 if [ -x /usr/bin/calamares ]; then
   install -d -o "$user" -g "$user" "$desktop"
-  ln -sf /usr/share/applications/calamares.desktop "$desktop/piloti-install.desktop"
+  # Own launcher (Calamares' one runs pkexec): runs as the live user, no polkit.
+  cat > "$desktop/piloti-install.desktop" <<DESK
+[Desktop Entry]
+Type=Application
+Name=Install Piloti
+Comment=Install Piloti to this computer
+Icon=calamares
+Exec=/usr/lib/piloti-image/launch-installer
+Terminal=false
+Categories=System;
+DESK
+  chown "$user:$user" "$desktop/piloti-install.desktop"
+  chmod 0755 "$desktop/piloti-install.desktop"
 fi
