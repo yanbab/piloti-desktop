@@ -29,6 +29,12 @@ systemctl enable piloti-live-autologin.service
 # The installer is Calamares (config in /etc/calamares): its launcher is copied to the
 # live desktop at boot, and the live user may run it as root.
 test -x /usr/bin/calamares
+# The desktop icon is a link to Calamares' own launcher, which runs
+# calamares_polkit (pkexec: no polkit agent in Piloti). Divert it to a sudo
+# wrapper (installed-cleanup.sh removes the divert on the installed system).
+test -f /usr/share/applications/calamares.desktop
+dpkg-divert --local --rename --divert /usr/bin/calamares_polkit.real --add /usr/bin/calamares_polkit
+install -m 0755 /usr/lib/piloti-image/launch-installer /usr/bin/calamares_polkit
 mkdir -p /etc/sudoers.d
 printf 'user ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/live
 chmod 0440 /etc/sudoers.d/live

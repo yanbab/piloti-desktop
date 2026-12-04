@@ -10,7 +10,6 @@ systemctl disable piloti-live-autologin.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/piloti-live-autologin.service \
       /etc/systemd/system/multi-user.target.wants/piloti-live-autologin.service \
       /usr/lib/piloti-image/live-autologin.sh \
-      /usr/lib/piloti-image/piloti-install.desktop \
       /usr/lib/piloti-image/launch-installer
 
 # 2. greetd: Piloti's login screen, and the new user logged in at boot
@@ -37,6 +36,9 @@ CONF
   fi
 } > /etc/greetd/config.toml
 
+rm -f /usr/bin/calamares_polkit
+dpkg-divert --local --rename --remove /usr/bin/calamares_polkit >/dev/null 2>&1 || true
+
 # 3. No live-only packages or leftovers on the installed system.
 DEBIAN_FRONTEND=noninteractive apt-get -y purge live-boot live-boot-initramfs-tools \
   live-config live-config-systemd calamares >/dev/null 2>&1 || true
@@ -47,5 +49,8 @@ if getent passwd user >/dev/null 2>&1 && [ "$user" != user ]; then
   userdel -r user >/dev/null 2>&1 || true
 fi
 rm -f /etc/sudoers.d/live
+# The splash theme comes from the .deb (data/files) and is the default already
+# (the squashfs carries /etc/plymouth); set it again so the final initramfs has it.
+plymouth-set-default-theme piloti >/dev/null 2>&1 || true
 update-initramfs -u -k all >/dev/null 2>&1 || true
 exit 0
