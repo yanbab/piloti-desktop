@@ -244,19 +244,7 @@ function WallpaperThumbnail({
       ref={boxRef}
       className="relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 group-hover:scale-[1.02]"
     >
-      {wp.kind === "html" ? (
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              resolvedTheme === "dark" && wp.backgroundCssDark
-                ? wp.backgroundCssDark
-                : wp.backgroundCss,
-          }}
-        />
-      ) : (
-        <DesktopBackgroundLayers spec={thumbSpec} />
-      )}
+      <DesktopBackgroundLayers spec={thumbSpec} />
     </div>
   );
 }
@@ -471,11 +459,6 @@ export function WallpaperPane() {
         pw.backgroundCss ??
         "linear-gradient(175deg, #050811 0%, #0c1424 100%)",
       backgroundCssDark: pw.backgroundCssDark,
-      kind: pw.kind,
-      cssAnimation: pw.cssAnimation,
-      cssAnimationDark: pw.cssAnimationDark,
-      htmlSrcDoc: pw.htmlSrcDoc,
-      htmlSrcDocDark: pw.htmlSrcDocDark,
       imageUrl: pw.imageUrl,
       imageUrlDark: pw.imageUrlDark,
       pluginId: pw.pluginId,
@@ -498,7 +481,7 @@ export function WallpaperPane() {
   const pictureWallpapers = React.useMemo(
     () => [
       ...galleryWallpapers.filter(
-        (wp) => wp.category === "Pictures" || (Boolean(wp.imageUrl) && !wp.kind)
+        (wp) => wp.category === "Pictures" || Boolean(wp.imageUrl)
       ),
       ...systemWallpapers,
     ],
@@ -593,8 +576,6 @@ export function WallpaperPane() {
         ...baseSpec,
         baseCss: buildWallpaperColorCss(customHexValue, colorMode),
         overlayCss: undefined,
-        animatedCss: undefined,
-        htmlLayer: undefined,
         pictureLayer: undefined,
       };
     }
@@ -718,16 +699,14 @@ export function WallpaperPane() {
                 aria-label={_("Color Mode")}
                 className="inline-flex rounded-ui-control bg-black/8 p-0.5 dark:bg-white/10"
               >
-                {(["solid", "linear", "circular", "animated"] as const).map((mode) => {
+                {(["solid", "linear", "circular"] as const).map((mode) => {
                   const selected = colorMode === mode;
                   const label =
                     mode === "solid"
                       ? _("Solid")
                       : mode === "linear"
                         ? _("Linear")
-                        : mode === "circular"
-                          ? _("Circular")
-                          : _("Animated");
+                        : _("Circular");
                   return (
                     <button
                       key={mode}

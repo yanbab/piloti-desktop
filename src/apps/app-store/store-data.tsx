@@ -249,15 +249,6 @@ export interface CuratedPluginEntry {
 
 export const CURATED_DESKTOP_PLUGINS: CuratedPluginEntry[] = [
   {
-    id: "aurora-drift",
-    name: "Aurora Drift",
-    description: "Animated aurora borealis desktop wallpaper & panel glow",
-    version: "1.0.0",
-    kind: "theme",
-    sourceType: "css",
-    category: "Graphics",
-  },
-  {
     id: "app-indicator",
     name: "AppIndicator Tray",
     description: "Menu bar status indicators for background desktop apps",
