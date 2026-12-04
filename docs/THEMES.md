@@ -11,9 +11,17 @@ a running system). Status words:
 
 Piloti's session is `XDG_CURRENT_DESKTOP=Piloti:GNOME` (`piloti-session`,
 `piloti`), so GNOME-aware apps and portals treat it as GNOME. The sync code is
-`syncColorScheme` and the `sync*` functions in `src/platform/native/gsettings.ts`,
-called from `src/ui/context/SettingsContext.tsx` (at each startup and after each
-change, debounced). They run only on the native engine (`systemServices`).
+the theme engine in `src/core/theme/` (one `ThemeSpec`, one small writer per
+target in `targets.ts`, `createThemeApplier` in `apply.ts`), run by
+`applyTheme` in `src/platform/native/theme.ts` from one debounced effect in
+`src/ui/context/SettingsContext.tsx` (at each startup and after each change).
+Applying is idempotent: files and GNOME keys that already hold the value are
+not written. It runs only on the native engine (`systemServices`).
+Beyond the table below, the engine also writes the accent (GNOME `accent-color`
+plus a managed block in `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`), the GNOME
+interface/monospace fonts (GTK `settings.ini`, `[Fonts]` of qt5ct/qt6ct), the
+cursor theme and the Qt icon theme. Without the Adwaita-Qt plugin, qt5ct and
+qt6ct get `Fusion` instead of an unknown style, and a warning is logged once.
 
 ## Support table
 
@@ -32,9 +40,9 @@ change, debounced). They run only on the native engine (`systemServices`).
 
 | Mechanism | What | Where in the repo |
 |-----------|------|-------------------|
-| `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` | `gtk-application-prefer-dark-theme`, `gtk-theme-name`, `gtk-icon-theme-name`, `gtk-cursor-theme-name` | `gsettings.ts` (`setIniKey`, `GTK_DIRS`) |
-| gsettings / dconf `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme`, `color-scheme` | `syncColorScheme` |
-| `~/.config/qt5ct/qt5ct.conf`, `qt6ct/qt6ct.conf` | `[Appearance] style` | `syncQtStyle` |
+| `~/.config/gtk-3.0/settings.ini` and `gtk-4.0/settings.ini` | `gtk-application-prefer-dark-theme`, `gtk-theme-name`, `gtk-icon-theme-name`, `gtk-cursor-theme-name` | `core/theme/targets.ts` (`gtkSettingsIni`) |
+| gsettings / dconf `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme`, `color-scheme` | `gsettingsEntries` |
+| `~/.config/qt5ct/qt5ct.conf`, `qt6ct/qt6ct.conf` | `[Appearance] style` | `qtctConf` |
 | `QT_QPA_PLATFORMTHEME=qt6ct` | Makes Qt apps read qt6ct | `data/files/usr/bin/piloti-session`, `piloti` |
 | Portals (`xdg-desktop-portal`) | `color-scheme` read by GTK 4, libadwaita, Chromium | not written by Piloti directly; follows gsettings |
 | `GTK_THEME` env var | Overrides everything in GTK; Piloti neither sets nor checks it | none |

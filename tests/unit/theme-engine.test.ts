@@ -1,0 +1,152 @@
+import { describe, expect, it } from "bun:test";
+import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
+import {
+  createThemeApplier,
+  gsettingsEntries,
+  gtkAccentCss,
+  gtkSettingsIni,
+  qtFontString,
+  qtStyleFor,
+  qtctConf,
+  replaceManagedBlock,
+  themeSpecFromSettings,
+  upsertIniKeys,
+  type ThemeHost,
+  type ThemeSpec,
+} from "@/core/theme";
+
+const spec = (over: Partial<ThemeSpec> = {}): ThemeSpec => ({
+  ...themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "green", cursorTheme: "Bibata" }, "dark"),
+  ...over,
+});
+
+describe("theme spec", () => {
+  it("follows Piloti's choices only while GNOME sync is on", () => {
+    const on = themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "graphite" }, "light");
+    expect(on.gnomeAccent).toBe("slate");
+    expect(on.accentHex).toBe("#6f8396");
+    expect(on.uiFont).toBe("Adwaita Sans 11");
+    const off = themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "green", syncGnomeSettings: false }, "light");
+    expect(off).toMatchObject({ gnomeAccent: null, accentHex: null, iconTheme: "", uiFont: "", gtkTheme: "Adwaita" });
+  });
+
+  it("leaves blue and custom colours to the CSS block", () => {
+    expect(themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "blue" }, "dark").accentHex).toBeNull();
+    const custom = themeSpecFromSettings({ ...DEFAULT_SETTINGS, customAccentHex: "#AABBCC" }, "dark");
+    expect(custom).toMatchObject({ gnomeAccent: null, accentHex: "#aabbcc" });
+  });
+});
+
+describe("writers", () => {
+  it("writes GTK settings.ini keys and keeps the user's", () => {
+    const text = gtkSettingsIni("[Settings]\ngtk-xft-dpi=98304\n", spec({ iconTheme: "Papirus" }));
+    expect(text).toContain("gtk-xft-dpi=98304");
+    expect(text).toContain("gtk-application-prefer-dark-theme=1");
+    expect(text).toContain("gtk-icon-theme-name=Papirus");
+    expect(text).toContain("gtk-cursor-theme-name=Bibata");
+    expect(gtkSettingsIni(text, spec({ iconTheme: "Papirus" }))).toBe(text);
+  });
+
+  it("leaves an unchanged file as it is, even without a final newline", () => {
+    expect(upsertIniKeys("[Settings]\na=1", [["a", "1"]], "Settings")).toBe("[Settings]\na=1");
+  });
+
+  it("skips empty GNOME values", () => {
+    const keys = gsettingsEntries(spec({ iconTheme: "", gnomeAccent: null })).map((e) => e.key);
+    expect(keys).toContain("color-scheme");
+    expect(keys).toContain("cursor-theme");
+    expect(keys).not.toContain("icon-theme");
+    expect(keys).not.toContain("accent-color");
+  });
+
+  it("manages only its block of gtk.css", () => {
+    const base = "/* mine */\nbutton { color: red; }\n";
+    const withAccent = gtkAccentCss(base, spec({ accentHex: "#3a944a" }));
+    expect(withAccent).toContain("@define-color accent_bg_color #3a944a;");
+    expect(withAccent.startsWith(base)).toBe(true);
+    expect(gtkAccentCss(withAccent, spec({ accentHex: "#3a944a" }))).toBe(withAccent);
+    expect(gtkAccentCss(withAccent, spec({ accentHex: "#ff0000" }))).toContain("#ff0000");
+    expect(gtkAccentCss(withAccent, spec({ accentHex: null }))).toBe(base);
+    expect(gtkAccentCss("", spec({ accentHex: null }))).toBe("");
+    expect(replaceManagedBlock("x\n", "<a>", "<b>", null)).toBe("x\n");
+  });
+
+  it("picks the Qt style: the user's, Adwaita for the scheme, or Fusion without the plugin", () => {
+    expect(qtStyleFor(spec({ qtStyle: "Kvantum" }), true)).toBe("Kvantum");
+    expect(qtStyleFor(spec({ qtStyle: "" }), true)).toBe("Adwaita-Dark");
+    expect(qtStyleFor(spec({ scheme: "light", highContrast: true }), true)).toBe("Adwaita-Highcontrast");
+    expect(qtStyleFor(spec(), false)).toBe("Fusion");
+  });
+
+  it("writes qtct style, icons and fonts", () => {
+    const text = qtctConf("[Appearance]\ncolor_scheme_path=/x\n", spec({ iconTheme: "Papirus" }), true);
+    expect(text).toContain("style=Adwaita-Dark");
+    expect(text).toContain("icon_theme=Papirus");
+    expect(text).toContain("color_scheme_path=/x");
+    expect(text).toContain('general="Adwaita Sans,11,-1,5,400');
+    expect(text).toContain('fixed="Adwaita Mono,11,-1,5,400');
+    expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true)).toBe(text);
+    expect(qtFontString("Noto Sans 9.5")).toStartWith('"Noto Sans,9.5,');
+  });
+});
+
+function fakeHost(gnome: Record<string, string> = {}, adwaita = true) {
+  const files = new Map<string, string>();
+  const calls = { writes: [] as string[], sets: [] as string[], gets: 0 };
+  const host: ThemeHost = {
+    readText: async (p) => files.get(p) ?? null,
+    writeText: async (p, t) => (files.set(p, t), calls.writes.push(p), true),
+    gsettingsGet: async (s, k) => (calls.gets++, gnome[`${s} ${k}`] ?? null),
+    gsettingsSet: async (s, k, v) => (gnome[`${s} ${k}`] = v, calls.sets.push(`${k}=${v}`), true),
+    adwaitaQtAvailable: async () => adwaita,
+  };
+  return { host, files, calls, gnome };
+}
+
+describe("theme applier", () => {
+  const IFACE = "org.gnome.desktop.interface";
+  const everyKey = (v = "x") => Object.fromEntries(
+    ["color-scheme", "gtk-theme", "icon-theme", "cursor-theme", "accent-color", "font-name", "monospace-font-name"]
+      .map((k) => [`${IFACE} ${k}`, v]));
+
+  it("writes every target once, then nothing", async () => {
+    const { host, files, calls } = fakeHost(everyKey());
+    const applier = createThemeApplier(host);
+    const first = await applier.apply(spec());
+    expect(first.changed).toContain(".config/qt6ct/qt6ct.conf");
+    expect(first.changed).toContain(".config/gtk-4.0/gtk.css");
+    expect(calls.sets).toContain("color-scheme=prefer-dark");
+    expect(files.get(".config/qt5ct/qt5ct.conf")).toContain("style=Adwaita-Dark");
+
+    // Same spec: not even looked at. Rebuilt spec: files and keys already hold it.
+    const writes = calls.writes.length;
+    expect((await applier.apply(spec())).changed).toEqual([]);
+    const again = createThemeApplier(host);
+    expect((await again.apply(spec())).changed).toEqual([]);
+    expect(calls.writes.length).toBe(writes);
+  });
+
+  it("only sets what differs", async () => {
+    const dark = Object.fromEntries(gsettingsEntries(spec()).map((e) => [`${e.schema} ${e.key}`, e.value]));
+    const { host, calls } = fakeHost({ ...dark, [`${IFACE} color-scheme`]: "prefer-light" });
+    await createThemeApplier(host).apply(spec());
+    expect(calls.sets).toEqual(["color-scheme=prefer-dark"]);
+  });
+
+  it("doesn't retry a key GNOME doesn't have", async () => {
+    const { host, calls } = fakeHost({});
+    const applier = createThemeApplier(host);
+    await applier.apply(spec());
+    const gets = calls.gets;
+    await applier.apply(spec({ scheme: "light" }));
+    expect(calls.gets).toBe(gets);
+    expect(calls.sets).toEqual([]);
+  });
+
+  it("warns and falls back to Fusion without Adwaita-Qt", async () => {
+    const { host, files } = fakeHost({}, false);
+    const result = await createThemeApplier(host).apply(spec());
+    expect(result.warnings.join()).toContain("Qt 6");
+    expect(files.get(".config/qt6ct/qt6ct.conf")).toContain("style=Fusion");
+  });
+});

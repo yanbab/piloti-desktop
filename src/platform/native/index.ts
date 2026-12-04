@@ -1,6 +1,7 @@
 export * from "./types";
 export * from "./exec";
 export * from "./gsettings";
+export * from "./theme";
 export * from "./wallpaper";
 export * from "./system-wallpapers";
 export * from "./hardware";
