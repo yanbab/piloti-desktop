@@ -1,6 +1,23 @@
 # Scripts
 
 Run from the project folder. `sh scripts/<name>.sh` works without the executable bit.
+Every script prints its help when run with no argument (or `-h`); the ones that change
+something need an explicit argument (`try.sh .`, `vm-build.sh run`, `npm run release -- 0.11.6`).
+
+## Release (maintainer's machine)
+
+```sh
+npm run release                          # help
+npm run release -- 0.11.6 --dry-run      # checks and notes preview, nothing written
+npm run release -- 0.11.6                # or patch | minor | major
+npm run release -- patch --notes summary.md   # add a summary paragraph to the notes
+```
+
+On `main`, clean and up to date with origin: bumps `package.json`, `package-lock.json`,
+`debian/changelog` and `CHANGELOG.md` (commits since the last tag), builds the `.deb`,
+commits `Release vX.Y.Z`, tags, pushes `main` and the tag, and runs `gh release create`
+with the `.deb`. `--no-build` skips the `.deb`, `--no-push` stops after the local tag.
+Needs `gh` logged in. Cloud sessions cannot push tags or create releases: run it on the Mac.
 
 ## Try a branch (Mac)
 
@@ -15,8 +32,7 @@ sh scripts/try.sh <branch> vm            # VM: build shell + app modules, reload
 sh scripts/try.sh <branch> shell         # VM: shell only (fast)
 sh scripts/try.sh <branch> deb           # VM: build and install the .deb (full)
 sh scripts/try.sh <branch> all           # vm, then web
-sh scripts/try.sh                        # = "." all: work in progress (uncommitted too) on the VM, then in the web demo
-sh scripts/try.sh . vm                   # same, VM only
+sh scripts/try.sh . [mode]               # this folder as it is (uncommitted too), default: VM then web demo
 sh scripts/try.sh --all                  # main + every GitHub branch with work not yet in main, merged, on the VM and web
 sh scripts/try.sh --all full             # same, with the .deb on the VM instead of vm
 sh scripts/try.sh --clean                # remove the web worktrees
@@ -37,14 +53,14 @@ sh scripts/try.sh --clean                # remove the web worktrees
   reloaded and the script prints the one `ssh -t … sudo cp` line to finish.
   `shell` skips the modules. Use `deb` only when `.desktop` files, icons or
   system files changed; then log out and back in.
-- **Work in progress**: `sh scripts/try.sh` (no argument) copies this folder as
+- **Work in progress**: `sh scripts/try.sh .` copies this folder as
   it is, uncommitted changes included, to the VM, then opens the same folder in
   the web demo. If the VM is unreachable the web demo starts anyway.
 
 The settings (ssh target, the VM's folder, the git repository, the worktree
-folder, and the shared, local and build folders used inside the VM) are in `scripts/try.conf`. To change them for yourself, put the lines in
+folder, and the build folder used inside the VM) are in `scripts/try.conf`. To change them for yourself, put the lines in
 `scripts/try.local.conf` (ignored by git); an environment variable of the same
-name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`, `PILOTI_SHARED`, `PILOTI_LOCAL`, `PILOTI_BUILD`) wins over both.
+name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`, `PILOTI_BUILD`) wins over both.
 The VM's folder is on its disk, not a link or `/mnt/hgfs` (refused).
 
 An ssh key saves typing the password each time:
@@ -70,19 +86,18 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 | Script | What it does |
 |---|---|
 | `vm-try.sh dev\|deb <branch>` | Called by `try.sh`: fetch the branch into the VM's clone, then build (`dev`: shell and reload; `deb`: `.deb` and install). `--local <N>` builds the files `try.sh` copied over instead. |
-| `vm-build.sh` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are macOS ones), builds, copies the `.deb` back to `dist/`. |
-| `vm-update.sh` | `git pull` in the shared folder, then `vm-build.sh` and install the `.deb`. |
-| `vm-samba.sh` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
-| `vm-dev.sh [watch]` | Sync the shared folder into the VM's clone, build the shell, reload. `watch` repeats on every change. Uses `PILOTI_SHARED` and `PILOTI_LOCAL`. |
+| `vm-build.sh run` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are macOS ones), builds, copies the `.deb` back to `dist/`. |
+| `vm-samba.sh run` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
 
 ## Build and generate
 
 | Script | Run | What it does |
 |---|---|---|
 | `build-deb.mjs` | `npm run build:deb` | `.deb` from `data/files/`, `dist/shell.js` and `debian/`. Flags: `--skip-build`, `--stage-only`, `--stage-dir <dir>`, `--out <file.deb>`. Works on macOS and Linux. |
-| `generate-gschemas.ts` | `~/.bun/bin/bun scripts/generate-gschemas.ts` | GSettings schema from the settings table. Run after changing `core/config/piloti-settings-ini.ts` (a test checks). |
-| `generate-piloti-icons.mjs` | `node scripts/generate-piloti-icons.mjs` | Icons and default tree, after changing `data/files/`. |
+| `generate-gschemas.ts` | `npm run generate:gschemas` | GSettings schema from the settings table. Run after changing `core/config/piloti-settings-ini.ts` (a test checks). |
+| `generate-piloti-icons.mjs` | `npm run generate:icons` | Icons and default tree, after changing `data/files/`. |
 | `data-files.mjs` | (imported) | Lists `data/files/` for the web demo (`__fs/`). Used by `vite.config.ts`. |
+| `release.mjs` | `npm run release` | See Release above. |
 | `version.mjs` | (imported) | Build version: `package.json`'s, then `-N` for the commits since the tag. `PILOTI_REVISION` overrides N. |
 
 `--all` fetches GitHub, merges every branch that has commits not in `main` into

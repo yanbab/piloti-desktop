@@ -1,12 +1,17 @@
 #!/bin/sh
 # Build the .deb inside the Linux VM.
 #
-#   scripts/vm-build.sh       from the shared folder; the .deb lands in its dist/
+#   scripts/vm-build.sh run   from the shared folder; the .deb lands in its dist/
 #
 # The shared folder's node_modules are the host's (macOS binaries), so
 # `npm run build:deb` fails there. This copies the sources to a folder of its
 # own, installs Linux node_modules in it, builds, and copies the .deb back.
 set -eu
+
+if [ "${1:-}" != run ]; then
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/try.conf"
