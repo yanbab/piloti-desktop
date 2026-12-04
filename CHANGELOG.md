@@ -2,6 +2,18 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.8 — 2026-12-04
+
+Changes since v0.11.7.
+
+- `12dc0bb` feat: add persistent D-Bus bridge for module-shell IPC
+- `79a9f0f` feat: add Flatpak-only Applications app, ISO Flathub support, and Desktop Reload menu item
+- `a738c1d` Remove animated wallpapers, default to the waves (#78)
+- `def87be` Image: system-wide Qt/GTK appearance defaults for the installer, greetd on VT 1 (#79)
+- `15882f8` Start xwayland-satellite only when the first X11 client connects (#77)
+- `95cc8a8` Image: build xwayland-satellite in CI, install Adwaita-colors variants (#76)
+- `5bf4e9d` Launch Calamares as the live user through sudo, not pkexec (#75)
+
 ## 0.11.7 — 2026-12-04
 
 Changes since v0.11.6.
