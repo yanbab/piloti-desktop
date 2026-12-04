@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.10 — 2026-12-04
+
+Changes since v0.11.9.
+
+- `7b44544` fix: remove temporary HiDPI scale workaround that breaks DRM output
+- `60c4851` ci: build trixie only on published releases
+
 ## 0.11.9 — 2026-12-04
 
 Changes since v0.11.8.
