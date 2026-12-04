@@ -302,16 +302,6 @@ export default defineConfig({
               priority: 25,
             },
             {
-              name: "shell-shared",
-              test: (id: string) =>
-                /\/src\/(core|platform|ui\/components|ui\/hooks|ui\/fx|ui\/dnd)\//.test(id) &&
-                !id.includes("/src/core/locales/"),
-              priority: 10,
-              minShareCount: 2,
-              entriesAware: true,
-              entriesAwareMergeThreshold: 20_000,
-            },
-            {
               name: "vendor-shared",
               test: /node_modules\//,
               priority: 5,
