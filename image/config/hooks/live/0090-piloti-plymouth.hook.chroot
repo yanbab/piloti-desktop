@@ -6,50 +6,72 @@
 # in this suite. Only the name, the image folder and a few keys are changed.
 # The Piloti images (watermark, spinner, from includes.chroot) win over bgrt's;
 # whatever Piloti does not provide (bgrt-fallback.png...) comes from bgrt.
-set -e
+set -eu
 themes=/usr/share/plymouth/themes
-bgrt=$themes/bgrt/bgrt.plymouth
-dst=$themes/piloti
-if [ ! -f "$bgrt" ]; then
-  echo "plymouth: $bgrt is missing (package plymouth-themes). Installed:" >&2
-  ls "$themes" >&2 || true
-  exit 1
-fi
 
-# bgrt's own images (it points at another theme's folder, such as spinner).
-imgdir=$(sed -n 's/^ImageDir=//p' "$bgrt" | head -1)
-for d in "$imgdir" "$themes/bgrt"; do
-  [ -d "$d" ] || continue
-  for f in "$d"/*.png; do
-    [ -e "$f" ] || continue
-    [ -e "$dst/$(basename "$f")" ] || cp "$f" "$dst/"
+setup_theme() {
+  bgrt=$themes/bgrt/bgrt.plymouth
+  dst=$themes/piloti
+  if [ ! -f "$bgrt" ]; then
+    echo "plymouth: $bgrt is missing (package plymouth-themes). Installed:" >&2
+    ls "$themes" >&2 || true
+    return 1
+  fi
+
+  # bgrt's own images (it points at another theme's folder, such as spinner).
+  imgdir=$(sed -n 's/^ImageDir=//p' "$bgrt" | head -1)
+  for d in "$imgdir" "$themes/bgrt"; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*.png; do
+      [ -e "$f" ] || continue
+      [ -e "$dst/$(basename "$f")" ] || cp "$f" "$dst/"
+    done
   done
-done
 
-# The theme file: bgrt's, with Piloti's keys set in its module section.
-section=$(sed -n 's/^ModuleName=//p' "$bgrt" | head -1)
-sed -e 's/^Name=.*/Name=Piloti/' \
-    -e 's/^Description=.*/Description=Piloti Desktop boot splash, derived from bgrt: keeps the firmware logo, adds the Piloti logo and name./' \
-    "$bgrt" > "$dst/piloti.plymouth"
-setkey() { # setkey KEY VALUE: replace the key, or add it under [<module>]
-  sed -i "/^$1=/d" "$dst/piloti.plymouth"
-  sed -i "/^\[$section\]/a $1=$2" "$dst/piloti.plymouth"
+  # The theme file: bgrt's, with Piloti's keys set in its module section.
+  section=$(sed -n 's/^ModuleName=//p' "$bgrt" | head -1)
+  sed -e '/^Name\[/d' -e '/^Description\[/d' -e 's/^Name=.*/Name=Piloti/' \
+      -e 's/^Description=.*/Description=Piloti Desktop boot splash, derived from bgrt: keeps the firmware logo, adds the Piloti logo and name./' \
+      "$bgrt" > "$dst/piloti.plymouth"
+  setkey() { # setkey KEY VALUE: replace the key, or add it under [<module>]
+    sed -i "/^$1=/d" "$dst/piloti.plymouth"
+    sed -i "/^\[$section\]/a $1=$2" "$dst/piloti.plymouth"
+  }
+  setkey ImageDir "$dst"
+  setkey UseFirmwareBackground true
+  setkey BackgroundStartColor 0x152c3f
+  setkey BackgroundEndColor 0x152c3f
+  setkey WatermarkHorizontalAlignment .5
+  setkey WatermarkVerticalAlignment .96
+  echo "plymouth: piloti.plymouth (module $section):"; cat "$dst/piloti.plymouth"
+
+  # The module must exist, or the initramfs hook fails later with a vague error.
+  found=
+  for m in /usr/lib/*/plymouth/"$section".so /usr/lib/plymouth/"$section".so; do
+    [ -e "$m" ] && found=$m
+  done
+  if [ -z "$found" ]; then
+    echo "plymouth: module $section.so is missing. Installed modules:" >&2
+    ls /usr/lib/*/plymouth/ >&2 || true
+    return 1
+  fi
+
+  plymouth-set-default-theme piloti
+  test "$(plymouth-set-default-theme)" = piloti
+  update-initramfs -u
 }
-setkey ImageDir "$dst"
-setkey UseFirmwareBackground true
-setkey BackgroundStartColor 0x152c3f
-setkey BackgroundEndColor 0x152c3f
-setkey WatermarkHorizontalAlignment .5
-setkey WatermarkVerticalAlignment .96
-echo "plymouth: piloti.plymouth (module $section):"; cat "$dst/piloti.plymouth"
 
-# The module must exist, or the initramfs hook fails later with a vague error.
-if ! ls /usr/lib/*/plymouth/"$section".so /usr/lib/plymouth/"$section".so >/dev/null 2>&1; then
-  echo "plymouth: module $section.so is missing. Installed modules:" >&2
-  ls /usr/lib/*/plymouth/ >&2 || true
-  exit 1
+# Diagnostics in the build log, and never fail the whole image for a splash:
+# the setup runs in its own shell (so `set -e` holds inside it) and, on any
+# error, Debian's bgrt stays the default theme.
+if [ "${1:-}" = --setup ]; then
+  set -x
+  setup_theme
+  exit 0
 fi
-
-plymouth-set-default-theme piloti
-test "$(plymouth-set-default-theme)" = piloti
-update-initramfs -u
+if ! sh -e "$0" --setup; then
+  echo "WARNING: the Piloti Plymouth theme could not be built; falling back to bgrt" >&2
+  plymouth-set-default-theme bgrt || true
+  update-initramfs -u || true
+fi
+exit 0
