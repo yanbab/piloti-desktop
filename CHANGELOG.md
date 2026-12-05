@@ -2,6 +2,12 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.17 — 2026-12-05
+
+Changes since v0.11.16.
+
+- `b5b4a38` fix(iso,shell): polish ISO packages/Calamares, earlyoom notify, and Control Panel Dark Mode pill
+
 ## 0.11.16 — 2026-12-05
 
 Changes since v0.11.15.
