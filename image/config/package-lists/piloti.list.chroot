@@ -23,6 +23,7 @@ locales
 keyboard-configuration
 kbd
 open-vm-tools
+rtkit
 
 # Create the live user and its session at boot (login: user / password: live).
 live-boot

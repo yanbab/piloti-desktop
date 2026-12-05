@@ -147,6 +147,16 @@ start_session() {
     esac
   fi
 
+  # VMware SVGA3D (vmwgfx) is blocklisted by Chromium and blocked by its GPU sandbox.
+  if grep -ql '^DRIVER=vmwgfx$' /sys/class/drm/card*/device/uevent 2>/dev/null; then
+    for flag in --ignore-gpu-blocklist --disable-gpu-sandbox; do
+      case " ${DOMICILE_ENGINE_ARGS:-} " in
+        *" ${flag} "*) ;;
+        *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }${flag}" ;;
+      esac
+    done
+  fi
+
   # Piloti keeps its own Domicile config so the plain "Domicile" session
   # (which reads ~/.config/domicile) keeps launching Domicile's default shell.
   # First run: seed it from a previous Piloti-era ~/.config/domicile file when

@@ -34,6 +34,16 @@ export XDG_CURRENT_DESKTOP="Piloti:GNOME"
 export XDG_SESSION_TYPE="wayland"
 export PILOTI_GREETER="1"
 
+# VMware SVGA3D (vmwgfx) is blocklisted by Chromium and blocked by its GPU sandbox.
+if grep -ql '^DRIVER=vmwgfx$' /sys/class/drm/card*/device/uevent 2>/dev/null; then
+  for flag in --ignore-gpu-blocklist --disable-gpu-sandbox; do
+    case " ${DOMICILE_ENGINE_ARGS:-} " in
+      *" ${flag} "*) ;;
+      *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }${flag}" ;;
+    esac
+  done
+fi
+
 # Clear any orphaned greeter engine/compositor holding SingletonLock
 uid="$(id -u)"
 if command -v pgrep >/dev/null 2>&1 && ! pgrep -u "${uid}" -x domicile >/dev/null 2>&1; then

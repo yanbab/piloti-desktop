@@ -50,6 +50,11 @@ if getent passwd user >/dev/null 2>&1 && [ "$user" != user ]; then
   userdel -r user >/dev/null 2>&1 || true
 fi
 rm -f /etc/sudoers.d/live
+# 4. Regenerate unique SSH host keys so sshd starts cleanly on first boot.
+if [ -x /usr/bin/ssh-keygen ]; then
+  rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+  ssh-keygen -A >/dev/null 2>&1 || true
+fi
 # The splash theme comes from the .deb (data/files) and is the default already
 # (the squashfs carries /etc/plymouth); set it again so the final initramfs has it.
 plymouth-set-default-theme piloti >/dev/null 2>&1 || true
