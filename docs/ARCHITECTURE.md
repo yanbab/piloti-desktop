@@ -74,7 +74,7 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   (`usr/` and `etc/`) and the web demo serves it as `__fs/`. `home/user/` there
   is the demo's seed only; its `Templates/` is also staged into `etc/skel/`.
   Only what the live ISO or installer needs (Calamares, live autologin, quiet
-  boot) goes in `image/config/includes.chroot/`. A path never lives in both
+  boot) goes in `debian/iso/config/includes.chroot/`. A path never lives in both
   (`tests/unit/default-files.test.ts` checks).
 - **One cache** (TanStack Query) for file reads; one watch per path, shared.
   The shell's own file operations update open views at once.

@@ -2179,6 +2179,7 @@ export function FilesApp({
       title={_("Folders")}
       iconName="folder"
       sidebarItems={sidebarItems}
+      sidebarAcceptsBookmarks
       sidebarWidthClass="w-40"
       sidebarId="files-sidebar"
       sidebarDefaultWidth={160}

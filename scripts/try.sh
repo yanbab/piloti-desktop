@@ -139,7 +139,7 @@ run_web() {
   port="$(free_port)"
   echo "web: $(git -C "$tree" log -1 --format='%h %s') -> http://localhost:$port (Ctrl+C to stop)"
   cd "$tree"
-  exec npx vite --port "$port" --strictPort --open
+  exec npx vite --config config/vite.config.ts --port "$port" --strictPort --open
 }
 
 run_website() {

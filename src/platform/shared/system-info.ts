@@ -2,11 +2,17 @@ import { runText } from "@/platform/shared/system-commands";
 import { hostFiles } from "@/core/files/host-files";
 import type { Piloti } from "@/core/ports/piloti";
 
+export interface RenderingInfo {
+  software: boolean;
+  renderer?: string;
+}
+
 export interface ComputerInfo {
   computerName: string;
   modelSubtitle: string;
   processor: string;
   graphics: string;
+  rendering?: RenderingInfo;
   memory: string;
   osName: string;
   kernel?: string;
@@ -73,33 +79,93 @@ export function parseOsReleasePrettyName(raw: string): string | null {
  * Normalizes WebGL `UNMASKED_RENDERER_WEBGL` strings (strips ANGLE wrapper noise).
  */
 export function formatWebGlRenderer(raw: string): string {
-  const angleMatch = raw.match(/^ANGLE\s*\([^,]+,\s*([^,(]+)/i);
+  const angleMatch = raw.match(
+    /^ANGLE\s*\((?:[^,]+(?:,\s*(?:Inc\.|LLC|Corp\.?|Corporation|Ltd\.?))?),\s*([^,(]+)/i
+  );
   const inner = angleMatch?.[1] ?? raw;
   return inner.replace(/\s+Direct3D.*$|\s+OpenGL.*$/i, "").trim() || raw.trim();
 }
 
-function detectBrowserGraphics(): string {
-  if (typeof document === "undefined") return "Virtual GPU";
+const SOFTWARE_RENDERERS: [RegExp, string][] = [
+  [/swiftshader/i, "SwiftShader"],
+  [/llvmpipe/i, "llvmpipe"],
+  [/softpipe/i, "softpipe"],
+  [/lavapipe/i, "lavapipe"],
+];
+
+/**
+ * Classifies a WebGL renderer string as hardware-accelerated or software and
+ * returns a concise renderer label (e.g. `SVGA3D`, `SwiftShader`).
+ */
+export function parseRenderingInfo(
+  rawRenderer: string | null | undefined,
+  hasWebGl: boolean
+): RenderingInfo {
+  if (!hasWebGl) return { software: true };
+  const raw = rawRenderer?.trim();
+  if (!raw) return { software: false };
+
+  for (const [pattern, name] of SOFTWARE_RENDERERS) {
+    if (pattern.test(raw)) return { software: true, renderer: name };
+  }
+
+  const cleaned = formatWebGlRenderer(raw)
+    .replace(/^ANGLE Metal Renderer:\s*/i, "")
+    .replace(/;.*$/, "")
+    .trim();
+
+  if (/software/i.test(raw)) {
+    return { software: true, renderer: cleaned || undefined };
+  }
+  return { software: false, renderer: cleaned || undefined };
+}
+
+/**
+ * Formats rendering mode + renderer label for About dialogs.
+ */
+export function formatRenderingLabel(
+  rendering: RenderingInfo | undefined,
+  t: (key: string) => string
+): string {
+  if (!rendering) return "…";
+  const mode = rendering.software ? t("Software") : t("Accelerated");
+  return rendering.renderer ? `${mode} (${rendering.renderer})` : mode;
+}
+
+function readWebGlRenderer(): { hasWebGl: boolean; rawRenderer: string | null } {
+  if (typeof document === "undefined") {
+    return { hasWebGl: true, rawRenderer: null };
+  }
   try {
     const canvas = document.createElement("canvas");
     const gl =
-      canvas.getContext("webgl") ?? canvas.getContext("experimental-webgl");
-    if (!gl || !("getParameter" in gl)) return "Web Compositor";
+      canvas.getContext("webgl2") ??
+      canvas.getContext("webgl") ??
+      canvas.getContext("experimental-webgl");
+    if (!gl || !("getParameter" in gl)) {
+      return { hasWebGl: false, rawRenderer: null };
+    }
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
     if (dbg) {
       const renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
       if (typeof renderer === "string" && renderer.trim()) {
-        return formatWebGlRenderer(renderer);
+        return { hasWebGl: true, rawRenderer: renderer.trim() };
       }
     }
     const basic = gl.getParameter(gl.RENDERER);
     if (typeof basic === "string" && basic.trim()) {
-      return formatWebGlRenderer(basic);
+      return { hasWebGl: true, rawRenderer: basic.trim() };
     }
+    return { hasWebGl: true, rawRenderer: null };
   } catch {
-    // Ignore restricted WebGL contexts
+    return { hasWebGl: false, rawRenderer: null };
   }
-  return "Web Compositor";
+}
+
+function detectBrowserGraphics(rawRenderer: string | null, hasWebGl: boolean): string {
+  if (typeof document === "undefined") return "Virtual GPU";
+  if (!hasWebGl) return "Web Compositor";
+  return rawRenderer ? formatWebGlRenderer(rawRenderer) : "Web Compositor";
 }
 
 async function readTextSafe(
@@ -129,12 +195,14 @@ function getBrowserFallbackInfo(): ComputerInfo {
   const cores = nav?.hardwareConcurrency;
   const mem = navExt?.deviceMemory;
   const arch = nav?.platform || "Web";
+  const { hasWebGl, rawRenderer } = readWebGlRenderer();
 
   return {
     computerName: "Piloti Workstation",
     modelSubtitle: `Wayland Web Shell · ${arch}`,
     processor: cores ? `${cores}-core CPU` : "Web Worker CPU",
-    graphics: detectBrowserGraphics(),
+    graphics: detectBrowserGraphics(rawRenderer, hasWebGl),
+    rendering: parseRenderingInfo(rawRenderer, hasWebGl),
     memory: mem ? `${mem} GiB` : "Browser Managed",
     osName: "Piloti Desktop 1.0",
   };
@@ -203,6 +271,7 @@ export async function probeComputerInfo(
         : fallback.modelSubtitle,
     processor: (cpuInfoRaw && parseCpuInfo(cpuInfoRaw)) || fallback.processor,
     graphics: gpuRaw || fallback.graphics,
+    rendering: fallback.rendering,
     memory: (memInfoRaw && parseMemTotalGiB(memInfoRaw)) || fallback.memory,
     osName:
       (osReleaseRaw && parseOsReleasePrettyName(osReleaseRaw)) ||

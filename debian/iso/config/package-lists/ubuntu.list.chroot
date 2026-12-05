@@ -1,0 +1,38 @@
+
+# # Ubuntu default packages not in debian
+
+# # Process, Performance & System Monitoring
+# psmisc # killall, pstree, fuser, peekfd
+# htop # interactive process viewer
+# lsof # list open files and ports
+# strace # system call tracer
+# ltrace # library call tracer
+# sysstat # sar, iostat, mpstat, pidstat
+# time # standalone GNU /usr/bin/time
+# hdparm # SATA/IDE device parameters
+# smartmontools # smartctl disk health monitoring
+# 
+# # Hardware & System Inspection
+# lshw # detailed hardware configuration
+# pciutils # lspci
+# usbutils # lsusb
+# dmidecode # SMBIOS/DMI hardware table decoder
+# lsb-release # lsb_release distro info
+# bc # arbitrary precision calculator
+# 
+# # Networking & Diagnostics
+# curl # HTTP/HTTPS/API data transfer
+# bind9-dnsutils # dig, nslookup, host
+# net-tools # ifconfig, netstat, route, arp
+# iputils-ping # ping
+# iputils-tracepath # tracepath
+# traceroute # traceroute
+# mtr-tiny # mtr combined ping/traceroute
+# tcpdump # packet analyzer
+# netcat-openbsd # nc networking utility
+# ethtool # network driver and hardware settings
+# whois # domain/IP whois client
+# telnet # telnet client
+# ftp # ftp client
+# rsync # fast incremental file transfer
+# openssh-client # ssh, scp, sftp

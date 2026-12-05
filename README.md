@@ -70,7 +70,7 @@ This installs `/usr/bin/piloti`, `/usr/bin/piloti-session`, `/usr/bin/piloti-*` 
 
 ### Debian image (ISO)
 
-`image/build-image.sh` (or the *Build image* GitHub workflow) assembles a bootable Debian ISO with Piloti, Domicile and your own packages and files. See [image/README.md](./image/README.md).
+`debian/iso/build-image.sh` (or the *Build image* GitHub workflow) assembles a bootable Debian ISO with Piloti, Domicile and your own packages and files. See [debian/iso/README.md](./debian/iso/README.md).
 
 ### Tests, Typecheck & Build
 

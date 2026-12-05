@@ -1,12 +1,14 @@
 import fs from "node:fs";
 // @ts-expect-error -- a plain script
-import { buildInfo, buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "../scripts/version.mjs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 // @ts-expect-error -- a plain script, shared with the icon generator
-import { DATA_FILES_DIR, indexDataFiles } from "./scripts/data-files.mjs";
+import { DATA_FILES_DIR, indexDataFiles } from "../scripts/data-files.mjs";
+
+const ROOT = path.resolve(__dirname, "..");
 
 /**
  * Serves `data/files` as `__fs/` (with `__fs/index.json`, as HTTP has no
@@ -245,10 +247,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), webMetaProxyPlugin(), dataFilesPlugin()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
-      "xdg-basedir": path.resolve(__dirname, "src/core/xdg/xdg-basedir.ts"),
-      "xdg-desktop-entry": path.resolve(__dirname, "src/core/xdg/xdg-desktop-entry.ts"),
-      "xdg-icon-theme": path.resolve(__dirname, "src/core/xdg/xdg-icon-theme.ts"),
+      "@": path.resolve(ROOT, "src"),
+      "xdg-basedir": path.resolve(ROOT, "src/core/xdg/xdg-basedir.ts"),
+      "xdg-desktop-entry": path.resolve(ROOT, "src/core/xdg/xdg-desktop-entry.ts"),
+      "xdg-icon-theme": path.resolve(ROOT, "src/core/xdg/xdg-icon-theme.ts"),
     },
   },
   // @domicile-desktop/* track "next" directly; skip Vite pre-bundling so

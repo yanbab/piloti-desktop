@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build a Debian live image (ISO) with Piloti Desktop, using live-build.
 # Needs root, a Debian host (or Docker: --docker), ~15 GB free disk.
-# See image/README.md.
+# See debian/iso/README.md.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/.." && pwd)
 
-# Defaults. Override in image/custom/image.conf, or with the flags below.
+# Defaults. Override in debian/iso/custom/image.conf, or with the flags below.
 DISTRIBUTION=trixie            # trixie (Debian 13, stable) or sid (unstable)
 LOCALE=fr_FR.UTF-8
 TIMEZONE=Europe/Paris
@@ -32,14 +32,14 @@ args=("$@")
 
 usage() {
   cat <<USAGE
-Usage: image/build-image.sh [options]
+Usage: debian/iso/build-image.sh [options]
   --check                 do not build: bootstrap a minimal system of the suite and
                           check that the .deb and the package lists install (minutes)
   --distribution SUITE    trixie (default) or sid
   --installer none|live   live adds the Debian installer to the ISO
   --release TAG|latest    piloti-desktop release to download (default: latest)
   --piloti-deb FILE       use this .deb, no download
-  --output DIR            where the ISO goes (default: image/output)
+  --output DIR            where the ISO goes (default: debian/iso/output)
   --docker                run all this in a debian:trixie container (--privileged)
   -h, --help
 USAGE
@@ -73,7 +73,7 @@ if [ "$USE_DOCKER" = 1 ]; then
   # Re-run this script, without --docker, inside a Debian container. Paths given
   # with --piloti-deb/--output must be under the repository to be visible there.
   exec docker run --rm --privileged -v "$repo:/work" -w /work debian:trixie \
-    bash image/build-image.sh $(printf '%q ' "${args[@]}" | sed 's/--docker//')
+    bash debian/iso/build-image.sh $(printf '%q ' "${args[@]}" | sed 's/--docker//')
 fi
 
 if [ "$(id -u)" != 0 ]; then
@@ -109,7 +109,7 @@ fetch_piloti_deb() {
   local dest=$1 api json url
   if [ -n "$PILOTI_DEB" ]; then cp "$PILOTI_DEB" "$dest/"; return; fi
   if compgen -G "$here/custom/debs/piloti-desktop_*.deb" >/dev/null; then
-    echo "using the piloti-desktop .deb from image/custom/debs"; return
+    echo "using the piloti-desktop .deb from debian/iso/custom/debs"; return
   fi
   if [ "$RELEASE" = latest ]; then api="https://api.github.com/repos/$PILOTI_REPO/releases/latest"
   else api="https://api.github.com/repos/$PILOTI_REPO/releases/tags/$RELEASE"; fi
@@ -121,7 +121,7 @@ fetch_piloti_deb() {
   echo "got ${url##*/}"
 }
 
-# Packages from image/custom/packages.list, comments stripped.
+# Packages from debian/iso/custom/packages.list, comments stripped.
 custom_packages() {
   [ -f "$here/custom/packages.list" ] && sed 's/#.*//; /^[[:space:]]*$/d' "$here/custom/packages.list" || true
 }
@@ -169,7 +169,7 @@ for hook in "$here"/custom/hooks/*; do
   case "$name" in *.hook.chroot|*.hook.binary) ;; *) name="$name.hook.chroot" ;; esac
   install -m 0755 "$hook" "$build/config/hooks/live/$name"
 done
-{ echo "# from image/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
+{ echo "# from debian/iso/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
 # Debian installer files (preseed.cfg, ...), used with --installer live.
 if [ -d "$here/custom/installer" ]; then
   mkdir -p "$build/config/includes.installer"
@@ -186,7 +186,7 @@ cp "$build/config/archives/domicile.key.chroot" "$build/config/archives/domicile
 echo "deb $DOMICILE_APT $DOMICILE_SUITE main" > "$build/config/archives/domicile.list.chroot"
 cp "$build/config/archives/domicile.list.chroot" "$build/config/archives/domicile.list.binary"
 
-# The .deb files: piloti-desktop, then yours (image/custom/debs).
+# The .deb files: piloti-desktop, then yours (debian/iso/custom/debs).
 fetch_piloti_deb "$build/config/packages.chroot"
 find "$here/custom/debs" -name '*.deb' -exec cp {} "$build/config/packages.chroot/" \;
 

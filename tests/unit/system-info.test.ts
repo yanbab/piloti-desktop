@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  formatRenderingLabel,
   formatWebGlRenderer,
   parseCpuInfo,
   parseMemTotalGiB,
   parseOsReleasePrettyName,
+  parseRenderingInfo,
 } from "@/platform/shared/system-info";
 
 describe("system-info parsers", () => {
@@ -36,6 +38,28 @@ describe("system-info parsers", () => {
         "ANGLE (Apple, Apple M2 Pro, OpenGL 4.1)"
       )
     ).toBe("Apple M2 Pro");
+  });
+
+  test("classifies hardware and software WebGL renderers", () => {
+    const svga = parseRenderingInfo(
+      "ANGLE (VMware, Inc., SVGA3D; build: RELEASE; LLVM;, OpenGL 4.3)",
+      true
+    );
+    expect(svga).toEqual({ software: false, renderer: "SVGA3D" });
+    expect(formatRenderingLabel(svga, (k) => k)).toBe("Accelerated (SVGA3D)");
+
+    const swift = parseRenderingInfo(
+      "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      true
+    );
+    expect(swift).toEqual({ software: true, renderer: "SwiftShader" });
+    expect(formatRenderingLabel(swift, (k) => k)).toBe("Software (SwiftShader)");
+
+    const llvm = parseRenderingInfo("llvmpipe (LLVM 19.1.7, 256 bits)", true);
+    expect(llvm).toEqual({ software: true, renderer: "llvmpipe" });
+
+    expect(parseRenderingInfo(null, false)).toEqual({ software: true });
+    expect(formatRenderingLabel({ software: true }, (k) => k)).toBe("Software");
   });
 });
 

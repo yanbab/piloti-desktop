@@ -19,7 +19,7 @@ import {
 } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { type ComputerInfo, probeComputerInfo } from "@/platform/shared/system-info";
+import { type ComputerInfo, formatRenderingLabel, probeComputerInfo } from "@/platform/shared/system-info";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 export function ComputerHardwareIllustration({
@@ -212,6 +212,10 @@ export function AboutComputerDialog() {
     { label: _("Platform"), value: platformLabel },
     { label: _("Processor"), value: _(info.processor) },
     { label: _("Graphics"), value: _(info.graphics) },
+    {
+      label: _("Rendering"),
+      value: info.rendering ? formatRenderingLabel(info.rendering, _) : _("Detecting…"),
+    },
     { label: _("Memory"), value: _(info.memory) },
   ];
 

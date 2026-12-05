@@ -2,7 +2,7 @@
 # Builds a small xwayland-satellite .deb (Debian has no package for it).
 # Run it in a Debian trixie container with a recent Rust (rust:1-trixie), as in
 # .github/workflows/build-image.yml:
-#   image/xwayland-satellite/build-deb.sh [VERSION] [OUTDIR]
+#   debian/iso/xwayland-satellite/build-deb.sh [VERSION] [OUTDIR]
 # Source: https://github.com/Supreeeme/xwayland-satellite (MPL-2.0).
 # Needs Rust >= 1.88 (trixie's own rustc is too old, hence rustup/the rust image).
 set -euo pipefail

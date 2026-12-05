@@ -58,7 +58,6 @@ export function dropTargetAmong(
     if (el.hasAttribute("data-drop-blocked")) return { kind: "blocked" };
     const appId = el.getAttribute("data-dock-app-id");
     if (appId) return { kind: "dock", appId };
-    if (el.hasAttribute("data-sidebar-bookmarks")) return { kind: "sidebar-bookmarks" };
     const destPath = el.getAttribute("data-vfs-drop-path");
     if (destPath) {
       const isSelfOrChild = draggedPaths.some(
@@ -66,6 +65,7 @@ export function dropTargetAmong(
       );
       if (!isSelfOrChild) return { kind: "vfs", destPath };
     }
+    if (el.hasAttribute("data-sidebar-bookmarks")) return { kind: "sidebar-bookmarks" };
     const instance = el.getAttribute("data-module-instance");
     if (instance) return { kind: "module", instance };
     const windowId = el.getAttribute("data-drop-window-id");

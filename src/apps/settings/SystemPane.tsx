@@ -7,6 +7,7 @@ import {
 } from "@/platform/shared/system-commands";
 import {
   type ComputerInfo,
+  formatRenderingLabel,
   probeComputerInfo,
 } from "@/platform/shared/system-info";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -145,6 +146,7 @@ export function SystemPane() {
     { label: "Processor", value: info?.processor ?? "…" },
     { label: "Memory", value: info?.memory ?? "…" },
     { label: "Graphics", value: info?.graphics ?? "…" },
+    { label: "Rendering", value: formatRenderingLabel(info?.rendering, _) },
   ];
 
   return (

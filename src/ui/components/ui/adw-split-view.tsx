@@ -1,4 +1,21 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   Tooltip,
   TooltipContent,
@@ -13,8 +30,13 @@ import {
 } from "@/ui/components/ui/window";
 import type { AppSymbolName } from "@/core/files/desktop-icons";
 import { PanelResizeHandle, usePanelWidth } from "@/ui/components/ui/resizable-panel";
-import { insertionIndex } from "@/ui/dnd/list-drop";
-import { startPointerDrag } from "@/ui/dnd/pointer-drag";
+import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
+import {
+  DRAG_THRESHOLD,
+  dragFlyBackAnimation,
+  dragShuffleTransition,
+  liftGhost,
+} from "@/ui/fx/drag-feedback";
 import { cn } from "@/core/util/utils";
 
 export interface AdwSplitSidebarItem {
@@ -68,6 +90,8 @@ export interface AdwSplitViewProps {
   sidebarId?: string;
   sidebarDefaultWidth?: number;
   sidebarDensity?: "default" | "tall";
+  /** Marks the sidebar nav as a drop target for bookmarking dragged folders. */
+  sidebarAcceptsBookmarks?: boolean;
   compactBreakpoint?: number;
   sidebarRef?: React.RefObject<HTMLElement | null>;
   onSidebarKeyDown?: React.KeyboardEventHandler<HTMLElement>;
@@ -177,6 +201,21 @@ function usePageTitleAlignment(containerRef: React.RefObject<HTMLDivElement | nu
 
 const PAGE_TITLE_SELECTOR = '[data-slot="page-title"]';
 
+/** Binds one sidebar bookmark row to dnd-kit's sortable list (springy neighbour shuffle). */
+function SortableSidebarBookmark({
+  id,
+  children,
+}: {
+  id: string;
+  children: (sortable: ReturnType<typeof useSortable>) => React.ReactNode;
+}) {
+  const sortable = useSortable({
+    id,
+    transition: dragShuffleTransition,
+  });
+  return <>{children(sortable)}</>;
+}
+
 export function AdwSplitView({
   title,
   windowId,
@@ -188,6 +227,7 @@ export function AdwSplitView({
   sidebarId,
   sidebarDefaultWidth = 176,
   sidebarDensity = "default",
+  sidebarAcceptsBookmarks = false,
   compactBreakpoint = 640,
   sidebarRef,
   onSidebarKeyDown,
@@ -215,10 +255,22 @@ export function AdwSplitView({
   const [isCompact, setIsCompact] = React.useState(false);
   const [sidebarScrolled, setSidebarScrolled] = React.useState(false);
   const navRef = React.useRef<HTMLElement | null>(null);
-  const [bookmarkDropIndex, setBookmarkDropIndex] = React.useState<number | null>(null);
-  const bookmarkDropIndexRef = React.useRef<number | null>(null);
-  const [draggingBookmark, setDraggingBookmark] = React.useState<string | null>(null);
+  const [dragOverlay, setDragOverlay] = React.useState<{
+    id: string;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [dragDropped, setDragDropped] = React.useState(false);
   const [contentScrolled, setContentScrolled] = React.useState(false);
+
+  const dndSensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: DRAG_THRESHOLD },
+    }),
+  );
+  const liftOverlayRef = React.useCallback((el: HTMLDivElement | null) => {
+    if (el) liftGhost(el);
+  }, []);
 
   const onCompactChangeRef = React.useRef(onCompactChange);
   onCompactChangeRef.current = onCompactChange;
@@ -299,7 +351,6 @@ export function AdwSplitView({
       {/* Left Sidebar (collapses to compact icon bar; kept as <aside> for Adwaita transparent titlebar styling) */}
       <aside
         ref={sidebarRef}
-        data-window-drag-region=""
         onKeyDown={onSidebarKeyDown}
         onKeyUp={onSidebarKeyUp}
         className={cn(
@@ -344,6 +395,7 @@ export function AdwSplitView({
           <nav
             ref={navRef}
             data-slot="sidebar-nav"
+            data-sidebar-bookmarks={sidebarAcceptsBookmarks ? "" : undefined}
             onScroll={(e) => setSidebarScrolled(e.currentTarget.scrollTop > 2)}
             className={cn(
               "ui-sidebar-nav",
@@ -354,181 +406,245 @@ export function AdwSplitView({
             )}
           >
             {(() => {
-              const bookmarkItems = sidebarItems.filter((s) => Boolean(s.bookmarkPath));
+              const bookmarkItems = sidebarItems.filter(
+                (s) => Boolean(s.bookmarkPath && s.onBookmarkReorder && !showCompact),
+              );
+              const bookmarkIds = bookmarkItems.map((b) => b.id);
+              const overlayItem = dragOverlay
+                ? bookmarkItems.find((b) => b.id === dragOverlay.id)
+                : undefined;
+
+              const onBookmarkDragStart = (e: DragStartEvent) => {
+                setDragDropped(false);
+                const rect = e.active.rect.current.initial;
+                setDragOverlay({
+                  id: String(e.active.id),
+                  width: Math.round(rect?.width ?? 160),
+                  height: Math.round(rect?.height ?? (tall ? 37 : 32)),
+                });
+              };
+
+              const onBookmarkDragEnd = (e: DragEndEvent) => {
+                const activeId = String(e.active.id);
+                const overId = e.over ? String(e.over.id) : null;
+                const from = bookmarkIds.indexOf(activeId);
+                const to = overId ? bookmarkIds.indexOf(overId) : -1;
+                const moved = from >= 0 && to >= 0 && from !== to;
+                setDragDropped(moved);
+                setDragOverlay(null);
+                if (moved) {
+                  const item = bookmarkItems[from];
+                  if (item?.bookmarkPath && item.onBookmarkReorder) {
+                    item.onBookmarkReorder(item.bookmarkPath, to);
+                  }
+                }
+              };
+
+              const onBookmarkDragCancel = () => {
+                setDragDropped(false);
+                setDragOverlay(null);
+              };
+
               const renderItem = (item: AdwSplitSidebarItem) => {
                 const isBookmark = Boolean(item.bookmarkPath);
-                const bmIdx = isBookmark
-                  ? bookmarkItems.findIndex((b) => b.id === item.id)
-                  : -1;
-                const onBookmarkPointerDown = isBookmark && !showCompact && item.onBookmarkReorder
-                  ? (e: React.PointerEvent) => {
-                    if (e.button !== 0 || (e.target as Element).closest("button[data-bm-delete]")) {
-                      return;
-                    }
-                    const bmPath = item.bookmarkPath!;
-                    const reorder = item.onBookmarkReorder!;
-                    const startY = e.clientY;
-                    startPointerDrag(e, {
-                      onStart: () => setDraggingBookmark(bmPath),
-                      onMove: (ev) => {
-                        const els = Array.from(
-                          navRef.current?.querySelectorAll("[data-bookmark-path]") ?? [],
-                        );
-                        const rects = els.map((el) => el.getBoundingClientRect());
-                        const idx = insertionIndex(rects, ev.clientY || startY, "y");
-                        bookmarkDropIndexRef.current = idx;
-                        setBookmarkDropIndex(idx);
-                      },
-                      onEnd: (_ev, end) => {
-                        const targetIdx = bookmarkDropIndexRef.current;
-                        bookmarkDropIndexRef.current = null;
-                        setBookmarkDropIndex(null);
-                        setDraggingBookmark(null);
-                        if (end.moved && !end.cancelled && targetIdx !== null) {
-                          const adjusted = targetIdx > bmIdx ? targetIdx - 1 : targetIdx;
-                          if (adjusted !== bmIdx) reorder(bmPath, adjusted);
-                        }
-                      },
-                    });
-                  }
-                  : undefined;
-
-                const baseBtn = (
-                  <button
-                    key={item.trailingAction ? undefined : item.id}
-                    type="button"
-                    aria-label={item.ariaLabel ?? item.label}
-                    data-sidebar-item={item.id}
-                    data-slot="sidebar-item"
-                    data-selected={item.selected ? "" : undefined}
-                    data-compact={showCompact ? "" : undefined}
-                    data-tall={tall ? "" : undefined}
-                    data-trailing={item.trailingAction ? "" : undefined}
-                    data-vfs-drop-path={item.dropPath}
-                    data-sidebar-bookmarks={isBookmark ? "" : undefined}
-                    onPointerDown={!item.trailingAction ? onBookmarkPointerDown : undefined}
-                    onClick={item.onClick}
-                    className={cn(
-                      "ui-sidebar-item",
-                      draggingBookmark === item.bookmarkPath && "opacity-45",
-                    )}
-                  >
-                    <span className="ui-sidebar-icon">
-                      {item.icon}
-                    </span>
-                    {!showCompact && (
-                      <>
-                        <span className="ui-sidebar-label">{item.label}</span>
-                        {item.badge !== undefined && item.badge !== "" && (
-                          <span
-                            className={cn(
-                              "ml-auto shrink-0 rounded-full text-ui-caption leading-none font-semibold tabular-nums",
-                              item.selected
-                                ? "px-0.5 text-white/90"
-                                : "bg-black/8 px-1.5 py-0.5 text-ui-label/60 dark:bg-white/10",
-                            )}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </button>
+                const isSortableBookmark = Boolean(
+                  item.bookmarkPath && item.onBookmarkReorder && !showCompact,
                 );
 
-                const itemNode = item.trailingAction && !showCompact ? (
-                  <div
-                    data-slot="sidebar-item-group"
-                    data-selected={item.selected ? "" : undefined}
-                    data-bookmark-path={item.bookmarkPath}
-                    data-sidebar-bookmarks={isBookmark ? "" : undefined}
-                    onPointerDown={onBookmarkPointerDown}
-                    className="ui-sidebar-item-group group"
-                  >
-                    {baseBtn}
+                const buildItemContent = (sortable?: ReturnType<typeof useSortable>) => {
+                  const dragging = sortable?.isDragging ?? false;
+                  const sortableProps = sortable
+                    ? {
+                        ref: sortable.setNodeRef,
+                        style: {
+                          transform: CSS.Transform.toString(sortable.transform),
+                          transition: sortable.transition,
+                        },
+                        ...sortable.attributes,
+                        ...sortable.listeners,
+                      }
+                    : {};
+
+                  const baseBtn = (
                     <button
+                      key={item.trailingAction ? undefined : item.id}
                       type="button"
-                      data-bm-delete=""
-                      aria-label={item.trailingAction.label}
-                      title={item.trailingAction.label}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        item.trailingAction?.onClick();
-                      }}
-                      className="absolute right-1.5 flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover-fill:bg-black/10 hover-fill:text-ui-label dark:hover-fill:bg-white/12 [&_svg]:size-3.5"
+                      aria-label={item.ariaLabel ?? item.label}
+                      data-sidebar-item={item.id}
+                      data-slot="sidebar-item"
+                      data-selected={item.selected ? "" : undefined}
+                      data-compact={showCompact ? "" : undefined}
+                      data-tall={tall ? "" : undefined}
+                      data-trailing={item.trailingAction ? "" : undefined}
+                      data-vfs-drop-path={item.dropPath}
+                      onClick={item.onClick}
+                      {...(!item.trailingAction ? sortableProps : {})}
+                      className={cn(
+                        "ui-sidebar-item",
+                        !item.trailingAction && dragging && "opacity-0",
+                      )}
                     >
-                      {item.trailingAction.icon}
+                      <span className="ui-sidebar-icon">
+                        {item.icon}
+                      </span>
+                      {!showCompact && (
+                        <>
+                          <span className="ui-sidebar-label">{item.label}</span>
+                          {item.badge !== undefined && item.badge !== "" && (
+                            <span
+                              className={cn(
+                                "ml-auto shrink-0 rounded-full text-ui-caption leading-none font-semibold tabular-nums",
+                                item.selected
+                                  ? "px-0.5 text-white/90"
+                                  : "bg-black/8 px-1.5 py-0.5 text-ui-label/60 dark:bg-white/10",
+                              )}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
                     </button>
-                  </div>
-                ) : (
-                  baseBtn
-                );
+                  );
 
-                const sep = item.separatorAfter ? (
-                  <div className="my-1 h-px shrink-0 bg-ui-separator" />
-                ) : null;
+                  const itemNode = item.trailingAction && !showCompact ? (
+                    <div
+                      data-slot="sidebar-item-group"
+                      data-selected={item.selected ? "" : undefined}
+                      data-bookmark-path={item.bookmarkPath}
+                      {...sortableProps}
+                      className={cn(
+                        "ui-sidebar-item-group group",
+                        dragging && "opacity-0",
+                      )}
+                    >
+                      {baseBtn}
+                      <button
+                        type="button"
+                        data-bm-delete=""
+                        aria-label={item.trailingAction.label}
+                        title={item.trailingAction.label}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          item.trailingAction?.onClick();
+                        }}
+                        className="absolute right-1.5 flex size-6 items-center justify-center rounded-ui-control text-ui-label-secondary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover-fill:bg-black/10 hover-fill:text-ui-label dark:hover-fill:bg-white/12 [&_svg]:size-3.5"
+                      >
+                        {item.trailingAction.icon}
+                      </button>
+                    </div>
+                  ) : (
+                    baseBtn
+                  );
 
-                const dropLineBefore =
-                  isBookmark && bookmarkDropIndex !== null && bookmarkDropIndex === bmIdx ? (
-                    <div className="mx-2 my-0.5 h-0.5 rounded-full bg-ui-accent transition-all" />
+                  const sep = item.separatorAfter ? (
+                    <div className="my-1 h-px shrink-0 bg-ui-separator" />
                   ) : null;
-                const dropLineAfter =
-                  isBookmark &&
-                    bookmarkDropIndex !== null &&
-                    bmIdx === bookmarkItems.length - 1 &&
-                    bookmarkDropIndex >= bookmarkItems.length ? (
-                    <div className="mx-2 my-0.5 h-0.5 rounded-full bg-ui-accent transition-all" />
-                  ) : null;
 
-                if (!showCompact) {
+                  if (!showCompact) {
+                    return (
+                      <React.Fragment key={item.id}>
+                        {itemNode}
+                        {sep}
+                      </React.Fragment>
+                    );
+                  }
                   return (
                     <React.Fragment key={item.id}>
-                      {dropLineBefore}
-                      {itemNode}
-                      {dropLineAfter}
+                      <Tooltip>
+                        <TooltipTrigger render={baseBtn} />
+                        <TooltipContent
+                          side="right"
+                          sideOffset={-36}
+                          className={cn(
+                            "pointer-events-none rounded-ui-control border border-ui-separator px-2.5 shadow-md",
+                            tall
+                              ? "h-[37px] gap-3 py-2 text-ui-body"
+                              : "h-[32px] gap-2.5 py-1.5 text-ui-body",
+                            item.selected
+                              ? "bg-ui-accent font-medium text-white shadow-xs"
+                              : "bg-ui-sidebar font-normal text-ui-label",
+                          )}
+                        >
+                          <span className="flex size-4 shrink-0 items-center justify-center opacity-85 [&_svg]:size-4">
+                            {item.icon}
+                          </span>
+                          <span className="whitespace-nowrap">{item.label}</span>
+                        </TooltipContent>
+                      </Tooltip>
                       {sep}
                     </React.Fragment>
                   );
+                };
+
+                if (isSortableBookmark) {
+                  return (
+                    <SortableSidebarBookmark key={item.id} id={item.id}>
+                      {(sortable) => buildItemContent(sortable)}
+                    </SortableSidebarBookmark>
+                  );
                 }
-                return (
-                  <React.Fragment key={item.id}>
-                    <Tooltip>
-                      <TooltipTrigger render={baseBtn} />
-                      <TooltipContent
-                        side="right"
-                        sideOffset={-36}
-                        className={cn(
-                          "pointer-events-none rounded-ui-control border border-ui-separator px-2.5 shadow-md",
-                          tall
-                            ? "h-[37px] gap-3 py-2 text-ui-body"
-                            : "h-[32px] gap-2.5 py-1.5 text-ui-body",
-                          item.selected
-                            ? "bg-ui-accent font-medium text-white shadow-xs"
-                            : "bg-ui-sidebar font-normal text-ui-label",
-                        )}
-                      >
-                        <span className="flex size-4 shrink-0 items-center justify-center opacity-85 [&_svg]:size-4">
-                          {item.icon}
-                        </span>
-                        <span className="whitespace-nowrap">{item.label}</span>
-                      </TooltipContent>
-                    </Tooltip>
-                    {sep}
-                  </React.Fragment>
-                );
+                return buildItemContent();
               };
 
-              const regularItems = sidebarItems.filter((item) => !item.pinnedBottom);
-              const bottomItems = sidebarItems.filter((item) => item.pinnedBottom);
               return (
-                <>
-                  {regularItems.map(renderItem)}
-                  {bottomItems.length > 0 && (
-                    <div className="mt-auto flex flex-col gap-0.5 border-t border-ui-separator/60 pt-1.5">
-                      {bottomItems.map(renderItem)}
-                    </div>
-                  )}
-                </>
+                <DndContext
+                  sensors={dndSensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={onBookmarkDragStart}
+                  onDragEnd={onBookmarkDragEnd}
+                  onDragCancel={onBookmarkDragCancel}
+                >
+                  <DndKitDragSession />
+                  <SortableContext
+                    items={bookmarkIds}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {sidebarItems.filter((item) => !item.pinnedBottom).map(renderItem)}
+                    {(() => {
+                      const bottomItems = sidebarItems.filter((item) => item.pinnedBottom);
+                      return bottomItems.length > 0 ? (
+                        <div className="mt-auto flex flex-col gap-0.5 border-t border-ui-separator/60 pt-1.5">
+                          {bottomItems.map(renderItem)}
+                        </div>
+                      ) : null;
+                    })()}
+                  </SortableContext>
+                  {typeof document !== "undefined" &&
+                    createPortal(
+                      <DragOverlay
+                        zIndex={9999}
+                        dropAnimation={dragDropped ? null : dragFlyBackAnimation}
+                      >
+                        {overlayItem && dragOverlay ? (
+                          <div
+                            data-dnd-kit-overlay=""
+                            ref={liftOverlayRef}
+                            style={{
+                              width: dragOverlay.width,
+                              height: dragOverlay.height,
+                            }}
+                            data-selected={overlayItem.selected ? "" : undefined}
+                            data-tall={tall ? "" : undefined}
+                            className={cn(
+                              "ui-sidebar-item pointer-events-none cursor-grabbing shadow-md",
+                              !overlayItem.selected &&
+                                "border border-ui-separator bg-ui-sidebar text-ui-label",
+                            )}
+                          >
+                            <span className="ui-sidebar-icon">
+                              {overlayItem.icon}
+                            </span>
+                            <span className="ui-sidebar-label">
+                              {overlayItem.label}
+                            </span>
+                          </div>
+                        ) : null}
+                      </DragOverlay>,
+                      document.body,
+                    )}
+                </DndContext>
               );
             })()}
           </nav>

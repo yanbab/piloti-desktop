@@ -1,6 +1,6 @@
 name: Build image
 
-# Builds the Debian live image of image/ on GitHub's runners (free on a public
+# Builds the Debian live image of debian/iso/ on GitHub's runners (free on a public
 # repository). Two ways to start it:
 # - A published release (`npm run release`) builds trixie and attaches the
 #   ISO to that release. sid can still be built manually via workflow_dispatch.
@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   # Debian has no xwayland-satellite package: build one from upstream's source.
-  # image/build-image.sh installs every .deb of image/custom/debs.
+  # debian/iso/build-image.sh installs every .deb of debian/iso/custom/debs.
   xwayland-satellite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -52,7 +52,7 @@ jobs:
         run: |
           mkdir -p xws-out
           docker run --rm -v "$PWD:/work" -w /work rust:1-trixie \
-            bash image/xwayland-satellite/build-deb.sh 0.8.3 xws-out
+            bash debian/iso/xwayland-satellite/build-deb.sh 0.8.3 xws-out
       - uses: actions/upload-artifact@v4
         with:
           name: xwayland-satellite-deb
@@ -98,7 +98,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: xwayland-satellite-deb
-          path: image/custom/debs
+          path: debian/iso/custom/debs
 
       - name: Free disk space
         run: |
@@ -108,21 +108,21 @@ jobs:
       - name: Check the packages
         run: |
           docker run --rm --privileged -e GITHUB_TOKEN="$GH_TOKEN" -v "$PWD:/work" -w /work debian:trixie \
-            bash image/build-image.sh --check --distribution "$DISTRIBUTION" --release "$RELEASE"
+            bash debian/iso/build-image.sh --check --distribution "$DISTRIBUTION" --release "$RELEASE"
 
       - name: Build the ISO
         if: ${{ !inputs.check_only }}
         run: |
           docker run --rm --privileged -e GITHUB_TOKEN="$GH_TOKEN" -v "$PWD:/work" -w /work debian:trixie \
-            bash image/build-image.sh --distribution "$DISTRIBUTION" --installer "$INSTALLER" --release "$RELEASE"
-          ls -lh image/output
+            bash debian/iso/build-image.sh --distribution "$DISTRIBUTION" --installer "$INSTALLER" --release "$RELEASE"
+          ls -lh debian/iso/output
 
       - name: Keep the build log
         if: ${{ !inputs.check_only && always() }}
         uses: actions/upload-artifact@v4
         with:
           name: build-log-${{ env.DISTRIBUTION }}
-          path: image/build/build.log
+          path: debian/iso/build/build.log
           if-no-files-found: ignore
 
       - name: Upload the ISO
@@ -130,16 +130,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: piloti-image-${{ env.DISTRIBUTION }}
-          path: image/output/*
+          path: debian/iso/output/*
           compression-level: 0
           retention-days: 14
 
       - name: Attach the ISO to the release
         if: ${{ !inputs.check_only && env.ATTACH == 'true' && env.RELEASE != 'latest' }}
         run: |
-          # live-build ran as root in Docker: image/output belongs to root.
-          sudo chown -R "$(id -u):$(id -g)" image/output
-          cd image/output
+          # live-build ran as root in Docker: debian/iso/output belongs to root.
+          sudo chown -R "$(id -u):$(id -g)" debian/iso/output
+          cd debian/iso/output
           # A release asset is limited to 2 GiB: cut a bigger ISO in parts
           # (rejoin with: cat <name>.iso.part-* > <name>.iso).
           for iso in *.iso; do

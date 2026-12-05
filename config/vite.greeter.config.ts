@@ -1,11 +1,13 @@
 import path from "node:path";
 // @ts-expect-error -- a plain script
-import { buildInfo, buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "../scripts/version.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 import { darkFirstPaint } from "./vite.plugins";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
 
 const cssInTheModule = (): Plugin => ({
   name: "css-in-the-module",
@@ -37,14 +39,14 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), cssInTheModule(), darkFirstPaint()],
   resolve: {
     alias: {
-      "@": path.resolve(import.meta.dirname, "src"),
-      "xdg-basedir": path.resolve(import.meta.dirname, "src/core/xdg/xdg-basedir.ts"),
+      "@": path.resolve(ROOT, "src"),
+      "xdg-basedir": path.resolve(ROOT, "src/core/xdg/xdg-basedir.ts"),
       "xdg-desktop-entry": path.resolve(
-        import.meta.dirname,
+        ROOT,
         "src/core/xdg/xdg-desktop-entry.ts"
       ),
       "xdg-icon-theme": path.resolve(
-        import.meta.dirname,
+        ROOT,
         "src/core/xdg/xdg-icon-theme.ts"
       ),
     },

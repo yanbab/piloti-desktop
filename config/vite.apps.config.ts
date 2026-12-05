@@ -1,12 +1,14 @@
 import path from "node:path";
 // @ts-expect-error -- a plain script
-import { buildInfo, buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "../scripts/version.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { cssInTheModule, homeNotReadEarly, moduleCssSources } from "./vite.plugins";
 
-// Builds ONE Domicile app module: APP=<id> vite build -c vite.apps.config.ts
+const ROOT = path.resolve(__dirname, "..");
+
+// Builds ONE Domicile app module: APP=<id> vite build -c config/vite.apps.config.ts
 // -> dist/apps/<id>/<id>.js (own directory = own origin and storage).
 const id = process.env.APP ?? "calculator";
 // What a module may not need up front (a language, the Lottie player, the app
@@ -22,13 +24,13 @@ export default defineConfig({
   },
   base: "./",
   plugins: [
-    moduleCssSources(`src/apps/${id}/main.tsx`, path.resolve(__dirname, "src")),
+    moduleCssSources(`src/apps/${id}/main.tsx`, path.resolve(ROOT, "src")),
     react(),
     tailwindcss(),
     cssInTheModule(),
     ...(HOME_FIRST.has(id) ? [homeNotReadEarly()] : []),
   ],
-  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  resolve: { alias: { "@": path.resolve(ROOT, "src") } },
   build: {
     outDir: `dist/apps/${id}`,
     emptyOutDir: true,

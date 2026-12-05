@@ -34,9 +34,9 @@ gets 2 vCPU / 8 GB and a monthly money allowance instead.
 Needs Docker, or Debian 13 / sid with root. About 15 GB of free disk.
 
 ```sh
-image/build-image.sh --docker --check          # quick: do the packages install?
-image/build-image.sh --docker                  # the ISO, in image/output/
-image/build-image.sh --docker --distribution sid --installer live
+debian/iso/build-image.sh --docker --check          # quick: do the packages install?
+debian/iso/build-image.sh --docker                  # the ISO, in debian/iso/output/
+debian/iso/build-image.sh --docker --distribution sid --installer live
 ```
 
 Without `--docker`, run it on Debian 13 or sid: it installs `live-build` and
@@ -50,7 +50,7 @@ about 1 GB of packages and compressing the filesystem. Output: an ISO of about
 ## What is where
 
 ```
-image/
+debian/iso/
 ├── build-image.sh            the build (and --check, --docker)
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
@@ -106,7 +106,7 @@ systemctl enable ssh.service
 echo "piloti-lab" > /etc/hostname
 mkdir -p /etc/skel/Desktop
 cat > /etc/skel/Desktop/README.txt <<'TXT'
-Welcome. This image was made with image/build-image.sh.
+Welcome. This image was made with debian/iso/build-image.sh.
 TXT
 ```
 
@@ -133,7 +133,7 @@ so an installed system never has it. Its `Exec` is `launch-installer`, which run
 the live user (never pkexec: it drops the session environment, so Qt finds no display)
 and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… calamares -d`
 (the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
-run `/usr/lib/piloti-image/launch-installer` in a terminal on the live system.
+run `/usr/lib/piloti-debian/iso/launch-installer` in a terminal on the live system.
 
 ### Choosing software at install
 
@@ -213,10 +213,10 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
 
 Debian packages neither.
 - **xwayland-satellite** (X11 apps): `.github/workflows/build-image.yml` builds a
-  `.deb` from upstream's source with `image/xwayland-satellite/build-deb.sh`
+  `.deb` from upstream's source with `debian/iso/xwayland-satellite/build-deb.sh`
   (version pinned in the workflow), feeds it to the image through `custom/debs`
   and attaches it to the release. To build it by hand: run the script in a
-  `rust:1-trixie` container, then copy the `.deb` into `image/custom/debs/`.
+  `rust:1-trixie` container, then copy the `.deb` into `debian/iso/custom/debs/`.
 - **Adwaita-colors** (accent icon variants): `hooks/live/0095-...` downloads a
   pinned upstream tag and runs its `setup -i -g` on the Adwaita theme of the
   image. It never fails the build. Neither was built yet: check the first run.

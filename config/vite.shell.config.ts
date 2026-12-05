@@ -1,10 +1,12 @@
 import path from "node:path";
 // @ts-expect-error -- a plain script
-import { buildInfo, buildVersion } from "./scripts/version.mjs";
+import { buildInfo, buildVersion } from "../scripts/version.mjs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { cssInTheModule, darkFirstPaint, homeNotReadEarly } from "./vite.plugins";
+
+const ROOT = path.resolve(__dirname, "..");
 
 export default defineConfig({
   define: {
@@ -15,10 +17,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), cssInTheModule(), darkFirstPaint(), homeNotReadEarly()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
-      "xdg-basedir": path.resolve(__dirname, "src/core/xdg/xdg-basedir.ts"),
-      "xdg-desktop-entry": path.resolve(__dirname, "src/core/xdg/xdg-desktop-entry.ts"),
-      "xdg-icon-theme": path.resolve(__dirname, "src/core/xdg/xdg-icon-theme.ts"),
+      "@": path.resolve(ROOT, "src"),
+      "xdg-basedir": path.resolve(ROOT, "src/core/xdg/xdg-basedir.ts"),
+      "xdg-desktop-entry": path.resolve(ROOT, "src/core/xdg/xdg-desktop-entry.ts"),
+      "xdg-icon-theme": path.resolve(ROOT, "src/core/xdg/xdg-icon-theme.ts"),
     },
   },
   build: {
