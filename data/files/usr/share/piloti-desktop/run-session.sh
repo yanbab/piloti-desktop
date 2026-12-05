@@ -11,25 +11,21 @@
 # Usage: run-session.sh <command> [args...]
 export PILOTI_SESSION_PID=$$
 
-# Load centralized session resource priority settings (if present).
-# Defaults match /etc/default/piloti-session.
-PILOTI_SESSION_CPU_WEIGHT="${PILOTI_SESSION_CPU_WEIGHT:-500}"
-PILOTI_SESSION_IO_WEIGHT="${PILOTI_SESSION_IO_WEIGHT:-500}"
-PILOTI_SESSION_OOM_PREFERENCE="${PILOTI_SESSION_OOM_PREFERENCE:-avoid}"
+# Load centralized session priority settings (if present).
+# Note: we intentionally stay inside the logind session scope (do NOT wrap in
+# `systemd-run --user --scope`), because moving the compositor out of
+# session-*.scope breaks logind/libseat DRM & input access.
+PILOTI_SESSION_IO_CLASS="${PILOTI_SESSION_IO_CLASS:-2}"
+PILOTI_SESSION_IO_PRIO="${PILOTI_SESSION_IO_PRIO:-0}"
 if [ -f /etc/default/piloti-session ]; then
   # shellcheck source=/dev/null
   . /etc/default/piloti-session
 fi
 
-# Run inside a prioritized systemd user scope when cgroup v2 user scopes work.
-scope_cmd=""
-if command -v systemd-run >/dev/null 2>&1 \
-   && systemd-run --user --scope --quiet \
-        -p "CPUWeight=${PILOTI_SESSION_CPU_WEIGHT}" \
-        -p "IOWeight=${PILOTI_SESSION_IO_WEIGHT}" \
-        -p "ManagedOOMPreference=${PILOTI_SESSION_OOM_PREFERENCE}" \
-        -- true 2>/dev/null; then
-  scope_cmd="systemd-run --user --scope --quiet --unit=piloti-session-${$} --description=Piloti-Desktop-Session -p CPUWeight=${PILOTI_SESSION_CPU_WEIGHT} -p IOWeight=${PILOTI_SESSION_IO_WEIGHT} -p ManagedOOMPreference=${PILOTI_SESSION_OOM_PREFERENCE} --"
+prio_cmd=""
+if command -v ionice >/dev/null 2>&1 \
+   && ionice -c "${PILOTI_SESSION_IO_CLASS}" -n "${PILOTI_SESSION_IO_PRIO}" true 2>/dev/null; then
+  prio_cmd="ionice -c ${PILOTI_SESSION_IO_CLASS} -n ${PILOTI_SESSION_IO_PRIO}"
 fi
 
 # A background job starts with /dev/null as input and SIGINT and SIGQUIT ignored,
@@ -39,9 +35,9 @@ fi
 # it on descriptor 3.
 exec 3<&0
 if env --default-signal=INT,QUIT true 2>/dev/null; then
-  ${scope_cmd} env --default-signal=INT,QUIT "$@" <&3 3<&- &
+  ${prio_cmd} env --default-signal=INT,QUIT "$@" <&3 3<&- &
 else
-  ${scope_cmd} "$@" <&3 3<&- &
+  ${prio_cmd} "$@" <&3 3<&- &
 fi
 exec 3<&-
 desktop=$!

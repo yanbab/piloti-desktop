@@ -214,7 +214,19 @@ log "lb build (downloads packages: 20-60 min)"
 lb build 2>&1 | tee "$build/build.log"
 
 iso=$(ls "$build"/*.iso | head -1)
-out="$OUTPUT/piloti-$DISTRIBUTION-$(date +%Y%m%d)-amd64.iso"
+deb=$(ls "$build/config/packages.chroot"/piloti-desktop_*.deb 2>/dev/null | head -1 || true)
+ver=""
+if [ -n "$deb" ] && command -v dpkg-deb >/dev/null 2>&1; then
+  ver=$(dpkg-deb -f "$deb" Version 2>/dev/null | sed 's/-.*//' || true)
+fi
+if [ -z "$ver" ] && [ -n "$deb" ]; then
+  ver=$(basename "$deb" | sed -n 's/^piloti-desktop_\([^_-]*\).*/\1/p')
+fi
+if [ -n "$ver" ]; then
+  out="$OUTPUT/piloti-live_${ver}-${DISTRIBUTION}.iso"
+else
+  out="$OUTPUT/piloti-live-${DISTRIBUTION}-$(date +%Y%m%d).iso"
+fi
 mv "$iso" "$out"
 ( cd "$OUTPUT" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256" )
 log "Done: $out ($(du -h "$out" | cut -f1))"
