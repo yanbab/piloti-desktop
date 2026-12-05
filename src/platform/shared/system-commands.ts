@@ -4,7 +4,6 @@
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
 import { getEngine } from "@/core/ports/engine";
-import { listAnnotations, setAnnotation } from "@/platform/native/gio";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
@@ -88,116 +87,6 @@ export async function readDirAccessFlags(
             writable: flags[1] === "1",
             executable: flags[2] === "1",
           };
-        }
-      }
-      return out;
-    },
-    Err: () => ({}),
-  });
-}
-
-const demoAnnotations = new Map<string, string>();
-
-/** Reads GVfs `metadata::annotation` notes for entries inside `dirPath`. */
-export async function readDirAnnotations(
-  piloti: Host,
-  dirPath: string,
-): Promise<Record<string, string>> {
-  if (!getEngine().capabilities.systemServices) {
-    const prefix = dirPath.endsWith("/") ? dirPath : `${dirPath}/`;
-    const out: Record<string, string> = {};
-    for (const [p, note] of demoAnnotations) {
-      if (p.startsWith(prefix)) {
-        const name = p.slice(prefix.length);
-        if (name && !name.includes("/")) out[name] = note;
-      }
-    }
-    return out;
-  }
-  return (await listAnnotations(piloti.processes, dirPath)) ?? {};
-}
-
-/** Sets or clears GVfs `metadata::annotation` on `path`. */
-export async function setFileAnnotation(
-  piloti: Host,
-  path: string,
-  note: string,
-): Promise<void> {
-  const trimmed = note.trim();
-  if (!getEngine().capabilities.systemServices) {
-    if (trimmed) demoAnnotations.set(path, trimmed);
-    else demoAnnotations.delete(path);
-    return;
-  }
-  await setAnnotation(piloti.processes, path, trimmed);
-}
-
-export type GitFileStatus = "modified" | "added" | "untracked" | "conflict" | "ignored";
-
-const GIT_PRIORITY: Record<GitFileStatus, number> = {
-  ignored: 0,
-  untracked: 1,
-  added: 2,
-  modified: 3,
-  conflict: 4,
-};
-
-function classifyPorcelain(xy: string): GitFileStatus {
-  if (xy === "??") return "untracked";
-  if (xy === "!!") return "ignored";
-  if (
-    xy === "UU" ||
-    xy === "AA" ||
-    xy === "DD" ||
-    xy === "AU" ||
-    xy === "UA" ||
-    xy === "DU" ||
-    xy === "UD"
-  ) {
-    return "conflict";
-  }
-  if (xy.includes("A") || xy.includes("R") || xy.includes("C")) return "added";
-  return "modified";
-}
-
-/** Reads Git status emblems for direct children of `dirPath` (empty if not a repo). */
-export async function readDirGitStatus(
-  piloti: Host,
-  dirPath: string,
-): Promise<Record<string, GitFileStatus>> {
-  if (!getEngine().capabilities.systemServices) return {};
-  const res = await piloti.processes.run([
-    "git",
-    "-C",
-    dirPath,
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--relative",
-    "-uall",
-    "--ignored=matching",
-    ".",
-  ]);
-  return res.match({
-    Ok: (ran) => {
-      if (ran.code !== 0 || !ran.stdout) return {};
-      const out: Record<string, GitFileStatus> = {};
-      const tokens = ran.stdout.split("\0");
-      for (let i = 0; i < tokens.length; i++) {
-        const entry = tokens[i];
-        if (!entry || entry.length < 4) continue;
-        const xy = entry.slice(0, 2);
-        const rel = entry.slice(3).replace(/\/+$/, "");
-        if (xy.startsWith("R") || xy.startsWith("C")) i++;
-        if (!rel || rel.startsWith("..")) continue;
-        const slash = rel.indexOf("/");
-        const child = slash >= 0 ? rel.slice(0, slash) : rel;
-        const status = classifyPorcelain(xy);
-        // Do not mark a parent folder as ignored just because something inside it is ignored.
-        if (slash >= 0 && status === "ignored") continue;
-        const prev = out[child];
-        if (!prev || GIT_PRIORITY[status] > GIT_PRIORITY[prev]) {
-          out[child] = status;
         }
       }
       return out;

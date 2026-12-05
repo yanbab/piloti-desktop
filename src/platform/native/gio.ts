@@ -264,39 +264,3 @@ export async function setEmblems(
       : ["gio", "set", "-t", "stringv", "--", path, "metadata::emblems", ...merged],
   );
 }
-
-/** `metadata::annotation` of entries in `dir` that have one, or `null` if unknown. */
-export async function listAnnotations(
-  processes: Processes,
-  dir: string,
-): Promise<Record<string, string> | null> {
-  const out = await run(processes, ["gio", "list", "-a", "metadata::annotation", "--", dir]);
-  if (out === null) return null;
-  const result: Record<string, string> = {};
-  for (const line of out.split("\n")) {
-    const cols = line.split("\t");
-    const name = cols[0]?.trim();
-    if (!name) continue;
-    const attr = cols.find((c) => c.startsWith("metadata::annotation="));
-    if (attr) {
-      const val = attr.slice("metadata::annotation=".length).trim();
-      if (val) result[name] = val;
-    }
-  }
-  return result;
-}
-
-/** Sets or clears `metadata::annotation` on `path`. */
-export async function setAnnotation(
-  processes: Processes,
-  path: string,
-  note: string,
-): Promise<void> {
-  const trimmed = note.trim();
-  await run(
-    processes,
-    trimmed
-      ? ["gio", "set", "--", path, "metadata::annotation", trimmed]
-      : ["gio", "set", "-t", "unset", "--", path, "metadata::annotation"],
-  );
-}

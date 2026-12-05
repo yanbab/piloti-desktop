@@ -54,14 +54,9 @@ import {
 } from "@/core/files/list-columns";
 import { InfoPaneFilePreview } from "@/apps/files/info-previews";
 import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
-import { Input } from "@/ui/components/ui/input";
 import {
   readDirAccessFlags,
-  readDirAnnotations,
-  readDirGitStatus,
-  setFileAnnotation,
   type DirEntryAccess,
-  type GitFileStatus,
 } from "@/platform/shared/system-commands";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
@@ -926,36 +921,6 @@ export function FilesApp({
     };
   }, [piloti, realFilesystem, isVirtualView, isTrashView, currentPath]);
 
-  const [dirAnnotations, setDirAnnotations] = React.useState<Record<string, string>>({});
-  React.useEffect(() => {
-    if (isVirtualView || isTrashView || !currentPath.startsWith("/")) {
-      setDirAnnotations({});
-      return;
-    }
-    let alive = true;
-    void readDirAnnotations(piloti, currentPath).then((notes) => {
-      if (alive) setDirAnnotations(notes);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [piloti, isVirtualView, isTrashView, currentPath]);
-
-  const [dirGitStatus, setDirGitStatus] = React.useState<Record<string, GitFileStatus>>({});
-  React.useEffect(() => {
-    if (!realFilesystem || isVirtualView || isTrashView || !currentPath.startsWith("/")) {
-      setDirGitStatus({});
-      return;
-    }
-    let alive = true;
-    void readDirGitStatus(piloti, currentPath).then((statuses) => {
-      if (alive) setDirGitStatus(statuses);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [piloti, realFilesystem, isVirtualView, isTrashView, currentPath]);
-
   const [emblemTick, setEmblemTick] = React.useState(0);
   React.useEffect(() => subscribeEmblems(() => setEmblemTick((n) => n + 1)), []);
   const isCurrentFavorite = React.useMemo(
@@ -1031,24 +996,16 @@ export function FilesApp({
       folderEntriesToItems(entries, { showHidden, query, sortBy, sortDir, getAppIconUrl }).map(
         (item) => {
           const acc = dirAccess[item.name];
-          const annotation = dirAnnotations[item.name];
-          const gitStatus = dirGitStatus[item.name];
-          if (!acc && !annotation && !gitStatus) return item;
+          if (!acc) return item;
           return {
             ...item,
-            ...(acc
-              ? {
-                  isUnreadable: !acc.readable,
-                  isUnwritable: !acc.writable,
-                  isExecutable: acc.executable,
-                }
-              : {}),
-            ...(annotation ? { annotation } : {}),
-            ...(gitStatus ? { gitStatus } : {}),
+            isUnreadable: !acc.readable,
+            isUnwritable: !acc.writable,
+            isExecutable: acc.executable,
           };
         },
       ),
-    [dirAccess, dirAnnotations, dirGitStatus, getAppIconUrl, showHidden, sortBy, sortDir],
+    [dirAccess, getAppIconUrl, showHidden, sortBy, sortDir],
   );
   // The tree searches its open folders too, so it filters its own rows.
   const treeSearches = viewMode === "list" && !isVirtualView && !isTrashView;
@@ -2204,35 +2161,6 @@ export function FilesApp({
                       </button>
                     );
                   })}
-                </div>
-              </InfoPaneSection>
-            )}
-            {inspectedPath && !isTrashView && !isVirtualView && (
-              <InfoPaneSection
-                key={`note:${inspectedPath}`}
-                title={_("Note")}
-                defaultOpen={Boolean(inspectedItem?.annotation)}
-              >
-                <div className="px-2.5">
-                  <Input
-                    defaultValue={inspectedItem?.annotation ?? ""}
-                    placeholder={_("Add a note…")}
-                    onBlur={(e) => {
-                      const nextNote = e.currentTarget.value.trim();
-                      const name = inspectedItem?.name;
-                      if (!name || nextNote === (inspectedItem?.annotation ?? "")) return;
-                      setDirAnnotations((prev) => {
-                        const copy = { ...prev };
-                        if (nextNote) copy[name] = nextNote;
-                        else delete copy[name];
-                        return copy;
-                      });
-                      void setFileAnnotation(piloti, inspectedPath, nextNote);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                    }}
-                  />
                 </div>
               </InfoPaneSection>
             )}

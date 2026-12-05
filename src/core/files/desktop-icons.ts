@@ -63,10 +63,6 @@ export interface IconGridItem {
   isUnreadable?: boolean;
   isUnwritable?: boolean;
   isExecutable?: boolean;
-  /** GVfs `metadata::annotation` note. */
-  annotation?: string;
-  /** Git working-tree status emblem. */
-  gitStatus?: "modified" | "added" | "untracked" | "conflict" | "ignored";
 }
 
 export const DESKTOP_ICON_CELL_WIDTH = 96;
