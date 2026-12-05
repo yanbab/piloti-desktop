@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.14 — 2026-12-05
+
+Changes since v0.11.13.
+
+- `0715e0e` fix(image,session): enable vmwgfx 3D flags, SSH host keys, rtkit, and user groups
+- `832f6e3` chore(files): move git status and note emblems out of main (kept on folders-git)
+
 ## 0.11.13 — 2026-12-04
 
 Changes since v0.11.12.
