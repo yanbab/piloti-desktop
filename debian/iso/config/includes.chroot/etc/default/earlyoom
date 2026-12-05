@@ -1,0 +1,6 @@
+# Centralized earlyoom configuration for Piloti Desktop.
+# Tweak here (then run: sudo systemctl restart earlyoom)
+
+# Trigger at <= 5% free RAM and <= 10% free swap; SIGKILL at 2% / 5%.
+# Avoid killing the Wayland compositor, session supervisor, or display manager.
+EARLYOOM_ARGS="-n -r 60 -m 5,2 -s 10,5 --avoid '(^|/)(domicile|domicile-compositor|piloti|greetd|systemd)$' --prefer '(^|/)(chrome|chromium|WebKitWebProcess)$'"

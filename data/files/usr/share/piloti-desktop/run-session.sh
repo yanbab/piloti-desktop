@@ -11,6 +11,27 @@
 # Usage: run-session.sh <command> [args...]
 export PILOTI_SESSION_PID=$$
 
+# Load centralized session resource priority settings (if present).
+# Defaults match /etc/default/piloti-session.
+PILOTI_SESSION_CPU_WEIGHT="${PILOTI_SESSION_CPU_WEIGHT:-500}"
+PILOTI_SESSION_IO_WEIGHT="${PILOTI_SESSION_IO_WEIGHT:-500}"
+PILOTI_SESSION_OOM_PREFERENCE="${PILOTI_SESSION_OOM_PREFERENCE:-avoid}"
+if [ -f /etc/default/piloti-session ]; then
+  # shellcheck source=/dev/null
+  . /etc/default/piloti-session
+fi
+
+# Run inside a prioritized systemd user scope when cgroup v2 user scopes work.
+scope_cmd=""
+if command -v systemd-run >/dev/null 2>&1 \
+   && systemd-run --user --scope --quiet \
+        -p "CPUWeight=${PILOTI_SESSION_CPU_WEIGHT}" \
+        -p "IOWeight=${PILOTI_SESSION_IO_WEIGHT}" \
+        -p "ManagedOOMPreference=${PILOTI_SESSION_OOM_PREFERENCE}" \
+        -- true 2>/dev/null; then
+  scope_cmd="systemd-run --user --scope --quiet --unit=piloti-session-${$} --description=Piloti-Desktop-Session -p CPUWeight=${PILOTI_SESSION_CPU_WEIGHT} -p IOWeight=${PILOTI_SESSION_IO_WEIGHT} -p ManagedOOMPreference=${PILOTI_SESSION_OOM_PREFERENCE} --"
+fi
+
 # A background job starts with /dev/null as input and SIGINT and SIGQUIT ignored,
 # which every program of the desktop would inherit: put both back.
 # A shell that starts a background job from /dev/null (dash does it before
@@ -18,9 +39,9 @@ export PILOTI_SESSION_PID=$$
 # it on descriptor 3.
 exec 3<&0
 if env --default-signal=INT,QUIT true 2>/dev/null; then
-  env --default-signal=INT,QUIT "$@" <&3 3<&- &
+  ${scope_cmd} env --default-signal=INT,QUIT "$@" <&3 3<&- &
 else
-  "$@" <&3 3<&- &
+  ${scope_cmd} "$@" <&3 3<&- &
 fi
 exec 3<&-
 desktop=$!

@@ -25,6 +25,11 @@ kbd
 open-vm-tools
 rtkit
 
+# Piloti performance (zram, early OOM killer + desktop notifications)
+systemd-zram-generator
+earlyoom
+systembus-notify
+
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
 live-config
