@@ -167,15 +167,31 @@ interface XdgPlaceItem {
 
 const WEB_VFS_APPS_URI = APPS_ROOT;
 
-function buildXdgPlaces(
-  dirPath: (key: "DESKTOP" | "DOCUMENTS" | "DOWNLOAD" | "MUSIC" | "PICTURES" | "VIDEOS") => string
-): XdgPlaceItem[] {
+function buildXdgPlaces(): XdgPlaceItem[] {
   return [
   {
     id: "home",
     label: "Home",
     path: WEB_VFS_HOME,
     icon: <HomeIcon className="size-4" />,
+  },
+  {
+    id: "favorites",
+    label: "Favorites",
+    path: WEB_VFS_FAVORITES_URI,
+    icon: <LucideStarIcon className="size-4" />,
+  },
+  {
+    id: "recents",
+    label: "Recents",
+    path: WEB_VFS_RECENTS_URI,
+    icon: <ClockIcon className="size-4" />,
+  },
+  {
+    id: "trash",
+    label: "Trash",
+    path: WEB_VFS_TRASH,
+    icon: <Trash2Icon className="size-4" />,
   },
   {
     id: "applications",
@@ -195,61 +211,24 @@ function buildXdgPlaces(
     path: WEB_VFS_NETWORK_URI,
     icon: <GlobeIcon className="size-4" />,
   },
-  {
-    id: "recents",
-    label: "Recents",
-    path: WEB_VFS_RECENTS_URI,
-    icon: <ClockIcon className="size-4" />,
-  },
-  {
-    id: "favorites",
-    label: "Favorites",
-    path: WEB_VFS_FAVORITES_URI,
-    icon: <LucideStarIcon className="size-4" />,
-  },
-  {
-    id: "desktop",
-    label: "Desktop",
-    path: dirPath("DESKTOP"),
-    icon: <MonitorIcon className="size-4" />,
-  },
-  {
-    id: "documents",
-    label: "Documents",
-    path: dirPath("DOCUMENTS"),
-    icon: <FileTextIcon className="size-4" />,
-  },
-  {
-    id: "downloads",
-    label: "Downloads",
-    path: dirPath("DOWNLOAD"),
-    icon: <DownloadIcon className="size-4" />,
-  },
-  {
-    id: "music",
-    label: "Music",
-    path: dirPath("MUSIC"),
-    icon: <MusicIcon className="size-4" />,
-  },
-  {
-    id: "pictures",
-    label: "Pictures",
-    path: dirPath("PICTURES"),
-    icon: <ImageIcon className="size-4" />,
-  },
-  {
-    id: "trash",
-    label: "Trash",
-    path: WEB_VFS_TRASH,
-    icon: <Trash2Icon className="size-4" />,
-  },
-  {
-    id: "videos",
-    label: "Videos",
-    path: dirPath("VIDEOS"),
-    icon: <VideoIcon className="size-4" />,
-  },
   ];
+}
+
+function buildDefaultXdgBookmarks(
+  dirPath: (key: "DESKTOP" | "DOCUMENTS" | "DOWNLOAD" | "MUSIC" | "PICTURES" | "VIDEOS") => string,
+) {
+  const entries = [
+    { key: "DESKTOP" as const, label: "Desktop", icon: <MonitorIcon className="size-4" /> },
+    { key: "DOCUMENTS" as const, label: "Documents", icon: <FileTextIcon className="size-4" /> },
+    { key: "DOWNLOAD" as const, label: "Downloads", icon: <DownloadIcon className="size-4" /> },
+    { key: "MUSIC" as const, label: "Music", icon: <MusicIcon className="size-4" /> },
+    { key: "PICTURES" as const, label: "Pictures", icon: <ImageIcon className="size-4" /> },
+    { key: "VIDEOS" as const, label: "Videos", icon: <VideoIcon className="size-4" /> },
+  ];
+  return entries
+    .map((e) => ({ ...e, path: dirPath(e.key) }))
+    .filter((e) => e.path !== WEB_VFS_HOME)
+    .sort((a, b) => _(a.label).localeCompare(_(b.label)));
 }
 
 const lastFsErrorNotified = { key: "", time: 0 };
@@ -1181,29 +1160,50 @@ export function FilesApp({
     [mountDrive],
   );
 
-  const xdgPlaces = React.useMemo(
+  const xdgPlaces = React.useMemo(() => buildXdgPlaces(), []);
+  const defaultXdgBookmarks = React.useMemo(
     () =>
-      buildXdgPlaces((key) =>
+      buildDefaultXdgBookmarks((key) =>
         !realFilesystem
           ? resolveUserDirPath(key, [], WEB_VFS_HOME)
-          : resolveUserDirPath(key, xdgUserDirs, WEB_VFS_HOME)
+          : resolveUserDirPath(key, xdgUserDirs, WEB_VFS_HOME),
       ),
-    [realFilesystem, xdgUserDirs]
+    [realFilesystem, xdgUserDirs],
+  );
+  const xdgIconByPath = React.useMemo(
+    () => new Map(defaultXdgBookmarks.map((b) => [b.path, b.icon])),
+    [defaultXdgBookmarks],
   );
 
   // Sidebar bookmarks: the same GTK file Nautilus and file choosers use.
-  const { bookmarks, bookmarkedPaths, toggleBookmark, moveBookmark } = useGtkBookmarks(piloti, realFilesystem);
+  const { bookmarks, bookmarkedPaths, toggleBookmark, addBookmark, moveBookmark } =
+    useGtkBookmarks(
+      piloti,
+      realFilesystem,
+      defaultXdgBookmarks.map((b) => ({ path: b.path, label: b.label })),
+    );
+
+  React.useEffect(() => {
+    const onBookmarkDrop = (e: Event) => {
+      const detail = (e as CustomEvent<{ paths?: string[] }>).detail;
+      if (!detail?.paths?.length) return;
+      for (const p of detail.paths) {
+        addBookmark(p);
+      }
+    };
+    window.addEventListener("piloti:sidebar-bookmark-drop", onBookmarkDrop);
+    return () => window.removeEventListener("piloti:sidebar-bookmark-drop", onBookmarkDrop);
+  }, [addBookmark]);
 
   const placesList = React.useMemo<XdgPlaceItem[]>(
     () => {
       const base = [
-        // A folder that is the home itself (XDG_DOWNLOAD_DIR="$HOME/") would select twice.
-        ...xdgPlaces.filter((p) => p.id === "home" || p.path !== WEB_VFS_HOME),
+        ...xdgPlaces,
         ...bookmarks.map((b) => ({
           id: `bookmark:${b.path}`,
           label: b.label ?? (b.path.slice(b.path.lastIndexOf("/") + 1) || "/"),
           path: b.path,
-          icon: <FolderIcon className="size-4" />,
+          icon: xdgIconByPath.get(b.path) ?? <FolderIcon className="size-4" />,
         })),
       ];
       return [
@@ -1217,7 +1217,7 @@ export function FilesApp({
         })),
       ];
     },
-    [drives, xdgPlaces, bookmarks]
+    [drives, xdgPlaces, bookmarks, xdgIconByPath]
   );
 
   const activePlace = placesList.find((p) => p.path === currentPath);
@@ -1270,8 +1270,7 @@ export function FilesApp({
             (drive && !drive.mountPath)
               ? undefined
               : place.path,
-          separatorAfter:
-            place.id === "favorites" || (place.id === "videos" && bookmarks.length > 0),
+          separatorAfter: place.id === "network" && bookmarks.length > 0,
           pinnedBottom: Boolean(drive),
           bookmarkPath: place.id.startsWith("bookmark:") ? place.path : undefined,
           onBookmarkReorder: place.id.startsWith("bookmark:") ? moveBookmark : undefined,

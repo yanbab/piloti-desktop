@@ -10,6 +10,7 @@ import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 
 export type DropTarget =
   | { kind: "dock"; appId: string }
+  | { kind: "sidebar-bookmarks" }
   | { kind: "vfs"; destPath: string }
   | { kind: "window"; windowId: string }
   /** An app module's view (`data-module-instance`): the module takes the drop. */
@@ -57,6 +58,7 @@ export function dropTargetAmong(
     if (el.hasAttribute("data-drop-blocked")) return { kind: "blocked" };
     const appId = el.getAttribute("data-dock-app-id");
     if (appId) return { kind: "dock", appId };
+    if (el.hasAttribute("data-sidebar-bookmarks")) return { kind: "sidebar-bookmarks" };
     const destPath = el.getAttribute("data-vfs-drop-path");
     if (destPath) {
       const isSelfOrChild = draggedPaths.some(
@@ -134,6 +136,16 @@ export function routeItemDrop(
     window.dispatchEvent(
       new CustomEvent("residence:file-drop-dock", {
         detail: { appId: target.appId, item: primary, items, clientX: point.x, clientY: point.y },
+      }),
+    );
+    return "external";
+  }
+  if (target.kind === "sidebar-bookmarks") {
+    const dirs = items.filter((i) => i.kind === "directory" && i.path.startsWith("/"));
+    if (dirs.length === 0) return "blocked";
+    window.dispatchEvent(
+      new CustomEvent("piloti:sidebar-bookmark-drop", {
+        detail: { paths: dirs.map((d) => d.path), clientX: point.x, clientY: point.y },
       }),
     );
     return "external";

@@ -16,18 +16,26 @@ import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useVfsText } from "@/ui/hooks/use-vfs";
 
 /** Reads, saves, and toggles GTK sidebar bookmarks (`~/.config/gtk-3.0/bookmarks`). */
-export function useGtkBookmarks(piloti: Piloti, realFilesystem: boolean) {
+export function useGtkBookmarks(
+  piloti: Piloti,
+  realFilesystem: boolean,
+  defaultBookmarks: readonly GtkBookmark[] = [],
+) {
   const bookmarksFile = `${WEB_VFS_HOME}/${GTK_BOOKMARKS_RELATIVE_PATH}`;
   const bookmarksText = useVfsText(bookmarksFile).data;
-  const bookmarks = React.useMemo(
-    () => parseGtkBookmarks(bookmarksText ?? ""),
-    [bookmarksText],
-  );
+  const bookmarks = React.useMemo(() => {
+    if (bookmarksText === undefined || bookmarksText === null) {
+      return [...defaultBookmarks];
+    }
+    return parseGtkBookmarks(bookmarksText);
+  }, [bookmarksText, defaultBookmarks]);
   const queryClient = useQueryClient();
 
   const saveBookmarks = React.useCallback(
     async (next: GtkBookmark[]) => {
-      const text = serializeGtkBookmarks(next);
+      // Keep a trailing newline even when empty so an intentionally cleared file
+      // stays empty instead of re-seeding defaults (`bookmarksText === null`).
+      const text = next.length > 0 ? serializeGtkBookmarks(next) : "\n";
       // Shown at once; the watch confirms once the file is written.
       queryClient.setQueryData(vfsKeys.text(bookmarksFile), text);
       if (realFilesystem) await hostFiles(piloti).createDir(".config/gtk-3.0").catch(() => undefined);
@@ -81,4 +89,3 @@ export function useGtkBookmarks(piloti: Piloti, realFilesystem: boolean) {
 
   return { bookmarks, bookmarkedPaths, toggleBookmark, addBookmark, moveBookmark };
 }
-

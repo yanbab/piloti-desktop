@@ -13,6 +13,8 @@ import {
 } from "@/ui/components/ui/window";
 import type { AppSymbolName } from "@/core/files/desktop-icons";
 import { PanelResizeHandle, usePanelWidth } from "@/ui/components/ui/resizable-panel";
+import { insertionIndex } from "@/ui/dnd/list-drop";
+import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import { cn } from "@/core/util/utils";
 
 export interface AdwSplitSidebarItem {
@@ -73,11 +75,11 @@ export interface AdwSplitViewProps {
   onCompactChange?: (compact: boolean) => void;
   /** Right column header, body, optional right pane (e.g. Info), and footer */
   header?:
-    | React.ReactNode
-    | ((ctx: AdwSplitRenderContext) => React.ReactNode);
+  | React.ReactNode
+  | ((ctx: AdwSplitRenderContext) => React.ReactNode);
   children:
-    | React.ReactNode
-    | ((ctx: AdwSplitRenderContext) => React.ReactNode);
+  | React.ReactNode
+  | ((ctx: AdwSplitRenderContext) => React.ReactNode);
   rightPane?: React.ReactNode;
   footer?: React.ReactNode;
   contentClassName?: string;
@@ -116,20 +118,20 @@ function usePageTitleAlignment(containerRef: React.RefObject<HTMLDivElement | nu
       const group =
         document.documentElement.dataset.interfaceTheme === "adwaita"
           ? Array.from(
-              container.querySelectorAll<HTMLElement>('[data-slot="grouped-form-group"]'),
-            ).find((el) => el.getBoundingClientRect().width > 0)
+            container.querySelectorAll<HTMLElement>('[data-slot="grouped-form-group"]'),
+          ).find((el) => el.getBoundingClientRect().width > 0)
           : undefined;
       const target = anchor
         ? { left: anchor.getBoundingClientRect().left }
         : group
-        ? { left: group.getBoundingClientRect().left }
-        : row
-        ? {
-            left:
-              row.getBoundingClientRect().left +
-              (Number.parseFloat(getComputedStyle(row).paddingLeft) || 0),
-          }
-        : null;
+          ? { left: group.getBoundingClientRect().left }
+          : row
+            ? {
+              left:
+                row.getBoundingClientRect().left +
+                (Number.parseFloat(getComputedStyle(row).paddingLeft) || 0),
+            }
+            : null;
       if (!target) {
         title.style.paddingLeft = "";
         passes = 0;
@@ -212,6 +214,10 @@ export function AdwSplitView({
   const resizable = Boolean(sidebarId);
   const [isCompact, setIsCompact] = React.useState(false);
   const [sidebarScrolled, setSidebarScrolled] = React.useState(false);
+  const navRef = React.useRef<HTMLElement | null>(null);
+  const [bookmarkDropIndex, setBookmarkDropIndex] = React.useState<number | null>(null);
+  const bookmarkDropIndexRef = React.useRef<number | null>(null);
+  const [draggingBookmark, setDraggingBookmark] = React.useState<string | null>(null);
   const [contentScrolled, setContentScrolled] = React.useState(false);
 
   const onCompactChangeRef = React.useRef(onCompactChange);
@@ -336,6 +342,7 @@ export function AdwSplitView({
 
         <TooltipProvider delay={450}>
           <nav
+            ref={navRef}
             data-slot="sidebar-nav"
             onScroll={(e) => setSidebarScrolled(e.currentTarget.scrollTop > 2)}
             className={cn(
@@ -347,7 +354,45 @@ export function AdwSplitView({
             )}
           >
             {(() => {
+              const bookmarkItems = sidebarItems.filter((s) => Boolean(s.bookmarkPath));
               const renderItem = (item: AdwSplitSidebarItem) => {
+                const isBookmark = Boolean(item.bookmarkPath);
+                const bmIdx = isBookmark
+                  ? bookmarkItems.findIndex((b) => b.id === item.id)
+                  : -1;
+                const onBookmarkPointerDown = isBookmark && !showCompact && item.onBookmarkReorder
+                  ? (e: React.PointerEvent) => {
+                    if (e.button !== 0 || (e.target as Element).closest("button[data-bm-delete]")) {
+                      return;
+                    }
+                    const bmPath = item.bookmarkPath!;
+                    const reorder = item.onBookmarkReorder!;
+                    const startY = e.clientY;
+                    startPointerDrag(e, {
+                      onStart: () => setDraggingBookmark(bmPath),
+                      onMove: (ev) => {
+                        const els = Array.from(
+                          navRef.current?.querySelectorAll("[data-bookmark-path]") ?? [],
+                        );
+                        const rects = els.map((el) => el.getBoundingClientRect());
+                        const idx = insertionIndex(rects, ev.clientY || startY, "y");
+                        bookmarkDropIndexRef.current = idx;
+                        setBookmarkDropIndex(idx);
+                      },
+                      onEnd: (_ev, end) => {
+                        const targetIdx = bookmarkDropIndexRef.current;
+                        bookmarkDropIndexRef.current = null;
+                        setBookmarkDropIndex(null);
+                        setDraggingBookmark(null);
+                        if (end.moved && !end.cancelled && targetIdx !== null) {
+                          const adjusted = targetIdx > bmIdx ? targetIdx - 1 : targetIdx;
+                          if (adjusted !== bmIdx) reorder(bmPath, adjusted);
+                        }
+                      },
+                    });
+                  }
+                  : undefined;
+
                 const baseBtn = (
                   <button
                     key={item.trailingAction ? undefined : item.id}
@@ -360,8 +405,13 @@ export function AdwSplitView({
                     data-tall={tall ? "" : undefined}
                     data-trailing={item.trailingAction ? "" : undefined}
                     data-vfs-drop-path={item.dropPath}
+                    data-sidebar-bookmarks={isBookmark ? "" : undefined}
+                    onPointerDown={!item.trailingAction ? onBookmarkPointerDown : undefined}
                     onClick={item.onClick}
-                    className="ui-sidebar-item"
+                    className={cn(
+                      "ui-sidebar-item",
+                      draggingBookmark === item.bookmarkPath && "opacity-45",
+                    )}
                   >
                     <span className="ui-sidebar-icon">
                       {item.icon}
@@ -391,11 +441,14 @@ export function AdwSplitView({
                     data-slot="sidebar-item-group"
                     data-selected={item.selected ? "" : undefined}
                     data-bookmark-path={item.bookmarkPath}
+                    data-sidebar-bookmarks={isBookmark ? "" : undefined}
+                    onPointerDown={onBookmarkPointerDown}
                     className="ui-sidebar-item-group group"
                   >
                     {baseBtn}
                     <button
                       type="button"
+                      data-bm-delete=""
                       aria-label={item.trailingAction.label}
                       title={item.trailingAction.label}
                       onClick={(e) => {
@@ -415,10 +468,24 @@ export function AdwSplitView({
                   <div className="my-1 h-px shrink-0 bg-ui-separator" />
                 ) : null;
 
+                const dropLineBefore =
+                  isBookmark && bookmarkDropIndex !== null && bookmarkDropIndex === bmIdx ? (
+                    <div className="mx-2 my-0.5 h-0.5 rounded-full bg-ui-accent transition-all" />
+                  ) : null;
+                const dropLineAfter =
+                  isBookmark &&
+                    bookmarkDropIndex !== null &&
+                    bmIdx === bookmarkItems.length - 1 &&
+                    bookmarkDropIndex >= bookmarkItems.length ? (
+                    <div className="mx-2 my-0.5 h-0.5 rounded-full bg-ui-accent transition-all" />
+                  ) : null;
+
                 if (!showCompact) {
                   return (
                     <React.Fragment key={item.id}>
+                      {dropLineBefore}
                       {itemNode}
+                      {dropLineAfter}
                       {sep}
                     </React.Fragment>
                   );

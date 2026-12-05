@@ -64,7 +64,6 @@ htop
 fastfetch
 micro
 openssh-server
-chromium
 
 # X11
 xwayland
@@ -89,3 +88,24 @@ desktop-file-utils
 shared-mime-info
 xdg-desktop-portal
 xdg-desktop-portal-gtk
+
+
+# Piloti system
+openssh-server
+gvfs-backends
+
+# Cli
+curl
+wget
+git
+htop
+fastfetch
+micro
+command-not-found
+bash-completion
+
+
+# Piloti browser
+# firefox
+chromium
+
