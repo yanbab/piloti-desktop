@@ -25,10 +25,9 @@ kbd
 open-vm-tools
 rtkit
 
-# Piloti performance (zram, early OOM killer + desktop notifications)
+# Piloti performance (zram, early OOM killer)
 systemd-zram-generator
 earlyoom
-systembus-notify
 
 # Create the live user and its session at boot (login: user / password: live).
 live-boot
@@ -40,6 +39,8 @@ live-config-systemd
 calamares
 # What it needs to partition, copy and make the installed system boot (both BIOS and UEFI).
 grub-efi-amd64-bin
+grub-efi-amd64-signed
+shim-signed
 grub-pc-bin
 grub-common
 grub2-common
@@ -60,18 +61,6 @@ fonts-cantarell
 
 # fonts
 fonts-noto-color-emoji
-
-# Cli
-curl
-wget
-git
-htop
-fastfetch
-micro
-openssh-server
-
-# X11
-xwayland
 
 # gtk-update-icon-cache, used by the Adwaita-colors hook (hooks/live/0095).
 libgtk-3-bin
@@ -94,6 +83,26 @@ shared-mime-info
 xdg-desktop-portal
 xdg-desktop-portal-gtk
 
+# Hardware, firmware & power (installed without recommends)
+firmware-linux
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+bluez
+libspa-0.2-bluetooth
+upower
+power-profiles-daemon
+systemd-timesyncd
+mesa-va-drivers
+
+# Filesystems & archives
+exfatprogs
+ntfs-3g
+unzip
+
+# VM guest integration (alongside open-vm-tools)
+qemu-guest-agent
+spice-vdagent
 
 # Piloti system
 openssh-server
@@ -108,7 +117,6 @@ fastfetch
 micro
 command-not-found
 bash-completion
-
 
 # Piloti browser
 # firefox

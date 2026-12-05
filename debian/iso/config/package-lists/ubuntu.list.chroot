@@ -1,6 +1,8 @@
 
 # # Ubuntu default packages not in debian
 
+ftp
+
 # # Process, Performance & System Monitoring
 # psmisc # killall, pstree, fuser, peekfd
 # htop # interactive process viewer

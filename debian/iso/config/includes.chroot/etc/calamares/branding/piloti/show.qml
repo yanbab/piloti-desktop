@@ -4,7 +4,7 @@ import calamares.slideshow 1.0
 Presentation {
     id: presentation
     Slide {
-        Rectangle { anchors.fill: parent; color: "#241f31" }
+        Rectangle { anchors.fill: parent; color: "#202024" }
         Image {
             source: "logo.svg"
             anchors.centerIn: parent

@@ -63,7 +63,8 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     [portalRequests]
   );
   const { systemServices } = useCapabilities();
-  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "themeMode", "volume", "wifiEnabled"]);
+  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "volume", "wifiEnabled"]);
+  const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
   const {
     liveWifiNetworks,
@@ -610,9 +611,9 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         {/* Dark Mode Pill */}
         <button
           type="button"
-          aria-pressed={settings.themeMode === "dark"}
+          aria-pressed={resolvedTheme === "dark"}
           onClick={() => {
-            const next = settings.themeMode === "dark" ? "light" : "dark";
+            const next = resolvedTheme === "dark" ? "light" : "dark";
             console.info("[Piloti] control-panel: theme", next);
             updateSettings({
               themeMode: next,
@@ -620,7 +621,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           }}
           data-slot="control-pill" className={cn(
             "flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
-            settings.themeMode === "dark"
+            resolvedTheme === "dark"
               ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
               : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18"
           )}
@@ -775,7 +776,8 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 const MAX_COLLAPSED_NOTIFICATIONS = 3;
 
 export function FloatingNotifications({ open = true }: { open?: boolean }) {
-  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "themeMode", "volume", "wifiEnabled"]);
+  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "volume", "wifiEnabled"]);
+  const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
   const {
     notifications,

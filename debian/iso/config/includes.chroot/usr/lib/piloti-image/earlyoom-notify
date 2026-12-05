@@ -1,0 +1,25 @@
+#!/bin/sh
+# Called by earlyoom (-N) when a process is killed under memory pressure.
+# Sends a desktop notification to active graphical sessions via gdbus (libglib2.0-bin).
+command -v gdbus >/dev/null 2>&1 || exit 0
+
+proc_name="${EARLYOOM_NAME:-process}"
+
+for bus in /run/user/*/bus; do
+  [ -S "$bus" ] || continue
+  uid="${bus#/run/user/}"
+  uid="${uid%/bus}"
+  user="$(getent passwd "$uid" | cut -d: -f1)"
+  [ -n "$user" ] || continue
+
+  su -s /bin/sh "$user" -c \
+    "DBUS_SESSION_BUS_ADDRESS='unix:path=$bus' gdbus call --session \
+      --dest org.freedesktop.Notifications \
+      --object-path /org/freedesktop/Notifications \
+      --method org.freedesktop.Notifications.Notify \
+      'Piloti' 0 'dialog-warning' \
+      'Piloti Memory Protection' \
+      'Closed ${proc_name} due to low memory.' \
+      '[]' '{\"urgency\": <byte 2>}' 5000 >/dev/null 2>&1" || true
+done
+

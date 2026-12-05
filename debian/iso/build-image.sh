@@ -136,6 +136,7 @@ if [ "$MODE" = check ]; then
   find "$here/custom/debs" -name '*.deb' ! -name 'piloti-desktop_*' -exec cp {} "$work/debs/" \;
   log "Bootstrapping a minimal $DISTRIBUTION"
   debootstrap --variant=minbase --include=ca-certificates,gnupg "$DISTRIBUTION" "$work/root" "$MIRROR"
+  sed -i 's/[[:space:]]main$/ main contrib non-free-firmware/' "$work/root/etc/apt/sources.list"
   curl -fsSL "$DOMICILE_KEY" | gpg --dearmor > "$work/root/etc/apt/trusted.gpg.d/domicile.gpg"
   echo "deb $DOMICILE_APT $DOMICILE_SUITE main" > "$work/root/etc/apt/sources.list.d/domicile.list"
   cp "$work/debs/"*.deb "$work/root/tmp/"
