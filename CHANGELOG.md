@@ -2,6 +2,12 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.16 — 2026-12-05
+
+Changes since v0.11.15.
+
+- `51a40a5` perf(iso,session): add centralized zram, sysctl, earlyoom, and session priority configs
+
 ## 0.11.15 — 2026-12-05
 
 Changes since v0.11.14.
