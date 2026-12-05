@@ -2,6 +2,13 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.15 — 2026-12-05
+
+Changes since v0.11.14.
+
+- `54745a6` chore: reorganize debian/iso and config/, add sidebar fx dnd & About rendering
+- `d5fe2d5` feat: overhaul files app sidebar with default XDG bookmarks and drag-and-drop support
+
 ## 0.11.14 — 2026-12-05
 
 Changes since v0.11.13.
