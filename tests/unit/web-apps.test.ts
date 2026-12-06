@@ -70,7 +70,6 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "texts",
       "applications",
       "calculator",
-      "piloti-demo",
       "selfies",
       "browser",
     ]);
@@ -94,7 +93,6 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "texts",
       "calculator",
       "selfies",
-      "piloti-demo",
       "applications",
       "settings",
     ]);
@@ -128,7 +126,6 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "texts",
       "calculator",
       "selfies",
-      "piloti-demo",
       "applications",
     ]);
     expect(upgraded.installedWebApps).toHaveLength(
@@ -159,7 +156,6 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "texts",
       "calculator",
       "selfies",
-      "piloti-demo",
       "applications",
       "settings",
     ]);

@@ -15,12 +15,6 @@ const CalculatorApp = React.lazy(() =>
   }))
 );
 
-const PilotiDemoApp = React.lazy(() =>
-  import("@/apps/piloti-demo/PilotiDemoApp").then((m) => ({
-    default: m.PilotiDemoApp,
-  }))
-);
-
 const SelfiesApp = React.lazy(() =>
   import("@/apps/selfies/shell-host").then((m) => ({
     default: m.ShellSelfiesApp,
@@ -97,7 +91,6 @@ const BUILTIN_APPS: Partial<
   files: (win) => <FilesApp initialPath={win.payload} windowId={win.id} />,
   "images": (win) => <ImagesApp initialPath={win.payload} windowId={win.id} />,
   "login-screen": (win) => <LoginScreenApp windowId={win.id} />,
-  "piloti-demo": () => <PilotiDemoApp />,
   selfies: (win) => <SelfiesApp windowId={win.id} />,
   settings: (win) => <SettingsApp initialPane={win.payload} />,
   "monitor": () => <MonitorApp />,

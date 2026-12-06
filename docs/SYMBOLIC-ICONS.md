@@ -159,7 +159,6 @@ No standard name, Papirus-only names, spinners, and the favourite heart.
 | `ui/apps/console/ConsoleApp.tsx` | Cpu, Database, Gauge |
 | `ui/apps/files/FilesApp.tsx` | Briefcase, Heart, Tag |
 | `ui/apps/images/ImagesApp.tsx` | Crop |
-| `ui/apps/piloti-demo/PilotiDemoApp.tsx` | Boxes |
 | `ui/apps/settings/SettingsApp.tsx` | Dock |
 | `ui/apps/settings/FontsPane.tsx` | ChevronsUpDown |
 | `ui/apps/settings/WallpaperPane.tsx` | SunMoon |

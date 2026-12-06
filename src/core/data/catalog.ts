@@ -219,8 +219,7 @@ export type BuiltinAppId =
   | "selfies"
   | "monitor"
   | "logs"
-  | "login-screen"
-  | "piloti-demo";
+  | "login-screen";
 
 export interface AppMenuSection {
   title: string;
