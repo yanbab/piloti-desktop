@@ -242,7 +242,7 @@ function WallpaperThumbnail({
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 group-hover:scale-[1.02]"
+      className="relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 [contain:paint] [content-visibility:auto] [contain-intrinsic-size:auto_160px] group-hover:scale-[1.02]"
     >
       <DesktopBackgroundLayers spec={thumbSpec} />
     </div>

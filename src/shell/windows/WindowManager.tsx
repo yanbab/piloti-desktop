@@ -933,7 +933,8 @@ export function WindowManager() {
                 "opacity-0 pointer-events-none",
                 overviewOpen && "pointer-events-none",
                 closingWindowIds.has(win.id) && "pointer-events-none",
-                !isActiveWorkspace && "invisible pointer-events-none",
+                // content-visibility: no style, layout or paint for windows of other workspaces.
+                !isActiveWorkspace && "invisible pointer-events-none [content-visibility:hidden]",
                 // Per-app dark mode (`apps/<app-id>.ini` color-scheme=dark).
                 appSettingsVersion >= 0 &&
                 getAppSetting(win.appId, "color-scheme") === "dark" &&
