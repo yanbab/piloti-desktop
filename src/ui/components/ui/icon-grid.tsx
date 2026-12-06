@@ -72,7 +72,7 @@ import { EMBLEM_META, loadEmblemsMap, subscribeEmblems, type EmblemId } from "@/
 import { importFsFiles } from "@/platform/shared/fs-bridge";
 import { recordCreated } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
-import { LazyThumbnail, ThumbnailFrame } from "@/ui/hooks/use-thumbnail";
+import { LazyThumbnail, ThumbnailFrame, ThumbnailPlaceholder } from "@/ui/hooks/use-thumbnail";
 
 function splitFileNameExt(name: string, kind: IconGridItem["kind"]): [string, string] {
   if (kind !== "file") return [name, ""];
@@ -1230,17 +1230,18 @@ export function IconGrid({
                 "opacity-55 grayscale-[0.45] brightness-90"
               )}
             >
-              <LazyThumbnail item={item}>{(thumbUrl) => {
+              <LazyThumbnail item={item}>{(thumbUrl, pending) => {
                 if (thumbUrl) {
                   return <ThumbnailFrame url={thumbUrl} />;
                 }
+                if (pending) return <ThumbnailPlaceholder />;
                 if (item.kind === "directory" && item.placeIcon && item.iconUrl) {
                   return (
                     <img
                       src={item.iconUrl}
                       alt=""
                       draggable={false}
-                      className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                      className="size-full object-contain"
                     />
                   );
                 }
@@ -1256,7 +1257,7 @@ export function IconGrid({
                       opened={isOpened}
                       playNonce={folderDropNonces[normDir] ?? 0}
                       pathOrName={item.path || item.name}
-                      className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                      className="size-full"
                     />
                   );
                 }
@@ -1270,7 +1271,7 @@ export function IconGrid({
                         <LottieIcon
                           src={item.iconUrl}
                           playNonce={fileAnimNonces[normFile] ?? 0}
-                          className="size-full drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                          className="size-full"
                         />
                       );
                     }
@@ -1279,7 +1280,7 @@ export function IconGrid({
                         src={item.iconUrl}
                         alt=""
                         draggable={false}
-                        className="size-full object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]"
+                        className="size-full object-contain"
                       />
                     );
                   }
