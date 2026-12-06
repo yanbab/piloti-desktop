@@ -9,7 +9,8 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
 
 <!--
   The whole page is this file. The hero text is in the header above; each
-  "## Heading" below is a section of the page (Features, Apps, Tech).
+  "## Heading" below is a section of the page (Features, Apps, Tech, Docs,
+  Install). README.md has the same sections: keep both in step.
   Preview: cd docs && bundle exec jekyll serve   (see docs/GUIDE.md, "Website")
 -->
 
@@ -65,11 +66,16 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
 - **Packaging.** A Debian `.deb`, and a bootable Debian live image.
 - **Linux.** Wayland, D-Bus, GSettings, FreeDesktop standards. X11 apps run through `xwayland-satellite`.
 
+## Docs
 
-### Doc
+- [Guide](https://github.com/yanbab/piloti-desktop/blob/main/docs/GUIDE.md): where things are in the code and how to check changes (start here)
+- [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md): engines, shell, app modules and Domicile
+- [Linux](https://github.com/yanbab/piloti-desktop/blob/main/docs/LINUX.md): native Linux notes
+- [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md): the shell API
+- [Plugins](https://github.com/yanbab/piloti-desktop/blob/main/docs/PLUGINS.md): JS and CSS plugins
+- [UI elements](ui.html): colours, controls and icons of the interface
 
-[Guide](https://github.com/yanbab/piloti-desktop/blob/main/docs/GUIDE.md) · [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md) · [Linux](https://github.com/yanbab/piloti-desktop/blob/main/docs/LINUX.md) · [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md) · [Plugins](https://github.com/yanbab/piloti-desktop/blob/main/docs/PLUGINS.md)
-
+## Install
 
 ```bash
 # Try it in a browser
@@ -83,3 +89,5 @@ domicile ./desktop.tsx
 npm run build:deb
 sudo apt install ./dist/piloti-desktop_<version>-1_all.deb
 ```
+
+A bootable Debian live image is built by the *Build image* workflow, see [debian/iso/README.md](https://github.com/yanbab/piloti-desktop/blob/main/debian/iso/README.md).

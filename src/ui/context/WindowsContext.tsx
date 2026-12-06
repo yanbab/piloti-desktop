@@ -1721,7 +1721,6 @@ export function useWindowsValue(
         "piloti-terminal": "terminal",
         "piloti-texts": "texts",
         "piloti-calculator": "calculator",
-        "piloti-demo": "piloti-demo",
         "piloti-selfies": "selfies",
         "piloti-monitor": "monitor",
         "piloti-logs": "logs",
