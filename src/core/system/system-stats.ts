@@ -24,9 +24,28 @@ export interface SystemSample {
   /** Zero without swap space. */
   swapTotalKb: number;
   swapFreeKb: number;
+  /** Finer `/proc/meminfo` figures and compressed memory; absent in older samples. */
+  mem?: MemoryDetail;
   processes: Map<number, ProcessSample>;
   /** The process that read the sample: a descendant of the desktop it runs in. */
   selfPid?: number;
+}
+
+/** More of `/proc/meminfo`, plus zram (`/sys/block/zram*`), all in kB. */
+export interface MemoryDetail {
+  freeKb: number;
+  buffersKb: number;
+  cachedKb: number;
+  /** Shared memory (tmpfs, shm); already inside `cachedKb`. */
+  shmemKb: number;
+  reclaimableKb: number;
+  /** Zswap: size of its compressed pool in RAM, and what it holds uncompressed. */
+  zswapKb: number;
+  zswappedKb: number;
+  /** Zram devices added up: size of the disks, data stored, RAM they take. */
+  zramDiskKb: number;
+  zramOrigKb: number;
+  zramUsedKb: number;
 }
 
 export interface ProcessUsage {
@@ -43,6 +62,8 @@ export function parseSystemSample(raw: string): SystemSample | null {
   let memAvailableKb = 0;
   let swapTotalKb = 0;
   let swapFreeKb = 0;
+  const meminfo: Record<string, number> = {};
+  const zram = { disk: 0, orig: 0, used: 0, seen: false };
   const processes = new Map<number, ProcessSample>();
   const stats: string[] = [];
   const cgroups: [number, string][] = [];
@@ -65,6 +86,17 @@ export function parseSystemSample(raw: string): SystemSample | null {
       swapTotalKb = Number(line.split(/\s+/)[1]);
     } else if (line.startsWith("SwapFree:")) {
       swapFreeKb = Number(line.split(/\s+/)[1]);
+    } else if (/^(MemFree|Buffers|Cached|Shmem|SReclaimable|Zswap|Zswapped):/.test(line)) {
+      meminfo[line.slice(0, line.indexOf(":"))] = Number(line.split(/\s+/)[1]);
+    } else if (line.startsWith("zramdisk ")) {
+      zram.disk += Number(line.slice(9)) / 1024;
+      zram.seen = true;
+    } else if (line.startsWith("zram ")) {
+      // mm_stat, in bytes: orig_data_size compr_data_size mem_used_total …
+      const [orig = 0, , used = 0] = line.slice(5).trim().split(/\s+/).map(Number);
+      zram.orig += orig / 1024;
+      zram.used += used / 1024;
+      zram.seen = true;
     } else if (/^\d+ \(/.test(line)) {
       stats.push(line);
     } else if (line.startsWith("self ")) {
@@ -107,6 +139,18 @@ export function parseSystemSample(raw: string): SystemSample | null {
         memAvailableKb,
         swapTotalKb,
         swapFreeKb,
+        mem: {
+          freeKb: meminfo.MemFree ?? 0,
+          buffersKb: meminfo.Buffers ?? 0,
+          cachedKb: meminfo.Cached ?? 0,
+          shmemKb: meminfo.Shmem ?? 0,
+          reclaimableKb: meminfo.SReclaimable ?? 0,
+          zswapKb: meminfo.Zswap ?? 0,
+          zswappedKb: meminfo.Zswapped ?? 0,
+          zramDiskKb: Math.round(zram.disk),
+          zramOrigKb: Math.round(zram.orig),
+          zramUsedKb: Math.round(zram.used),
+        },
         processes,
         ...(selfPid ? { selfPid } : {}),
       }

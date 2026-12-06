@@ -27,7 +27,7 @@ import {
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { baseName, createPathQueue, joinPath, parentPath, VfsError, type Vfs } from "@/core/ports/vfs";
 
-const inProc = (path: string) => path === "/proc" || path.startsWith("/proc/");
+const inProc = (path: string) => path === "/proc" || path.startsWith("/proc/") || path.startsWith("/sys/block/zram0/");
 
 const inBrowserVfs = (path: string) =>
   [VFS_HOME, "/media/user"].some((root) => path === root || path.startsWith(`${root}/`));

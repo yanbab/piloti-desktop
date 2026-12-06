@@ -9,7 +9,13 @@ const TICKS_PER_SECOND = 100;
 const MEM_TOTAL_KB = 8 * 1024 * 1024;
 const PAGE_KB = 4;
 const SWAP_TOTAL_KB = 2 * 1024 * 1024;
-const SWAP_FREE_KB = SWAP_TOTAL_KB - 180 * 1024;
+// Swapped out: 300 MB to disk, 400 MB to zram, 200 MB to zswap.
+const SWAP_FREE_KB = SWAP_TOTAL_KB - 900 * 1024;
+const ZRAM_ORIG_BYTES = 400 * 1024 * 1024;
+const ZRAM_COMPRESSED_BYTES = 130 * 1024 * 1024;
+const ZRAM_RAM_BYTES = 140 * 1024 * 1024;
+const ZSWAP_POOL_KB = 70 * 1024;
+const ZSWAPPED_KB = 200 * 1024;
 
 interface DemoProcess {
   name: string;
@@ -87,8 +93,15 @@ export function createDemoProc(now: () => number = Date.now) {
       const processes = sync();
       if (path === "/proc/meminfo") {
         const used = [...processes.values()].reduce((sum, p) => sum + p.rssKb, 1_500_000);
-        return `MemTotal:       ${MEM_TOTAL_KB} kB\nMemAvailable:   ${Math.max(0, MEM_TOTAL_KB - used)} kB\nSwapTotal:      ${SWAP_TOTAL_KB} kB\nSwapFree:       ${SWAP_FREE_KB} kB\n`;
+        const available = Math.max(0, MEM_TOTAL_KB - used);
+        const cached = Math.round(available * 0.6);
+        const free = available - cached;
+        return `MemTotal:       ${MEM_TOTAL_KB} kB\nMemFree:        ${free} kB\nMemAvailable:   ${available} kB\nBuffers:        ${Math.round(cached * 0.05)} kB\nCached:         ${cached} kB\nShmem:          ${Math.round(cached * 0.15)} kB\nSReclaimable:   ${Math.round(cached * 0.1)} kB\nZswap:          ${ZSWAP_POOL_KB} kB\nZswapped:       ${ZSWAPPED_KB} kB\nSwapTotal:      ${SWAP_TOTAL_KB} kB\nSwapFree:       ${SWAP_FREE_KB} kB\n`;
       }
+      if (path === "/sys/block/zram0/mm_stat") {
+        return `${ZRAM_ORIG_BYTES} ${ZRAM_COMPRESSED_BYTES} ${ZRAM_RAM_BYTES} 0 ${ZRAM_RAM_BYTES} 0 0 0\n`;
+      }
+      if (path === "/sys/block/zram0/disksize") return `${2 * 1024 * 1024 * 1024}\n`;
       const pid = Number(/^\/proc\/(\d+)\/stat$/.exec(path)?.[1]);
       const p = processes.get(pid);
       if (!p) return null;

@@ -18,12 +18,14 @@ import {
   nextListViewSort,
   type ListViewSort,
 } from "@/ui/components/ui/list-view";
+import { StackedBar, StackedBarLegend, type StackedBarPart } from "@/ui/components/ui/stacked-bar";
 import { WindowControlButton } from "@/ui/components/ui/window";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { demoPid, setDemoApps } from "@/platform/shared/demo-processes";
 import type { ShellWindow } from "@/core/ports/shell-host";
+import { compressionRatio, memoryBreakdown, type MemoryBreakdown } from "@/core/system/memory-breakdown";
 import {
   appUsage,
   carryPss,
@@ -101,6 +103,8 @@ interface Stats {
   memTotalMb: number;
   swapUsedMb: number;
   swapTotalMb: number;
+  /** Where RAM and swap go; unset before the first sample. */
+  breakdown?: MemoryBreakdown;
   apps: AppStat[];
   /** The desktop itself, and the rest of the machine; unset outside Domicile. */
   desktop?: ProcessUsage;
@@ -181,6 +185,7 @@ function useSystemStats(
       memTotalMb: next.memTotalKb / 1024,
       swapUsedMb: (next.swapTotalKb - next.swapFreeKb) / 1024,
       swapTotalMb: next.swapTotalKb / 1024,
+      breakdown: memoryBreakdown(next),
       apps: runningAppIds.map((appId) => ({
         appId,
         name: info[appId]?.name ?? APP_CATALOG.find((a) => a.id === appId)?.name ?? appId,
@@ -286,35 +291,51 @@ function CpuWidget({ history }: { history: number[] }) {
   );
 }
 
-function Meter({ used, total, className }: { used: number; total: number; className: string }) {
-  const ratio = total > 0 ? used / total : 0;
-  return (
-    <div className={cn("shrink-0 overflow-hidden rounded-full bg-black/8 dark:bg-white/10", className)}>
-      <div className="h-full rounded-full bg-ui-accent transition-[width] duration-500" style={{ width: `${ratio * 100}%` }} />
-    </div>
-  );
+function ramParts(b: MemoryBreakdown): StackedBarPart[] {
+  return [
+    { label: _("Apps and system"), value: b.appsMb, tone: "primary", note: _("Memory in real use") },
+    { label: _("Shared"), value: b.sharedMb, tone: "soft", note: _("Shared between programs (shm, tmpfs)") },
+    { label: _("Compressed"), value: b.compressedMb, tone: "warm", note: _("RAM taken by zram and the zswap pool") },
+    { label: _("Cache"), value: b.cacheMb, tone: "faint", note: _("Files kept in memory; given back when needed") },
+  ];
 }
 
-function MemoryWidget({ used, total }: { used: number; total: number }) {
+function MemoryWidget({ used, total, breakdown }: { used: number; total: number; breakdown?: MemoryBreakdown }) {
+  const parts = breakdown && total > 0 ? ramParts(breakdown) : [];
   return (
     <>
-      <div className="text-ui-title font-semibold tabular-nums text-ui-label">
-        {total > 0 ? formatMb(used) : "—"}
+      <div className="flex items-baseline gap-2">
+        <span className="text-ui-title font-semibold tabular-nums text-ui-label">{total > 0 ? formatMb(used) : "—"}</span>
+        {total > 0 && <span className={CAPTION}>{_("of %s", formatMb(total))}</span>}
       </div>
-      <Meter used={used} total={total} className="h-2" />
-      <div className={CAPTION}>{total > 0 ? _("%s of %s", formatMb(used), formatMb(total)) : "—"}</div>
+      <StackedBar parts={parts} total={total} format={formatMb} className="h-2" />
+      <StackedBarLegend parts={parts} />
     </>
   );
 }
 
-function SwapBox({ used, total }: { used: number; total: number }) {
+function swapParts(swap: NonNullable<MemoryBreakdown["swap"]>): StackedBarPart[] {
+  const stored = (mb: number, ramMb: number) => {
+    const ratio = compressionRatio(mb, ramMb);
+    return ratio > 0 ? _("%s kept in %s of RAM (%s:1)", formatMb(mb), formatMb(ramMb), ratio.toFixed(1)) : undefined;
+  };
+  return [
+    { label: _("On disk"), value: swap.diskMb, tone: "primary" },
+    { label: _("zram"), value: swap.zramMb, tone: "warm", note: stored(swap.zramMb, swap.zramRamMb) },
+    { label: _("zswap"), value: swap.zswapMb, tone: "warm-soft", note: stored(swap.zswapMb, swap.zswapRamMb) },
+  ];
+}
+
+function SwapBox({ used, total, swap }: { used: number; total: number; swap?: MemoryBreakdown["swap"] }) {
+  const parts = swap ? swapParts(swap) : [];
   return (
     <section data-slot="monitor-widget" aria-label={_("Swap")} className={cn(BOX, "shrink-0 gap-1 px-3 py-2")}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className={TITLE}>{_("Swap")}</h2>
         <span className={cn(CAPTION, "truncate")}>{_("%s of %s", formatMb(used), formatMb(total))}</span>
       </div>
-      <Meter used={used} total={total} className="h-1" />
+      <StackedBar parts={parts} total={total} format={formatMb} className="h-1.5" />
+      {parts.filter((part) => part.value > 0).length > 1 && <StackedBarLegend parts={parts} />}
     </section>
   );
 }
@@ -598,10 +619,10 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
             {...props}
             title={_("Memory")}
             footer={
-              stats.swapTotalMb > 0 && <SwapBox used={stats.swapUsedMb} total={stats.swapTotalMb} />
+              stats.swapTotalMb > 0 && <SwapBox used={stats.swapUsedMb} total={stats.swapTotalMb} swap={stats.breakdown?.swap} />
             }
           >
-            <MemoryWidget used={stats.memUsedMb} total={stats.memTotalMb} />
+            <MemoryWidget used={stats.memUsedMb} total={stats.memTotalMb} breakdown={stats.breakdown} />
           </Widget>
         );
       case "apps":
