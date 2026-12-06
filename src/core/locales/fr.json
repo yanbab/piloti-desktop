@@ -1422,5 +1422,6 @@
   "Unreadable": "Illisible",
   "Read-only": "Lecture seule",
   "Executable": "Exécutable",
-  "System file": "Fichier système"
+  "System file": "Fichier système",
+  "Main thread stalls": "Pannes du thread principal"
 }

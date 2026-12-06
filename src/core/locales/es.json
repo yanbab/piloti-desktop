@@ -1422,5 +1422,6 @@
   "Unreadable": "Ilegible",
   "Read-only": "Solo lectura",
   "Executable": "Ejecutable",
-  "System file": "Archivo del sistema"
+  "System file": "Archivo del sistema",
+  "Main thread stalls": "Bloqueos del hilo principal"
 }

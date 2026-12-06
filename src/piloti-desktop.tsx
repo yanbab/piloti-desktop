@@ -3,6 +3,7 @@ import { hostFiles } from "@/core/files/host-files";
 import { attachConsoleDiskSink, installConsoleCapture } from "./core/util/console-store";
 import { createShellLogWriter } from "./platform/shared/shell-log";
 import { profileStartup } from "./core/util/startup-profile";
+import { startStallMonitor } from "./core/util/stall-monitor";
 import { startBootPhase } from "./core/util/perf-log";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 import "./ui/styles/globals.css";
@@ -116,6 +117,7 @@ export const Shell: ShellModule = (root, piloti) => {
   // Log from the first line, so a start that hangs still leaves its trace.
   installConsoleCapture();
   attachConsoleDiskSink(createShellLogWriter(piloti));
+  startStallMonitor();
   hideForBoot(root);
   void boot(root, profileStartup(piloti));
 };
