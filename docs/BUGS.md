@@ -46,6 +46,9 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Settings / Wallpapers:** scroll fast through the grid: at most two `*.thumbnailer` processes run at once (`ps`), and applying a wallpaper still uses the full-size image.
 - **Devtools:** Infos has State and Performance (Windows is inside Performance; Displays is gone); State shows settings, state files and (demo only) browser storage; Performance also lists the Apps start-time table; a saved `apps` or `storage` tab still opens the right section.
 - **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; the More menu holds Verbose, Watchers and DevTools.
+- **Monitor / Memory:** on a Debian with zram (`sudo apt install systemd-zram-generator`, or `modprobe zram` + `zramctl`) the Memory bar shows Apps and system, Shared, Compressed, Cache; Compressed matches `zramctl` TOTAL plus `Zswap:` in `/proc/meminfo` (within a few MB); hover each segment for its size.
+- **Monitor / Swap:** with zram swap in use the Swap bar splits On disk / zram / zswap, and the zram tooltip shows the stored size, the RAM cost and the ratio (compare `zramctl` DATA/TOTAL); with zswap on (`echo 1 | sudo tee /sys/module/zswap/parameters/enabled`) a zswap part appears once the system swaps.
+- **Monitor / Memory:** a machine with no zram or zswap shows no Compressed part and a plain Swap bar with no legend; with no swap there is no Swap box; the numbers still add up to the total (apps + shared + compressed + cache + free).
 - **Monitor:** the window's titlebar has no fill (the page colour shows under it), light and dark.
 - **Logs:** no All/Info/Errors bar; Search filters as you type; click a badge = only it, Ctrl+click = all but it, Shift+click = add or remove; API (shell calls from any app), IPC (module requests, state changes, messages to modules) and Windows (open/close) lines appear without Verbose.
 - **Devtools / Infos:** Performance now shows the Windows list; no Displays section; State: open `.ini` files one by one (several can stay open).
@@ -90,7 +93,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Viewer:** PDF page jump and thumbnails sidebar; text search in PDFs (pdf.js text layer); fit width / fit page; slideshow over the folder's images.
 - **Editor:** auto-save with crash recovery; Markdown preview split; bracket matching and indent guides; distraction-free mode.
 - **Keyboard:** searchable "Add Input Source" with preview; translated layout names; Super+Space switch with indicator; per-window layout memory.
-- **Monitor:** expand Desktop into shell, windows, compositor, helpers; Background Apps group; per-app history graph; per-window figures once Domicile gives a pid.
+- **Monitor:** memory history graph with the same stacked parts; a zram/zswap settings page (algorithm, size, swappiness); a pressure warning from `/proc/pressure/memory`; show `Zswapped` pages vs disk writeback; expand Desktop into shell, windows, compositor, helpers; Background Apps group; per-app history graph; per-window figures once Domicile gives a pid.
 - **dconf:** re-read after a compositor restart; follow `dconf reset -f`; write through the D-Bus service.
 - **Branding:** dark/light switch on the site; animated Lottie logo; screenshots carousel from the demo; changelog page from CHANGELOG.md.
 
