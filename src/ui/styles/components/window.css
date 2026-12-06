@@ -33,7 +33,9 @@
    * for its content (the frame stays visibility:hidden). Set once the minimize
    * animation has ended (`hidden` in window.tsx), so it is never seen collapsing.
    */
-  .ui-window[data-minimized] > * {
+  .ui-window[data-minimized] > *,
+  /* Same for a window of another workspace, or one not yet back (WindowManager). */
+  .ui-window[data-deferred] > * {
     content-visibility: hidden;
   }
   /* A translucent sidebar shows what is behind the window. */

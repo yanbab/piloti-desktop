@@ -3,6 +3,7 @@ import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import { canResize, resolveEffectiveZIndices } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/shell/windows/WorkspaceTransition";
+import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
 import { currentTopZ } from "@/ui/context/windows/z-order";
@@ -679,6 +680,17 @@ export function WindowManager() {
 
   const renderedWindows = windows;
 
+  // The windows of the active workspace, topmost first, come back one after another.
+  const activeWorkspaceIds = React.useMemo(
+    () =>
+      renderedWindows
+        .filter((w) => w.pinned || w.workspace === settings.activeWorkspace)
+        .sort((a, b) => b.zIndex - a.zIndex)
+        .map((w) => w.id),
+    [renderedWindows, settings.activeWorkspace],
+  );
+  const revealedIds = useWorkspaceReveal(settings.activeWorkspace, activeWorkspaceIds);
+
   const effectiveZById = React.useMemo(() => {
     const aboveIds = new Set<string>();
     for (const [id, pres] of windowPresentations) {
@@ -940,6 +952,8 @@ export function WindowManager() {
                 "dark",
               )}
               aria-hidden={!isActiveWorkspace || undefined}
+              // Other workspaces, and windows still coming back: no style, layout or paint of the content.
+              data-deferred={!isActiveWorkspace || (revealedIds && !revealedIds.has(win.id)) || undefined}
             >
               <WindowMain
                 className={cn(
