@@ -116,6 +116,9 @@ function queueFallbackBlob(job: () => Promise<Blob | null>): Promise<Blob | null
   return next;
 }
 
+/** Longest side of the display-sized copy a tile falls back to: a tile is about 150 px wide. */
+const TILE_SIDE = 640;
+
 function WallpaperThumbnail({
   wp,
   resolvedTheme,
@@ -176,7 +179,7 @@ function WallpaperThumbnail({
           : undefined;
         if (cancelled) return;
         if (thumb) return setResolvedUrl(thumb);
-        const blob = await queueFallbackBlob(() => (cancelled ? Promise.resolve(null) : readGnomeBackgroundBlob(piloti, rawUri)));
+        const blob = await queueFallbackBlob(() => (cancelled ? Promise.resolve(null) : readGnomeBackgroundBlob(piloti, rawUri, TILE_SIDE)));
         if (cancelled || !blob) return;
         objectUrl = URL.createObjectURL(blob);
         setResolvedUrl(objectUrl);
