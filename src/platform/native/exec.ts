@@ -48,6 +48,17 @@ export function hashPathKey(input: string): string {
 }
 
 /**
+ * `{ DISPLAY }` for a program that may be an X11 client (a terminal session, a
+ * plugin command), starting `xwayland-satellite` on demand; `undefined` when
+ * there is no X11 support (the browser demo, no satellite installed).
+ */
+export async function x11Environment(piloti: Piloti): Promise<Record<string, string> | undefined> {
+  if (!getEngine().capabilities.systemServices) return undefined;
+  const display = getCachedXwaylandDisplay() ?? (await ensureXwaylandSatellite(piloti).catch(() => null));
+  return display ? { DISPLAY: display } : undefined;
+}
+
+/**
  * Launches a Linux / XDG command using the compositor's native environment
  * (matching CLI launches), optionally overriding `cwd` or `extraEnv`.
  * Automatically provides `DISPLAY` via `xwayland-satellite` on Linux when needed.

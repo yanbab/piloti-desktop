@@ -7,7 +7,7 @@ import { getEngine } from "@/core/ports/engine";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
-import { commandExists } from "@/platform/native/exec";
+import { commandExists, launchDesktopCommand, x11Environment } from "@/platform/native/exec";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
@@ -120,7 +120,7 @@ export async function listArchiveEntries(
 async function launchFirst(piloti: Piloti, commands: readonly string[][]): Promise<boolean> {
   for (const argv of commands) {
     if (await commandExists(piloti, argv[0])) {
-      piloti.processes.launch(argv);
+      launchDesktopCommand(piloti, argv);
       return true;
     }
   }
@@ -191,8 +191,10 @@ export async function typeKeyChord(piloti: Host, chord: string): Promise<void> {
 }
 
 /** Starts a plugin command's program, without waiting for it. */
-export function spawnProgram(piloti: Host, argv: readonly string[]): void {
-  void piloti.processes.spawn(argv).catch(() => undefined);
+export function spawnProgram(piloti: Piloti, argv: readonly string[]): void {
+  void x11Environment(piloti)
+    .then((env) => piloti.processes.spawn(argv, { env }))
+    .catch(() => undefined);
 }
 
 /** A line of `sh`, as typed in Piloti Shell. */

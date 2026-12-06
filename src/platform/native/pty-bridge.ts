@@ -1,4 +1,5 @@
 import type { Piloti } from "@/platform/shared/piloti";
+import { x11Environment } from "./exec";
 
 /**
  * `domicile.processes.spawn` gives a program pipes, not a terminal. This small
@@ -123,9 +124,12 @@ export async function startShell(
   onExit: (reason: string, code?: number) => void,
   options: { cwd?: string } = {},
 ): Promise<BashSession | null> {
+  // X11 programs typed in the terminal find the satellite display.
+  // (An app module's host has no `run`: it gets no display, as before.)
+  const env = "run" in piloti.processes ? await x11Environment(piloti as Piloti) : undefined;
   const spawned = await piloti.processes.spawn(
     ["python3", "-c", PTY_BRIDGE_PY, String(size.cols), String(size.rows), ...[command].flat()],
-    { stdin: true, cwd: options.cwd },
+    { stdin: true, cwd: options.cwd, env },
   );
   const process = spawned.match({ Ok: (p) => p, Err: () => null });
   if (!process) {

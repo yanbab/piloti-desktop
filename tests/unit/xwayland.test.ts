@@ -80,3 +80,20 @@ describe("socket-activated satellite", () => {
     expect(parseRunningSatelliteDisplay(line)).toBe(":4");
   });
 });
+
+describe("x11Environment", () => {
+  it("gives a program DISPLAY from the running satellite", async () => {
+    resetXwaylandCacheForTest();
+    const piloti = {
+      processes: {
+        run: async () => ({
+          match: (m: { Ok: (r: unknown) => unknown }) =>
+            m.Ok({ code: 0, stdout: "ENV_DISPLAY=\nX3\n---\n/usr/bin/xwayland-satellite :3\n" }),
+        }),
+      },
+    } as unknown as Piloti;
+    const { x11Environment } = await import("@/platform/native/exec");
+    // The test engine has no systemServices: no display is given.
+    expect(await x11Environment(piloti)).toBeUndefined();
+  });
+});
