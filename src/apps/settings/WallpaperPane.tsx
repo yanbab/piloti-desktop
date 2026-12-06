@@ -186,7 +186,17 @@ function WallpaperThumbnail({
         if (objectUrl) URL.revokeObjectURL(objectUrl);
       };
     }
-    void hostFiles(piloti).read(localPath).then((res) => {
+    // A wallpaper that is not a system one: its thumbnail too when there is one
+    // (the full-size picture costs a decode of its whole size, for a tile of 190 px).
+    void (async () => {
+      // A vector wallpaper stays as it is: it decodes at the size it is drawn.
+      const target = /\.svg$/i.test(localPath) ? null : await resolveWallpaperImagePath(piloti, localPath);
+      const thumb = target
+        ? await piloti.vfs.thumbnail(target, { generate: true }).catch(() => undefined)
+        : undefined;
+      if (cancelled) return;
+      if (thumb) return setResolvedUrl(thumb);
+      const res = await hostFiles(piloti).read(localPath);
       if (cancelled) return;
       res.match({
         Ok: (bytes) => {
@@ -207,7 +217,7 @@ function WallpaperThumbnail({
         },
         Err: () => undefined,
       });
-    });
+    })();
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
