@@ -533,7 +533,6 @@
   "Events": "Événements",
   "VFS Diff": "Diff VFS",
   "VFS Events": "Événements VFS",
-  "Infos": "Infos",
   "Focused": "Focalisée",
   "Windows": "Fenêtres",
   "Wayland Popups": "Popups Wayland",
@@ -1239,7 +1238,6 @@
   "Cannot overwrite this image format.": "Impossible d’écraser ce format d’image.",
   "Failed to save image.": "Échec de l’enregistrement de l’image.",
   "Upgrade failed": "Échec de la mise à niveau",
-  "System Updates": "Mises à jour système",
   "System Updates (APT)": "Mises à jour système (APT)",
   "System packages up to date": "Les paquets système sont à jour",
   "%d system updates available": "%d mises à jour système disponibles",
@@ -1423,5 +1421,7 @@
   "Read-only": "Lecture seule",
   "Executable": "Exécutable",
   "System file": "Fichier système",
-  "Main thread stalls": "Pannes du thread principal"
+  "Main thread stalls": "Pannes du thread principal",
+  "Tools": "Outils",
+  "Registry": "Registre"
 }

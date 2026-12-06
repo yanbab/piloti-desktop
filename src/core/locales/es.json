@@ -533,7 +533,6 @@
   "Events": "Eventos",
   "VFS Diff": "Diff VFS",
   "VFS Events": "Eventos VFS",
-  "Infos": "Infos",
   "Focused": "Enfocada",
   "Windows": "Ventanas",
   "Wayland Popups": "Popups Wayland",
@@ -1239,7 +1238,6 @@
   "Cannot overwrite this image format.": "No se puede sobrescribir este formato de imagen.",
   "Failed to save image.": "Error al guardar la imagen.",
   "Upgrade failed": "Error en la actualización",
-  "System Updates": "Actualizaciones del sistema",
   "System Updates (APT)": "Actualizaciones del sistema (APT)",
   "System packages up to date": "Paquetes del sistema al día",
   "%d system updates available": "%d actualizaciones del sistema disponibles",
@@ -1423,5 +1421,7 @@
   "Read-only": "Solo lectura",
   "Executable": "Ejecutable",
   "System file": "Archivo del sistema",
-  "Main thread stalls": "Bloqueos del hilo principal"
+  "Main thread stalls": "Bloqueos del hilo principal",
+  "Tools": "Herramientas",
+  "Registry": "Registro"
 }
