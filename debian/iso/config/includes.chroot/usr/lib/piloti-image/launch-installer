@@ -56,5 +56,5 @@ sudo env \
   XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}" \
   XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
   GDK_DEBUG=no-portals \
-  QT_LOGGING_RULES="qt.qpa.*=true" \
-  calamares -d >>"$LOG" 2>&1
+  QT_LOGGING_RULES="qt.qpa.*.debug=false" \
+  calamares >>"$LOG" 2>&1
