@@ -361,7 +361,7 @@ export function useAppsValue(
   const onEssentialIconsReadyRef = React.useRef(onEssentialIconsReady);
   onEssentialIconsReadyRef.current = onEssentialIconsReady;
 
-  const [portalIconTheme, setPortalIconTheme] = React.useState<string>("Piloti");
+  const [portalIconTheme, setPortalIconTheme] = React.useState<string>("Adwaita");
   // The icon theme follows Settings (XDG), whatever the interface theme.
   const activeIconTheme =
     settings.iconTheme
@@ -372,7 +372,7 @@ export function useAppsValue(
           ? gnomeIconThemeOverride
           : portalIconTheme !== "Papirus" && portalIconTheme !== "Adwaita"
             ? portalIconTheme
-            : "Piloti";
+            : "Adwaita";
 
   const [installedXdgApps, setInstalledXdgApps] = React.useState<
     XdgDesktopEntry[]
@@ -433,7 +433,7 @@ export function useAppsValue(
               Some: (themeName) => {
                 if (themeName) setPortalIconTheme(themeName);
               },
-              None: () => setPortalIconTheme("Piloti"),
+              None: () => setPortalIconTheme("Adwaita"),
             });
           },
           Err: () => { },

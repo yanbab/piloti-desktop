@@ -462,7 +462,7 @@ function AdvancedSection() {
               value={settings.iconTheme}
               names={[...BUILTIN_ICON_THEMES, ...(installed?.icons ?? [])]}
               allowDefault={false}
-              onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
+              onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Adwaita" })}
             />
             <ThemeRow
               title={_("Cursor Theme")}

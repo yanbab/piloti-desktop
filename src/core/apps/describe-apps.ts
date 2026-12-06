@@ -20,7 +20,7 @@ export interface AppInfo {
 /** The icon themes to look in, as the shell chooses them (without the portal's). */
 export function appIconThemes(settings: { iconTheme: string }): string[] {
   // The interface theme only changes the stylesheet: icons follow the icon theme.
-  return [...new Set([settings.iconTheme || "Piloti", "Adwaita", "hicolor", "Papirus"])];
+  return [...new Set([settings.iconTheme || "Adwaita", "Adwaita", "hicolor", "Papirus"])];
 }
 
 /** The entry of a window's app: its Piloti id, desktop id, or app id. */
