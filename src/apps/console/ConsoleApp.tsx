@@ -1,11 +1,16 @@
-import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { AdvancedPane } from "@/apps/console/AdvancedPane";
-import { InspectorModule, type InspectorSectionId } from "@/apps/console/InspectorModule";
-import { HeaderBar } from "@/ui/components/elements/header-bar";
-import { Button } from "@/ui/components/ui/button";
-import { Segmented } from "@/ui/components/ui/segmented";
 import * as React from "react";
+import { DatabaseIcon, GaugeIcon, ScrollTextIcon, WrenchIcon } from "lucide-react";
+import { useWindowTitle } from "@/ui/hooks/use-window-title";
+import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
+import { AdvancedPane } from "@/apps/console/AdvancedPane";
+import { AppsModule } from "@/apps/console/AppsModule";
+import { PerformanceSection } from "@/apps/console/PerformanceSection";
+import { StateSection } from "@/apps/console/StateSection";
+import { WindowsSection } from "@/apps/console/WindowsSection";
+import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
+import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { useWindowManager } from "@/ui/context/DesktopStateContext";
+import { resolveConsoleSection, SECTION_IDS, type ConsoleSectionId } from "@/apps/console/sections";
 import { _ } from "@/core/util/i18n";
 import {
   parseVfsStateString,
@@ -15,112 +20,110 @@ import {
   writeVfsStateString,
 } from "@/core/state/vfs-state";
 
-export type ConsoleModuleId = "inspector" | "advanced";
-
-
-/** Tab ids saved by older versions: Apps and Storage are now sections of Infos. */
-function resolveLegacyModule(
-  id: string | null | undefined,
-): { module: ConsoleModuleId; section?: InspectorSectionId } | null {
-  switch (id) {
-    case "inspector":
-    case "advanced":
-      return { module: id };
-    case "apps":
-      return { module: "inspector", section: "performance" };
-    case "storage":
-      return { module: "inspector", section: "state" };
-    default:
-      return null;
-  }
-}
-
-export function ConsoleApp({
-  initialModule,
-}: {
-  initialModule?: string;
-}) {
+export function ConsoleApp({ initialModule }: { initialModule?: string }) {
   const { launchApp } = useWindowManager();
 
-  const DEVTOOLS_ACTIVE_MODULE_KEY = "piloti.devtools.activeModule.v1";
-  const [initialSection, setInitialSection] = React.useState<InspectorSectionId | undefined>(
-    () => resolveLegacyModule(initialModule)?.section,
-  );
-
-  const [activeModule, setActiveModule] = React.useState<ConsoleModuleId>(
-    () => {
-      const fromPayload = resolveLegacyModule(initialModule);
-      if (fromPayload) return fromPayload.module;
-      try {
-        const saved = readVfsStateString(
-          VFS_STATE_PATHS.devtoolsModule,
-        )?.trim();
-        const resolved = resolveLegacyModule(saved);
-        if (resolved) return resolved.module;
-      } catch {
-        // ignore storage errors
-      }
-      return "inspector";
+  const [active, setActive] = React.useState<ConsoleSectionId>(() => {
+    const fromPayload = resolveConsoleSection(initialModule);
+    if (fromPayload) return fromPayload;
+    try {
+      return resolveConsoleSection(readVfsStateString(VFS_STATE_PATHS.devtoolsModule)?.trim()) ?? "tools";
+    } catch {
+      return "tools";
     }
-  );
+  });
 
   React.useEffect(() => {
-    const resolved = resolveLegacyModule(initialModule);
-    if (resolved) {
-      setActiveModule(resolved.module);
-      setInitialSection(resolved.section);
-    }
+    const resolved = resolveConsoleSection(initialModule);
+    if (resolved) setActive(resolved);
   }, [initialModule]);
 
-  React.useEffect(() => {
-    return subscribeVfsPath(VFS_STATE_PATHS.devtoolsModule, (raw) => {
-      const resolved = resolveLegacyModule(parseVfsStateString(raw));
-      if (resolved) {
-        setActiveModule(resolved.module);
-      }
-    });
-  }, []);
+  React.useEffect(
+    () =>
+      subscribeVfsPath(VFS_STATE_PATHS.devtoolsModule, (raw) => {
+        const resolved = resolveConsoleSection(parseVfsStateString(raw));
+        if (resolved) setActive(resolved);
+      }),
+    [],
+  );
 
   React.useEffect(() => {
     try {
-      writeVfsStateString(VFS_STATE_PATHS.devtoolsModule, activeModule);
+      writeVfsStateString(VFS_STATE_PATHS.devtoolsModule, active);
     } catch {
       // ignore storage errors
     }
-  }, [activeModule]);
+  }, [active]);
 
-  const modules: { id: ConsoleModuleId; label: string; badge?: number }[] = [
-    { id: "inspector", label: _("Infos") },
-    { id: "advanced", label: _("Advanced") },
+  const sections: { id: ConsoleSectionId; label: string; icon: React.ReactNode }[] = [
+    { id: "tools", label: _("Tools"), icon: <WrenchIcon className="size-4" /> },
+    { id: "registry", label: _("Registry"), icon: <DatabaseIcon className="size-4" /> },
+    { id: "performance", label: _("Performance"), icon: <GaugeIcon className="size-4" /> },
   ];
-  useWindowTitle(modules.find((m) => m.id === activeModule)?.label ?? null);
+  const current = sections.find((s) => s.id === active);
+  useWindowTitle(current?.label ?? null);
+
+  const sidebarRef = React.useRef<HTMLElement | null>(null);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const { highlightedId, onSidebarKeyDown, onSidebarKeyUp, onContentKeyDown } = useSidebarKeyboardNav({
+    itemIds: [...SECTION_IDS],
+    activeId: active,
+    onActivate: (id) => setActive(id),
+    sidebarRef,
+    contentRef,
+  });
+
+  const sidebarItems: SidebarItem[] = sections.map((s) => ({
+    id: s.id,
+    label: s.label,
+    icon: s.icon,
+    selected: highlightedId === s.id,
+    onClick: () => setActive(s.id),
+  }));
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-ui-window text-ui-label">
-      {/* Header / Module Switcher */}
-      <HeaderBar>
-        <HeaderBar.Title interactive>
-          <Segmented value={activeModule} onChange={setActiveModule} options={modules} />
-        </HeaderBar.Title>
-        <HeaderBar.End>
-          {/* The trace of the shell lives in its own app, out of the shell. */}
-          <Button variant="ghost" size="sm" onClick={() => launchApp("logs")}>
-            {_("Logs")}
-          </Button>
-        </HeaderBar.End>
-      </HeaderBar>
-
-      {/* Active module */}
-      {activeModule === "inspector" && (
-        <InspectorModule key={initialSection ?? "default"} initialSection={initialSection} />
+    <AppSplitView
+      title={_("DevTools")}
+      sidebarItems={sidebarItems}
+      sidebarWidthClass="w-[176px]"
+      sidebarId="devtools-sidebar"
+      sidebarRef={sidebarRef}
+      onSidebarKeyDown={onSidebarKeyDown}
+      onSidebarKeyUp={onSidebarKeyUp}
+      contentClassName="bg-ui-window"
+      header={() => (
+        <HeaderBar>
+          <HeaderBar.Start>
+            <HeaderHeading>{current?.label ?? ""}</HeaderHeading>
+          </HeaderBar.Start>
+          <HeaderBar.End>
+            {/* The trace of the shell lives in its own app, out of the shell. */}
+            <HeaderButton icon={ScrollTextIcon} label={_("Logs")} onClick={() => launchApp("logs")} />
+          </HeaderBar.End>
+        </HeaderBar>
       )}
-      {activeModule === "advanced" && (
-        <div className="min-h-0 flex-1 overflow-auto p-4">
-          <AdvancedPane />
+    >
+      {({ onContentScroll }) => (
+        <div
+          ref={contentRef}
+          onKeyDown={onContentKeyDown}
+          onScroll={onContentScroll}
+          className="min-h-0 flex-1 overflow-auto p-4"
+        >
+          {active === "tools" && <AdvancedPane />}
+          {active === "registry" && <StateSection />}
+          {active === "performance" && (
+            <div className="space-y-6">
+              <PerformanceSection />
+              <WindowsSection />
+              <div>
+                <HeaderHeading className="mb-2">{_("Apps")}</HeaderHeading>
+                <AppsModule />
+              </div>
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </AppSplitView>
   );
 }
-
-

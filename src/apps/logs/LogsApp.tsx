@@ -1,5 +1,5 @@
 import * as React from "react";
-import { BugIcon, BugPlayIcon, CopyIcon, EraserIcon, PauseIcon, PlayIcon, WrenchIcon } from "lucide-react";
+import { CopyIcon, EraserIcon, ListPlusIcon, PauseIcon, PlayIcon, WrenchIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
@@ -100,13 +100,14 @@ export function LogsApp({ host }: { host: LogsHost }) {
           <HeaderHeading>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderHeading>
         </HeaderBar.Start>
         <HeaderBar.End>
+          <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
           <HeaderButton
-            icon={verbose ? BugPlayIcon : BugIcon}
+            icon={ListPlusIcon}
             label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
             aria-pressed={verbose}
             onClick={() => onVerbose(!verbose)}
           />
-          <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} onClick={() => setPaused((p) => !p)} />
+          <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} aria-pressed={paused} onClick={() => setPaused((p) => !p)} />
           <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
           <HeaderButton
             icon={CopyIcon}
@@ -114,7 +115,6 @@ export function LogsApp({ host }: { host: LogsHost }) {
             onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
           />
           <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
-          <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
         </HeaderBar.End>
       </HeaderBar>
       <div className="px-2 py-1">
