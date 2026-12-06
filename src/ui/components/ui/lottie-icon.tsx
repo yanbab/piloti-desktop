@@ -54,6 +54,33 @@ function getStaticFrame0Svg(
   }
 }
 
+/**
+ * The resting frame as one data URL, for an `<img>`: a folder or document at rest
+ * is one element instead of a dozen SVG nodes, which keeps a big folder's DOM
+ * (and the style recalculation of every window opening) small. Icons that
+ * draw past their box stay inline SVG, since an image would crop them.
+ */
+const staticFrame0UrlCache = new Map<string, string>();
+
+function getStaticFrame0Url(
+  lottiePlayer: LottiePlayer,
+  src: string,
+  loadedData: Record<string, unknown>,
+): string | null {
+  const cached = staticFrame0UrlCache.get(src);
+  if (cached) return cached;
+  const svg = getStaticFrame0Svg(lottiePlayer, src, loadedData, false);
+  if (!svg) return null;
+  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  while (staticFrame0UrlCache.size >= MAX_STATIC_SVG_CACHE) {
+    const oldest = staticFrame0UrlCache.keys().next().value;
+    if (oldest === undefined) break;
+    staticFrame0UrlCache.delete(oldest);
+  }
+  staticFrame0UrlCache.set(src, url);
+  return url;
+}
+
 // The player is loaded once an animated icon is drawn: an app without any
 // (most app modules) doesn't carry it.
 let player: LottiePlayer | null = null;
@@ -243,8 +270,17 @@ export function LottieIcon({
   React.useEffect(() => {
     const container = containerRef.current;
     if (engaged || !container || !loadedData || !lottie) return;
-    const svg = getStaticFrame0Svg(lottie, src, loadedData, overflowing);
-    if (svg) container.replaceChildren(svg.cloneNode(true));
+    const url = overflowing ? null : getStaticFrame0Url(lottie, src, loadedData);
+    if (url) {
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "";
+      img.draggable = false;
+      container.replaceChildren(img);
+    } else {
+      const svg = getStaticFrame0Svg(lottie, src, loadedData, overflowing);
+      if (svg) container.replaceChildren(svg.cloneNode(true));
+    }
 
     if (!animateOnHoverRef.current) return;
     const triggerTarget =
@@ -390,7 +426,7 @@ export function LottieIcon({
       data-slot="lottie-icon"
       aria-hidden="true"
       className={cn(
-        "pointer-events-none flex shrink-0 items-center justify-center select-none [&_svg]:size-full",
+        "pointer-events-none flex shrink-0 items-center justify-center select-none [&_svg]:size-full [&_img]:size-full",
         className
       )}
     />
