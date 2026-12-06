@@ -977,3 +977,12 @@ export type {
   XdgIconThresholdType,
 };
 
+
+/**
+ * The themes to search, best first. Adwaita and Papirus follow the chosen one,
+ * so an icon only Papirus has (terminal, text editor, installer) is not lost
+ * when the theme is Adwaita; a theme that is not installed is skipped.
+ */
+export function iconThemeChain(active: string): string[] {
+  return [...new Set([active, "Adwaita", "Papirus", "hicolor"])];
+}
