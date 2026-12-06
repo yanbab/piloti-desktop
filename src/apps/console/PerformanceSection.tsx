@@ -79,8 +79,11 @@ export function PerformanceSection() {
           at: `${(s.at / 1000).toFixed(1)}s`,
           ms: Math.round(s.duration),
           ...(s.kind === "frame"
-            ? { script: Math.round(s.script), layout: Math.round(s.layout), source: s.source }
+            ? { script: Math.round(s.script), layout: Math.round(s.layout), source: s.source ?? "no script (rendering)" }
             : {}),
+          after: s.cause,
+          dom: s.dom,
+          windows: s.windows,
         }))}
         themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
         count={stalls.length}

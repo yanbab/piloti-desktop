@@ -18,12 +18,19 @@ export interface Stall {
   script: number;
   /** Style and layout time inside the frame (frames only). */
   layout: number;
-  /** Biggest script's source, when the engine names one. */
+  /** Biggest script's source, when the engine names one (none for pure rendering). */
   source?: string;
+  /** The input just before it (`click window-titlebar`), up to `CAUSE_WINDOW_MS` earlier. */
+  cause?: string;
+  /** Elements in the page and windows open when it was noticed. */
+  dom: number;
+  windows: number;
 }
 
 const KEEP = 50;
 const WARN_MS = 300;
+/** An input this close before a stall is named as its likely cause. */
+const CAUSE_WINDOW_MS = 1500;
 
 const stalls: Stall[] = [];
 let started = false;
@@ -35,6 +42,39 @@ interface FrameTiming extends PerformanceEntry {
   scripts?: { duration: number; sourceURL?: string; invoker?: string }[];
 }
 
+/** The latest input (kind, nearest `data-slot`, time): what the user did before a stall. */
+let lastInput: { what: string; at: number } | null = null;
+
+function describeTarget(target: EventTarget | null): string {
+  const el = target instanceof Element ? target.closest("[data-slot]") : null;
+  return el?.getAttribute("data-slot") ?? (target instanceof Element ? target.tagName.toLowerCase() : "?");
+}
+
+function trackInput(): void {
+  for (const type of ["pointerdown", "keydown", "wheel"] as const) {
+    window.addEventListener(
+      type,
+      (event) => {
+        lastInput = { what: `${type} ${describeTarget(event.target)}`, at: event.timeStamp };
+      },
+      { capture: true, passive: true },
+    );
+  }
+}
+
+function pageSize(): { dom: number; windows: number } {
+  if (typeof document === "undefined") return { dom: 0, windows: 0 };
+  return {
+    dom: document.getElementsByTagName("*").length,
+    windows: document.querySelectorAll('[data-slot="window"]').length,
+  };
+}
+
+function causeOf(start: number): string | undefined {
+  if (!lastInput || start < lastInput.at || start - lastInput.at > CAUSE_WINDOW_MS) return undefined;
+  return `${lastInput.what} (${Math.round(start - lastInput.at)} ms before)`;
+}
+
 function add(stall: Stall): void {
   stalls.push(stall);
   if (stalls.length > KEEP) stalls.shift();
@@ -42,7 +82,9 @@ function add(stall: Stall): void {
     console.warn(
       `[piloti:stall] ${Math.round(stall.duration)}ms ${stall.kind}` +
         ` (script ${Math.round(stall.script)}ms, layout ${Math.round(stall.layout)}ms)` +
-        (stall.source ? ` ${stall.source}` : ""),
+        (stall.source ? ` ${stall.source}` : "") +
+        (stall.cause ? ` after ${stall.cause}` : "") +
+        ` [${stall.dom} elements, ${stall.windows} windows]`,
     );
   }
 }
@@ -61,6 +103,8 @@ function fromFrame(entry: FrameTiming): Stall {
     script,
     layout: layoutStart > 0 ? Math.max(0, end - layoutStart) : 0,
     source: top ? (top.sourceURL || top.invoker) : undefined,
+    cause: causeOf(entry.startTime),
+    ...pageSize(),
   };
 }
 
@@ -68,6 +112,7 @@ function fromFrame(entry: FrameTiming): Stall {
 export function startStallMonitor(): void {
   if (started || typeof PerformanceObserver === "undefined") return;
   started = true;
+  trackInput();
   const supported = PerformanceObserver.supportedEntryTypes ?? [];
   const watch = (type: string, handle: (entry: PerformanceEntry) => void) => {
     if (!supported.includes(type)) return false;
@@ -82,7 +127,16 @@ export function startStallMonitor(): void {
   const frames = watch("long-animation-frame", (e) => add(fromFrame(e as FrameTiming)));
   if (!frames) {
     watch("longtask", (e) =>
-      add({ at: e.startTime, kind: "task", duration: e.duration, blocking: e.duration, script: 0, layout: 0 }),
+      add({
+        at: e.startTime,
+        kind: "task",
+        duration: e.duration,
+        blocking: e.duration,
+        script: 0,
+        layout: 0,
+        cause: causeOf(e.startTime),
+        ...pageSize(),
+      }),
     );
   }
 }
