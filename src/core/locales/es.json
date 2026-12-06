@@ -1423,5 +1423,18 @@
   "System file": "Archivo del sistema",
   "Main thread stalls": "Bloqueos del hilo principal",
   "Tools": "Herramientas",
-  "Registry": "Registro"
+  "Registry": "Registro",
+  "Apps and system": "Aplicaciones y sistema",
+  "Memory in real use": "Memoria realmente en uso",
+  "Shared": "Compartida",
+  "Shared between programs (shm, tmpfs)": "Compartida entre programas (shm, tmpfs)",
+  "Compressed": "Comprimida",
+  "RAM taken by zram and the zswap pool": "RAM ocupada por zram y el pool de zswap",
+  "Cache": "Caché",
+  "Files kept in memory; given back when needed": "Archivos en memoria; se liberan si hace falta",
+  "On disk": "En disco",
+  "zram": "zram",
+  "zswap": "zswap",
+  "%s kept in %s of RAM (%s:1)": "%s guardados en %s de RAM (%s:1)",
+  "of %s": "de %s"
 }

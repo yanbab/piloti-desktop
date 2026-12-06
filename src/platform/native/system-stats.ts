@@ -11,7 +11,10 @@ const SAMPLE_SCRIPT = [
   "echo \"self $$\"",
   "getconf PAGESIZE",
   "head -n 1 /proc/stat",
-  "grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo",
+  "grep -E '^(MemTotal|MemAvailable|MemFree|Buffers|Cached|Shmem|SReclaimable|Zswap|Zswapped|SwapTotal|SwapFree):' /proc/meminfo",
+  // Zram, when there is some: a line per device, in bytes.
+  "for f in /sys/block/zram*/mm_stat; do [ -r \"$f\" ] && echo \"zram $(cat \"$f\")\"; done",
+  "for f in /sys/block/zram*/disksize; do [ -r \"$f\" ] && echo \"zramdisk $(cat \"$f\")\"; done",
   // Processes come and go while `cat` runs: missing ones are not an error.
   "cat /proc/[0-9]*/stat 2>/dev/null",
   "grep -sH '^0::' /proc/[0-9]*/cgroup",
@@ -31,7 +34,11 @@ export async function readProcFiles(piloti: Pick<SampleHost, "vfs">): Promise<st
   const stat = await read("/proc/stat");
   const pids = ((await piloti.vfs.list("/proc")) ?? []).filter((e) => /^\d+$/.test(e.name));
   const processes = await Promise.all(pids.map((e) => read(`${e.path}/stat`)));
-  return ["4096", stat, await read("/proc/meminfo"), ...processes].join("\n");
+  const zram = [
+    `zram ${(await read("/sys/block/zram0/mm_stat")).trim()}`,
+    `zramdisk ${(await read("/sys/block/zram0/disksize")).trim()}`,
+  ].filter((line) => /\d/.test(line));
+  return ["4096", stat, await read("/proc/meminfo"), ...zram, ...processes].join("\n");
 }
 
 /** What reading a sample takes: the shell's `piloti`, or an app module's host. */

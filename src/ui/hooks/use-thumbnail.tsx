@@ -15,26 +15,39 @@ export function useThumbnail(
   modifiedMs: number | undefined,
   visible: boolean,
 ): string | undefined {
+  return useThumbnailState(path, name, kind, modifiedMs, visible).url;
+}
+
+/** Like `useThumbnail`, plus `pending`: one may still come (asked for, not answered). */
+export function useThumbnailState(
+  path: string,
+  name: string,
+  kind: string,
+  modifiedMs: number | undefined,
+  visible: boolean,
+): { url: string | undefined; pending: boolean } {
   const piloti = usePiloti();
-  const [url, setUrl] = React.useState<string>();
+  const [state, setState] = React.useState<{ url?: string; settled: boolean }>({ settled: false });
   const wanted = kind === "file" && mayHaveThumbnail(name);
 
   React.useEffect(() => {
-    setUrl(undefined);
+    setState({ settled: false });
     if (!wanted || !visible) return;
     let cancelled = false;
     void piloti.vfs
       .thumbnail(path, { generate: true })
       .then((found) => {
-        if (!cancelled) setUrl(found);
+        if (!cancelled) setState({ url: found, settled: true });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setState({ settled: true });
+      });
     return () => {
       cancelled = true;
     };
   }, [piloti, wanted, visible, path, modifiedMs]);
 
-  return url;
+  return { url: state.url, pending: wanted && !state.settled };
 }
 
 const observerCallbacks = new WeakMap<Element, () => void>();
@@ -64,7 +77,7 @@ export function LazyThumbnail({
   children,
 }: {
   item: { path: string; name: string; kind: string; modifiedMs?: number; thumbnailUrl?: string };
-  children: (thumbnailUrl: string | undefined) => React.ReactNode;
+  children: (thumbnailUrl: string | undefined, pending: boolean) => React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [visible, setVisible] = React.useState(false);
@@ -79,10 +92,16 @@ export function LazyThumbnail({
       observer.unobserve(node);
     };
   }, []);
-  const found = useThumbnail(item.path, item.name, item.kind, item.modifiedMs, visible && !item.thumbnailUrl);
+  const { url: found, pending } = useThumbnailState(
+    item.path,
+    item.name,
+    item.kind,
+    item.modifiedMs,
+    visible && !item.thumbnailUrl,
+  );
   return (
     <div ref={ref} className="size-full">
-      {children(item.thumbnailUrl ?? found)}
+      {children(item.thumbnailUrl ?? found, pending && !item.thumbnailUrl)}
     </div>
   );
 }
@@ -93,5 +112,12 @@ export function ThumbnailFrame({ url }: { url: string }) {
     <div className="flex size-full scale-[1.12] items-center justify-center rounded-[2px] border border-black bg-white p-[2px] shadow-xs">
       <img src={url} alt="" draggable={false} className="size-full rounded-[1px] object-cover" />
     </div>
+  );
+}
+
+/** What a thumbnail's frame shows until it arrives: the window's own background, so nothing flashes. */
+export function ThumbnailPlaceholder() {
+  return (
+    <div className="flex size-full scale-[1.12] items-center justify-center rounded-[2px] border border-ui-separator bg-ui-window p-[2px]" />
   );
 }

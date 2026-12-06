@@ -47,6 +47,9 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Devtools:** full-height sidebar with Tools (first, the old Advanced), Registry (the old State: settings, state files, demo-only browser storage; one line per file) and Performance (Windows and the Apps start-time table); no Info/Advanced switch; the Logs icon button in the header opens Logs; a saved `advanced`, `inspector`, `state`, `apps` or `storage` tab still opens the right section.
 - **Logs:** the window title and the Errors tab show the error count; Copy visible copies only the filtered lines; Search is the first header button; the Verbose (list-plus icon) and Pause buttons look pressed while on.
 - **Devtools / Logs on the VM:** the Tools and Registry rows keep the standard font at HiDPI; the Logs button in DevTools opens the Logs window; the Performance stall monitor still reports in the new layout.
+- **Monitor / Memory:** on a Debian with zram (`sudo apt install systemd-zram-generator`, or `modprobe zram` + `zramctl`) the Memory bar shows Apps and system, Shared, Compressed, Cache; Compressed matches `zramctl` TOTAL plus `Zswap:` in `/proc/meminfo` (within a few MB); hover each segment for its size.
+- **Monitor / Swap:** with zram swap in use the Swap bar splits On disk / zram / zswap, and the zram tooltip shows the stored size, the RAM cost and the ratio (compare `zramctl` DATA/TOTAL); with zswap on (`echo 1 | sudo tee /sys/module/zswap/parameters/enabled`) a zswap part appears once the system swaps.
+- **Monitor / Memory:** a machine with no zram or zswap shows no Compressed part and a plain Swap bar with no legend; with no swap there is no Swap box; the numbers still add up to the total (apps + shared + compressed + cache + free).
 - **Monitor:** the window's titlebar has no fill (the page colour shows under it), light and dark.
 - **Logs:** no All/Info/Errors bar; Search filters as you type; click a badge = only it, Ctrl+click = all but it, Shift+click = add or remove; API (shell calls from any app), IPC (module requests, state changes, messages to modules) and Windows (open/close) lines appear without Verbose.
 - **Devtools / Infos:** Performance now shows the Windows list; no Displays section; State: open `.ini` files one by one (several can stay open).
@@ -61,6 +64,10 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Dock / drives:** unmount or eject a CD (and a USB stick) from the dock menu and from Folders: its tile fades out and the others close up with no gap, and plugging it back brings it back; leave the shell idle 10 s afterwards: no invisible tile appears.
 - **Folders / network:** run `scripts/vm-samba.sh` on the VM, then open `smb://localhost/`: it lists `public` and `private`; `public` opens with Guest; `private` asks for a login, a wrong password shows "Wrong user name or password", `piloti`/`piloti` opens it; without gvfs installed, Network shows a "Network is not available" notification.
 - **Package:** `apt install ./piloti-desktop_*.deb` pulls `gvfs`, `gvfs-backends` and `gvfs-fuse` (Recommends); Folders ▸ Computer and Network work on a fresh install.
+
+- **Dock / Launcher icons:** install an app with Applications (apt): its icon shows in the Launcher and, once running, in the Dock without restarting the shell; `apt install` of an icon theme or `.deb` that adds icons (outside the Applications module) also shows after reopening the Launcher.
+- **Dock / Launcher icons:** install an app, open it, then remove its `.desktop` and reinstall: the Dock icon is still there and does not disappear after the next refresh.
+- **Dock / Launcher icons:** `~/.local/share/state/piloti` icon index stamp changes after an install (Infos ▸ Performance shows "icon index rebuilt" only when icon folders changed, not on every Launcher open).
 
 ### 3b. On hold
 
@@ -83,6 +90,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
 - **Folders/Network:** remember passwords (keyring) with a "Remember" checkbox; a "Connect to Server…" entry with recent servers; unmount button next to mounted shares in the sidebar; hide `computer://` disks without a volume; show a mounted-share badge in Network.
 - **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
+- **Dock / Launcher icons:** watch the icon folders (not only `.desktop` dirs) so icons installed after the entry appear at once; a generic placeholder icon with retry instead of an empty tile; a "Rescan icons" action in Settings ▸ Appearance; per-app custom icon override in the Dock menu.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.
 - **Startup notification:** spinner on the dock icon; timeout with "Failed to start" toast and "Show log"; cancel button; compositor launch tokens.
@@ -91,7 +99,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Viewer:** PDF page jump and thumbnails sidebar; text search in PDFs (pdf.js text layer); fit width / fit page; slideshow over the folder's images.
 - **Editor:** auto-save with crash recovery; Markdown preview split; bracket matching and indent guides; distraction-free mode.
 - **Keyboard:** searchable "Add Input Source" with preview; translated layout names; Super+Space switch with indicator; per-window layout memory.
-- **Monitor:** expand Desktop into shell, windows, compositor, helpers; Background Apps group; per-app history graph; per-window figures once Domicile gives a pid.
+- **Monitor:** memory history graph with the same stacked parts; a zram/zswap settings page (algorithm, size, swappiness); a pressure warning from `/proc/pressure/memory`; show `Zswapped` pages vs disk writeback; expand Desktop into shell, windows, compositor, helpers; Background Apps group; per-app history graph; per-window figures once Domicile gives a pid.
 - **dconf:** re-read after a compositor restart; follow `dconf reset -f`; write through the D-Bus service.
 - **Branding:** dark/light switch on the site; animated Lottie logo; screenshots carousel from the demo; changelog page from CHANGELOG.md.
 
