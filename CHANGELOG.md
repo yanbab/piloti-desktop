@@ -2,6 +2,27 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.19 — 2026-12-06
+
+Changes since v0.11.18.
+
+- `59160d6` fix(x11): X11 programs started from the Terminal, plugins and the Launcher get DISPLAY on demand (#89)
+- `e757d66` perf: decode wallpapers at the screen's size, tiles at 640 px (#90)
+- `5e77a1e` Wallpaper tiles: use the XDG thumbnail before reading the full image
+- `95f22c3` perf(windows): windows of other workspaces skip rendering, and come back one by one
+- `e059ca2` perf: stall monitor names the input before a stall and the page size (#88)
+- `8da4b73` feat(settings): Adwaita is the default icon theme
+- `c89350b` perf(icons): a resting Lottie icon is one image, not a dozen SVG nodes
+- `6d711a3` Replace the Piloti demo app with a docs/ui.html page; align README and site (#87)
+- `bc5e38f` Redesign DevTools with a full-height sidebar and refresh the Logs toolbar (#85)
+- `ad92935` fix(settings): window-colour placeholder behind wallpaper tiles
+- `a356ca3` Fix missing icons of newly installed apps (#81)
+- `0161a0e` Monitor: show zram, zswap, shared and cache in the Memory card (#83)
+- `b052ef1` perf: thumbnail placeholder, one drop-shadow per icon (#86)
+- `9600679` perf: skip rendering for other workspaces and wallpaper tiles (#84)
+- `cc88384` fix(icons): fall back to Papirus when the chosen theme lacks an app icon
+- `d2debb0` perf: stall monitor, minimized windows skip rendering, bounded link stats (#82)
+
 ## 0.11.18 — 2026-12-05
 
 Changes since v0.11.17.
