@@ -240,7 +240,10 @@ async function resolveThemedIconUrl(
 
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
-const ICON_CACHE_VERSION = 4;
+const ICON_CACHE_VERSION = 5;
+
+/** Fills the gaps of the chosen theme: Adwaita has no icon for most apps (terminal, editor, calculator...). */
+const ICON_FALLBACK_THEME = "Papirus";
 
 interface DockIconsCachePayload {
   v?: number;
@@ -448,8 +451,8 @@ export function useAppsValue(
     let cancelled = false;
     const preferredThemes =
       activeIconTheme === "Adwaita"
-        ? ["Adwaita", "hicolor"]
-        : [activeIconTheme, "Adwaita", "hicolor"];
+        ? ["Adwaita", "hicolor", ICON_FALLBACK_THEME]
+        : [activeIconTheme, "Adwaita", "hicolor", ICON_FALLBACK_THEME];
     const cachedIndex = loadCachedXdgIconThemeIndex(preferredThemes);
     iconThemeIndexRef.current = cachedIndex;
 

@@ -151,6 +151,12 @@ describe("XDG specifications (Autostart, Recents XBEL, Globs2/Magic)", () => {
       "/usr/share/icons/Piloti/animated/mimetypes/application-x-zerosize.json"
     );
 
+    // Adwaita chosen as the icon theme: Papirus still fills the icons Adwaita lacks.
+    const adwaitaIndex = await buildXdgIconThemeIndex(reader as never, ["Adwaita", "hicolor", "Papirus"]);
+    expect(lookupXdgIconPath(adwaitaIndex, "org.gnome.Loupe", 64, 1)).toBe(
+      "/usr/share/icons/Papirus/64x64/apps/org.gnome.Loupe.svg"
+    );
+
     const papirusOnlyIndex = await buildXdgIconThemeIndex(reader as never, ["Papirus", "Adwaita", "hicolor"]);
     expect(lookupXdgIconPath(papirusOnlyIndex, "org.gnome.Loupe", 64, 1)).toBe(
       "/usr/share/icons/Papirus/64x64/apps/org.gnome.Loupe.svg"
