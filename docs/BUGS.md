@@ -64,6 +64,10 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Folders / network:** run `scripts/vm-samba.sh` on the VM, then open `smb://localhost/`: it lists `public` and `private`; `public` opens with Guest; `private` asks for a login, a wrong password shows "Wrong user name or password", `piloti`/`piloti` opens it; without gvfs installed, Network shows a "Network is not available" notification.
 - **Package:** `apt install ./piloti-desktop_*.deb` pulls `gvfs`, `gvfs-backends` and `gvfs-fuse` (Recommends); Folders ▸ Computer and Network work on a fresh install.
 
+- **Dock / Launcher icons:** install an app with Applications (apt): its icon shows in the Launcher and, once running, in the Dock without restarting the shell; `apt install` of an icon theme or `.deb` that adds icons (outside the Applications module) also shows after reopening the Launcher.
+- **Dock / Launcher icons:** install an app, open it, then remove its `.desktop` and reinstall: the Dock icon is still there and does not disappear after the next refresh.
+- **Dock / Launcher icons:** `~/.local/share/state/piloti` icon index stamp changes after an install (Infos ▸ Performance shows "icon index rebuilt" only when icon folders changed, not on every Launcher open).
+
 ### 3b. On hold
 
 - **Devtools:** the next step is excluded for now.
@@ -85,6 +89,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
 - **Folders/Network:** remember passwords (keyring) with a "Remember" checkbox; a "Connect to Server…" entry with recent servers; unmount button next to mounted shares in the sidebar; hide `computer://` disks without a volume; show a mounted-share badge in Network.
 - **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
+- **Dock / Launcher icons:** watch the icon folders (not only `.desktop` dirs) so icons installed after the entry appear at once; a generic placeholder icon with retry instead of an empty tile; a "Rescan icons" action in Settings ▸ Appearance; per-app custom icon override in the Dock menu.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.
 - **Startup notification:** spinner on the dock icon; timeout with "Failed to start" toast and "Show log"; cancel button; compositor launch tokens.

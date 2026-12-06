@@ -40,6 +40,7 @@ import {
 } from "xdg-desktop-entry";
 import {
   buildXdgIconThemeIndex,
+  iconThemeChain,
   loadCachedXdgIconThemeIndex,
   loadXdgIconDataUrl,
   lookupXdgIconPath,
@@ -241,9 +242,6 @@ async function resolveThemedIconUrl(
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
 const ICON_CACHE_VERSION = 5;
-
-/** Fills the gaps of the chosen theme: Adwaita has no icon for most apps (terminal, editor, calculator...). */
-const ICON_FALLBACK_THEME = "Papirus";
 
 interface DockIconsCachePayload {
   v?: number;
@@ -449,10 +447,7 @@ export function useAppsValue(
   React.useEffect(() => {
     void refreshNonce;
     let cancelled = false;
-    const preferredThemes =
-      activeIconTheme === "Adwaita"
-        ? ["Adwaita", "hicolor", ICON_FALLBACK_THEME]
-        : [activeIconTheme, "Adwaita", "hicolor", ICON_FALLBACK_THEME];
+    const preferredThemes = iconThemeChain(activeIconTheme);
     const cachedIndex = loadCachedXdgIconThemeIndex(preferredThemes);
     iconThemeIndexRef.current = cachedIndex;
 
@@ -510,7 +505,20 @@ export function useAppsValue(
         const finishIndex = startBootPhase("icon index + user-dirs");
         // A refresh (the Launcher opening) only rescans applications: the icon index is reused
         // as cached, and is rebuilt in the background at startup only.
-        const useWarmCachedIndex = Boolean(cachedIndex);
+        // Later refreshes (an app was installed, the Launcher opened) rebuild
+        // it only if the icon folders changed: a new app's icon is not in the
+        // cached index, and would stay missing.
+        let useWarmCachedIndex = Boolean(cachedIndex);
+        let refreshStamp: string | null = null;
+        if (useWarmCachedIndex && refreshNonce > 0) {
+          refreshStamp = await readStamp();
+          if (cancelled) return;
+          if (refreshStamp && refreshStamp !== loadIconIndexStamp(stampKey)) {
+            useWarmCachedIndex = false;
+            // Icons looked up before the install found nothing: look again.
+            attemptedIconIdsRef.current.clear();
+          }
+        }
         const iconIndexPromise = useWarmCachedIndex
           ? Promise.resolve(cachedIndex!)
           : buildXdgIconThemeIndex(hostFiles(piloti), preferredThemes);
@@ -534,7 +542,9 @@ export function useAppsValue(
         setIconAccentConfig(iconAccentConfigFromIndex(iconIndex));
         if (!useWarmCachedIndex) {
           saveCachedXdgIconThemeIndex(preferredThemes, iconIndex);
-          void readStamp().then((stamp) => saveIconIndexStamp(stampKey, stamp));
+          void (refreshStamp ? Promise.resolve(refreshStamp) : readStamp()).then((stamp) =>
+            saveIconIndexStamp(stampKey, stamp)
+          );
         } else if (refreshNonce === 0) {
           // Rebuild only if the icon folders changed since the cache was built.
           bgIndexTimer = setTimeout(() => {
