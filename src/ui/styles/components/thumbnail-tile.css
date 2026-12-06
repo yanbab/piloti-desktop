@@ -1,0 +1,10 @@
+/*
+ * A wallpaper tile: the window colour shows until its content is painted, so a
+ * tile that skips rendering (content-visibility) is not a hole.
+ */
+
+@layer components {
+  .ui-thumbnail-tile {
+    background-color: var(--ui-window, #fafafa);
+  }
+}

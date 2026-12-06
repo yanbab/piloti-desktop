@@ -50,16 +50,14 @@ function StateFileRow({
         aria-expanded={open}
         onClick={onToggle}
         className={cn(
-          "flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors",
+          "flex w-full items-center justify-between gap-3 px-3.5 py-1.5 text-left transition-colors",
           open ? "bg-black/4 dark:bg-white/6" : "hover-fill:bg-black/3 dark:hover-fill:bg-white/4",
         )}
       >
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-mono text-ui-small font-medium text-ui-label">{label}</div>
-          <div className="font-mono text-ui-caption text-ui-label-tertiary">
-            {formatByteSize(content.length)} · {file.updatedAt ? new Date(file.updatedAt).toLocaleString() : "—"}
-          </div>
-        </div>
+        <span className="min-w-0 flex-1 truncate text-ui-body text-ui-label">{label}</span>
+        <span className="shrink-0 text-ui-small text-ui-label-tertiary">
+          {formatByteSize(content.length)} · {file.updatedAt ? new Date(file.updatedAt).toLocaleString() : "—"}
+        </span>
       </button>
       {open && (
         <div className="border-t border-ui-separator/60 bg-black/[0.02] p-3 dark:bg-white/[0.02]">
@@ -118,7 +116,7 @@ export function StateSection() {
             className="overflow-hidden rounded-ui-box bg-ui-group"
           >
             <div className="flex items-center justify-between border-b border-ui-separator px-3.5 py-2">
-              <span className="font-mono text-ui-body font-semibold text-ui-label">
+              <span className="text-ui-body font-semibold text-ui-label">
                 {group.label}
               </span>
               <span className="rounded-full bg-black/6 px-2 py-0.5 text-ui-caption font-medium text-ui-label-secondary dark:bg-white/10">

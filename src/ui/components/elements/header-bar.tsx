@@ -178,7 +178,7 @@ export function HeaderButton({
       aria-label={label}
       title={label}
       className={cn(
-        "size-ui-toolbar hover-fill:bg-black/8 data-popup-open:bg-black/10 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15",
+        "size-ui-toolbar hover-fill:bg-black/8 data-popup-open:bg-black/10 aria-pressed:bg-black/10 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15 dark:aria-pressed:bg-white/15",
         className,
       )}
       {...props}
