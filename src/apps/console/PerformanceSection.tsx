@@ -1,6 +1,7 @@
 import * as React from "react";
 import { _ } from "@/core/util/i18n";
 import { getRenderCounts, resetRenderCounts } from "@/core/util/render-stats";
+import { clearStalls, getStalls } from "@/core/util/stall-monitor";
 import { vfsInspector, type WebVfsPerfStats } from "@/core/ports/vfs-inspector";
 
 import { InspectorJsonCard } from "@/apps/console/InspectorJsonCard";
@@ -9,10 +10,12 @@ import { InspectorJsonCard } from "@/apps/console/InspectorJsonCard";
 export function PerformanceSection() {
   const [stats, setStats] = React.useState<WebVfsPerfStats | undefined>(() => vfsInspector()?.stats());
   const [renders, setRenders] = React.useState(() => getRenderCounts());
+  const [stalls, setStalls] = React.useState(() => getStalls());
   React.useEffect(() => {
     const timer = window.setInterval(() => {
       setStats(vfsInspector()?.stats());
       setRenders(getRenderCounts());
+      setStalls(getStalls());
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -47,6 +50,8 @@ export function PerformanceSection() {
           onClick={() => {
             vfsInspector()?.resetStats();
             resetRenderCounts();
+            clearStalls();
+            setStalls([]);
             setStats(vfsInspector()?.stats());
             setRenders(getRenderCounts());
           }}
@@ -68,6 +73,18 @@ export function PerformanceSection() {
           </div>
         ))}
       </div>
+      <InspectorJsonCard
+        title={_("Main thread stalls")}
+        data={[...stalls].reverse().map((s) => ({
+          at: `${(s.at / 1000).toFixed(1)}s`,
+          ms: Math.round(s.duration),
+          ...(s.kind === "frame"
+            ? { script: Math.round(s.script), layout: Math.round(s.layout), source: s.source }
+            : {}),
+        }))}
+        themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
+        count={stalls.length}
+      />
       <InspectorJsonCard
         title={_("Component renders")}
         data={renders}

@@ -28,6 +28,14 @@
   .ui-window[data-inactive] {
     box-shadow: var(--ui-shadow-window-inactive);
   }
+  /*
+   * A minimized window keeps its React state but pays no style, layout or paint
+   * for its content (the frame stays visibility:hidden). Set once the minimize
+   * animation has ended (`hidden` in window.tsx), so it is never seen collapsing.
+   */
+  .ui-window[data-minimized] > * {
+    content-visibility: hidden;
+  }
   /* A translucent sidebar shows what is behind the window. */
   .ui-window:has(> [data-slot="ui-sidebar"]),
   .ui-window:has(.bg-ui-sidebar) {

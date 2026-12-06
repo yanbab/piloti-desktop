@@ -34,6 +34,8 @@ export function normalizePosixPath(path: string): string {
 const DIRECTORY = 1;
 const SYMLINK = 2;
 const NOT_FOUND = 0;
+/** Link `stat` calls in flight at once while listing a folder. */
+const STAT_BATCH = 16;
 
 /** What a shell has, and an app module too (no `files.search`, no `processes.launch`). */
 export type NativeVfsHost = {
@@ -97,16 +99,25 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
     if ((await stat(dir))?.kind !== "directory") return null;
     const entries = await found(files.readDir(dir), dir);
     if (!entries) return null;
-    return Promise.all(
-      entries.map(async (entry) => {
+    // Links need a `stat` each: at most STAT_BATCH at once, so a folder of
+    // thousands of links is not thousands of host calls in flight.
+    const out: Awaited<ReturnType<Vfs["list"]>> & object = new Array(entries.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < entries.length) {
+        const index = next++;
+        const entry = entries[index];
         const path = joinPath(dir, entry.name);
         if (entry.fileType !== SYMLINK) {
-          return { name: entry.name, path, kind: entry.fileType === DIRECTORY ? ("directory" as const) : ("file" as const) };
+          out[index] = { name: entry.name, path, kind: entry.fileType === DIRECTORY ? ("directory" as const) : ("file" as const) };
+          continue;
         }
         const target = await stat(path).catch(() => null);
-        return { name: entry.name, path, kind: target?.kind ?? ("file" as const), isSymlink: true };
-      }),
-    );
+        out[index] = { name: entry.name, path, kind: target?.kind ?? ("file" as const), isSymlink: true };
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(STAT_BATCH, entries.length) }, worker));
+    return out;
   };
 
   /** Whether anything has the name, a dangling link included. */

@@ -4,6 +4,7 @@ import { loadAppCatalog } from "./platform/shared/app-catalog";
 import { attachConsoleDiskSink, installConsoleCapture } from "./core/util/console-store";
 import { createShellLogWriter } from "./platform/shared/shell-log";
 import { profileStartup } from "./core/util/startup-profile";
+import { startStallMonitor } from "./core/util/stall-monitor";
 import { startBootPhase } from "./core/util/perf-log";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
@@ -130,6 +131,7 @@ async function start(root: HTMLElement) {
     const host = createBrowserDomicile();
     installConsoleCapture();
     attachConsoleDiskSink(createShellLogWriter(host));
+    startStallMonitor();
     const timed = profileStartup(host);
     const piloti = withVfs(timed, createWebVfs(timed));
     // The apps first: the shell's modules expect the catalog.
