@@ -40,6 +40,7 @@ import {
 } from "xdg-desktop-entry";
 import {
   buildXdgIconThemeIndex,
+  iconThemeChain,
   loadCachedXdgIconThemeIndex,
   loadXdgIconDataUrl,
   lookupXdgIconPath,
@@ -240,7 +241,7 @@ async function resolveThemedIconUrl(
 
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
-const ICON_CACHE_VERSION = 4;
+const ICON_CACHE_VERSION = 5;
 
 interface DockIconsCachePayload {
   v?: number;
@@ -446,10 +447,7 @@ export function useAppsValue(
   React.useEffect(() => {
     void refreshNonce;
     let cancelled = false;
-    const preferredThemes =
-      activeIconTheme === "Adwaita"
-        ? ["Adwaita", "hicolor"]
-        : [activeIconTheme, "Adwaita", "hicolor"];
+    const preferredThemes = iconThemeChain(activeIconTheme);
     const cachedIndex = loadCachedXdgIconThemeIndex(preferredThemes);
     iconThemeIndexRef.current = cachedIndex;
 
