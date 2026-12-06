@@ -32,6 +32,9 @@
 
 ### 3. Tests VM waiting
 
+- **X11 apps:** in the Terminal run `xterm` (or `xeyes`): it opens, `echo $DISPLAY` shows `:N`, and `ps -eo args | grep xwayland` shows the satellite started by `systemd-socket-activate`, then `Xwayland` only once the app is open.
+- **X11 apps:** open an X11 app from the Launcher and from a Command plugin (`spawnProgram`): both open; close it and check with `ps` that `Xwayland` exits (the satellite wrapper stays, as a cheap listener); open another X11 app: it starts again.
+- **X11 apps:** a `pkexec` app (Synaptic) still opens after the satellite was started from the Terminal first.
 - **Image / boot:** boot the live ISO (UEFI and BIOS): no kernel or systemd text between the firmware logo and the desktop, only the Piloti splash (logo, name, spinner on dark blue; the firmware logo stays on machines that have one); `journalctl -b -u plymouth-start` shows no error and `plymouth-set-default-theme` prints `piloti`.
 - **Image / greeter:** the live ISO logs `user` straight into Piloti through greetd (`initial_session`); Log Out shows Piloti's own login screen (`piloti-greeter`), and logging in again works with `user` / `live`; `journalctl -b -u greetd` shows no error.
 - **Image / autologin:** after Log Out and log in, Piloti starts again and the session exits with code 0 so greetd does not loop; `--check` for trixie and sid still passes with `greetd`, `plymouth`, `plymouth-label` and `fonts-cantarell`.
@@ -79,6 +82,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 
 ### 4. Suggestions kept (by domain)
 
+- **X11 apps:** a "Running X11 apps" list in Monitor (from `xwayland-satellite` clients); `DISPLAY` set for the Piloti Shell sessions at login, not at first use; a Settings switch "Start X11 support only when needed"; a notice when `xwayland-satellite` is missing, with an install button.
 - **Image / installer:** a Piloti-branded slideshow in Calamares with real screenshots; offer an encrypted-disk (LUKS) choice; an OEM mode for pre-installed machines; an offline-install option and a language list limited to Piloti's translations.
 - **Image / greeter:** wallpaper and accent from the default Piloti theme on the greeter; a boot-menu entry "Install Piloti" next to the live entry; a hidden GRUB/isolinux menu (Shift to show it); a Plymouth progress ring tinted with the user's accent colour; a shutdown/reboot splash with the same theme.
 - **Settings:** read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
