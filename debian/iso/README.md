@@ -194,12 +194,31 @@ greetd waits for Plymouth), so no Alt+F7 is needed. Qt and GTK appearance defaul
 (Adwaita style, Papirus icons, Adwaita Sans 10) are system-wide in `/etc/xdg`
 (`data/files/etc/xdg`), so the installer started as root through sudo follows them.
 
-Debugging: the boot menu has two extra entries, "Debug: no splash, desktop" (no
-Plymouth, kernel and systemd log on screen, `piloti.verbose`) and "Debug: no splash,
+Debugging: the boot menu has three extra entries, "Debug: no splash, desktop" (no
+Plymouth, kernel and systemd log on screen, `piloti.verbose`), "Debug: no splash,
 text mode" (`systemd.unit=multi-user.target`: no desktop; switch to tty2 and log in as
-`user` / `live`). On any entry you can also press `e` (GRUB) or Tab (isolinux) to edit the
+`user` / `live`) and "Debug: ssh enabled" (the normal silent boot; ssh is on everywhere, see
+below). On any entry you can also press `e` (GRUB) or Tab (isolinux) to edit the
 kernel line, add `piloti.verbose`, press Esc in Plymouth for the text log, or use
 Ctrl+Alt+F2 for a login prompt.
+
+### ssh into the live system
+
+On the live medium sshd runs at every boot, with password login for the live user: `ssh
+user@piloti.local` (avahi) or `ssh user@<address>`, password `live`; root cannot log in.
+`piloti-live-ssh.service` (only with `boot=live`, so never on an installed system) runs
+`usr/lib/piloti-image/live-ssh.sh` before sshd: it generates the host keys (the build deletes
+them) and writes `/etc/ssh/sshd_config.d/10-piloti-live-debug.conf`, at boot, so nothing of
+it is in the squashfs that Calamares copies; `installed-cleanup.sh` removes the unit and the
+script from the installed system too, whose ssh is then Debian's. The address is shown above
+the login prompt of the text consoles (Ctrl+Alt+F2), or run `ip -4 a` there.
+**Security:** the live password is public and the live user has passwordless sudo, so anyone
+on the same network can log in: use the live ISO on a network you trust, or add `piloti.ssh=0`
+to the kernel line (`e` in GRUB, Tab in isolinux) to turn it off. The boot menu entry "Debug:
+ssh enabled" is the normal boot with `piloti.ssh=1`, which changes nothing now; it is kept as
+the obvious entry to pick. Logs, from the Mac: `ssh user@piloti.local 'journalctl -b --no-pager' > boot.log`;
+the session logs are `journalctl -b -t piloti-session -t piloti-greeter -u greetd`, and
+`sudo dmesg`, `ls /dev/dri`, `loginctl list-sessions` tell about the graphics and the seat.
 
 Untested (no build was run): the binary hook and the Plymouth hand-over to greetd.
 
