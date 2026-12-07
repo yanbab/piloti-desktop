@@ -6,7 +6,7 @@
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { getVfsImageThumbnailUrl } from "@/core/files/vfs-media";
 import { WEB_VFS_TRASH, type WebVfsEntry } from "@/core/files/vfs-paths";
-import { createDemoProc } from "@/platform/web/proc";
+import { demoProc } from "@/platform/web/webos/proc";
 import {
   copyVfsEntry,
   createVfsSymlink,
@@ -92,7 +92,7 @@ function demoMode(entry: WebVfsEntry): number {
 export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
   const { files } = domicile;
   const queue = createPathQueue();
-  const proc = createDemoProc();
+  const proc = demoProc();
   const ok = <T,>(call: Promise<{ match<R>(on: { Ok: (v: T) => R; Err: () => R }): R }>) =>
     call.then((result) => result.match<T | null>({ Ok: (v) => v, Err: () => null }));
 

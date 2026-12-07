@@ -32,3 +32,11 @@ describe("piloti-webos", () => {
     expect((await os.run(["nope"])).code).toBe(127);
   });
 });
+
+describe("piloti-webos sample", () => {
+  it("reads the fake /proc as a system sample", async () => {
+    const sample = await createWebOs().sample();
+    expect(sample).not.toBeNull();
+    expect(sample!.processes.size).toBeGreaterThan(0);
+  });
+});

@@ -1,10 +1,12 @@
 /**
  * piloti-webos: the browser demo's own small operating system. Only the web
- * engine imports this folder (`tests/unit/webos-boundary.test.ts`). Commands,
- * `/proc` and `/usr/bin` move here in the next steps.
+ * engine imports this folder (`tests/unit/webos-boundary.test.ts`). The fake `/proc` lives here;
+ * commands and `/usr/bin` move here in the next steps.
  */
 import type { OsCommand, OsPort } from "@/core/ports/os";
 import { WEBOS_SYSNAME } from "@/core/ports/os";
+import { parseSystemSample } from "@/core/system/system-stats";
+import { demoProc } from "@/platform/web/webos/proc";
 
 export const WEBOS_RELEASE = "0.1";
 
@@ -18,7 +20,6 @@ export function createWebOs(commands: readonly OsCommand[] = []): OsPort {
       if (!command) return { code: 127, stdout: "", stderr: `${argv[0] ?? ""}: command not found\n` };
       return command.run(argv.slice(1), options ?? {});
     },
-    // Moves here with the fake `/proc` in the next step.
-    sample: async () => null,
+    sample: async () => parseSystemSample(demoProc().sampleText()),
   };
 }
