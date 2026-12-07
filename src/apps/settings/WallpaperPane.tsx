@@ -5,7 +5,7 @@ import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti, type Piloti } from "@/platform/shared/piloti";
 import { SunMoonIcon } from "lucide-react";
 import { ArrowUpIcon, FolderIcon, ImageIcon, PlusIcon } from "@/ui/components/ui/symbols";
-import { ComputerHardwareIllustration } from "@/shell/dialogs/AboutComputerDialog";
+import { useDeviceStripSpec } from "@/shell/desktop/DeviceStrip";
 import {
   DesktopBackgroundLayers,
   useResolvedDesktopBackgroundSpec,
@@ -479,26 +479,14 @@ export function WallpaperPane() {
     return [...fromPlugins, ...builtin];
   }, [pluginsCtx?.pluginWallpapers]);
 
-  const [systemWallpapers, setSystemWallpapers] = React.useState<WallpaperOption[]>([]);
-  React.useEffect(() => {
-    if (!realFilesystem) return;
-    let active = true;
-    void listSystemWallpapers(piloti)
-      .then((list) => active && setSystemWallpapers(list))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [piloti, realFilesystem]);
-
   const pictureWallpapers = React.useMemo(
     () => [
       ...galleryWallpapers.filter(
         (wp) => wp.category === "Pictures" || Boolean(wp.imageUrl)
       ),
-      ...systemWallpapers,
+      // System wallpapers (Debian, GNOME) are left out until they are tuned.
     ],
-    [galleryWallpapers, systemWallpapers]
+    [galleryWallpapers]
   );
 
   const activePictureUri =
@@ -617,19 +605,10 @@ export function WallpaperPane() {
     secondaryColorPicker.draft,
   ]);
 
+  useDeviceStripSpec(previewSpec);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Fixed macOS-style headerbar-like preview strip */}
-      <div className="flex shrink-0 items-center justify-center gap-4 border-b border-ui-separator bg-ui-window/60 px-6 pt-3 pb-4">
-        <ComputerHardwareIllustration
-          className="h-24 w-38 shrink-0 drop-shadow-md"
-          screenContent={<DesktopBackgroundLayers spec={previewSpec} />}
-        />
-        <div className="text-ui-body font-semibold text-ui-label">
-          {primaryDisplayName}
-        </div>
-      </div>
-
       {/* Scrollable wallpaper pickers below */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <GroupedForm>
@@ -819,8 +798,7 @@ export function WallpaperPane() {
       <GroupedFormSection>
         <GroupedFormGroup>
           <GroupedFormExpanderRow
-            title={_("Custom & Advanced")}
-            description={_("Custom light/dark image, HTML/CSS file URI, fit, and shading")}
+            title={_("Advanced")}
             expanded={showAdvanced}
             onToggle={() => setShowAdvanced((v) => !v)}
           />

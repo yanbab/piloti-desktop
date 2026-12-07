@@ -19,11 +19,6 @@ import {
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
-import {
-  ComputerHardwareIllustration,
-  MonitorHardwareIllustration,
-} from "@/shell/dialogs/AboutComputerDialog";
-import { DesktopBackgroundLayers } from "@/shell/desktop/DesktopBackgroundLayers";
 
 /** What the header and list show for one screen. */
 interface ScreenEntry {
@@ -100,33 +95,6 @@ export function DisplaysPane() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Same header strip as Wallpaper: each screen with its wallpaper. */}
-      <div
-        data-slot="displays-preview"
-        className="flex shrink-0 items-end justify-center gap-8 border-b border-ui-separator bg-ui-window/60 px-6 pt-3 pb-4"
-      >
-        {screens.map((screen) => {
-          const Illustration =
-            screen.kind === "laptop" ? ComputerHardwareIllustration : MonitorHardwareIllustration;
-          return (
-            <div key={screen.name} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
-              <Illustration
-                className="h-24 w-38 shrink-0 drop-shadow-md"
-                screenContent={<DesktopBackgroundLayers />}
-              />
-              <div className="flex min-w-0 flex-col">
-                <span className="max-w-44 truncate text-ui-body font-semibold text-ui-label">
-                  {screen.name}
-                </span>
-                <span className="text-ui-caption tabular-nums text-ui-label-secondary">
-                  {screen.resolution}
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
       <div className="min-h-0 flex-1 overflow-y-auto">
     <GroupedForm>
       <GroupedFormSection>
