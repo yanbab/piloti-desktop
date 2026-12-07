@@ -169,6 +169,8 @@ change, small. Cons: native Piloti Shell still does not run real `ls` or
 | 1 | `core/ports/os.ts` + native adapter (`identity`, `listCommands`, `exec`, `sample`); no behaviour change | S | Wraps existing `exec.ts`, `pty-bridge.ts`, `system-stats.ts`. |
 | 2 | Move `proc.ts`, `demo-processes.ts` under `platform/web/webos/`; add importer boundary test | S | Mechanical; fixes mix-ups 2, 3. |
 | 3 | `webos` registry: move the `piloti-commands.ts` file commands and `piloti-top.ts` into `webos/commands/` behind `OsCommand`; keep the Piloti Shell scope calling them | M | Behaviour identical on web. |
+
+Step 3 as built: the webos file commands (`ls cat echo pwd touch mkdir rm rmdir cp mv ln`) are new, argv-in/stdout-out `OsCommand`s in `platform/web/webos/commands/files.ts`. The Piloti Shell JS versions in `apps/terminal/piloti-commands.ts` are untouched for now, because the Terminal may not import `webos/`; step 5 switches the Terminal to `os.run` and deletes them, and `top` follows then.
 | 4 | Virtual `/usr/bin`, `uname` -> `piloti-webos`, `which`/`command -v` | S | VFS hook next to `inProc()`. |
 | 5 | Terminal dispatch through `os.exec`; drop `simulatedProcesses` / `bashAvailable` forks; Option A or B applied here | M | The risky one: touches `XtermTerminalApp.tsx` (724 lines) and `piloti-repl.ts`. |
 | 6 | Contract tests: golden cases, run on webos always and on real binaries in a Linux job | M | Needs the VM or a Linux CI step; start with `ls mkdir rm cp mv cat touch`. |
