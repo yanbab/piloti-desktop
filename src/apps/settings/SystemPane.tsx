@@ -1,5 +1,4 @@
 import * as React from "react";
-import { ExternalLinkIcon } from "lucide-react";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   launchDesktopCommand,
@@ -40,40 +39,48 @@ import {
   setLocale,
   subscribeLocale,
 } from "@/core/util/i18n";
+import { useWindowActions } from "@/ui/context/DesktopStateContext";
 import { cn } from "@/core/util/utils";
 
 const DESKTOP_TOOLS: readonly {
   bin: string;
+  pkg: string;
   title: string;
   description: string;
 }[] = [
   {
     bin: "gnome-control-center",
+    pkg: "gnome-control-center",
     title: "GNOME Settings",
     description: "Official GNOME system & GTK configuration",
   },
   {
     bin: "qt6ct",
+    pkg: "qt6ct",
     title: "Qt 6 Settings",
     description: "Qt 6 widget style, fonts & icon theme",
   },
   {
     bin: "qt5ct",
+    pkg: "qt5ct",
     title: "Qt 5 Settings",
     description: "Qt 5 widget style, fonts & icon theme",
   },
   {
     bin: "dconf-editor",
+    pkg: "dconf-editor",
     title: "dconf Editor",
     description: "Browse and edit GSettings / dconf keys",
   },
   {
     bin: "pavucontrol",
+    pkg: "pavucontrol",
     title: "Volume Control",
     description: "PipeWire & PulseAudio streams and devices",
   },
   {
     bin: "blueman-manager",
+    pkg: "blueman",
     title: "Bluetooth Manager",
     description: "Manage paired Bluetooth devices",
   },
@@ -82,6 +89,7 @@ const DESKTOP_TOOLS: readonly {
 export function SystemPane() {
   const piloti = usePiloti();
   const { systemServices, simulatedHardware } = useCapabilities();
+  const { launchApp } = useWindowActions();
 
   const [preference, setPreference] = React.useState<LocalePreference>(() =>
     getLocalePreference(),
@@ -97,25 +105,52 @@ export function SystemPane() {
     });
   }, []);
 
+  const refreshTools = React.useCallback(() => {
+    if (!systemServices) {
+      setAvailableTools(new Set());
+      return;
+    }
+    void probeAvailableCommands(
+      piloti,
+      DESKTOP_TOOLS.map((t) => t.bin),
+    ).then((found) => setAvailableTools(found));
+  }, [piloti, systemServices]);
+
+  // After "Install" the package manager runs in another window: re-read when the
+  // user comes back and every few seconds meanwhile.
+  const [waitingInstall, setWaitingInstall] = React.useState(false);
+  React.useEffect(() => {
+    const onBack = () => refreshTools();
+    window.addEventListener("focus", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    return () => {
+      window.removeEventListener("focus", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+  }, [refreshTools]);
+  React.useEffect(() => {
+    if (!waitingInstall) return;
+    const poll = window.setInterval(refreshTools, 3000);
+    const stop = window.setTimeout(() => setWaitingInstall(false), 10 * 60 * 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearTimeout(stop);
+    };
+  }, [waitingInstall, refreshTools]);
+  React.useEffect(() => {
+    if (waitingInstall && DESKTOP_TOOLS.every((t) => availableTools.has(t.bin))) setWaitingInstall(false);
+  }, [availableTools, waitingInstall]);
+
   React.useEffect(() => {
     let alive = true;
     void probeComputerInfo(piloti, simulatedHardware).then((res) => {
       if (alive) setInfo(res);
     });
-    if (systemServices) {
-      void probeAvailableCommands(
-        piloti,
-        DESKTOP_TOOLS.map((t) => t.bin),
-      ).then((found) => {
-        if (alive) setAvailableTools(found);
-      });
-    } else {
-      setAvailableTools(new Set());
-    }
+    refreshTools();
     return () => {
       alive = false;
     };
-  }, [piloti, systemServices, simulatedHardware]);
+  }, [piloti, simulatedHardware, refreshTools]);
 
   const systemLocale = getSystemLocale();
   const systemLanguageName =
@@ -185,6 +220,47 @@ export function SystemPane() {
       </GroupedFormSection>
 
       <GroupedFormSection>
+        <GroupedFormSectionTitle>{_("Desktop Tools")}</GroupedFormSectionTitle>
+        <GroupedFormGroup>
+          {DESKTOP_TOOLS.map((tool) => {
+            const installed = availableTools.has(tool.bin);
+            return (
+              <GroupedFormRow key={tool.bin}>
+                <GroupedFormRowLabel>
+                  <GroupedFormRowTitle>{_(tool.title)}</GroupedFormRowTitle>
+                  <GroupedFormRowDescription>
+                    {_(tool.description)}
+                  </GroupedFormRowDescription>
+                </GroupedFormRowLabel>
+                <GroupedFormRowControl>
+                  {installed ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void launchDesktopCommand(piloti, [tool.bin])}
+                    >
+                      {_("Open")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={!systemServices}
+                      onClick={() => {
+                        setWaitingInstall(true);
+                        launchApp("applications", { payload: `apt://${tool.pkg}`, forceNew: true });
+                      }}
+                    >
+                      {_("Install")}
+                    </Button>
+                  )}
+                </GroupedFormRowControl>
+              </GroupedFormRow>
+            );
+          })}
+        </GroupedFormGroup>
+      </GroupedFormSection>
+
+      <GroupedFormSection>
         <GroupedFormSectionTitle>{_("About")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           {infoRows.map((row) => (
@@ -197,39 +273,6 @@ export function SystemPane() {
               </GroupedFormRowControl>
             </GroupedFormRow>
           ))}
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Desktop Tools")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          {DESKTOP_TOOLS.map((tool) => {
-            const installed = availableTools.has(tool.bin);
-            return (
-              <GroupedFormRow
-                key={tool.bin}
-                className={cn(!installed && "opacity-50")}
-              >
-                <GroupedFormRowLabel>
-                  <GroupedFormRowTitle>{_(tool.title)}</GroupedFormRowTitle>
-                  <GroupedFormRowDescription>
-                    {_(tool.description)}
-                  </GroupedFormRowDescription>
-                </GroupedFormRowLabel>
-                <GroupedFormRowControl>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={!installed}
-                    onClick={() => void launchDesktopCommand(piloti, [tool.bin])}
-                  >
-                    <ExternalLinkIcon className="mr-1.5 size-3.5" />
-                    {_("Open")}
-                  </Button>
-                </GroupedFormRowControl>
-              </GroupedFormRow>
-            );
-          })}
         </GroupedFormGroup>
       </GroupedFormSection>
     </GroupedForm>

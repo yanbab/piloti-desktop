@@ -43,9 +43,6 @@ export interface SharingState extends SharingContext {
   services: SharingServiceState[];
 }
 
-const USER_WEB_SERVICE = "piloti-web-share.service";
-const WEB_PORT = 8000;
-
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
@@ -84,7 +81,7 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
     id: "webSharing",
     title: "Web Sharing",
     description: "Serve your Public folder over HTTP on the local network.",
-    installHint: "Python 3 or Apache2 is required for HTTP sharing.",
+    installHint: "Install apache2 to enable Web Sharing.",
     aptPackage: "apache2",
     usesPublicDir: true,
     demoInstalled: true,
@@ -92,9 +89,6 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
       if command -v apache2 >/dev/null 2>&1 || systemctl list-unit-files apache2.service 2>/dev/null | grep -q '^apache2.service'; then
         inst=1; backend=apache
         systemctl is-active --quiet apache2 2>/dev/null && act=1
-      elif command -v python3 >/dev/null 2>&1; then
-        inst=1; backend=python
-        systemctl --user is-active --quiet ${USER_WEB_SERVICE} 2>/dev/null && act=1
       fi
     `,
     command: (enabled, ctx, backend) => {
@@ -112,32 +106,10 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
             }
           : { argv: ["pkexec", "systemctl", "disable", "--now", "apache2"] };
       }
-      if (!enabled) {
-        return { argv: ["systemctl", "--user", "disable", "--now", USER_WEB_SERVICE] };
-      }
-      const unitBody = [
-        "[Unit]",
-        "Description=Piloti Web Sharing (Public folder)",
-        "",
-        "[Service]",
-        `ExecStart=/usr/bin/python3 -m http.server ${WEB_PORT} --directory ${ctx.publicDir}`,
-        "Restart=on-failure",
-        "",
-        "[Install]",
-        "WantedBy=default.target",
-      ].join("\\n");
-      return {
-        argv: [
-          "sh",
-          "-c",
-          `mkdir -p ${pub} "$HOME/.config/systemd/user" && printf '%b\\n' ${shellQuote(unitBody)} > "$HOME/.config/systemd/user/${USER_WEB_SERVICE}" && systemctl --user daemon-reload && systemctl --user enable --now ${USER_WEB_SERVICE}`,
-        ],
-      };
+      // Apache only: nothing to enable without it (the pane offers to install it).
+      return { argv: ["true"] };
     },
-    address: (ctx, backend) =>
-      backend === "apache"
-        ? `http://${ctx.hostname}.local/~${ctx.username}/`
-        : `http://${ctx.hostname}.local:${WEB_PORT}/`,
+    address: (ctx) => `http://${ctx.hostname}.local/~${ctx.username}/`,
   },
   {
     id: "remoteLogin",
@@ -207,22 +179,18 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
     id: "mediaSharing",
     title: "Media Sharing",
     description: "Stream your media folders to DLNA/UPnP devices.",
-    installHint: "Install rygel or minidlna to enable Media Sharing.",
+    installHint: "Install rygel to enable Media Sharing.",
     aptPackage: "rygel",
     demoInstalled: false,
     probeShell: `
       if command -v rygel >/dev/null 2>&1; then
         inst=1; backend=rygel
         systemctl --user is-active --quiet rygel 2>/dev/null && act=1
-      elif command -v minidlnad >/dev/null 2>&1 || systemctl list-unit-files minidlna.service 2>/dev/null | grep -q '^minidlna.service'; then
-        inst=1; backend=minidlna
-        systemctl is-active --quiet minidlna 2>/dev/null && act=1
       fi
     `,
-    command: (enabled, _ctx, backend) =>
-      backend === "rygel"
-        ? { argv: ["systemctl", "--user", enabled ? "enable" : "disable", "--now", "rygel"] }
-        : { argv: ["pkexec", "systemctl", enabled ? "enable" : "disable", "--now", "minidlna"] },
+    command: (enabled) => ({
+      argv: ["systemctl", "--user", enabled ? "enable" : "disable", "--now", "rygel"],
+    }),
     address: (ctx, backend) =>
       backend ? `${backend} (${ctx.hostname}.local)` : `${ctx.hostname}.local`,
   },

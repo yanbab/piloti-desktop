@@ -64,6 +64,33 @@ export function SharingPane() {
     void refresh();
   }, [refresh]);
 
+  // Which service's details popover is open (controlled, so Install/Open can close it).
+  const [openPopover, setOpenPopover] = React.useState<string | null>(null);
+  // After "Install" the package manager runs in another window: re-read the state
+  // when the user comes back and every few seconds meanwhile.
+  const [waitingInstall, setWaitingInstall] = React.useState(false);
+  React.useEffect(() => {
+    const onBack = () => void refresh();
+    window.addEventListener("focus", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    return () => {
+      window.removeEventListener("focus", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+  }, [refresh]);
+  React.useEffect(() => {
+    if (!waitingInstall) return;
+    const poll = window.setInterval(() => void refresh(), 3000);
+    const stop = window.setTimeout(() => setWaitingInstall(false), 10 * 60 * 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearTimeout(stop);
+    };
+  }, [waitingInstall, refresh]);
+  React.useEffect(() => {
+    if (waitingInstall && state?.services.every((svc) => svc.installed)) setWaitingInstall(false);
+  }, [state, waitingInstall]);
+
   const handleToggle = async (id: string, checked: boolean) => {
     if (!state || busyId) return;
     setBusyId(id);
@@ -140,7 +167,10 @@ export function SharingPane() {
                     disabled={!svc.installed || busy}
                     onCheckedChange={(checked) => void handleToggle(svc.id, checked)}
                   />
-                  <Popover>
+                  <Popover
+                    open={openPopover === svc.id}
+                    onOpenChange={(next) => setOpenPopover(next ? svc.id : null)}
+                  >
                     <PopoverTrigger
                       render={
                         <Button
@@ -165,12 +195,14 @@ export function SharingPane() {
                             {svc.aptPackage && (
                               <Button
                                 size="sm"
-                                onClick={() =>
+                                onClick={() => {
+                                  setOpenPopover(null);
+                                  setWaitingInstall(true);
                                   launchApp("applications", {
                                     payload: `apt://${svc.aptPackage}`,
                                     forceNew: true,
-                                  })
-                                }
+                                  });
+                                }}
                               >
                                 {_("Install")}
                               </Button>
@@ -191,12 +223,13 @@ export function SharingPane() {
                                 <Button
                                   size="sm"
                                   variant="secondary"
-                                  onClick={() =>
+                                  onClick={() => {
+                                    setOpenPopover(null);
                                     launchApp("nautilus", {
                                       payload: state.publicDir,
                                       forceNew: true,
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   <FolderOpenIcon className="mr-1.5 size-3.5" />
                                   {_("Open")}
