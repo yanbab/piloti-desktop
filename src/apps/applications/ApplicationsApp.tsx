@@ -1049,6 +1049,26 @@ export function ApplicationsApp({
     [deleteDataChoice],
   );
 
+  // `uninstall://<id>` (Folders' Applications, right click): show the Installed
+  // page with the app selected and ask for confirmation, once it is listed.
+  const [pendingUninstall, setPendingUninstall] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!pendingUninstall) return;
+    setCategory("installed");
+    setQuery("");
+    setMimeFilter(null);
+    const item = catalogItems.find((candidate) => candidate.installed && candidate.appId === pendingUninstall);
+    if (item) {
+      selectItem(item.id);
+      handleUninstall(item);
+      setPendingUninstall(null);
+      return;
+    }
+    // The installed list may still be loading.
+    const timer = window.setTimeout(() => setPendingUninstall(null), 15000);
+    return () => window.clearTimeout(timer);
+  }, [pendingUninstall, catalogItems, selectItem, handleUninstall]);
+
   const handleUpdateOne = React.useCallback(
     (appId: string) => {
       const command = `flatpak update -y ${appId}`;
@@ -1246,6 +1266,10 @@ export function ApplicationsApp({
     handledPayloadRef.current = initialPayload;
     const parsed = parseFlatpakPayload(initialPayload);
     if (!parsed) return;
+    if (parsed.kind === "uninstall") {
+      setPendingUninstall(parsed.appId);
+      return;
+    }
     if (parsed.kind === "app") {
       setMimeFilter(null);
       setCategory("all");
@@ -1391,6 +1415,8 @@ export function ApplicationsApp({
           setCategory("all");
           setQuery(parsed.appId);
           selectItem(`flatpak:${parsed.appId}`);
+        } else if (parsed?.kind === "uninstall") {
+          setPendingUninstall(parsed.appId);
         }
         return;
       }

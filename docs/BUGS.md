@@ -58,6 +58,10 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Devtools / Infos:** Performance now shows the Windows list; no Displays section; State: open `.ini` files one by one (several can stay open).
 - **Devtools / Logs:** Infos ▸ Performance render counts still update, and Logs keeps polling after closing and reopening DevTools.
 
+- **Folders / Applications:** right click an app ▸ Hide: it leaves the list and `~/.local/share/applications/<id>.desktop` appears with `NoDisplay=true` (the system file is untouched); Ctrl+H (or View ▸ Show Hidden Files) lists it again, dimmed, and right click ▸ Show brings it back; the app also leaves the Launcher.
+- **Folders / Applications:** by default no Domicile or Piloti utility entry (settings, log out, login screen) is listed; Editor and Viewer appear once each (the built-in ones, no "Editor (module)" or second "Editor"); the same holds in the French session.
+- **Folders / Applications:** right click a Flatpak app ▸ Uninstall…: Applications opens on Installed with that app selected and the confirm dialog (with "Remove application data"); when Applications is already open it comes to the front and shows the dialog; Cancel keeps the app, Uninstall removes it and it leaves Folders ▸ Applications.
+
 - **Folders / thumbnails:** icons, list and info pane show the XDG thumbnail (`~/.cache/thumbnails/large|normal`, matched by URI and modification second); missing ones for images, video and PDF are made on demand for the visible items with the system's `*.thumbnailer` programs (failures in `fail/piloti/`).
 - **Folders / Open With:** the list only holds apps whose `.desktop` declares the file's type (or an alias or parent), the default comes first and a separator follows it.
 
@@ -93,6 +97,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (398 lines) into one file per group; a filter box in Registry; Logs: Verbose level picker instead of a switch.
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
 - **Folders/Network:** remember passwords (keyring) with a "Remember" checkbox; a "Connect to Server…" entry with recent servers; unmount button next to mounted shares in the sidebar; hide `computer://` disks without a volume; show a mounted-share badge in Network.
+- **Folders/Applications:** a "Hidden apps" manager in Settings (list, show again, reset to defaults); "Keep in Dock" and "Add to Desktop" on the right-click menu; "Show in Applications" for web apps and a Rename that edits `Name` in the override; Uninstall also for `.deb` apps through Applications.
 - **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
 - **Dock / Launcher icons:** watch the icon folders (not only `.desktop` dirs) so icons installed after the entry appear at once; a generic placeholder icon with retry instead of an empty tile; a "Rescan icons" action in Settings ▸ Appearance; per-app custom icon override in the Dock menu.
 - **Alt-Tab:** live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.

@@ -1459,5 +1459,8 @@
   "This application will be removed from your computer.": "Cette application sera supprimée de votre ordinateur.",
   "Remove application data": "Supprimer les données de l'application",
   "Install %s?": "Installer %s ?",
-  "This application requires additional platform runtimes to be downloaded.": "Cette application nécessite le téléchargement d'environnements d'exécution supplémentaires."
+  "This application requires additional platform runtimes to be downloaded.": "Cette application nécessite le téléchargement d'environnements d'exécution supplémentaires.",
+  "Uninstall…": "Désinstaller…",
+  "Could not hide %s": "Impossible de masquer %s",
+  "Could not show %s": "Impossible d'afficher %s"
 }

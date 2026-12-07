@@ -1,3 +1,4 @@
+import { parseUninstallLink } from "@/core/apps/app-link";
 import type {
   FlatpakAppEntry,
   FlatpakCapabilities,
@@ -113,6 +114,7 @@ export function parseFlatpakPayload(
   | { kind: "apt"; packageName: string }
   | { kind: "mime"; mimeType: string }
   | { kind: "app"; appId: string }
+  | { kind: "uninstall"; appId: string }
   | null {
   if (!payload) return null;
   const debMatch = payload.match(/^install:deb:(.+)$/);
@@ -135,6 +137,10 @@ export function parseFlatpakPayload(
   if (/^appstream:\/\//i.test(trimmed)) {
     const id = trimmed.slice("appstream://".length).replace(/^\/+/, "").split(/[/?#]/)[0];
     return id ? { kind: "app", appId: id } : null;
+  }
+  if (/^uninstall:\/\//i.test(trimmed)) {
+    const id = parseUninstallLink(trimmed);
+    return id ? { kind: "uninstall", appId: id } : null;
   }
   if (/^flatpak:/i.test(trimmed)) {
     const id = trimmed.slice("flatpak:".length).trim();

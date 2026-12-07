@@ -1,4 +1,4 @@
-import { parseStoreLink } from "@/core/apps/app-link";
+import { parseStoreLink, parseUninstallLink } from "@/core/apps/app-link";
 import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
@@ -1542,7 +1542,7 @@ export function useWindowsValue(
           if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
           focusWindow(plan.windowId);
           // A running Applications window hears of the link; its payload is only read at start.
-          if (appId === "applications" && parseStoreLink(options?.payload)) {
+          if (appId === "applications" && (parseStoreLink(options?.payload) || parseUninstallLink(options?.payload))) {
             window.dispatchEvent(
               new CustomEvent("piloti:app-action", {
                 detail: { windowId: plan.windowId, actionId: `piloti:open-path:${options!.payload}` },
