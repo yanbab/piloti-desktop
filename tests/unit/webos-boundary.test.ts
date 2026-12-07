@@ -27,7 +27,7 @@ describe("piloti-webos", () => {
     const os = createWebOs([
       { name: "true", flags: [], run: async () => ({ code: 0, stdout: "", stderr: "" }) },
     ]);
-    expect(await os.listCommands()).toEqual(["true"]);
+    expect(await os.listCommands()).toEqual(["true", "uname", "which"]);
     expect((await os.run(["true"])).code).toBe(0);
     expect((await os.run(["nope"])).code).toBe(127);
   });
