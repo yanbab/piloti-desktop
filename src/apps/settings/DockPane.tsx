@@ -6,7 +6,6 @@ import {
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
-  GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
@@ -20,11 +19,10 @@ export function DockPane() {
   return (
     <GroupedForm>
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Dock Behavior & Size")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Position on Screen")}</GroupedFormRowTitle>
+              <GroupedFormRowTitle>{_("Position")}</GroupedFormRowTitle>
             </GroupedFormRowLabel>
             <GroupedFormRowControl>
               <div className="flex items-center gap-0.5 rounded-ui-control bg-black/6 p-0.5 dark:bg-white/8">

@@ -30,6 +30,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { listInstalledThemes, type InstalledThemes } from "@/core/xdg/xdg-themes";
 import { hostFiles } from "@/core/files/host-files";
+import { buildXdgIconThemeIndex, loadXdgIconDataUrl, lookupXdgIconPath } from "@/core/xdg/xdg-icon-theme";
 import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
@@ -187,6 +188,7 @@ export function AppearancePane() {
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
+          <IconThemeRow />
           <AdvancedSection />
         </GroupedFormGroup>
       </GroupedFormSection>
@@ -360,12 +362,15 @@ function ThemeRow({
   value,
   names,
   allowDefault = true,
+  icons,
   onChange,
 }: {
   title: string;
   value: string;
   names: readonly string[];
   allowDefault?: boolean;
+  /** A 24px picture shown before each name (by theme name). */
+  icons?: Readonly<Record<string, string>>;
   onChange: (value: string) => void;
 }) {
   const all = React.useMemo(() => {
@@ -400,6 +405,11 @@ function ThemeRow({
             )}
             {all.map((name) => (
               <SelectItem key={name} value={name}>
+                {icons && (
+                  icons[name]
+                    ? <img src={icons[name]} alt="" draggable={false} className="size-6 shrink-0 object-contain" />
+                    : <span className="size-6 shrink-0" />
+                )}
                 {name}
               </SelectItem>
             ))}
@@ -410,10 +420,76 @@ function ThemeRow({
   );
 }
 
+/** The folder picture of each icon theme (found in its own folder), for the picker. */
+function useThemeFolderIcons(names: readonly string[]): Record<string, string> {
+  const piloti = usePiloti();
+  const { systemServices } = useCapabilities();
+  const [icons, setIcons] = React.useState<Record<string, string>>({});
+  const key = names.join("|");
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let cancelled = false;
+    const files = hostFiles(piloti);
+    void Promise.all(
+      names.filter((name) => name !== "Piloti").map(async (name) => {
+        try {
+          const index = await buildXdgIconThemeIndex(files, [name]);
+          const path = lookupXdgIconPath(index, ["folder", "inode-directory"], 24, 1);
+          const url = path ? await loadXdgIconDataUrl(files, path) : undefined;
+          return [name, url] as const;
+        } catch {
+          return [name, undefined] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setIcons(Object.fromEntries(entries.filter((e): e is [string, string] => Boolean(e[1]))));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [piloti, systemServices, key]);
+  return icons;
+}
+
+function IconThemeRow() {
+  const piloti = usePiloti();
+  const { systemServices } = useCapabilities();
+  const settings = useDesktopSettings(["iconTheme"]);
+  const updateSettings = useUpdateSettings();
+  const [installed, setInstalled] = React.useState<InstalledThemes>();
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let cancelled = false;
+    void listInstalledThemes(hostFiles(piloti)).then((themes) => {
+      if (!cancelled) setInstalled(themes);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [piloti, systemServices]);
+  const names = React.useMemo(
+    () => [...new Set([...BUILTIN_ICON_THEMES, ...(installed?.icons ?? []), settings.iconTheme].filter(Boolean))],
+    [installed, settings.iconTheme],
+  );
+  const icons = useThemeFolderIcons(names);
+  return (
+    <ThemeRow
+      title={_("Icon Theme")}
+      value={settings.iconTheme}
+      names={names}
+      icons={icons}
+      allowDefault={false}
+      onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Adwaita" })}
+    />
+  );
+}
+
 function AdvancedSection() {
   const piloti = usePiloti();
   const { systemServices } = useCapabilities();
-  const settings = useDesktopSettings(["alternateListRows", "cursorTheme", "gtkTheme", "iconTheme", "qtStyle"]);
+  const settings = useDesktopSettings(["cursorTheme", "gtkTheme", "qtStyle"]);
   const updateSettings = useUpdateSettings();
   const [open, setOpen] = React.useState(false);
   const [installed, setInstalled] = React.useState<InstalledThemes>();
@@ -433,18 +509,6 @@ function AdvancedSection() {
       <>
         <GroupedFormExpanderRow title={_("Advanced")} expanded={open} onToggle={() => setOpen((o) => !o)} />
         {open && (<>
-            <GroupedFormRow>
-              <GroupedFormRowLabel>
-                <GroupedFormRowTitle>{_("Alternating List Rows")}</GroupedFormRowTitle>
-              </GroupedFormRowLabel>
-              <GroupedFormRowControl>
-                <Switch
-                  checked={settings.alternateListRows}
-                  onCheckedChange={(checked) => updateSettings({ alternateListRows: Boolean(checked) })}
-                />
-              </GroupedFormRowControl>
-            </GroupedFormRow>
-
             <ThemeRow
               title={_("GTK Theme")}
               value={settings.gtkTheme}
@@ -456,13 +520,6 @@ function AdvancedSection() {
               value={settings.qtStyle}
               names={[...BUILTIN_QT_STYLES, ...(installed?.qt ?? [])]}
               onChange={(qtStyle) => updateSettings({ qtStyle })}
-            />
-            <ThemeRow
-              title={_("Icon Theme")}
-              value={settings.iconTheme}
-              names={[...BUILTIN_ICON_THEMES, ...(installed?.icons ?? [])]}
-              allowDefault={false}
-              onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Adwaita" })}
             />
             <ThemeRow
               title={_("Cursor Theme")}

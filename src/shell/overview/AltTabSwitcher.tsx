@@ -37,7 +37,7 @@ export function AltTabSwitcher() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-w-[90vw] flex-col items-center overflow-hidden rounded-[22px] px-5 py-4 text-ui-label shadow-ui-menu ui-material-menu"
+        className="flex max-w-[90vw] flex-col items-center overflow-hidden rounded-[22px] px-3 py-3 text-ui-label shadow-ui-menu ui-material-menu"
       >
         {mruWindows.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-4 text-center text-ui-label-secondary">
@@ -51,7 +51,7 @@ export function AltTabSwitcher() {
             role="listbox"
             aria-label={_("Window switcher")}
             aria-activedescendant={mruWindows[altTabIndex]?.id ? `alttab-${mruWindows[altTabIndex].id}` : undefined}
-            className="flex max-w-full items-start gap-3 overflow-x-auto px-4 pt-1 pb-8"
+            className="flex max-w-full items-start gap-1 overflow-x-auto px-2 pt-0.5 pb-7"
           >
             {mruWindows.map((win, index) => {
               const selected = index === altTabIndex;
@@ -67,11 +67,11 @@ export function AltTabSwitcher() {
                   tabIndex={-1}
                   onPointerEnter={() => setAltTabIndex(index)}
                   onClick={() => commitAltTab(win.id)}
-                  className="group relative flex w-[92px] shrink-0 flex-col items-center outline-none focus-visible:outline-none"
+                  className="group relative flex w-[72px] shrink-0 flex-col items-center outline-none focus-visible:outline-none"
                 >
                   <div
                     className={cn(
-                      "flex size-[80px] items-center justify-center rounded-[18px] p-2",
+                      "flex size-[72px] items-center justify-center rounded-[16px] p-1",
                       selected
                         ? "bg-black/14 dark:bg-white/16"
                         : "bg-transparent hover-fill:bg-black/6 dark:hover-fill:bg-white/8",
@@ -90,7 +90,7 @@ export function AltTabSwitcher() {
                     />
                   </div>
                   {selected && (
-                    <span className="pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-ui-body font-medium text-ui-label-secondary">
+                    <span className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-ui-body font-medium text-ui-label-secondary">
                       {win.title}
                     </span>
                   )}
