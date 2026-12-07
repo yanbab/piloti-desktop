@@ -27,6 +27,9 @@ export function resolveSyncedParentFrames(waylandWindows: readonly PopupSource[]
   return frames;
 }
 
+/** Popups (combo lists, menus) sit above every window, panel and the dock. */
+export const POPUP_Z_INDEX_BASE = 10000;
+
 export function resolvePopupWindows(
   waylandWindows: readonly PopupSource[],
   combinedWindows: readonly DesktopWindowInstance[],
@@ -82,7 +85,7 @@ export function resolvePopupWindows(
       height: w.height ?? 180,
       frame: syncedParentFrames.get(w.appId) ?? w.frame,
       cursor: w.cursor,
-      zIndex: parentWin.zIndex + 2,
+      zIndex: POPUP_Z_INDEX_BASE + parentWin.zIndex,
     });
   }
 
