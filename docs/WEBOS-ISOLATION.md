@@ -12,7 +12,7 @@ the browser demo. The virtual side is a small OS of its own, called
 | Piece | Where | Notes |
 | --- | --- | --- |
 | Files | `platform/web/web-vfs.ts` (1.6k lines), `vfs.ts` adapter, `vfs-seed.ts`, `demo-files.ts` | Browser store under `VFS_HOME`, `/media/user`. `/etc` is seeded. There is **no `/usr/bin`**: nothing in the VFS is a program. |
-| `/proc` | `platform/web/proc.ts` (fake `stat`, `meminfo`, `<pid>/stat`), routed by `inProc()` in `platform/web/vfs.ts` | Process list comes from `platform/shared/demo-processes.ts`, which lives in `shared/` but is only meaningful for the demo. |
+| `/proc` | `platform/web/webos/proc.ts` (moved in step 2; fake `stat`, `meminfo`, `<pid>/stat`), routed by `inProc()` in `platform/web/vfs.ts` | Process list comes from `platform/shared/demo-processes.ts`, which lives in `shared/` but is only meaningful for the demo. |
 | "Commands" | `apps/terminal/piloti-commands.ts` (`cd ls cat echo touch mkdir cp mv ln rm rmdir trash open alias`), plus `top`, `chmod`, `about`, `windows`, `focus`, `close` defined inline in `XtermTerminalApp.tsx` `scope()` | Plain JS functions on `piloti.vfs`. They are **not** programs and not tied to the web engine. |
 | Process spawning | `platform/web/domicile.ts` fake `spawn` (opens a fake window) | Returns a window, never a program's output. |
 
@@ -93,7 +93,7 @@ Implementations:
 platform/web/webos/
   index.ts          createWebOs(): OsPort, identity = "piloti-webos"
   commands/         ls.ts mkdir.ts rm.ts cp.ts mv.ts cat.ts touch.ts ln.ts top.ts uname.ts ...
-  proc.ts           (moved from platform/web/proc.ts)
+  proc.ts           (moved in step 2)
   processes.ts      (moved from shared/demo-processes.ts)
   bin.ts            registry: name -> OsCommand; mounted read-only at /usr/bin
 ```

@@ -72,7 +72,7 @@ export function createDemoProc(now: () => number = Date.now) {
     cpu.idle += Math.max(0, total - busy);
   };
 
-  return {
+  const api = {
     list(path: string): { name: string; kind: "file" | "directory" }[] | null {
       const processes = sync();
       if (path === "/proc") {
@@ -114,4 +114,24 @@ export function createDemoProc(now: () => number = Date.now) {
       return `${pid} (${p.name}) ${fields.join(" ")}\n`;
     },
   };
+  return {
+    ...api,
+    /** The text `parseSystemSample` reads, as the native `sh` prints it. */
+    sampleText(): string {
+      const read = (path: string) => api.read(path) ?? "";
+      const pids = (api.list("/proc") ?? []).filter((e) => /^\d+$/.test(e.name));
+      const zram = [
+        `zram ${read("/sys/block/zram0/mm_stat").trim()}`,
+        `zramdisk ${read("/sys/block/zram0/disksize").trim()}`,
+      ];
+      const processes = pids.map((e) => read(`/proc/${e.name}/stat`));
+      return ["4096", read("/proc/stat"), read("/proc/meminfo"), ...zram, ...processes].join("\n");
+    },
+  };
+}
+
+let shared: ReturnType<typeof createDemoProc> | undefined;
+/** The one fake `/proc` of the page: the VFS and the OS sample read the same numbers. */
+export function demoProc() {
+  return (shared ??= createDemoProc());
 }
