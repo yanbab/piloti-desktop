@@ -7,6 +7,7 @@ import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { getVfsImageThumbnailUrl } from "@/core/files/vfs-media";
 import { WEB_VFS_TRASH, type WebVfsEntry } from "@/core/files/vfs-paths";
 import { demoProc } from "@/platform/web/webos/proc";
+import { createBin, inBin } from "@/platform/web/webos";
 import {
   copyVfsEntry,
   createVfsSymlink,
@@ -93,10 +94,16 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
   const { files } = domicile;
   const queue = createPathQueue();
   const proc = demoProc();
+  const bin = createBin();
   const ok = <T,>(call: Promise<{ match<R>(on: { Ok: (v: T) => R; Err: () => R }): R }>) =>
     call.then((result) => result.match<T | null>({ Ok: (v) => v, Err: () => null }));
 
   const stat: Vfs["stat"] = async (path) => {
+    if (inBin(path)) {
+      const kind = bin.list(path) ? ("directory" as const) : ("file" as const);
+      const exists = kind === "directory" || bin.read(path) !== null;
+      return exists ? { name: baseName(path), path, kind, size: 0, modifiedMs: 0, realPath: path } : null;
+    }
     if (inProc(path)) {
       const kind = proc.list(path) ? ("directory" as const) : ("file" as const);
       // Sizes are 0, as on Linux; only listings tell which files exist.
@@ -145,6 +152,7 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
 
   return {
     readText: async (path) => {
+      if (inBin(path)) return bin.read(path);
       if (inProc(path)) return proc.read(path);
       if (!inBrowserVfs(path)) return ok(files.readText(path));
       const content = readContent(path);
@@ -161,6 +169,10 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       return null;
     },
     async read(path) {
+      if (inBin(path)) {
+        const text = bin.read(path);
+        return text === null ? null : toBytes(text);
+      }
       if (inProc(path)) {
         const text = proc.read(path);
         return text === null ? null : toBytes(text);
@@ -178,6 +190,7 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       }),
     stat,
     async list(dir) {
+      if (inBin(dir)) return bin.list(dir)?.map((e) => ({ ...e, path: joinPath(dir, e.name) })) ?? null;
       if (inProc(dir)) return proc.list(dir)?.map((e) => ({ ...e, path: joinPath(dir, e.name) })) ?? null;
       if (!inBrowserVfs(dir)) {
         const entries = await ok(files.readDir(dir));

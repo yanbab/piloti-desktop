@@ -172,6 +172,8 @@ change, small. Cons: native Piloti Shell still does not run real `ls` or
 
 Step 3 as built: the webos file commands (`ls cat echo pwd touch mkdir rm rmdir cp mv ln`) are new, argv-in/stdout-out `OsCommand`s in `platform/web/webos/commands/files.ts`. The Piloti Shell JS versions in `apps/terminal/piloti-commands.ts` are untouched for now, because the Terminal may not import `webos/`; step 5 switches the Terminal to `os.run` and deletes them, and `top` follows then.
 | 4 | Virtual `/usr/bin`, `uname` -> `piloti-webos`, `which`/`command -v` | S | VFS hook next to `inProc()`. |
+
+Step 4 as built: `webos/bin.ts` is the read-only `/usr/bin` of the web VFS (stubs, one per command; `WEBOS_COMMAND_NAMES` is kept equal to the registry by a test). `uname` (`piloti-webos`) and `which` are webos commands. The Terminal does not see them until step 5.
 | 5 | Terminal dispatch through `os.exec`; drop `simulatedProcesses` / `bashAvailable` forks; Option A or B applied here | M | The risky one: touches `XtermTerminalApp.tsx` (724 lines) and `piloti-repl.ts`. |
 | 6 | Contract tests: golden cases, run on webos always and on real binaries in a Linux job | M | Needs the VM or a Linux CI step; start with `ls mkdir rm cp mv cat touch`. |
 | 7 | `system-info.ts`: ask `os.identity()` instead of the `simulated` flag; bundle check for no `piloti-webos` string in native output | S | |

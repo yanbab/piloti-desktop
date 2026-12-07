@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Vfs } from "@/core/ports/vfs";
-import { createWebOs, createFileCommands } from "@/platform/web/webos";
+import { createWebOs, createFileCommands, createBin, WEBOS_COMMAND_NAMES } from "@/platform/web/webos";
 
 /** Folders are `null`, files their text. */
 function fakeVfs(files: Map<string, string | null>): Vfs {
@@ -41,7 +41,7 @@ describe("piloti-webos file commands", () => {
   test("registers the usual names", async () => {
     const { os } = setup();
     expect(await os.listCommands()).toEqual(
-      ["cat", "cp", "echo", "ln", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "touch"].sort(),
+      [...WEBOS_COMMAND_NAMES].sort(),
     );
   });
 
@@ -76,5 +76,27 @@ describe("piloti-webos file commands", () => {
     expect((await run("rm", "c")).code).toBe(0);
     expect((await run("rm", "c")).code).toBe(1);
     expect((await run("rm", "-f", "c")).code).toBe(0);
+  });
+});
+
+describe("piloti-webos identity and /usr/bin", () => {
+  test("uname names the OS", async () => {
+    const { run } = setup();
+    expect((await run("uname")).stdout).toBe("piloti-webos\n");
+    expect((await run("uname", "-s", "-m")).stdout).toBe("piloti-webos wasm\n");
+    expect((await run("uname", "-x")).code).toBe(2);
+  });
+
+  test("which finds commands under /usr/bin", async () => {
+    const { run } = setup();
+    expect((await run("which", "ls")).stdout).toBe("/usr/bin/ls\n");
+    expect((await run("which", "nope")).code).toBe(1);
+  });
+
+  test("/usr/bin lists every registered command", () => {
+    const bin = createBin();
+    expect(bin.list("/usr/bin")?.map((e) => e.name)).toEqual([...WEBOS_COMMAND_NAMES].sort());
+    expect(bin.read("/usr/bin/ls")).toContain("built-in command: ls");
+    expect(bin.read("/usr/bin/nope")).toBeNull();
   });
 });
