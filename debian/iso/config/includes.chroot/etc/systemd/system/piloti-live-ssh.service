@@ -1,7 +1,9 @@
 [Unit]
-Description=Piloti live debug: ssh with a password for the live user (piloti.ssh=1)
-# Only when the boot menu entry "Debug: ssh enabled" (or the kernel option) asks for it.
-ConditionKernelCommandLine=piloti.ssh=1
+Description=Piloti live: ssh with a password for the live user
+# Live medium only (the installed system has no boot=live). Opt out with piloti.ssh=0
+# on the kernel line.
+ConditionKernelCommandLine=boot=live
+ConditionKernelCommandLine=!piloti.ssh=0
 After=live-config.service piloti-live-autologin.service
 Wants=live-config.service
 Before=ssh.service ssh.socket

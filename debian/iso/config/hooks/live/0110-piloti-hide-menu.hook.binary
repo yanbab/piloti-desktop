@@ -7,8 +7,8 @@
 # added for debugging:
 #   - "Debug: no splash, desktop"  the same boot with the kernel and systemd log on screen
 #   - "Debug: no splash, text mode" no desktop: a text console, log in on tty2 (user / live)
-#   - "Debug: ssh enabled"          the normal silent boot, plus piloti.ssh=1: sshd runs with
-#                                   a password for the live user (usr/lib/piloti-image/live-ssh.sh)
+#   - "Debug: ssh enabled"          the normal silent boot, plus piloti.ssh=1 (ssh is on in every
+#                                   live entry; piloti.ssh=0 would turn it off)
 set -e
 
 TIMEOUT=5

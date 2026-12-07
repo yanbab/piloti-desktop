@@ -27,10 +27,8 @@ command = "/usr/bin/piloti-greeter"
 user = "_greetd"
 CONF
 systemctl enable piloti-live-autologin.service
-# Debug only: starts sshd (password for the live user) when the kernel line has
-# piloti.ssh=1; without it sshd stays off on the live medium (ssh.service.d drop-in).
+# ssh on the live medium: password login for the live user, written at each boot.
 test -x /usr/lib/piloti-image/live-ssh.sh
-test -f /etc/systemd/system/ssh.service.d/10-piloti-live.conf
 systemctl enable piloti-live-ssh.service
 # The installer is Calamares (config in /etc/calamares): its launcher is copied to the
 # live desktop at boot, and the live user may run it as root.
