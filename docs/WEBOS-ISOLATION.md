@@ -1,6 +1,6 @@
 # Isolating piloti-webos (design study)
 
-Status: proposal, no code changed. Goal: basic commands (`ls`, `mkdir`, `rm`,
+Status: **Option A chosen** (2026-12-07): real commands win on native Linux; piloti-webos stays isolated. Step 1 of section 4 is next. Goal: basic commands (`ls`, `mkdir`, `rm`,
 `top`, ...) run the **real** programs on native Linux and **virtual** ones in
 the browser demo. The virtual side is a small OS of its own, called
 **piloti-webos**, kept apart so the native bundle never carries it.
@@ -146,7 +146,7 @@ The Terminal asks the `OsPort`, never `simulatedProcesses`:
   `os.identity()`. Capabilities in `core/ports/engine.ts` stay for hardware and
   compositor questions, not for command choice.
 
-## 3. Decision for you
+## 3. Decision (Option A chosen)
 
 **Option A (recommended): real commands win on native, no Piloti Shell
 shadowing.** `ls`, `rm` etc. run the real binaries on Linux in both modes.
