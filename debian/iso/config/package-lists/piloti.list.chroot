@@ -88,19 +88,25 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 
 # Hardware, firmware & power (installed without recommends)
-# Explicit firmware list, the same for trixie and sid. firmware-linux only depends on
-# misc-nonfree and amd-graphics, and misc-nonfree only recommends the Intel packages:
-# without recommends, every piece is named here. Nvidia is left out (size).
+# The only firmware of the image: build-image.sh turns off live-build's "install all
+# firmware". Left out for size: Nvidia, Qualcomm DSP, server and switch hardware.
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
 firmware-amd-graphics
 firmware-misc-nonfree
-# Intel GPUs (GuC/DMC) and the audio of recent Intel laptops.
-firmware-intel-graphics
-firmware-sof-signed
 firmware-brcm80211
 firmware-mediatek
+# Intel GPUs (GuC/DMC) and other Intel devices.
+firmware-intel-graphics
+firmware-intel-misc
+# Audio of recent laptops.
+firmware-sof-signed
+firmware-intel-sound
+firmware-cirrus
+# CPU microcode.
+intel-microcode
+amd64-microcode
 bluez
 libspa-0.2-bluetooth
 upower
