@@ -25,6 +25,10 @@ kbd
 open-vm-tools
 rtkit
 
+# initramfs-tools compresses with zstd when it is there (it is only a Recommends, and
+# the image is built without recommends: "zstd not found" warning, bigger initrd).
+zstd
+
 # Piloti performance (zram, early OOM killer)
 systemd-zram-generator
 earlyoom
@@ -84,10 +88,15 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 
 # Hardware, firmware & power (installed without recommends)
-firmware-linux
+# Explicit firmware list instead of the firmware-linux meta package (which pulls
+# nvidia, server NICs, ti-connectivity, ivtv, ipw2x00, libertas... ~150 MB squashed).
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
+firmware-amd-graphics
+firmware-misc-nonfree
+firmware-brcm80211
+firmware-mediatek
 bluez
 libspa-0.2-bluetooth
 upower
@@ -100,9 +109,7 @@ exfatprogs
 ntfs-3g
 unzip
 
-# VM guest integration (alongside open-vm-tools)
-qemu-guest-agent
-spice-vdagent
+# VM guest integration
 
 # Piloti system
 openssh-server
@@ -111,7 +118,6 @@ gvfs-backends
 # Cli
 curl
 wget
-git
 htop
 fastfetch
 micro
