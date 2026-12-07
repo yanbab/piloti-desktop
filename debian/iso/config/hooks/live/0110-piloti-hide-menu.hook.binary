@@ -3,10 +3,12 @@
 #
 # The first entry (the normal, silent boot) stays the default: "quiet splash" and
 # the rest of the silent kernel line are untouched. The menu is visible for 5
-# seconds (GRUB and isolinux), so it can be reached in a VM, and two entries are
+# seconds (GRUB and isolinux), so it can be reached in a VM, and three entries are
 # added for debugging:
 #   - "Debug: no splash, desktop"  the same boot with the kernel and systemd log on screen
 #   - "Debug: no splash, text mode" no desktop: a text console, log in on tty2 (user / live)
+#   - "Debug: ssh enabled"          the normal silent boot, plus piloti.ssh=1: sshd runs with
+#                                   a password for the live user (usr/lib/piloti-image/live-ssh.sh)
 set -e
 
 TIMEOUT=5
@@ -23,19 +25,27 @@ function debugline(line,    n, i, out, drop) {
   }
   return out " " extra
 }
+# Same, but the line stays as it is (silent boot included): only $extra is added.
+function keepline(line, extra) {  # extra: the options to add
+  sub(/[ \t]+$/, "", line)
+  return line " " extra
+}
+function newline(line) {
+  return (keep == 1) ? keepline(line, extra) : debugline(line)
+}
 '
 
 # --- GRUB (UEFI, and BIOS when GRUB is used) ---------------------------------
-# Copy the first menuentry (the live system) twice, with a debug kernel line.
-grub_entry() { # <file> <title> <extra kernel options>
-  awk -v title="$2" -v extra="$3" "$strip_awk"'
+# Copy the first menuentry (the live system) three times, with a debug kernel line.
+grub_entry() { # <file> <title> <extra kernel options> [keep: leave the silent options]
+  awk -v title="$2" -v extra="$3" -v keep="${4:+1}" "$strip_awk"'
     /^[ \t]*menuentry[ \t]/ && !done { inblock = 1 }
     inblock {
       line = $0
       if (line ~ /^[ \t]*menuentry[ \t]/) sub(/menuentry[ \t]+"[^"]*"/, "menuentry \"" title "\"", line)
       else if (line ~ /^[ \t]*linux/) {
         match(line, /^[ \t]*linux[a-z]*[ \t]+/)
-        line = substr(line, 1, RLENGTH) debugline(substr(line, RLENGTH + 1))
+        line = substr(line, 1, RLENGTH) newline(substr(line, RLENGTH + 1))
       }
       printf "%s\n", line
       if ($0 ~ /^[ \t]*}/) { inblock = 0; done = 1 }
@@ -46,8 +56,9 @@ for f in boot/grub/grub.cfg; do
   [ -f "$f" ] || continue
   entry1=$(grub_entry "$f" "Debug: no splash, desktop" "nosplash plymouth.enable=0 loglevel=7 systemd.show_status=true piloti.verbose")
   entry2=$(grub_entry "$f" "Debug: no splash, text mode (log in on tty2: user / live)" "nosplash plymouth.enable=0 loglevel=7 systemd.show_status=true piloti.verbose systemd.unit=multi-user.target")
+  entry3=$(grub_entry "$f" "Debug: ssh enabled (ssh user@piloti.local, password live)" "piloti.ssh=1" keep)
   if [ -n "$entry1" ]; then
-    printf '\n%s\n\n%s\n' "$entry1" "$entry2" >> "$f"
+    printf '\n%s\n\n%s\n\n%s\n' "$entry1" "$entry2" "$entry3" >> "$f"
   fi
 done
 for f in boot/grub/grub.cfg boot/grub/config.cfg; do
@@ -57,9 +68,9 @@ for f in boot/grub/grub.cfg boot/grub/config.cfg; do
 done
 
 # --- isolinux (BIOS) -----------------------------------------------------------
-# Copy the first label (the live system) twice, with a debug append line.
-iso_entry() { # <file> <label> <title> <extra kernel options>
-  awk -v name="$2" -v title="$3" -v extra="$4" "$strip_awk"'
+# Copy the first label (the live system) three times, with a debug append line.
+iso_entry() { # <file> <label> <title> <extra kernel options> [keep: leave the silent options]
+  awk -v name="$2" -v title="$3" -v extra="$4" -v keep="${5:+1}" "$strip_awk"'
     /^label[ \t]/ { if (started) done = 1; started = 1 }
     started && !done {
       line = $0
@@ -68,7 +79,7 @@ iso_entry() { # <file> <label> <title> <extra kernel options>
       else if (line ~ /^[ \t]*menu[ \t]+label[ \t]/) line = "\tmenu label ^" title
       else if (line ~ /^[ \t]*append[ \t]/) {
         match(line, /^[ \t]*append[ \t]+/)
-        line = substr(line, 1, RLENGTH) debugline(substr(line, RLENGTH + 1))
+        line = substr(line, 1, RLENGTH) newline(substr(line, RLENGTH + 1))
       }
       printf "%s\n", line
     }
@@ -77,8 +88,9 @@ iso_entry() { # <file> <label> <title> <extra kernel options>
 if [ -f isolinux/live.cfg ]; then
   entry1=$(iso_entry isolinux/live.cfg live-debug "Debug: no splash, desktop" "nosplash plymouth.enable=0 loglevel=7 systemd.show_status=true piloti.verbose")
   entry2=$(iso_entry isolinux/live.cfg live-debug-text "Debug: no splash, text mode (tty2: user / live)" "nosplash plymouth.enable=0 loglevel=7 systemd.show_status=true piloti.verbose systemd.unit=multi-user.target")
+  entry3=$(iso_entry isolinux/live.cfg live-ssh "Debug: ssh enabled (user@piloti.local, password live)" "piloti.ssh=1" keep)
   if [ -n "$entry1" ]; then
-    printf '\n%s\n\n%s\n' "$entry1" "$entry2" >> isolinux/live.cfg
+    printf '\n%s\n\n%s\n\n%s\n' "$entry1" "$entry2" "$entry3" >> isolinux/live.cfg
   fi
 fi
 for f in isolinux/isolinux.cfg isolinux/menu.cfg isolinux/live.cfg; do

@@ -13,6 +13,17 @@ rm -f /etc/systemd/system/piloti-live-autologin.service \
       /usr/lib/piloti-image/live-autologin.sh \
       /usr/lib/piloti-image/launch-installer
 
+# The live ssh debug option (kernel line piloti.ssh=1) and the drop-ins that keep sshd
+# off on the live medium: the installed system's ssh is Debian's own.
+systemctl disable piloti-live-ssh.service >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/piloti-live-ssh.service \
+      /etc/systemd/system/multi-user.target.wants/piloti-live-ssh.service \
+      /usr/lib/piloti-image/live-ssh.sh \
+      /etc/ssh/sshd_config.d/10-piloti-live-debug.conf \
+      /etc/systemd/system/ssh.service.d/10-piloti-live.conf \
+      /etc/systemd/system/ssh.socket.d/10-piloti-live.conf
+rmdir /etc/systemd/system/ssh.service.d /etc/systemd/system/ssh.socket.d 2>/dev/null || true
+
 # 2. greetd: Piloti's login screen, and the new user logged in at boot
 # (initial_session runs once per boot; Log Out brings the greeter back).
 # Calamares' "log in automatically" box is not visible to this script, so

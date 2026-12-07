@@ -194,12 +194,31 @@ greetd waits for Plymouth), so no Alt+F7 is needed. Qt and GTK appearance defaul
 (Adwaita style, Papirus icons, Adwaita Sans 10) are system-wide in `/etc/xdg`
 (`data/files/etc/xdg`), so the installer started as root through sudo follows them.
 
-Debugging: the boot menu has two extra entries, "Debug: no splash, desktop" (no
-Plymouth, kernel and systemd log on screen, `piloti.verbose`) and "Debug: no splash,
+Debugging: the boot menu has three extra entries, "Debug: no splash, desktop" (no
+Plymouth, kernel and systemd log on screen, `piloti.verbose`), "Debug: no splash,
 text mode" (`systemd.unit=multi-user.target`: no desktop; switch to tty2 and log in as
-`user` / `live`). On any entry you can also press `e` (GRUB) or Tab (isolinux) to edit the
+`user` / `live`) and "Debug: ssh enabled" (the normal silent boot plus `piloti.ssh=1`, see
+below). On any entry you can also press `e` (GRUB) or Tab (isolinux) to edit the
 kernel line, add `piloti.verbose`, press Esc in Plymouth for the text log, or use
 Ctrl+Alt+F2 for a login prompt.
+
+### ssh into the live system (debug only)
+
+On the live medium sshd is **off** unless the kernel line has `piloti.ssh=1`
+(`ssh.service.d/10-piloti-live.conf` gates it on `boot=live`; the installed system has no
+`boot=live`, so its ssh is Debian's). Pick the boot menu entry "Debug: ssh enabled", or press
+`e` (GRUB) / Tab (isolinux) on any entry and add `piloti.ssh=1`; it also works together
+with the text-mode entry. `piloti-live-ssh.service` then runs `usr/lib/piloti-image/live-ssh.sh`
+before sshd: it generates the host keys (the build deletes them), and writes
+`/etc/ssh/sshd_config.d/10-piloti-live-debug.conf` (password login for the live user only,
+no root login). Connect with `ssh user@piloti.local` (avahi) or `ssh user@<address>`; the
+password is `live`. The address is shown above the login prompt of the text consoles
+(Ctrl+Alt+F2), or run `ip -4 a` there. A key-only error (`Permission denied (publickey)`)
+comes from trying `root`, or from an image without this option.
+Then, from the Mac: `ssh user@piloti.local 'journalctl -b --no-pager' > boot.log`; the
+session logs are `journalctl -b -t piloti-session -t piloti-greeter -u greetd`, and
+`sudo dmesg`, `ls /dev/dri`, `loginctl list-sessions` tell about the graphics and the seat.
+The service and the drop-ins are removed from an installed system by `installed-cleanup.sh`.
 
 Untested (no build was run): the binary hook and the Plymouth hand-over to greetd.
 

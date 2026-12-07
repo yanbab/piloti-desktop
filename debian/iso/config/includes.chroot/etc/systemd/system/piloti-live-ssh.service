@@ -1,0 +1,17 @@
+[Unit]
+Description=Piloti live debug: ssh with a password for the live user (piloti.ssh=1)
+# Only when the boot menu entry "Debug: ssh enabled" (or the kernel option) asks for it.
+ConditionKernelCommandLine=piloti.ssh=1
+After=live-config.service piloti-live-autologin.service
+Wants=live-config.service
+Before=ssh.service ssh.socket
+# ssh.service is enabled by its package: pull it in even if it is not.
+Wants=ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/piloti-image/live-ssh.sh
+
+[Install]
+WantedBy=multi-user.target
