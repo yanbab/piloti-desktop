@@ -71,6 +71,8 @@ interface ParseDesktopEntryOptions {
   iconScale?: number;
   /** Populate `iconPath` without awaiting base64 `iconUrl` payloads upfront. */
   deferIconDataLoad?: boolean;
+  /** `"only"`: just the entries with `NoDisplay=true` (those a user hid), not the others. */
+  noDisplay?: "only";
 }
 
 const ESCAPE_MAP: Record<string, string> = {
@@ -484,10 +486,12 @@ function parseDesktopEntry(
 
 function isLaunchableDesktopApp(
   entry: XdgDesktopEntry,
-  currentDesktops: string[] = ["Piloti", "Domicile", "GNOME"]
+  currentDesktops: string[] = ["Piloti", "Domicile", "GNOME"],
+  noDisplay?: "only"
 ): boolean {
   if (entry.type !== "Application") return false;
-  if (entry.hidden || entry.noDisplay || entry.execArgv.length === 0) return false;
+  if (entry.hidden || entry.execArgv.length === 0) return false;
+  if (entry.noDisplay !== (noDisplay === "only")) return false;
 
   const matchesDesktop = (d: string) =>
     currentDesktops.some((cd) => cd.toLowerCase() === d.toLowerCase());
@@ -581,7 +585,7 @@ async function discoverInstalledXdgApps(
       })
     );
     for (const parsed of parsedBatch) {
-      if (parsed && isLaunchableDesktopApp(parsed, options.currentDesktops)) {
+      if (parsed && isLaunchableDesktopApp(parsed, options.currentDesktops, options.noDisplay)) {
         results.push(parsed);
       }
     }

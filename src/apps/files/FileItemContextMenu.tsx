@@ -17,6 +17,7 @@ import { APP_CATALOG } from "@/core/data/catalog";
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
+import { flatpakIdOf } from "@/core/apps/apps-visibility";
 import type { VfsEmblemId } from "@/core/files/emblems";
 import {
   inferMimeType,
@@ -37,7 +38,9 @@ export type FileContextMenuKind =
   | "desktop"
   | "trash"
   | "favorites"
-  | "recents";
+  | "recents"
+  /** Folders' Applications. */
+  | "apps";
 
 /** An item that opens its entries in a menu beside it, on hover or click. */
 function ContextSubmenu({
@@ -108,6 +111,8 @@ export function FileItemContextMenu({
   selectedItems,
   onClose,
   onOpen,
+  onToggleAppHidden,
+  onUninstallApp,
   onOpenWithApp,
   onMakeLink,
   onOpenInNewWindow,
@@ -139,6 +144,10 @@ export function FileItemContextMenu({
   selectedItems?: IconGridItem[];
   onClose: () => void;
   onOpen: (item: IconGridItem) => void;
+  /** Applications: hide the app (a `NoDisplay=true` copy in the user's folder), or show it again. */
+  onToggleAppHidden?: (item: IconGridItem) => void;
+  /** Applications: uninstall a flatpak (in the Applications app, with its confirmation). */
+  onUninstallApp?: (item: IconGridItem) => void;
   onOpenWithApp?: (item: IconGridItem, app: MimeAppOption) => void;
   /** Create a link file (`.desktop`, Type=Link) pointing at the items. */
   onMakeLink?: (items: IconGridItem[]) => void;
@@ -284,7 +293,53 @@ export function FileItemContextMenu({
         onClick={(e) => e.stopPropagation()}
         className={cn(MENU_POPUP_CLASS, "fixed min-w-52 overflow-visible")}
       >
-        {effectiveContext === "trash" ? (
+        {effectiveContext === "apps" ? (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const target = menu.item;
+                onClose();
+                onOpen(target);
+              }}
+              className={itemBtnClass}
+            >
+              {_("Open")}
+            </button>
+            {menu.item.desktopEntry && onToggleAppHidden && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = menu.item;
+                  onClose();
+                  onToggleAppHidden(target);
+                }}
+                className={itemBtnClass}
+              >
+                {menu.item.isHidden ? _("Show") : _("Hide")}
+              </button>
+            )}
+            {menu.item.desktopEntry && flatpakIdOf(menu.item.desktopEntry) && onUninstallApp && (
+              <>
+                <div className={MENU_SEPARATOR_CLASS} />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = menu.item;
+                    onClose();
+                    onUninstallApp(target);
+                  }}
+                  className={cn(itemBtnClass, "text-destructive")}
+                >
+                  {_("Uninstall…")}
+                </button>
+              </>
+            )}
+          </>
+        ) : effectiveContext === "trash" ? (
           <>
             {(onRestoreItems || onRestore) && (
               <button

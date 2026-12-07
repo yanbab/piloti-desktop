@@ -1,4 +1,15 @@
-import { APPS_ROOT, appIdKey, parseAppsLocation } from "@/core/apps/app-link";
+import { APPS_ROOT, appIdKey, parseAppsLocation, uninstallLink } from "@/core/apps/app-link";
+import { createInstalledApps } from "@/core/apps/installed-apps";
+import {
+  flatpakIdOf,
+  isBuiltinDuplicate,
+  isHiddenByDefault,
+  isUtilityEntry,
+  overrideDesktopText,
+} from "@/core/apps/apps-visibility";
+import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
+import { readFsTextFile, writeFsTextFile } from "@/platform/shared/fs-bridge";
+import { ensureXdgApplicationsDir } from "@/platform/shared/web-apps-store";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { ThumbnailFrame, useThumbnail } from "@/ui/hooks/use-thumbnail";
@@ -290,6 +301,10 @@ export function FilesApp({
     return initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME;
   });
   // The app an `apps://<id>` location asks to have selected, until it is listed.
+  // Entries a user hid (`NoDisplay=true`), loaded when hidden items are shown,
+  // and the hide/show changes made here (desktop id → hidden) until the shell re-lists.
+  const [hiddenApps, setHiddenApps] = React.useState<XdgDesktopEntry[]>([]);
+  const [appHiddenOverrides, setAppHiddenOverrides] = React.useState<Record<string, boolean>>({});
   const [wantedApp, setWantedApp] = React.useState<string | null>(() => parseAppsLocation(initialPath)?.id ?? null);
 
   React.useEffect(() => {
@@ -1012,7 +1027,18 @@ export function FilesApp({
           iconUrl: getAppIconUrl(app.id),
         });
       }
-      for (const entry of installedXdgApps) {
+      const builtinKeys = {
+        ids: new Set(builtins.map((app) => app.id.toLowerCase())),
+        names: new Set(builtins.flatMap((app) => [app.name.toLowerCase(), _(app.name).toLowerCase()])),
+      };
+      const listedXdgApps = [
+        ...installedXdgApps,
+        ...hiddenApps.filter((hidden) => !installedXdgApps.some((e) => e.desktopId === hidden.desktopId)),
+      ];
+      for (const entry of listedXdgApps) {
+        const hidden = appHiddenOverrides[entry.desktopId] ?? isHiddenByDefault(entry);
+        if (hidden && !showHidden) continue;
+        if (isBuiltinDuplicate(entry, builtinKeys)) continue;
         if (
           entry.desktopId.startsWith("piloti-webapp-") ||
           entry.exec?.startsWith("piloti-webapp ")
@@ -1045,6 +1071,7 @@ export function FilesApp({
               ? entry.icon
               : undefined),
           desktopEntry: entry,
+          isHidden: hidden,
         });
       }
       for (const webApp of settings.installedWebApps) {
@@ -1085,11 +1112,14 @@ export function FilesApp({
     const gridItems = toItems(vfsEntries, treeSearches ? undefined : q);
     return isDesktopView ? sortDesktopItems(gridItems) : gridItems;
   }, [
+    appHiddenOverrides,
     getAppIconUrl,
+    hiddenApps,
     installedXdgApps,
     isAppsView,
     isDesktopView,
     searchQuery,
+    showHidden,
     settings.installedWebApps,
     toItems,
     treeSearches,
@@ -1390,6 +1420,44 @@ export function FilesApp({
         setSelectedIds(shownItems.map((i) => i.id));
       }),
     [shownItems, windowId],
+  );
+
+  // The entries hidden with `NoDisplay=true`, only when hidden items are shown.
+  React.useEffect(() => {
+    if (!isAppsView || !showHidden) return;
+    let cancelled = false;
+    void createInstalledApps(piloti, { session: realFilesystem })
+      .list({ noDisplay: "only" })
+      .then((entries) => {
+        if (!cancelled) setHiddenApps(entries);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAppsView, showHidden, piloti, realFilesystem]);
+
+  /** Hides or shows an app with a copy in `~/.local/share/applications`; system files stay as they are. */
+  const setAppHidden = React.useCallback(
+    async (entry: XdgDesktopEntry, hidden: boolean) => {
+      try {
+        const source = await readFsTextFile(piloti, inHome(entry.filePath) ?? entry.filePath);
+        await ensureXdgApplicationsDir(piloti);
+        await writeFsTextFile(
+          piloti,
+          `${WEB_APPS_XDG_DIR}/${entry.desktopId}`,
+          overrideDesktopText(source, hidden, isUtilityEntry(entry)),
+        );
+        setAppHiddenOverrides((prev) => ({ ...prev, [entry.desktopId]: hidden }));
+      } catch (error) {
+        notify({
+          appName: _("Folders"),
+          summary: hidden ? _("Could not hide %s", entry.name) : _("Could not show %s", entry.name),
+          body: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    [notify, piloti],
   );
 
   const handleActivateItem = (item: IconGridItem) => {
@@ -2574,6 +2642,13 @@ export function FilesApp({
         selectedItems={selectedItems}
         onClose={() => setItemMenu(null)}
         onOpen={handleActivateItem}
+        onToggleAppHidden={(target) => {
+          if (target.desktopEntry) void setAppHidden(target.desktopEntry, !target.isHidden);
+        }}
+        onUninstallApp={(target) => {
+          const flatpakId = target.desktopEntry && flatpakIdOf(target.desktopEntry);
+          if (flatpakId) launchApp("applications", { payload: uninstallLink(flatpakId) });
+        }}
         onOpenWithApp={(target, app) => {
           void openPathWith(target.path, app, { kind: target.kind === "directory" ? "directory" : "file" });
         }}
