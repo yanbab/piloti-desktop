@@ -30,3 +30,8 @@ QTabBar::tab:selected {
     color: #ffffff;
 }
 
+
+/* Summary page: sections follow the window colour instead of a white base. */
+QScrollArea, QScrollArea > QWidget > QWidget, QScrollArea QLabel, #summaryContainer {
+    background-color: transparent;
+}

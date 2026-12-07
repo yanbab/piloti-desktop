@@ -40,6 +40,12 @@ fi
 if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
   timeout 3 xhost +si:localuser:root >/dev/null 2>&1 || true
 fi
+# Follow the session's dark setting (Piloti keeps GNOME's color-scheme in sync).
+QT_STYLE=""
+if command -v gsettings >/dev/null 2>&1 &&
+   [ "$(timeout 3 gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" = "'prefer-dark'" ]; then
+  QT_STYLE="adwaita-dark"
+fi
 {
   echo "=== $(date) launch-installer as $(id -un) ($uid)"
   echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY DISPLAY=${DISPLAY:-} XAUTHORITY=${XAUTHORITY:-}"
@@ -53,8 +59,9 @@ sudo env \
   DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}" \
   QT_QPA_PLATFORM="wayland;xcb" \
   QT_QPA_PLATFORMTHEME=qt6ct \
+  ${QT_STYLE:+QT_STYLE_OVERRIDE="$QT_STYLE"} \
   XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}" \
   XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
   GDK_DEBUG=no-portals \
-  QT_LOGGING_RULES="qt.qpa.*.debug=false" \
-  calamares >>"$LOG" 2>&1
+  QT_LOGGING_RULES="*.debug=false;*.info=false;*.warning=false;qt.qpa.*=false" \
+  calamares 2>&1 | grep --line-buffered -vE '^(qt\.|Qt: |QStandardPaths|QPainter|QFont|QObject::|QSocketNotifier|Gtk-|libEGL|QML |.*QStyleSheetStyle)' >>"$LOG"

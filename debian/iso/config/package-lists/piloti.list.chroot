@@ -52,6 +52,8 @@ efibootmgr
 dosfstools
 e2fsprogs
 rsync
+# Ejects the live medium at the end of the install (finished.conf).
+eject
 squashfs-tools
 os-prober
 xdg-user-dirs
@@ -65,6 +67,11 @@ fonts-cantarell
 
 # fonts
 fonts-noto-color-emoji
+# Core scripts only (Arabic, Hebrew, Devanagari, Thai, ...) so the installer's language
+# list shows no empty boxes. Not fonts-noto-cjk (about 60 MB): the small WenQuanYi font
+# covers Chinese, Japanese and Korean well enough for the installer.
+fonts-noto-core
+fonts-wqy-microhei
 
 # gtk-update-icon-cache, used by the Adwaita-colors hook (hooks/live/0095).
 libgtk-3-bin
