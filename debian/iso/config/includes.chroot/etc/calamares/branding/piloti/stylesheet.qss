@@ -11,7 +11,7 @@
 
 #sidebarMenuApp::item:selected {
     color: #ffffff;
-    background-color: #343437;
+    background-color: #3584e4;
 }
 
 QTabBar::tab {

@@ -224,3 +224,10 @@ Debian packages neither.
 - **Adwaita-colors** (accent icon variants): `hooks/live/0095-...` downloads a
   pinned upstream tag and runs its `setup -i -g` on the Adwaita theme of the
   image. It never fails the build. Neither was built yet: check the first run.
+
+### Installer branding
+
+`config/includes.chroot/etc/calamares/branding/piloti/`: `branding.desc` (strings, colours),
+`stylesheet.qss`, `welcome.png`, a four-page QML slideshow (`show.qml` + `Page.qml`; fr/es texts
+are in `show.qml`). The PNG/JPG images (about 150 KB in all) are generated from the repo's
+wallpaper, icons and screenshots by `node scripts/gen-calamares-branding.mjs`.
