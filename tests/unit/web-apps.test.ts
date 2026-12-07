@@ -64,14 +64,11 @@ describe("resolveInitialSettings web defaults and seeding", () => {
     const nativeFresh = resolveInitialSettings(null, false);
     expect(nativeFresh.installedWebApps).toEqual([]);
     expect(nativeFresh.pinnedAppIds).toEqual([
-      "settings",
       "nautilus",
+      "browser",
       "terminal",
-      "texts",
       "applications",
       "calculator",
-      "selfies",
-      "browser",
     ]);
     expect(nativeFresh.webDefaultsVersion).toBeUndefined();
 
@@ -90,11 +87,8 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "nautilus",
       "browser",
       "terminal",
-      "texts",
-      "calculator",
-      "selfies",
       "applications",
-      "settings",
+      "calculator",
     ]);
     expect(webFresh.installedWebApps).toEqual([...DEFAULT_LAUNCHER_WEB_APPS]);
     expect(webFresh.webAppsSeeded).toBe(true);
@@ -123,10 +117,8 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "terminal",
       "browser",
       "nautilus",
-      "texts",
-      "calculator",
-      "selfies",
       "applications",
+      "calculator",
     ]);
     expect(upgraded.installedWebApps).toHaveLength(
       DEFAULT_LAUNCHER_WEB_APPS.length + 1
@@ -153,11 +145,8 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "nautilus",
       "browser",
       "terminal",
-      "texts",
-      "calculator",
-      "selfies",
       "applications",
-      "settings",
+      "calculator",
     ]);
   });
 
