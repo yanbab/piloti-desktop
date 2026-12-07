@@ -17,7 +17,7 @@ pushes main and the tag, and runs "gh release create" with the .deb.
 
 GitHub then builds, with nothing more to do here:
   - the website and the web demo (Build, Test & Deploy Website Demo, from the push to main);
-  - the Debian image (trixie), attached to the release (Build image, from the release).
+  - the Debian images, attached to the release: trixie first, then sid (testing) (Build image, from the release).
 
 Options:
   --dry-run        check and print the notes, write nothing
@@ -97,7 +97,11 @@ const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
 const commits = run("git", ["log", "--no-merges", "--format=- `%h` %s", range]);
 const summary = notesFile ? fs.readFileSync(path.resolve(notesFile), "utf8").trim() : "";
 const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
-const notes = [intro, summary, commits].filter(Boolean).join("\n\n");
+const images =
+  "Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. " +
+  "**sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. " +
+  "An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).";
+const notes = [intro, summary, commits, images].filter(Boolean).join("\n\n");
 
 const now = new Date();
 const iso = now.toISOString().slice(0, 10);
@@ -159,7 +163,7 @@ show("gh", ["release", "create", tag, ...(noBuild ? [] : [deb]), "--title", tag,
 console.log(`
 Released ${tag}. GitHub now builds, without your machine:
   - website and demo: Build, Test & Deploy Website Demo (push to main)
-  - Debian image (trixie), attached to the release when done: Build image (release)
+  - Debian images (trixie, then sid), attached to the release as each is done: Build image (release)
 Follow them: gh run list --limit 5   or   gh run watch`);
 if (watch) {
   await new Promise((r) => setTimeout(r, 15000)); // let the runs appear
