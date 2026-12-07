@@ -22,7 +22,7 @@ export const start: AppMain = (root, domicile) =>
     { appId: "applications", title: "Applications", decorations: "host" },
     async (module) => {
       const payload = await module.takeOpenFile();
-      const { host: app, files, desktop, instance } = module;
+      const { host: app, files, desktop, instance, calls } = module;
       const piloti = withModuleVfs(domicile, app.vfs);
       const host = createStandaloneApplicationsHost({
         desktop: { current: desktop.current },
@@ -31,6 +31,9 @@ export const start: AppMain = (root, domicile) =>
         launch: (appId, openPayload) =>
           app.apps.launch(appId, openPayload ? { payload: openPayload } : undefined),
         notify: app.notify,
+        setBadgeCount: (count) => void calls.apps.setBadgeCount("applications", count),
+        setProgress: (progress) =>
+          void calls.apps.setProgress("applications", progress === undefined ? -1 : progress),
       });
       return () => (
         <DomicileProvider domicile={piloti as never}>

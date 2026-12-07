@@ -89,6 +89,7 @@ import {
   dockFolderLabel,
   effectiveDockFolders,
   normalizeDockFolderPath,
+  placeDockFolder,
   removeDockFolder,
   resolveDefaultDockFolders,
 } from "@/shell/dock/dock-folders";
@@ -96,6 +97,9 @@ import { DockFolderStack } from "./DockFolderStack";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
+
+const DROP_FOLDER_SLOT_ATTR = "data-drop-folder-slot";
+const DOCK_FOLDER_SORT_PREFIX = "dock-folder:";
 
 export const Dock = React.memo(function Dock() {
   countRender("Dock");
@@ -184,6 +188,15 @@ export const Dock = React.memo(function Dock() {
     },
     [updateSettings]
   );
+  const placeFolderInDock = React.useCallback(
+    (path: string, before?: string | null) => {
+      const next = placeDockFolder(dockFoldersRef.current, path, before);
+      if (next.join("\0") !== dockFoldersRef.current.join("\0")) {
+        updateSettings({ dockFolders: next });
+      }
+    },
+    [updateSettings]
+  );
   const removeFolderFromDock = React.useCallback(
     (path: string) => {
       setOpenStack((cur) => (cur?.path === path ? null : cur));
@@ -237,12 +250,19 @@ export const Dock = React.memo(function Dock() {
     filledRoomRef.current?.close(false);
     filledRoomRef.current = null;
   }, [settings.pinnedAppIds]);
+  const filledFolderRoomRef = React.useRef<ReturnType<typeof createDropGap> | null>(null);
+  React.useLayoutEffect(() => {
+    filledFolderRoomRef.current?.close(false);
+    filledFolderRoomRef.current = null;
+  }, [dockFolders]);
   const verticalRef = React.useRef(false);
   verticalRef.current = settings.dockPosition === "left" || settings.dockPosition === "right";
 
   React.useEffect(() => {
     let gap: ReturnType<typeof createDropGap> | null = null;
     let placed: string | null | undefined;
+    let folderGap: ReturnType<typeof createDropGap> | null = null;
+    let placedFolder: string | null | undefined;
     let closing = 0;
     const keepGap = () => {
       window.clearTimeout(closing);
@@ -253,6 +273,9 @@ export const Dock = React.memo(function Dock() {
       gap?.close();
       gap = null;
       placed = undefined;
+      folderGap?.close();
+      folderGap = null;
+      placedFolder = undefined;
       setPlacingApp(false);
     };
     const axis = () => (verticalRef.current ? "y" : "x");
@@ -262,6 +285,13 @@ export const Dock = React.memo(function Dock() {
         .elementsFromPoint(x, y)
         .find((el) => el.hasAttribute(attribute))
         ?.closest('[data-slot="dock"]');
+    const inFoldersSection = (dock: Element, x: number, y: number): boolean => {
+      if (dockAt(x, y, "data-dock-folder-path")) return true;
+      const sep = dock.querySelector("[data-dock-separator]");
+      if (!sep) return false;
+      const r = sep.getBoundingClientRect();
+      return verticalRef.current ? y >= r.bottom : x >= r.right;
+    };
     const handleFileDrag = (e: Event) => {
       const detail = (
         e as CustomEvent<{
@@ -281,15 +311,22 @@ export const Dock = React.memo(function Dock() {
         setDropTargetAppId(null);
         setItemDragged(false);
         // A drop is announced after the drag ends: it takes the gap over first.
-        if (gap) closing ||= window.setTimeout(endPlacing, 0);
+        if (gap || folderGap) closing ||= window.setTimeout(endPlacing, 0);
         return;
       }
       const { clientX, clientY, item } = detail;
       setItemDragged(true);
+      const draggedItems = detail.items ?? [item];
       // The same hit test as every drop: a window over the Dock hides it.
-      const target = resolveTopDropTarget(clientX, clientY, []);
+      const allDirectories = draggedItems.every((i) => i.kind === "directory");
+      const target = resolveTopDropTarget(clientX, clientY, [], {
+        isDirectory: allDirectories,
+      });
       const hoveredId = target?.kind === "dock" ? target.appId : null;
-      if ((detail.items ?? [item]).some(isAppLauncherItem)) {
+      if (draggedItems.some(isAppLauncherItem)) {
+        folderGap?.close();
+        folderGap = null;
+        placedFolder = undefined;
         setDropTargetAppId(null);
         const dock = hoveredId ? dockAt(clientX, clientY, "data-dock-app-id") : null;
         if (!dock) {
@@ -302,7 +339,26 @@ export const Dock = React.memo(function Dock() {
         placed = (gap ??= createDropGap(axis())).place(dock, { x: clientX, y: clientY });
         return;
       }
-      endPlacing();
+      gap?.close();
+      gap = null;
+      placed = undefined;
+      if (allDirectories && hoveredId === "__dock__") {
+        const dock = dockAt(clientX, clientY, "data-dock-app-id");
+        if (dock && inFoldersSection(dock, clientX, clientY)) {
+          keepGap();
+          setDropTargetAppId(null);
+          setPlacingApp(true);
+          placedFolder = (folderGap ??= createDropGap(axis(), DROP_FOLDER_SLOT_ATTR)).place(dock, {
+            x: clientX,
+            y: clientY,
+          });
+          return;
+        }
+      }
+      folderGap?.close();
+      folderGap = null;
+      placedFolder = undefined;
+      setPlacingApp(false);
       // A file lights only a tile that opens it.
       const opens =
         (hoveredId === "texts" && item.kind === "file") ||
@@ -329,8 +385,15 @@ export const Dock = React.memo(function Dock() {
           : [];
       // Apps are pinned where the gap showed (or where they were dropped).
       const apps = droppedItems.filter(isAppLauncherItem);
+      const dockDirs =
+        detail?.appId === "__dock__"
+          ? droppedItems.filter((i) => !apps.includes(i) && i.kind === "directory" && Boolean(i.path))
+          : [];
       if (apps.length > 0) {
         keepGap();
+        folderGap?.close();
+        folderGap = null;
+        placedFolder = undefined;
         const point = { x: detail.clientX ?? 0, y: detail.clientY ?? 0 };
         const dock = dockAt(point.x, point.y, "data-dock-app-id");
         const before = placed !== undefined ? placed : dock ? dropBefore(dock, point, axis()) : undefined;
@@ -348,11 +411,34 @@ export const Dock = React.memo(function Dock() {
             setPlacingApp(false);
           }),
         );
+      } else if (dockDirs.length > 0) {
+        keepGap();
+        const point = { x: detail.clientX ?? 0, y: detail.clientY ?? 0 };
+        const dock = dockAt(point.x, point.y, "data-dock-app-id");
+        const before =
+          placedFolder !== undefined
+            ? placedFolder
+            : dock
+              ? dropBefore(dock, point, axis(), DROP_FOLDER_SLOT_ATTR)
+              : undefined;
+        const room = folderGap;
+        folderGap = null;
+        placedFolder = undefined;
+        setItemDragged(false);
+        filledFolderRoomRef.current = room;
+        for (const dir of dockDirs) {
+          placeFolderInDock(dir.path, before);
+        }
+        requestAnimationFrame(() => {
+          filledFolderRoomRef.current?.close();
+          filledFolderRoomRef.current = null;
+          setPlacingApp(false);
+        });
       } else {
         endPlacing();
       }
       for (const item of droppedItems) {
-        if (!item.path || apps.includes(item)) continue;
+        if (!item.path || apps.includes(item) || dockDirs.includes(item)) continue;
         if (detail?.appId === "texts" && item.kind === "file") {
           launchApp("texts", { payload: item.path });
         } else if (
@@ -376,7 +462,7 @@ export const Dock = React.memo(function Dock() {
       window.removeEventListener("residence:file-drop-dock", handleFileDrop);
       endPlacing();
     };
-  }, [addFolderToDock, launchApp]);
+  }, [addFolderToDock, launchApp, placeFolderInDock]);
   const [contextTarget, setContextTarget] = React.useState<
     { kind: "dock" } | { kind: "trash" } | { kind: "drive"; id: string } | { kind: "app"; appId: string } | { kind: "folder"; path: string }
   >({ kind: "dock" });
@@ -600,11 +686,22 @@ export const Dock = React.memo(function Dock() {
   const onDockDragEnd = React.useCallback((e: DragEndEvent) => {
     setDraggingAppId(null);
     setDragOverlay(null);
-    const current = pinnedIdsRef.current;
-    const from = current.indexOf(String(e.active.id));
-    const to = e.over ? current.indexOf(String(e.over.id)) : -1;
-    if (from >= 0 && to >= 0 && from !== to) {
-      updateSettingsRef.current({ pinnedAppIds: arrayMove([...current], from, to) });
+    const activeId = String(e.active.id);
+    const overId = e.over ? String(e.over.id) : "";
+    if (activeId.startsWith(DOCK_FOLDER_SORT_PREFIX) && overId.startsWith(DOCK_FOLDER_SORT_PREFIX)) {
+      const current = dockFoldersRef.current;
+      const from = current.indexOf(activeId.slice(DOCK_FOLDER_SORT_PREFIX.length));
+      const to = current.indexOf(overId.slice(DOCK_FOLDER_SORT_PREFIX.length));
+      if (from >= 0 && to >= 0 && from !== to) {
+        updateSettingsRef.current({ dockFolders: arrayMove([...current], from, to) });
+      }
+    } else {
+      const current = pinnedIdsRef.current;
+      const from = current.indexOf(activeId);
+      const to = e.over ? current.indexOf(overId) : -1;
+      if (from >= 0 && to >= 0 && from !== to) {
+        updateSettingsRef.current({ pinnedAppIds: arrayMove([...current], from, to) });
+      }
     }
     requestAnimationFrame(() => {
       didReorderRef.current = false;
@@ -943,6 +1040,7 @@ export const Dock = React.memo(function Dock() {
 
           {/* Trash Separator (drag up/down to resize Dock) & XDG Trash Icon */}
           <DockSeparator
+            data-dock-separator=""
             resizable
             resizeSize={activeDockSize}
             minSize={24}
@@ -958,43 +1056,65 @@ export const Dock = React.memo(function Dock() {
             }}
           />
 
+          <SortableContext
+            items={dockFolders.map((p) => `${DOCK_FOLDER_SORT_PREFIX}${p}`)}
+            strategy={isVerticalDock ? verticalListSortingStrategy : horizontalListSortingStrategy}
+          >
           {dockFolders.map((folderPath) => {
             const label = dockFolderLabel(folderPath);
             const stackOpen = openStack?.path === folderPath;
             const folderKey = `folder:${folderPath}`;
             const progressKey = folderKey.toLowerCase();
             return (
-              <DockItem
-                key={folderKey}
-                label={stackOpen ? undefined : label}
-                tileProps={{
-                  "data-dock-context": folderKey,
-                  "data-dock-folder-path": folderPath,
-                  "data-vfs-drop-path": folderPath,
-                }}
-                progress={
-                  progressKey in xdgProgress ? xdgProgress[progressKey] : undefined
-                }
-                urgent={Boolean(xdgUrgent[progressKey])}
-                onClick={(e) => {
-                  const tile = e.currentTarget.parentElement ?? e.currentTarget;
-                  setXdgAppUrgent(folderKey, false);
-                  setOpenStack(
-                    stackOpen
-                      ? null
-                      : { path: folderPath, anchor: tile.getBoundingClientRect() }
-                  );
-                }}
-              >
-                <AppSquircleIcon
-                  iconUrl={getAppIconUrl("folder")}
-                  iconName="folder"
-                  open={stackOpen}
-                  className="size-full"
-                />
-              </DockItem>
+              <SortableDockTile key={folderKey} id={`${DOCK_FOLDER_SORT_PREFIX}${folderPath}`}>
+                {(sortable) => (
+                  <DockItem
+                    label={stackOpen ? undefined : label}
+                    tileRef={sortable.setNodeRef}
+                    tileProps={{
+                      ...sortable.listeners,
+                      style: {
+                        transform: CSS.Translate.toString(sortable.transform),
+                        transition: sortable.transition,
+                        opacity: sortable.isDragging ? 0 : undefined,
+                      },
+                      "data-dock-context": folderKey,
+                      "data-dock-folder-path": folderPath,
+                      "data-vfs-drop-path": folderPath,
+                      [DROP_FOLDER_SLOT_ATTR]: folderPath,
+                      onClickCapture: (e) => {
+                        if (didReorderRef.current) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }
+                      },
+                    }}
+                    progress={
+                      progressKey in xdgProgress ? xdgProgress[progressKey] : undefined
+                    }
+                    urgent={Boolean(xdgUrgent[progressKey])}
+                    onClick={(e) => {
+                      const tile = e.currentTarget.parentElement ?? e.currentTarget;
+                      setXdgAppUrgent(folderKey, false);
+                      setOpenStack(
+                        stackOpen
+                          ? null
+                          : { path: folderPath, anchor: tile.getBoundingClientRect() }
+                      );
+                    }}
+                  >
+                    <AppSquircleIcon
+                      iconUrl={getAppIconUrl("folder")}
+                      iconName="folder"
+                      open={stackOpen}
+                      className="size-full"
+                    />
+                  </DockItem>
+                )}
+              </SortableDockTile>
             );
           })}
+          </SortableContext>
 
           <DockDrives
             drives={drives}
@@ -1264,6 +1384,20 @@ export const Dock = React.memo(function Dock() {
                 squircle={overlayApp.isWebApp}
                 className="size-full"
                 glyphClassName="size-[56%]"
+              />
+            </div>
+          ) : dragOverlay?.id.startsWith(DOCK_FOLDER_SORT_PREFIX) ? (
+            <div
+              data-dnd-kit-overlay=""
+              ref={liftOverlayRef}
+              style={{ width: dragOverlay.size, height: dragOverlay.size }}
+              className="cursor-grabbing"
+            >
+              <AppSquircleIcon
+                iconUrl={getAppIconUrl("folder")}
+                iconName="folder"
+                open={false}
+                className="size-full"
               />
             </div>
           ) : null}

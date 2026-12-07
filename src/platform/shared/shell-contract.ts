@@ -5,6 +5,7 @@
 import { vfsWatchInfo } from "@/core/devlog/logged-vfs";
 import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { SHELL_API_VERSION } from "@/core/ports/shell-calls";
+import { setXdgAppBadgeCount, setXdgAppProgress } from "@/core/xdg/xdg-badge-count";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export function createShellContract(piloti: Piloti) {
@@ -17,6 +18,9 @@ export function createShellContract(piloti: Piloti) {
       launch: apps.launch,
       getSetting: apps.getSetting,
       setSetting: apps.setSetting,
+      setBadgeCount: (appId: string, count: number) => setXdgAppBadgeCount(appId, count),
+      setProgress: (appId: string, progress: number | null) =>
+        setXdgAppProgress(appId, progress === null ? null : progress < 0 ? undefined : progress),
     },
     windows: {
       focus: windows.focus,

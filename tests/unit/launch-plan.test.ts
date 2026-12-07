@@ -80,6 +80,7 @@ describe("launch plan", () => {
       argv: ["gnome-calculator"],
     });
     expect(planLaunch("com.example.App", {}, context())).toEqual({ kind: "program", argv: ["flatpak", "run", "com.example.App"] });
+    expect(planLaunch("flatpak:com.example.App", {}, context())).toEqual({ kind: "program", argv: ["flatpak", "run", "com.example.App"] });
     expect(planLaunch("kitty", {}, context())).toEqual({ kind: "program", argv: ["kitty"] });
   });
 

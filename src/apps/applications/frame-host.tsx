@@ -30,6 +30,9 @@ export function FrameApplicationsApp({
         void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       notify: ({ summary, body }) =>
         postToShell({ type: "piloti:notify", windowId, summary, body }),
+      setBadgeCount: (count) => void shellCalls.apps.setBadgeCount("applications", count),
+      setProgress: (progress) =>
+        void shellCalls.apps.setProgress("applications", progress === undefined ? -1 : progress),
     });
   });
 

@@ -45,6 +45,14 @@ describe("xdg-desktop Desktop Entry parser", () => {
         icon: "org.gnome.Nautilus",
       })
     ).toEqual(["nautilus", "--new-window", "--icon", "org.gnome.Nautilus", "-c", "Files"]);
+    expect(
+      expandExecArgv("/usr/bin/flatpak run --file-forwarding com.example.App @@u %u @@", {})
+    ).toEqual(["/usr/bin/flatpak", "run", "--file-forwarding", "com.example.App"]);
+    expect(
+      expandExecArgv("/usr/bin/flatpak run --file-forwarding com.example.App @@u %u @@", {
+        filesOrUrls: ["https://example.com"],
+      })
+    ).toEqual(["/usr/bin/flatpak", "run", "--file-forwarding", "com.example.App", "@@u", "https://example.com", "@@"]);
   });
 
   test("computes nested Desktop File IDs", () => {

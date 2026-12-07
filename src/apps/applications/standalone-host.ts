@@ -23,6 +23,8 @@ export interface StandaloneApplicationsPort {
   iconFiles: IconFiles;
   launch(appId: string, payload?: string): void;
   notify(notification: { summary: string; body?: string }): void;
+  setBadgeCount?: (count: number) => void;
+  setProgress?: (progress: number | null | undefined) => void;
 }
 
 function store<T>(initial: T) {
@@ -78,6 +80,8 @@ export function createStandaloneApplicationsHost(
       port.launch(appId, options?.payload),
     notify: ({ summary, body }: { summary: string; body: string }) =>
       port.notify({ summary, body }),
+    setBadgeCount: (count: number) => port.setBadgeCount?.(count),
+    setProgress: (progress: number | null | undefined) => port.setProgress?.(progress),
   };
 
   return {

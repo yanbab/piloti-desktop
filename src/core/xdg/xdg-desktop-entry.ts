@@ -235,7 +235,19 @@ function expandExecArgv(
   const argv: string[] = [];
   const targets = context.filesOrUrls ?? [];
 
-  for (const token of rawTokens) {
+  for (let tIdx = 0; tIdx < rawTokens.length; tIdx++) {
+    const token = rawTokens[tIdx]!;
+    // Flatpak file-forwarding markers (`@@u %u @@`, `@@ %f @@`) have no effect without targets.
+    if (
+      targets.length === 0 &&
+      /^@@[uUfF]?$/.test(token) &&
+      tIdx + 2 < rawTokens.length &&
+      /^%[fFuU]$/.test(rawTokens[tIdx + 1]!) &&
+      rawTokens[tIdx + 2] === "@@"
+    ) {
+      tIdx += 2;
+      continue;
+    }
     if (token === "%F" || token === "%U") {
       if (targets.length > 0) argv.push(...targets);
       continue;

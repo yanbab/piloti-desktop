@@ -626,7 +626,7 @@ export const MenuBar = React.memo(function MenuBar() {
     }
 
     const shellMenu = "Piloti";
-    add([shellMenu], _("About Computer"), () => setAboutOpen(true));
+    add([shellMenu], _("About"), () => setAboutOpen(true));
     add([shellMenu], _("Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
     add([shellMenu], _("Applications"), () => launchApp("applications"));
     add([_("Desktop")], _("Reload desktop"), () => window.location.reload());
@@ -767,7 +767,7 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarTrigger>
             <MenubarContent alignOffset={6}>
               <MenubarItem onClick={() => setAboutOpen(true)}>
-                {_("About Computer")}
+                {_("About")}
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
@@ -776,7 +776,7 @@ export const MenuBar = React.memo(function MenuBar() {
                   launchApp("settings");
                 }}
               >
-                {_("Settings")}
+                {_("Settings…")}
                 <MenuShortcutLabel
                   shortcut="Alt+,"
                   model={settings.computerModel}
@@ -788,7 +788,7 @@ export const MenuBar = React.memo(function MenuBar() {
                   launchApp("applications");
                 }}
               >
-                {_("Applications")}
+                {_("Applications…")}
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>

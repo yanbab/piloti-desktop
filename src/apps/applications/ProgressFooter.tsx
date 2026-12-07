@@ -26,16 +26,16 @@ function statusHeading(op: ActiveOperation): string {
  */
 export const ProgressFooter = React.memo(function ProgressFooter({
   operation,
+  alwaysShow = false,
   expanded,
   onToggleExpanded,
   onCancel,
-  onDismiss,
 }: {
   operation: ActiveOperation | null;
+  alwaysShow?: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
   onCancel: () => void;
-  onDismiss: () => void;
 }) {
   const logRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -44,15 +44,22 @@ export const ProgressFooter = React.memo(function ProgressFooter({
     logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [expanded, operation?.logs.length]);
 
-  if (!operation) return null;
+  if (!operation) {
+    if (!alwaysShow) return null;
+    return (
+      <div className="piloti-apps-progress-footer">
+        <div className="piloti-apps-progress-bar-row">
+          <div className="piloti-apps-progress-status-group">
+            <span className="piloti-apps-progress-kind">{_("Ready")}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const isRunning = operation.status === "running";
-  const tone =
-    operation.status === "error"
-      ? "error"
-      : operation.kind === "removing"
-        ? "removing"
-        : "default";
+  const showProgressBar = isRunning || operation.status === "error";
+  const tone = operation.status === "error" ? "error" : "default";
 
   return (
     <div className="piloti-apps-progress-footer">
@@ -88,35 +95,32 @@ export const ProgressFooter = React.memo(function ProgressFooter({
             onClick={onToggleExpanded}
             className="piloti-apps-progress-trigger"
           >
-            <div
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              {...(operation.progress !== null
-                ? { "aria-valuenow": operation.progress }
-                : {})}
-              className="piloti-apps-progress-track"
-            >
-              {operation.progress === null && isRunning ? (
-                <div
-                  data-indeterminate="true"
-                  data-tone={tone}
-                  className="piloti-apps-progress-fill"
-                />
-              ) : (
-                <div
-                  data-tone={tone}
-                  style={{
-                    width: `${operation.progress ?? (operation.status === "done" ? 100 : 0)}%`,
-                  }}
-                  className="piloti-apps-progress-fill"
-                />
-              )}
-            </div>
-            {operation.progress !== null && (
-              <span className="piloti-apps-progress-pct">
-                {operation.progress}%
-              </span>
+            {showProgressBar && (
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                {...(operation.progress !== null
+                  ? { "aria-valuenow": operation.progress }
+                  : {})}
+                className="piloti-apps-progress-track"
+              >
+                {operation.progress === null && isRunning ? (
+                  <div
+                    data-indeterminate="true"
+                    data-tone={tone}
+                    className="piloti-apps-progress-fill"
+                  />
+                ) : (
+                  <div
+                    data-tone={tone}
+                    style={{
+                      width: `${operation.progress ?? 0}%`,
+                    }}
+                    className="piloti-apps-progress-fill"
+                  />
+                )}
+              </div>
             )}
             {expanded ? (
               <ChevronUpIcon className="size-3.5" />
@@ -125,7 +129,7 @@ export const ProgressFooter = React.memo(function ProgressFooter({
             )}
           </button>
 
-          {isRunning ? (
+          {isRunning && (
             <Button
               type="button"
               size="sm"
@@ -136,17 +140,6 @@ export const ProgressFooter = React.memo(function ProgressFooter({
               <XIcon className="mr-1 size-3" />
               {_("Cancel")}
             </Button>
-          ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-label={_("Dismiss")}
-              onClick={onDismiss}
-            >
-              <XIcon className="mr-1 size-3" />
-              {_("Close")}
-            </Button>
           )}
         </div>
       </div>
@@ -156,12 +149,6 @@ export const ProgressFooter = React.memo(function ProgressFooter({
           id="applications-progress-details"
           className="piloti-apps-progress-details"
         >
-          <div className="piloti-apps-progress-details-meta">
-            <span className="truncate">$ {operation.command}</span>
-            <span className="shrink-0">
-              {_("%d lines", operation.logs.length)}
-            </span>
-          </div>
           <div ref={logRef} className="piloti-apps-progress-logs">
             {operation.logs.map((entry) => (
               <div

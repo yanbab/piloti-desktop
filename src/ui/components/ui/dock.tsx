@@ -365,7 +365,7 @@ function DockItem({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress === null ? undefined : Math.round(progress * 100)}
-          className="pointer-events-none absolute inset-x-[10%] bottom-[5%] z-20 h-[11cqw] overflow-hidden rounded-full border-[1.5px] border-white/90 bg-black/60 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
+          className="pointer-events-none absolute inset-x-[10%] bottom-[5%] z-20 h-[6px] overflow-hidden rounded-full border border-white/90 bg-black/60 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
         >
           {progress === null ? (
             <span className="absolute inset-y-0 left-0 w-2/5 animate-[dock-progress-indeterminate_1.1s_ease-in-out_infinite] rounded-full bg-white motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60" />

@@ -363,10 +363,11 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "View",
       items: [
-        { label: "Sort by Default", actionId: "applications:sort-default", checked: true },
+        { label: "Sort by Popularity", actionId: "applications:sort-popularity", checked: true },
         { label: "Sort by Name", actionId: "applications:sort-name", checked: false },
-        { label: "Sort by Category", actionId: "applications:sort-category", checked: false },
-        { label: "Sort by Installed", actionId: "applications:sort-installed", checked: false, separatorAfter: true },
+        { label: "Sort by Newest", actionId: "applications:sort-newest", checked: false },
+        { label: "Sort by New Versions", actionId: "applications:sort-updated", checked: false, separatorAfter: true },
+        { label: "Always Show Statusbar", actionId: "applications:toggle-statusbar", checked: false, separatorAfter: true },
         { label: "Refresh Software Catalog", actionId: "applications:refresh", separatorAfter: true },
         { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
       ],

@@ -16,6 +16,7 @@ export {
   parseFlatpakProgress,
   parseFlatpakProgressPercent,
   probeFlatpakCapabilities,
+  probeFlatpakInstallRequirements,
   refreshFlatpakAppstream,
   runAptUpdateAndFlatpakRefresh,
   runAptUpgrade,
@@ -33,6 +34,8 @@ export type {
   FlatpakAppDetails,
   FlatpakAppEntry,
   FlatpakCapabilities,
+  FlatpakInstallPreview,
+  FlatpakInstallRequirement,
   FlatpakStreamUpdate,
   FlatpakUpdateEntry,
 } from "@/platform/native/flatpak";

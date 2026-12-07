@@ -2,6 +2,8 @@ import * as React from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpCircleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   FlaskConicalIcon,
   Gamepad2Icon,
   MusicIcon,
@@ -16,6 +18,7 @@ import {
   CheckCircle2Icon,
   Code2Icon,
   ExternalLinkIcon,
+  LayoutGridIcon,
   LayersIcon,
   Loader2Icon,
   SparklesIcon,
@@ -61,11 +64,7 @@ const FLATPAK_PERMISSION_DEFS: ReadonlyArray<{
   { key: "devices", label: "Devices & USB" },
 ];
 import { _ } from "@/core/util/i18n";
-import {
-  setXdgAppBadgeCount,
-  setXdgAppProgress,
-  setXdgAppUrgent,
-} from "@/core/xdg/xdg-badge-count";
+import { setXdgAppUrgent } from "@/core/xdg/xdg-badge-count";
 import { publishWindowMenuState } from "@/platform/shared/app-bridge";
 import {
   ensureFlathubRemote,
@@ -74,6 +73,7 @@ import {
   getFlatpakAppDetails,
   getFlatpakPermissions,
   type FlatpakAppDetails,
+  type FlatpakInstallPreview,
   getPopularFlathubApps,
   installAptPackage,
   installDebPackage,
@@ -84,7 +84,9 @@ import {
   listInstalledFlatpaks,
   loadPopularFlathubHits,
   probeFlatpakCapabilities,
+  probeFlatpakInstallRequirements,
   refreshFlatpakAppstream,
+  runAptUpdateAndFlatpakRefresh,
   runAptUpgrade,
   searchFlatpaks,
   setFlatpakPermissionOverride,
@@ -101,6 +103,8 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { Button } from "@/ui/components/ui/button";
+import { Checkbox } from "@/ui/components/ui/checkbox";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -131,7 +135,8 @@ const PRIMARY_SIDEBAR_KEYS: Array<{
   label: string;
   icon: React.ReactNode;
 }> = [
-  { id: "all", label: "Explore", icon: <SparklesIcon className="size-4" /> },
+  { id: "discover", label: "Discover", icon: <SparklesIcon className="size-4" /> },
+  { id: "all", label: "All", icon: <LayoutGridIcon className="size-4" /> },
   { id: "installed", label: "Installed", icon: <CheckCircle2Icon className="size-4" /> },
   { id: "updates", label: "Updates", icon: <ArrowUpCircleIcon className="size-4" /> },
 ];
@@ -322,13 +327,31 @@ export function ApplicationsApp({
   const piloti = usePiloti();
   const { systemServices } = useCapabilities();
   const { refreshApps } = host.useApps();
-  const { launchApp, notify } = host.useActions();
+  const { launchApp, notify, setBadgeCount, setProgress } = host.useActions();
 
-  const [category, setCategory] = React.useState<ApplicationsCategory>("all");
+  const [category, setCategory] = React.useState<ApplicationsCategory>("discover");
   const [query, setQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [sortMode, setSortMode] = React.useState<SortMode>("default");
+  const [sortMode, setSortMode] = React.useState<SortMode>("popularity");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [alwaysShowStatusbar, setAlwaysShowStatusbar] = React.useState<boolean>(() => {
+    const saved = readVfsStateJson<{ alwaysShowStatusbar?: boolean }>(VFS_STATE_PATHS.appStoreMeta);
+    return Boolean(saved?.alwaysShowStatusbar);
+  });
+  const [deleteDataChoice, setDeleteDataChoice] = React.useState<boolean>(() => {
+    const saved = readVfsStateJson<{ deleteDataOnUninstall?: boolean }>(VFS_STATE_PATHS.appStoreMeta);
+    return Boolean(saved?.deleteDataOnUninstall);
+  });
+  const [confirmUninstall, setConfirmUninstall] = React.useState<{
+    item: FlatpakCatalogItem;
+    deleteData: boolean;
+  } | null>(null);
+  const [confirmInstall, setConfirmInstall] = React.useState<{
+    item: FlatpakCatalogItem;
+    preview: FlatpakInstallPreview;
+  } | null>(null);
+  const [expandedFlatpakUpdates, setExpandedFlatpakUpdates] = React.useState<Record<string, boolean>>({});
+  const [aptExpanded, setAptExpanded] = React.useState(false);
 
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
   const sidebarRef = React.useRef<HTMLElement | null>(null);
@@ -360,10 +383,11 @@ export function ApplicationsApp({
   const progressExpandedRef = React.useRef(false);
   progressExpandedRef.current = progressExpanded;
 
+  const [probingInstall, setProbingInstall] = React.useState(false);
   const busyRef = React.useRef(false);
   const abortRef = React.useRef<AbortController | null>(null);
   const logSeqRef = React.useRef(1);
-  const isBusy = activeOp?.status === "running";
+  const isBusy = activeOp?.status === "running" || probingInstall;
 
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
   const [appDetails, setAppDetails] = React.useState<FlatpakAppDetails | null>(null);
@@ -459,22 +483,19 @@ export function ApplicationsApp({
 
   // Sync Dock badge count and live progress bar.
   React.useEffect(() => {
-    setXdgAppBadgeCount("applications", flatpakUpdates.length + aptUpdates.length);
-  }, [aptUpdates.length, flatpakUpdates.length]);
+    setBadgeCount(flatpakUpdates.length + aptUpdates.length);
+  }, [aptUpdates.length, flatpakUpdates.length, setBadgeCount]);
 
   React.useEffect(() => {
     if (activeOp && activeOp.status === "running") {
-      setXdgAppProgress(
-        "applications",
-        activeOp.progress === null ? null : activeOp.progress / 100,
-      );
+      setProgress(activeOp.progress === null ? null : activeOp.progress / 100);
     } else {
-      setXdgAppProgress("applications", undefined);
+      setProgress(undefined);
     }
     return () => {
-      setXdgAppProgress("applications", undefined);
+      setProgress(undefined);
     };
-  }, [activeOp]);
+  }, [activeOp, setProgress]);
 
   // Debounced Flathub / flatpak CLI search.
   React.useEffect(() => {
@@ -601,11 +622,18 @@ export function ApplicationsApp({
       });
     }
     const q = query.trim().toLowerCase();
+    const matchesQuery = (item: FlatpakCatalogItem) =>
+      !q ||
+      item.title.toLowerCase().includes(q) ||
+      item.subtitle.toLowerCase().includes(q) ||
+      item.appId.toLowerCase().includes(q);
+
     const list = catalogItems.filter((item) => {
       if (category === "installed" && !item.installed) return false;
       if (category === "gnome-apps" && !GNOME_IDS.has(item.appId)) return false;
       if (category === "kde-apps" && !KDE_IDS.has(item.appId)) return false;
       if (
+        category !== "discover" &&
         category !== "all" &&
         category !== "installed" &&
         category !== "updates" &&
@@ -615,25 +643,69 @@ export function ApplicationsApp({
       ) {
         return false;
       }
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.appId.toLowerCase().includes(q)
-      );
+      return matchesQuery(item);
     });
 
-    if (sortMode === "default") return list;
+    if (sortMode === "popularity") {
+      return [...list].sort((a, b) => {
+        const diff = (b.flatpak.installsLastMonth ?? 0) - (a.flatpak.installsLastMonth ?? 0);
+        return diff !== 0 ? diff : 0;
+      });
+    }
     return [...list].sort((a, b) => {
-      if (sortMode === "installed") {
-        if (a.installed !== b.installed) return a.installed ? -1 : 1;
-      } else if (sortMode === "category") {
-        const cmp = a.category.localeCompare(b.category);
-        if (cmp !== 0) return cmp;
+      if (sortMode === "newest") {
+        const diff = (b.flatpak.addedAt ?? 0) - (a.flatpak.addedAt ?? 0);
+        if (diff !== 0) return diff;
+      } else if (sortMode === "updated") {
+        const diff = (b.flatpak.updatedAt ?? 0) - (a.flatpak.updatedAt ?? 0);
+        if (diff !== 0) return diff;
       }
       return a.title.localeCompare(b.title);
     });
   }, [catalogItems, category, installedSet, mimeFilter, query, sortMode]);
+
+  const queryCounts = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matching = q
+      ? catalogItems.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.subtitle.toLowerCase().includes(q) ||
+            item.appId.toLowerCase().includes(q),
+        )
+      : catalogItems;
+    const byCategory = new Map<string, number>();
+    let installedCount = 0;
+    for (const item of matching) {
+      if (item.installed) installedCount++;
+      byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
+      if (GNOME_IDS.has(item.appId)) byCategory.set("gnome-apps", (byCategory.get("gnome-apps") ?? 0) + 1);
+      if (KDE_IDS.has(item.appId)) byCategory.set("kde-apps", (byCategory.get("kde-apps") ?? 0) + 1);
+    }
+    return {
+      all: matching.length,
+      installed: installedCount,
+      byCategory,
+    };
+  }, [catalogItems, query]);
+
+  const discoverSections = React.useMemo(() => {
+    const withIcons = catalogItems.filter((item) => Boolean(item.iconUrl));
+    const popular = [...withIcons]
+      .sort((a, b) => (b.flatpak.installsLastMonth ?? 0) - (a.flatpak.installsLastMonth ?? 0))
+      .slice(0, 6);
+    const updated = [...withIcons]
+      .sort((a, b) => (b.flatpak.updatedAt ?? 0) - (a.flatpak.updatedAt ?? 0))
+      .slice(0, 6);
+    const newest = [...withIcons]
+      .sort((a, b) => (b.flatpak.addedAt ?? 0) - (a.flatpak.addedAt ?? 0))
+      .slice(0, 6);
+    return {
+      popular,
+      updated: updated.some((i) => i.flatpak.updatedAt) ? updated : withIcons.slice(6, 12),
+      newest: newest.some((i) => i.flatpak.addedAt) ? newest : withIcons.slice(12, 18),
+    };
+  }, [catalogItems]);
 
   const featuredItems = React.useMemo(() => {
     const withIcons = catalogItems.filter((item) => Boolean(item.iconUrl));
@@ -843,7 +915,7 @@ export function ApplicationsApp({
     });
   }, []);
 
-  const handleInstall = React.useCallback(
+  const performInstall = React.useCallback(
     (item: FlatpakCatalogItem) => {
       setSelectedId(item.id);
       const remote = item.origin || "flathub";
@@ -900,10 +972,32 @@ export function ApplicationsApp({
     [flatpakCaps.hasUserFlathub, persistDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
   );
 
-  const handleUninstall = React.useCallback(
-    (item: FlatpakCatalogItem) => {
+  const handleInstall = React.useCallback(
+    async (item: FlatpakCatalogItem) => {
+      if (busyRef.current || probingInstall) return;
       setSelectedId(item.id);
-      const command = `flatpak uninstall -y ${item.appId}`;
+      if (systemServices) {
+        setProbingInstall(true);
+        try {
+          const remote = item.origin || "flathub";
+          const preview = await probeFlatpakInstallRequirements(piloti, item.appId, remote);
+          if (preview?.requiresRuntime) {
+            setConfirmInstall({ item, preview });
+            return;
+          }
+        } finally {
+          setProbingInstall(false);
+        }
+      }
+      performInstall(item);
+    },
+    [performInstall, piloti, probingInstall, systemServices],
+  );
+
+  const performUninstall = React.useCallback(
+    (item: FlatpakCatalogItem, deleteData: boolean) => {
+      setSelectedId(item.id);
+      const command = `flatpak uninstall -y ${deleteData ? "--delete-data " : ""}${item.appId}`;
       void startOperation({
         id: `uninstall:${item.appId}`,
         appName: item.title,
@@ -924,6 +1018,7 @@ export function ApplicationsApp({
           }
           return uninstallFlatpakApp(piloti, item.appId, {
             installation: item.installation,
+            deleteData,
             signal,
             onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
           });
@@ -945,6 +1040,13 @@ export function ApplicationsApp({
       });
     },
     [persistDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
+  );
+
+  const handleUninstall = React.useCallback(
+    (item: FlatpakCatalogItem) => {
+      setConfirmUninstall({ item, deleteData: deleteDataChoice });
+    },
+    [deleteDataChoice],
   );
 
   const handleUpdateOne = React.useCallback(
@@ -1055,6 +1157,37 @@ export function ApplicationsApp({
     });
   }, [piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices]);
 
+  const handleCheckAptUpdates = React.useCallback(() => {
+    void startOperation({
+      id: "apt:check",
+      appName: _("System Updates"),
+      kind: "refreshing",
+      command: "pkexec apt update",
+      initialStatus: _("Checking system updates…"),
+      run: async (pushLine, signal) => {
+        if (!systemServices) {
+          return runSimulatedFlatpakStream(
+            [
+              { delayMs: 220, line: "Checking APT package lists…", progress: 50 },
+              { delayMs: 200, line: "All packages are up to date.", progress: 100 },
+            ],
+            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            signal,
+          );
+        }
+        const res = await runAptUpdateAndFlatpakRefresh(piloti);
+        if (res.ok) pushLine("Package lists updated.", 100, "stdout");
+        return res;
+      },
+      onSuccess: async () => {
+        if (systemServices) {
+          await refreshUpdatesList();
+        }
+      },
+      errorNotify: { summary: _("Check failed"), fallbackBody: _("Could not check system updates") },
+    });
+  }, [piloti, refreshUpdatesList, startOperation, systemServices]);
+
   const handleUpgradeSystem = React.useCallback(() => {
     void startOperation({
       id: "apt:upgrade",
@@ -1094,7 +1227,7 @@ export function ApplicationsApp({
   const handleOpen = React.useCallback(
     (item: FlatpakCatalogItem) => {
       if (systemServices) {
-        launchApp(`flatpak:${item.appId}`);
+        launchApp(item.appId);
         return;
       }
       notify({
@@ -1238,13 +1371,14 @@ export function ApplicationsApp({
   React.useEffect(() => {
     if (!windowId) return;
     publishWindowMenuState(windowId, {
-      "applications:sort-default": { checked: sortMode === "default" },
+      "applications:sort-popularity": { checked: sortMode === "popularity" },
       "applications:sort-name": { checked: sortMode === "name" },
-      "applications:sort-category": { checked: sortMode === "category" },
-      "applications:sort-installed": { checked: sortMode === "installed" },
+      "applications:sort-newest": { checked: sortMode === "newest" },
+      "applications:sort-updated": { checked: sortMode === "updated" },
+      "applications:toggle-statusbar": { checked: alwaysShowStatusbar },
       "applications:refresh": { disabled: isBusy },
     });
-  }, [isBusy, sortMode, windowId]);
+  }, [alwaysShowStatusbar, isBusy, sortMode, windowId]);
 
   React.useEffect(() => {
     const onAction = (e: Event) => {
@@ -1261,17 +1395,25 @@ export function ApplicationsApp({
         return;
       }
       switch (detail.actionId) {
-        case "applications:sort-default":
-          setSortMode("default");
+        case "applications:sort-popularity":
+          setSortMode("popularity");
           break;
         case "applications:sort-name":
           setSortMode("name");
           break;
-        case "applications:sort-category":
-          setSortMode("category");
+        case "applications:sort-newest":
+          setSortMode("newest");
           break;
-        case "applications:sort-installed":
-          setSortMode("installed");
+        case "applications:sort-updated":
+          setSortMode("updated");
+          break;
+        case "applications:toggle-statusbar":
+          setAlwaysShowStatusbar((prev) => {
+            const next = !prev;
+            const saved = readVfsStateJson<Record<string, unknown>>(VFS_STATE_PATHS.appStoreMeta) ?? {};
+            writeVfsStateJson(VFS_STATE_PATHS.appStoreMeta, { ...saved, alwaysShowStatusbar: next });
+            return next;
+          });
           break;
         case "applications:refresh":
           handleRefreshCatalog();
@@ -1303,19 +1445,29 @@ export function ApplicationsApp({
     ];
     const firstSep = PRIMARY_SIDEBAR_KEYS.length - 1;
     const secondSep = PRIMARY_SIDEBAR_KEYS.length + COLLECTION_SIDEBAR_KEYS.length - 1;
-    return allEntries.map((entry, idx) => ({
-      id: entry.id,
-      label: _(entry.label),
-      icon: entry.icon,
-      selected: highlightedId === entry.id,
-      onClick: () => setCategory(entry.id),
-      badge:
-        entry.id === "updates" && flatpakUpdates.length > 0
-          ? flatpakUpdates.length
-          : undefined,
-      separatorAfter: idx === firstSep || idx === secondSep,
-    }));
-  }, [flatpakUpdates.length, highlightedId]);
+    const totalUpdates = flatpakUpdates.length + aptUpdates.length;
+    return allEntries.map((entry, idx) => {
+      let badge: number | undefined;
+      if (entry.id === "all") {
+        badge = queryCounts.all;
+      } else if (entry.id === "installed") {
+        badge = queryCounts.installed;
+      } else if (entry.id === "updates") {
+        badge = totalUpdates > 0 ? totalUpdates : undefined;
+      } else if (entry.id !== "discover" && (highlightedId === entry.id || query.trim())) {
+        badge = queryCounts.byCategory.get(entry.id) ?? 0;
+      }
+      return {
+        id: entry.id,
+        label: _(entry.label),
+        icon: entry.icon,
+        selected: highlightedId === entry.id,
+        onClick: () => setCategory(entry.id),
+        badge,
+        separatorAfter: idx === firstSep || idx === secondSep,
+      };
+    });
+  }, [aptUpdates.length, flatpakUpdates.length, highlightedId, query, queryCounts]);
 
   const rowVirtualizer = useVirtualizer({
     count: category === "updates" ? 0 : filteredItems.length,
@@ -1340,6 +1492,21 @@ export function ApplicationsApp({
         if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
           e.preventDefault();
           setSearchOpen(true);
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+          return;
+        }
+        if (
+          category !== "updates" &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key.length === 1 &&
+          e.key !== " " &&
+          !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLElement && e.target.isContentEditable))
+        ) {
+          e.preventDefault();
+          setSearchOpen(true);
+          setQuery((prev) => prev + e.key);
           requestAnimationFrame(() => searchInputRef.current?.focus());
         }
       }}
@@ -1385,9 +1552,14 @@ export function ApplicationsApp({
                 title={selectedItem.title}
                 subtitle={selectedItem.subtitle}
                 detail={
-                  selectedUpdate?.version
-                    ? _("Update available: %s", selectedUpdate.version)
-                    : undefined
+                  [
+                    selectedItem.version ? _("Version %s", selectedItem.version) : null,
+                    selectedUpdate?.version
+                      ? _("Update available: %s", selectedUpdate.version)
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
                 }
               >
                 {!selectedItem.installed ? (
@@ -1458,9 +1630,6 @@ export function ApplicationsApp({
                   value={selectedItem.appId}
                   title={selectedItem.appId}
                 />
-                {selectedItem.version && (
-                  <InfoPaneRow label={_("Version")} value={selectedItem.version} />
-                )}
                 <InfoPaneRow
                   label={_("Status")}
                   value={
@@ -1562,16 +1731,81 @@ export function ApplicationsApp({
         </InfoPane>
       }
       footer={
-        <ProgressFooter
-          operation={activeOp}
-          expanded={progressExpanded}
-          onToggleExpanded={() => setProgressExpanded((prev) => !prev)}
-          onCancel={handleCancelOperation}
-          onDismiss={() => {
-            setActiveOp(null);
-            setProgressExpanded(false);
-          }}
-        />
+        <>
+          <ProgressFooter
+            operation={activeOp}
+            alwaysShow={alwaysShowStatusbar}
+            expanded={progressExpanded}
+            onToggleExpanded={() => setProgressExpanded((prev) => !prev)}
+            onCancel={handleCancelOperation}
+          />
+          {confirmUninstall && (
+            <ConfirmDialog
+              destructive
+              title={_("Uninstall %s?", confirmUninstall.item.title)}
+              description={_(
+                "This application will be removed from your computer.",
+              )}
+              confirmLabel={_("Uninstall")}
+              onConfirm={() => {
+                const { item, deleteData } = confirmUninstall;
+                setConfirmUninstall(null);
+                setDeleteDataChoice(deleteData);
+                const saved =
+                  readVfsStateJson<Record<string, unknown>>(VFS_STATE_PATHS.appStoreMeta) ?? {};
+                writeVfsStateJson(VFS_STATE_PATHS.appStoreMeta, {
+                  ...saved,
+                  deleteDataOnUninstall: deleteData,
+                });
+                performUninstall(item, deleteData);
+              }}
+              onCancel={() => setConfirmUninstall(null)}
+            >
+              <label className="piloti-apps-dialog-check">
+                <Checkbox
+                  checked={confirmUninstall.deleteData}
+                  onCheckedChange={(checked) =>
+                    setConfirmUninstall((prev) =>
+                      prev ? { ...prev, deleteData: Boolean(checked) } : prev,
+                    )
+                  }
+                />
+                <span>{_("Remove application data")}</span>
+              </label>
+            </ConfirmDialog>
+          )}
+          {confirmInstall && (
+            <ConfirmDialog
+              title={_("Install %s?", confirmInstall.item.title)}
+              description={_(
+                "This application requires additional platform runtimes to be downloaded.",
+              )}
+              confirmLabel={_("Install")}
+              onConfirm={() => {
+                const { item } = confirmInstall;
+                setConfirmInstall(null);
+                performInstall(item);
+              }}
+              onCancel={() => setConfirmInstall(null)}
+            >
+              <div className="piloti-apps-runtime-list">
+                {confirmInstall.preview.items.map((req) => (
+                  <div key={req.ref} className="piloti-apps-runtime-row">
+                    <span className="piloti-apps-runtime-ref">
+                      {req.ref}
+                      {req.branch ? ` (${req.branch})` : ""}
+                    </span>
+                    {req.downloadSize && (
+                      <span className="piloti-apps-runtime-size">
+                        {req.downloadSize}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </ConfirmDialog>
+          )}
+        </>
       }
     >
       {({ onContentScroll }) => (
@@ -1589,7 +1823,7 @@ export function ApplicationsApp({
                 <div className="min-w-0">
                   <div className="piloti-apps-row-title">
                     {flatpakUpdates.length === 0
-                      ? _("Software is up to date")
+                      ? _("Applications are up to date")
                       : _("%d Flatpak updates available", flatpakUpdates.length)}
                   </div>
                   <p className="piloti-apps-row-subtitle">
@@ -1607,7 +1841,7 @@ export function ApplicationsApp({
                     onClick={handleRefreshCatalog}
                   >
                     <RefreshCwIcon className="mr-1.5 size-3.5" />
-                    {_("Refresh")}
+                    {_("Check")}
                   </Button>
                   {flatpakUpdates.length > 0 && (
                     <Button
@@ -1627,46 +1861,91 @@ export function ApplicationsApp({
                   {flatpakUpdates.map((upd) => {
                     const match = catalogItems.find((item) => item.appId === upd.appId);
                     const id = `flatpak:${upd.appId}`;
+                    const isExpanded = Boolean(expandedFlatpakUpdates[upd.appId]);
                     return (
-                      <div
-                        key={upd.appId}
-                        role="button"
-                        tabIndex={0}
-                        data-selected={selectedId === id ? "true" : undefined}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectItem(id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") selectItem(id);
-                        }}
-                        className="piloti-apps-row"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <FlatpakAppIcon
-                            url={match?.iconUrl ?? flathubIconUrl(upd.appId)}
-                            title={upd.name}
-                            className="size-10"
-                          />
-                          <div className="min-w-0">
-                            <div className="piloti-apps-row-title">{upd.name}</div>
-                            <p className="piloti-apps-row-subtitle">
-                              {upd.version ? `${upd.appId} · v${upd.version}` : upd.appId}
-                            </p>
-                          </div>
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={isBusy}
+                      <div key={upd.appId}>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          data-selected={selectedId === id ? "true" : undefined}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleUpdateOne(upd.appId);
+                            selectItem(id);
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") selectItem(id);
+                          }}
+                          className="piloti-apps-row"
                         >
-                          {_("Update")}
-                        </Button>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-label={isExpanded ? _("Collapse") : _("Expand")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedFlatpakUpdates((prev) => ({
+                                  ...prev,
+                                  [upd.appId]: !prev[upd.appId],
+                                }));
+                              }}
+                              className="piloti-apps-icon-btn shrink-0"
+                            >
+                              {isExpanded ? (
+                                <ChevronDownIcon className="size-4" />
+                              ) : (
+                                <ChevronRightIcon className="size-4" />
+                              )}
+                            </button>
+                            <FlatpakAppIcon
+                              url={match?.iconUrl ?? flathubIconUrl(upd.appId)}
+                              title={upd.name}
+                              className="size-10"
+                            />
+                            <div className="min-w-0">
+                              <div className="piloti-apps-row-title">{upd.name}</div>
+                              <p className="piloti-apps-row-subtitle">
+                                {upd.version ? `${upd.appId} · v${upd.version}` : upd.appId}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={isBusy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleUpdateOne(upd.appId);
+                            }}
+                          >
+                            {_("Update")}
+                          </Button>
+                        </div>
+                        {isExpanded && (
+                          <div className="piloti-apps-update-details">
+                            <div className="flex flex-wrap gap-x-4 gap-y-1">
+                              <span>
+                                {_("ID")}: {upd.appId}
+                              </span>
+                              {upd.branch && (
+                                <span>
+                                  {_("Branch")}: {upd.branch}
+                                </span>
+                              )}
+                              {match?.version && upd.version && (
+                                <span>
+                                  {match.version} → {upd.version}
+                                </span>
+                              )}
+                              {match?.origin && (
+                                <span>
+                                  {_("Remote")}: {match.origin}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1674,27 +1953,77 @@ export function ApplicationsApp({
               )}
 
               <div className="piloti-apps-updates-banner">
-                <div className="min-w-0">
-                  <div className="piloti-apps-row-title">
-                    {aptUpdates.length === 0
-                      ? _("System packages up to date")
-                      : _("%d system updates available", aptUpdates.length)}
+                <div className="flex min-w-0 items-center gap-2">
+                  {aptUpdates.length > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={aptExpanded}
+                      aria-label={aptExpanded ? _("Collapse") : _("Expand")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAptExpanded((prev) => !prev);
+                      }}
+                      className="piloti-apps-icon-btn shrink-0"
+                    >
+                      {aptExpanded ? (
+                        <ChevronDownIcon className="size-4" />
+                      ) : (
+                        <ChevronRightIcon className="size-4" />
+                      )}
+                    </button>
+                  )}
+                  <div className="min-w-0">
+                    <div className="piloti-apps-row-title">
+                      {aptUpdates.length === 0
+                        ? _("System is up to date")
+                        : _("%d system updates available", aptUpdates.length)}
+                    </div>
+                    <p className="piloti-apps-row-subtitle">
+                      {_("System Updates (APT)")}
+                    </p>
                   </div>
-                  <p className="piloti-apps-row-subtitle">
-                    {_("System Updates (APT)")}
-                  </p>
                 </div>
-                {aptUpdates.length > 0 && (
+                <div className="flex shrink-0 items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
+                    variant="secondary"
                     disabled={isBusy}
-                    onClick={handleUpgradeSystem}
+                    onClick={handleCheckAptUpdates}
                   >
-                    {_("Upgrade System")}
+                    <RefreshCwIcon className="mr-1.5 size-3.5" />
+                    {_("Check")}
                   </Button>
-                )}
+                  {aptUpdates.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={handleUpgradeSystem}
+                    >
+                      {_("Upgrade System")}
+                    </Button>
+                  )}
+                </div>
               </div>
+
+              {aptUpdates.length > 0 && aptExpanded && (
+                <div className="piloti-apps-list">
+                  {aptUpdates.map((pkg) => (
+                    <div key={pkg.name} className="piloti-apps-row">
+                      <div className="min-w-0">
+                        <div className="piloti-apps-row-title">{pkg.name}</div>
+                        <p className="piloti-apps-row-subtitle">
+                          {pkg.currentVersion
+                            ? `${pkg.currentVersion} → ${pkg.newVersion}`
+                            : pkg.newVersion}
+                          {pkg.architecture ? ` · ${pkg.architecture}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           ) : (
             <>
@@ -1715,11 +2044,101 @@ export function ApplicationsApp({
                   </Button>
                 </div>
               )}
-              {!mimeFilter && category === "all" && !query.trim() && featuredItems.length > 0 && (
-                <FeaturedBanner items={featuredItems} onSelect={selectItem} />
-              )}
+              {!mimeFilter && category === "discover" && !query.trim() ? (
+                <>
+                  <FeaturedBanner items={featuredItems} onSelect={selectItem} />
 
-              {filteredItems.length === 0 ? (
+                  <section className="piloti-apps-section">
+                    <div className="piloti-apps-section-header">
+                      <h2 className="piloti-apps-section-title">{_("Categories")}</h2>
+                    </div>
+                    <div className="piloti-apps-category-grid">
+                      {GENRE_SIDEBAR_KEYS.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCategory(cat.id);
+                          }}
+                          className="piloti-apps-category-card"
+                        >
+                          {cat.icon}
+                          <span className="truncate">{_(cat.label)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+
+                  {(
+                    [
+                      {
+                        key: "popular",
+                        title: _("Popular"),
+                        items: discoverSections.popular,
+                        sort: "popularity" as SortMode,
+                      },
+                      {
+                        key: "updated",
+                        title: _("New Versions"),
+                        items: discoverSections.updated,
+                        sort: "updated" as SortMode,
+                      },
+                      {
+                        key: "newest",
+                        title: _("New Apps"),
+                        items: discoverSections.newest,
+                        sort: "newest" as SortMode,
+                      },
+                    ] as const
+                  ).map(
+                    (sec) =>
+                      sec.items.length > 0 && (
+                        <section key={sec.key} className="piloti-apps-section">
+                          <div className="piloti-apps-section-header">
+                            <h2 className="piloti-apps-section-title">{sec.title}</h2>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSortMode(sec.sort);
+                                setCategory("all");
+                              }}
+                            >
+                              {_("Show more")}
+                            </Button>
+                          </div>
+                          <div className="piloti-apps-card-grid">
+                            {sec.items.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                data-selected={selectedId === item.id ? "true" : undefined}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectItem(item.id);
+                                }}
+                                className="piloti-apps-card"
+                              >
+                                <FlatpakAppIcon
+                                  url={item.iconUrl}
+                                  title={item.title}
+                                  className="size-12"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="piloti-apps-row-title">{item.title}</div>
+                                  <p className="piloti-apps-row-subtitle">{item.subtitle}</p>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      ),
+                  )}
+                </>
+              ) : filteredItems.length === 0 ? (
                 <div className="ui-empty-state">
                   <div className="ui-empty-state-icon">
                     <PackageIcon />
@@ -1730,14 +2149,6 @@ export function ApplicationsApp({
                 </div>
               ) : (
                 <section className="piloti-apps-section">
-                  <div className="piloti-apps-section-header">
-                    <h2 className="piloti-apps-section-title">
-                      {_("Flatpak Applications")}
-                    </h2>
-                    <span className="piloti-apps-badge">
-                      {filteredItems.length}
-                    </span>
-                  </div>
                   <div
                     className="piloti-apps-list relative"
                     style={{ height: `${rowVirtualizer.getTotalSize()}px` }}

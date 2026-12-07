@@ -1,4 +1,5 @@
 import { parseStoreLink } from "@/core/apps/app-link";
+import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
 import * as React from "react";
@@ -1607,13 +1608,22 @@ export function useWindowsValue(
           piloti.windows.focusShell();
           return;
         }
-        case "program":
+        case "program": {
+          if (plan.argv[0] === "kitty" && plan.argv[1] === "-e" && plan.argv.length > 2) {
+            const cmd = plan.argv
+              .slice(2)
+              .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
+              .join(" ");
+            launchApp("terminal", { payload: `exec:${cmd}`, forceNew: true });
+            return;
+          }
           // A Linux process, with XDG startup notification.
           if (!options?.forceNew && repeatedRef.current(`${appId.toLowerCase()}::${options?.payload ?? ""}`)) {
             return;
           }
           beginStartupNotification(appId);
           launchDesktopCommand(piloti, plan.argv);
+        }
       }
     },
     [
@@ -1746,6 +1756,17 @@ export function useWindowsValue(
           return;
         }
       }
+      if (entry.terminal || (execCmd === "kitty" && entry.execArgv[1] === "-e")) {
+        const cmd = entryCommand(entry, actionId);
+        const inner = cmd?.argv[0] === "kitty" && cmd.argv[1] === "-e" ? cmd.argv.slice(2) : cmd?.argv;
+        if (inner && inner.length > 0) {
+          const line = inner
+            .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
+            .join(" ");
+          launchApp("terminal", { payload: `exec:${line}`, forceNew: true });
+          return;
+        }
+      }
       // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
       launchXdgEntry(entry, actionId);
     },
@@ -1762,9 +1783,20 @@ export function useWindowsValue(
     (entry: XdgDesktopEntry, path: string) => {
       clearLaunchOverlays();
       logAppLaunch(entry.desktopId);
+      if (entry.terminal) {
+        const cmd = entryCommand(entry, undefined, [path]);
+        const inner = cmd?.argv[0] === "kitty" && cmd.argv[1] === "-e" ? cmd.argv.slice(2) : cmd?.argv;
+        if (inner && inner.length > 0) {
+          const line = inner
+            .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
+            .join(" ");
+          launchApp("terminal", { payload: `exec:${line}`, forceNew: true });
+          return;
+        }
+      }
       launchXdgEntry(entry, undefined, [path]);
     },
-    [clearLaunchOverlays, launchXdgEntry]
+    [clearLaunchOverlays, launchApp, launchXdgEntry]
   );
 
   const toggleOverview = React.useCallback(() => {

@@ -53,6 +53,7 @@ export function dragPayload(items: readonly IconGridItem[]): { paths: string[]; 
 export function dropTargetAmong(
   hits: Iterable<HitElement>,
   draggedPaths: readonly string[],
+  options?: { isDirectory?: boolean },
 ): DropTarget {
   for (const el of hits) {
     if (el.hasAttribute("data-drop-blocked")) return { kind: "blocked" };
@@ -60,6 +61,10 @@ export function dropTargetAmong(
     if (appId) return { kind: "dock", appId };
     const destPath = el.getAttribute("data-vfs-drop-path");
     if (destPath) {
+      // Directories dragged onto a docked folder dock beside it instead of moving into it.
+      if (options?.isDirectory && el.hasAttribute("data-dock-folder-path")) {
+        continue;
+      }
       const isSelfOrChild = draggedPaths.some(
         (src) => src === destPath || destPath.startsWith(`${src}/`),
       );
@@ -79,9 +84,10 @@ export function resolveTopDropTarget(
   clientX: number,
   clientY: number,
   draggedPaths: readonly string[],
+  options?: { isDirectory?: boolean },
 ): DropTarget {
   if (typeof document === "undefined") return null;
-  return dropTargetAmong(document.elementsFromPoint(clientX, clientY), draggedPaths);
+  return dropTargetAmong(document.elementsFromPoint(clientX, clientY), draggedPaths, options);
 }
 
 /** An entry of the Applications view: never moved or copied, only pinned or linked to. */
@@ -129,7 +135,12 @@ export function routeItemDrop(
     onDropItem?: (item: IconGridItem, clientX: number, clientY: number) => void;
   },
 ): "external" | "same-dir" | "none" | "blocked" {
-  const target = resolveTopDropTarget(point.x, point.y, items.map((d) => d.path));
+  const target = resolveTopDropTarget(
+    point.x,
+    point.y,
+    items.map((d) => d.path),
+    { isDirectory: items.length > 0 && items.every((d) => d.kind === "directory") },
+  );
   if (!target) return "none";
   if (target.kind === "blocked") return "blocked";
   if (target.kind === "dock") {

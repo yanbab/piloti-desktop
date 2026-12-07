@@ -131,7 +131,8 @@ export function planLaunch(appId: string, asked: LaunchRequest, context: LaunchC
   if (context.definition?.linuxCommand) {
     return { kind: "program", argv: context.definition.linuxCommand };
   }
-  const lower = appId.toLowerCase();
+  const effectiveAppId = appId.startsWith("flatpak:") ? appId.slice("flatpak:".length) : appId;
+  const lower = effectiveAppId.toLowerCase();
   const installed = context.programs.find(
     (p) =>
       p.appId.toLowerCase() === lower ||
@@ -140,8 +141,10 @@ export function planLaunch(appId: string, asked: LaunchRequest, context: LaunchC
   );
   if (installed && installed.execArgv.length > 0) return { kind: "program", argv: installed.execArgv };
   // Reverse-DNS ids with no entry are Flatpak apps.
-  if (/^[\w-]+\.[\w-]+\.[\w.-]+$/.test(appId)) return { kind: "program", argv: ["flatpak", "run", appId] };
-  return { kind: "program", argv: [appId] };
+  if (/^[\w-]+\.[\w-]+\.[\w.-]+$/.test(effectiveAppId)) {
+    return { kind: "program", argv: ["flatpak", "run", effectiveAppId] };
+  }
+  return { kind: "program", argv: [effectiveAppId] };
 }
 
 /** A double click can ask twice before the first window is there. */

@@ -1,4 +1,5 @@
 import { VFS_HOME } from "@/core/state/vfs-home";
+import { placeAt } from "@/ui/dnd/list-drop";
 /** Pure helpers for folders pinned to the right side of the Dock (macOS-style stacks). */
 
 export const DEFAULT_WEB_DOWNLOADS_PATH = `${VFS_HOME}/Downloads`;
@@ -27,6 +28,18 @@ export function normalizeDockFolders(list: unknown): string[] {
 
 export function addDockFolder(list: readonly string[], path: string): string[] {
   return normalizeDockFolders([...list, path]);
+}
+
+export function placeDockFolder(
+  list: readonly string[],
+  path: string,
+  before?: string | null,
+): string[] {
+  const normalized = normalizeDockFolderPath(path);
+  if (!normalized || normalized === "/") return normalizeDockFolders(list);
+  const current = normalizeDockFolders(list);
+  const anchor = before ? normalizeDockFolderPath(before) : before;
+  return normalizeDockFolders(placeAt(current, [normalized], anchor));
 }
 
 export function removeDockFolder(list: readonly string[], path: string): string[] {

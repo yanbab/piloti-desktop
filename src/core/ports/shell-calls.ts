@@ -19,6 +19,8 @@ export const SHELL_CALLS = [
   "apps.launch",
   "apps.getSetting",
   "apps.setSetting",
+  "apps.setBadgeCount",
+  "apps.setProgress",
   "windows.focus",
   "windows.close",
   "windows.minimize",
@@ -34,7 +36,12 @@ type Async<F> = F extends (...args: infer A) => infer R ? (...args: A) => Promis
 /** The contract as an app outside the shell calls it: every method answers later. */
 export interface ShellCalls {
   apiVersion(): Promise<number>;
-  apps: { [K in "list" | "launch" | "getSetting" | "setSetting"]: Async<PilotiShellApi["apps"][K]> };
+  apps: {
+    [K in "list" | "launch" | "getSetting" | "setSetting"]: Async<PilotiShellApi["apps"][K]>;
+  } & {
+    setBadgeCount(appId: string, count: number): Promise<void>;
+    setProgress(appId: string, progress: number | null): Promise<void>;
+  };
   windows: {
     [K in "focus" | "close" | "minimize" | "toggleMaximize"]: Async<PilotiShellApi["desktop"]["windows"][K]>;
   };
@@ -66,13 +73,13 @@ export type ShellReply =
   | { callId: string; ok: false; error: string };
 
 const isString = (v: unknown): v is string => typeof v === "string";
-const optional = <T>(v: unknown, ok: (v: unknown) => v is T): v is T | undefined => v === undefined || ok(v);
+const optional = <T>(v: unknown, ok: (v: unknown) => v is T): v is T | undefined => v == null || ok(v);
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Keeps only the named keys of `v`, each of the right type; `null` if one is wrong. */
 function pick(v: unknown, keys: Record<string, (x: unknown) => boolean>): Record<string, unknown> | undefined | null {
-  if (v === undefined) return undefined;
+  if (v == null) return undefined;
   if (!isObject(v)) return null;
   const out: Record<string, unknown> = {};
   for (const [key, ok] of Object.entries(keys)) {
@@ -108,6 +115,10 @@ export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknow
       return isString(a) && isString(b) ? [a, b] : null;
     case "apps.setSetting":
       return isString(a) && isString(b) && (c === null || isString(c)) ? [a, b, c] : null;
+    case "apps.setBadgeCount":
+      return isString(a) && isNumber(b) ? [a, b] : null;
+    case "apps.setProgress":
+      return isString(a) && (b === null || isNumber(b)) ? [a, b] : null;
     case "windows.focus":
     case "windows.close":
     case "windows.minimize":

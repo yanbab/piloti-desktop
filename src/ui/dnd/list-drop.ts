@@ -63,7 +63,8 @@ export function placeAt(list: readonly string[], ids: readonly string[], before?
   return [...rest.slice(0, at), ...placed, ...rest.slice(at)];
 }
 
-const slotsOf = (list: Element) => Array.from(list.querySelectorAll<HTMLElement>(`[${DROP_SLOT_ATTR}]`));
+const slotsOf = (list: Element, slotAttr = DROP_SLOT_ATTR) =>
+  Array.from(list.querySelectorAll<HTMLElement>(`[${slotAttr}]`));
 
 /** The slot `point` takes; `ahead` is how far entry `i` still has to move along `axis`. */
 function slotAt(
@@ -84,10 +85,15 @@ function slotAt(
  * The entry a drop at `point` goes before among those of `list` (null: after
  * the last one). Undefined without entries.
  */
-export function dropBefore(list: Element, point: { x: number; y: number }, axis: Axis): string | null | undefined {
-  const slots = slotsOf(list);
+export function dropBefore(
+  list: Element,
+  point: { x: number; y: number },
+  axis: Axis,
+  slotAttr = DROP_SLOT_ATTR,
+): string | null | undefined {
+  const slots = slotsOf(list, slotAttr);
   if (slots.length === 0) return undefined;
-  return slots[slotAt(slots, point, axis)]?.getAttribute(DROP_SLOT_ATTR) ?? null;
+  return slots[slotAt(slots, point, axis)]?.getAttribute(slotAttr) ?? null;
 }
 
 /**
@@ -96,7 +102,7 @@ export function dropBefore(list: Element, point: { x: number; y: number }, axis:
  * closes; in between only the entries move, so its size stays put. The room is
  * a margin after the last entry, into which those from the slot on slide.
  */
-export function createDropGap(axis: Axis) {
+export function createDropGap(axis: Axis, slotAttr = DROP_SLOT_ATTR) {
   const margin = axis === "x" ? "marginRight" : "marginBottom";
   let held: HTMLElement[] = [];
   let index = 0;
@@ -110,7 +116,7 @@ export function createDropGap(axis: Axis) {
   return {
     /** Opens or moves the room to the slot under `point`; answers as `dropBefore`. */
     place(list: Element, point: { x: number; y: number }): string | null | undefined {
-      const slots = slotsOf(list);
+      const slots = slotsOf(list, slotAttr);
       const last = slots[slots.length - 1];
       if (!last) return undefined;
       if (!size) {
@@ -127,7 +133,7 @@ export function createDropGap(axis: Axis) {
         slot.style.translate = i < index ? "" : axis === "x" ? `${size}px 0px` : `0px ${size}px`;
         slot.style[margin] = slot === last ? `${size}px` : "";
       });
-      return slots[index]?.getAttribute(DROP_SLOT_ATTR) ?? null;
+      return slots[index]?.getAttribute(slotAttr) ?? null;
     },
     /** `animate` off: something has just taken the room. */
     close(animate = true) {

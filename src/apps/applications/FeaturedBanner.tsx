@@ -95,7 +95,14 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
     };
   }, [active]);
 
-  if (!active) return null;
+  if (!active) {
+    return (
+      <section
+        aria-hidden="true"
+        className="piloti-apps-featured"
+      />
+    );
+  }
 
   return (
     <section

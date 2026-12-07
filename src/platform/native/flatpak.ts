@@ -8,6 +8,7 @@ import { Signal } from "@domicile-desktop/sdk/system";
 import { hostFiles } from "@/core/files/host-files";
 import { getEngine } from "@/core/ports/engine";
 import { commandExists, runText } from "./exec";
+import { PTY_BRIDGE_PY } from "./pty-bridge";
 
 export type { FlatpakAppEntry };
 
@@ -196,6 +197,9 @@ interface FlathubPopularHit {
   summary?: string;
   icon?: string;
   main_categories?: string[];
+  installs_last_month?: number;
+  added_at?: number;
+  updated_at?: number;
 }
 
 const POPULAR_FILE = "/usr/share/piloti/flathub-popular.json";
@@ -226,12 +230,23 @@ function compactFlathubHits(rawHits: unknown[]): FlathubPopularHit[] {
       : typeof h.main_categories === "string"
         ? [h.main_categories]
         : undefined;
+    const installs =
+      typeof h.installs_last_month === "number" && Number.isFinite(h.installs_last_month)
+        ? h.installs_last_month
+        : undefined;
+    const addedAt =
+      typeof h.added_at === "number" && Number.isFinite(h.added_at) ? h.added_at : undefined;
+    const updatedAt =
+      typeof h.updated_at === "number" && Number.isFinite(h.updated_at) ? h.updated_at : undefined;
     byId.set(appId, {
       app_id: appId,
       name,
       ...(summary ? { summary } : {}),
       ...(icon ? { icon } : {}),
       ...(cats && cats.length > 0 ? { main_categories: cats } : {}),
+      ...(installs !== undefined ? { installs_last_month: installs } : {}),
+      ...(addedAt !== undefined ? { added_at: addedAt } : {}),
+      ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
     });
   }
   return Array.from(byId.values());
@@ -359,6 +374,9 @@ export function getPopularFlathubApps(
     mainCategories: hit.main_categories,
     origin: "flathub",
     installed: installedIds?.has(hit.app_id) ?? false,
+    installsLastMonth: hit.installs_last_month,
+    addedAt: hit.added_at,
+    updatedAt: hit.updated_at,
   }));
 }
 
@@ -471,7 +489,15 @@ async function runStreamingFlatpakCommand(
     return { ok: false, canceled: true, error: "Canceled" };
   }
   try {
-    const launchRes = await piloti.processes.spawn(argv);
+    // Run inside a pseudo-terminal so `flatpak` emits live progress bars, percentages, and speeds.
+    const usePty = await commandExists(piloti, "python3").catch(() => false);
+    const spawnArgv = usePty
+      ? ["python3", "-c", PTY_BRIDGE_PY, "100", "24", ...argv]
+      : argv;
+    const launchRes = await piloti.processes.spawn(
+      spawnArgv,
+      usePty ? { stdin: true } : undefined
+    );
     const proc = launchRes.match({
       Ok: (p) => p,
       Err: () => null,
@@ -606,6 +632,112 @@ function isSafeFlatpakRef(value: string): boolean {
   return Boolean(value) && !value.startsWith("-") && !/[\0\r\n]/.test(value);
 }
 
+export interface FlatpakInstallRequirement {
+  ref: string;
+  branch?: string;
+  downloadSize?: string;
+  isRuntime: boolean;
+}
+
+export interface FlatpakInstallPreview {
+  requiresRuntime: boolean;
+  items: FlatpakInstallRequirement[];
+  totalDownloadSize?: string;
+}
+
+export async function probeFlatpakInstallRequirements(
+  piloti: Piloti,
+  appId: string,
+  remote = "flathub"
+): Promise<FlatpakInstallPreview | null> {
+  if (!isSafeFlatpakRef(appId) || !isSafeFlatpakRef(remote)) return null;
+  try {
+    const usePty = await commandExists(piloti, "python3").catch(() => false);
+    const cmd = ["flatpak", "install", "--user", "--", remote, appId];
+    const spawnArgv = usePty
+      ? ["python3", "-c", PTY_BRIDGE_PY, "100", "24", ...cmd]
+      : cmd;
+    const spawned = await piloti.processes.spawn(spawnArgv, { stdin: true });
+    const proc = spawned.match({ Ok: (p) => p, Err: () => null });
+    if (!proc) return null;
+
+    let answered = false;
+    const answerNo = () => {
+      if (answered) return;
+      answered = true;
+      proc.write("n\n");
+    };
+
+    const readAll = async (stream: ReadableStream<Uint8Array>) => {
+      const reader = stream.getReader();
+      const decoder = new TextDecoder();
+      let out = "";
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          out += decoder.decode(value, { stream: true });
+          if (/\[\s*[Yy]\/[Nn]\s*\]|Proceed with these changes/i.test(out)) {
+            answerNo();
+          }
+        }
+      } catch {
+        // stream closed
+      }
+      return out + decoder.decode();
+    };
+
+    const timeout = new Promise<null>((resolve) => {
+      setTimeout(() => {
+        try {
+          proc.kill(Signal.Term);
+        } catch {
+          // ignore
+        }
+        resolve(null);
+      }, 5000);
+    });
+
+    const result = await Promise.race([
+      Promise.all([
+        readAll(proc.stdout),
+        proc.stderr.cancel().catch(() => {}),
+        proc.exited.catch(() => null),
+      ]).then(([stdout]) => stdout),
+      timeout,
+    ]);
+    if (result === null) return null;
+    const stdout = result;
+
+    const items: FlatpakInstallRequirement[] = [];
+    for (const rawLine of stdout.split(/\r?\n/)) {
+      const line = cleanFlatpakOutputLine(rawLine);
+      const m = line.match(
+        /^\d+\.\s+(\S+)\s+(\S+)\s+[iur]\s+\S+(?:\s+(.+))?$/i
+      );
+      if (!m) continue;
+      const ref = m[1]!;
+      const branch = m[2];
+      const downloadSize = m[3]?.trim();
+      const isRuntime =
+        ref !== appId &&
+        !ref.startsWith(`${appId}.`) &&
+        (/\.Platform\b|\.Sdk\b|\.BaseApp\b/i.test(ref) ||
+          stdout.includes(`(${ref}/`) ||
+          stdout.includes("Required runtime"));
+      items.push({ ref, branch, downloadSize, isRuntime });
+    }
+
+    const requiresRuntime =
+      items.some((i) => i.isRuntime) || /Required runtime for/i.test(stdout);
+    if (items.length === 0 && !requiresRuntime) return null;
+    return { requiresRuntime, items };
+  } catch {
+    return null;
+  }
+}
+
 export async function installFlatpakApp(
   piloti: Piloti,
   appId: string,
@@ -621,7 +753,6 @@ export async function installFlatpakApp(
     "install",
     "--user",
     "-y",
-    "--noninteractive",
     "--",
     remote,
     appId,
@@ -634,6 +765,7 @@ export async function uninstallFlatpakApp(
   appId: string,
   options?: {
     installation?: string;
+    deleteData?: boolean;
     onUpdate?: (update: FlatpakStreamUpdate) => void;
     signal?: AbortSignal;
   }
@@ -648,7 +780,7 @@ export async function uninstallFlatpakApp(
     "uninstall",
     scopeFlag,
     "-y",
-    "--noninteractive",
+    ...(options?.deleteData ? ["--delete-data"] : []),
     "--",
     appId,
   ];
@@ -986,7 +1118,7 @@ export async function updateFlatpakApp(
   }
   return runStreamingFlatpakCommand(
     piloti,
-    ["flatpak", "update", "-y", "--noninteractive", "--", appId],
+    ["flatpak", "update", "-y", "--", appId],
     options?.onUpdate,
     options?.signal
   );
@@ -1001,7 +1133,7 @@ export async function updateAllFlatpaks(
 ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
   return runStreamingFlatpakCommand(
     piloti,
-    ["flatpak", "update", "-y", "--noninteractive"],
+    ["flatpak", "update", "-y"],
     options?.onUpdate,
     options?.signal
   );
@@ -1151,7 +1283,7 @@ export async function installFlatpakFile(
   }
   return runStreamingFlatpakCommand(
     piloti,
-    ["flatpak", "install", "--user", "-y", "--noninteractive", "--", filePath],
+    ["flatpak", "install", "--user", "-y", "--", filePath],
     options?.onUpdate,
     options?.signal
   );
@@ -1167,7 +1299,7 @@ export async function refreshFlatpakAppstream(
 ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
   return runStreamingFlatpakCommand(
     piloti,
-    ["flatpak", "update", "--appstream", "-y", "--noninteractive"],
+    ["flatpak", "update", "--appstream", "-y"],
     options?.onUpdate,
     options?.signal
   );

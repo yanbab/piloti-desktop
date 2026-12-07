@@ -11,6 +11,7 @@ export interface ConfirmDialogProps {
   destructive?: boolean;
   /** Use fixed positioning for shell-level overlays (e.g. Dock, Desktop). */
   fixed?: boolean;
+  children?: React.ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   cancelLabel,
   destructive = false,
   fixed = false,
+  children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -42,6 +44,7 @@ export function ConfirmDialog({
         {title}
       </h2>
       <p className="ui-modal-description">{description}</p>
+      {children}
       <div className="ui-modal-actions">
         <Button autoFocus type="button" variant="secondary" onClick={onCancel}>
           {cancelLabel ?? _("Cancel")}

@@ -8,4 +8,7 @@ export interface FlatpakAppEntry {
   iconUrl?: string;
   mainCategories?: string[];
   installed: boolean;
+  installsLastMonth?: number;
+  addedAt?: number;
+  updatedAt?: number;
 }

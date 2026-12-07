@@ -15,6 +15,7 @@ export type AppGenreCategory =
   | "Utilities";
 
 export type ApplicationsCategory =
+  | "discover"
   | "all"
   | "installed"
   | "updates"
@@ -22,7 +23,7 @@ export type ApplicationsCategory =
   | "kde-apps"
   | AppGenreCategory;
 
-export type SortMode = "default" | "name" | "category" | "installed";
+export type SortMode = "popularity" | "name" | "newest" | "updated";
 
 export interface FlatpakCatalogItem {
   id: string;
@@ -75,7 +76,8 @@ export const DEMO_FLATPAK_UPDATES: FlatpakUpdateEntry[] = [
 ];
 
 export const CATEGORY_LABELS: Record<ApplicationsCategory, string> = {
-  all: "Explore",
+  discover: "Discover",
+  all: "All",
   installed: "Installed",
   updates: "Updates",
   "gnome-apps": "GNOME",

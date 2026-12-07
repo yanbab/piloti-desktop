@@ -17,6 +17,8 @@ export interface ApplicationsHost {
   useActions(): {
     launchApp: (appId: string, options?: { payload?: string }) => void;
     notify: (notification: ApplicationsNotification) => void;
+    setBadgeCount: (count: number) => void;
+    setProgress: (progress: number | null | undefined) => void;
   };
 }
 

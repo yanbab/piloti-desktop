@@ -133,11 +133,8 @@ const DEFAULT_WEB_PINNED_APP_IDS = [
   "nautilus",
   "browser",
   "terminal",
-  "texts",
-  "calculator",
-  "selfies",
   "applications",
-  "settings",
+  "calculator",
 ];
 
 const WEB_HIDDEN_APP_IDS = new Set([

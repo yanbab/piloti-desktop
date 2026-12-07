@@ -2,6 +2,7 @@
 import * as React from "react";
 import { ApplicationsApp } from "@/apps/applications/ApplicationsApp";
 import type { ApplicationsHost } from "@/apps/applications/host";
+import { setXdgAppBadgeCount, setXdgAppProgress } from "@/core/xdg/xdg-badge-count";
 import { useApps } from "@/ui/context/AppsContext";
 import { useSystemBackends, useWindowActions } from "@/ui/context/DesktopStateContext";
 
@@ -17,7 +18,12 @@ const SHELL_APPLICATIONS_HOST: ApplicationsHost = {
     const { launchApp } = useWindowActions();
     const { pushNotification } = useSystemBackends();
     return React.useMemo(
-      () => ({ launchApp, notify: pushNotification }),
+      () => ({
+        launchApp,
+        notify: pushNotification,
+        setBadgeCount: (count: number) => setXdgAppBadgeCount("applications", count),
+        setProgress: (progress: number | null | undefined) => setXdgAppProgress("applications", progress),
+      }),
       [launchApp, pushNotification],
     );
   },
