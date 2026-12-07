@@ -22,10 +22,10 @@ strings:
 images:
   productLogo: "logo.svg"
   productIcon: "logo.svg"
-  productWelcome: "logo.svg"
+  productWelcome: "welcome.png"
 slideshow: "show.qml"
 style:
   SidebarBackground: "#202024"
   SidebarText: "#ffffff"
   SidebarTextCurrent: "#ffffff"
-  SidebarBackgroundCurrent: "#343437"
+  SidebarBackgroundCurrent: "#3584e4"
