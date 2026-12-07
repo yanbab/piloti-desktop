@@ -7,6 +7,7 @@ import type { OsCommand, OsPort } from "@/core/ports/os";
 import { WEBOS_SYSNAME } from "@/core/ports/os";
 import { parseSystemSample } from "@/core/system/system-stats";
 import { demoProc } from "@/platform/web/webos/proc";
+export { createFileCommands } from "@/platform/web/webos/commands/files";
 
 export const WEBOS_RELEASE = "0.1";
 
