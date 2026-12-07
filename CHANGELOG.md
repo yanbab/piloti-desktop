@@ -2,6 +2,21 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.12.0 — 2026-12-07
+
+Changes since v0.11.22.
+
+- `25e1a4c` piloti-webos: virtual /usr/bin, uname, which (step 4) (#101)
+- `8704967` piloti-webos file commands as OsCommands (step 3) (#100)
+- `9c120e3` Improve Calamares branding and slideshow (#99)
+- `0c5df14` image: ship only the listed firmware (#96)
+- `7752a3a` Move fake /proc under piloti-webos and feed OsPort.sample (step 2) (#98)
+- `1f5b08b` Add OsPort with native and piloti-webos scaffolding (step 1) (#97)
+- `7247aa6` Design study: isolate piloti-webos from native commands (#95)
+- `2f28c16` Folders Applications: hide/show apps, hide utility entries, dedupe built-ins, uninstall Flatpaks (#94)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.11.22 — 2026-12-07
 
 Changes since v0.11.21.
