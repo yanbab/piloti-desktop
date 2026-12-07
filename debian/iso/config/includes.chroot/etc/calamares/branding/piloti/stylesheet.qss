@@ -35,3 +35,16 @@ QTabBar::tab:selected {
 QScrollArea, QScrollArea > QWidget > QWidget, QScrollArea QLabel, #summaryContainer {
     background-color: transparent;
 }
+
+/* Partition page: hide the boot loader location row (the default, the disk's MBR/EFI, is kept).
+   The object names are guesses from Calamares' ChoicePage; check on the VM. */
+#bootloaderWidget, #bootLoaderWidget, #m_bootLoaderWidget, #bootloaderComboBox,
+#bootloaderLabel, #bootLoaderComboBox, #m_bootloaderComboBox {
+    max-height: 0px;
+    max-width: 0px;
+    min-height: 0px;
+    min-width: 0px;
+    margin: 0px;
+    padding: 0px;
+    border: none;
+}
