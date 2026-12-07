@@ -100,7 +100,7 @@ need() {
   log "Installing build tools"
   apt-get update -qq
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    live-build debootstrap gnupg curl ca-certificates xorriso squashfs-tools \
+    live-build debootstrap gnupg curl ca-certificates xorriso squashfs-tools zstd \
     dosfstools mtools grub-pc-bin grub-efi-amd64-bin isolinux syslinux-common
 }
 
@@ -128,7 +128,7 @@ custom_packages() {
 
 # --- --check: does it install on this suite? -----------------------------------
 if [ "$MODE" = check ]; then
-  need debootstrap gnupg curl
+  need debootstrap gnupg curl zstd
   work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
   mkdir -p "$work/debs"; fetch_piloti_deb "$work/debs"
   [ -n "$(ls "$work/debs" 2>/dev/null)" ] || cp "$here"/custom/debs/piloti-desktop_*.deb "$work/debs/"
@@ -206,6 +206,10 @@ lb_args=(
 )
 # sid has no security or updates suites.
 [ "$DISTRIBUTION" = sid ] && lb_args+=(--security false --updates false --backports false)
+
+# Smaller squashfs: 1 MiB blocks with xz (live-build adds the x86 BCJ filter itself).
+# Passed through the environment; ignored by live-build versions that do not read it.
+export MKSQUASHFS_OPTIONS="-b 1M -Xdict-size 100%"
 
 cd "$build"
 log "lb config ($DISTRIBUTION, installer: $INSTALLER)"
