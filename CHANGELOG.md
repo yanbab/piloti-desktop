@@ -2,6 +2,12 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.21 — 2026-12-07
+
+Changes since v0.11.20.
+
+- `fb186a5` fix(iso): show the boot menu for 5 s and add two debug entries (#92)
+
 ## 0.11.20 — 2026-12-07
 
 Changes since v0.11.19.
