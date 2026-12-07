@@ -197,6 +197,9 @@ lb_args=(
   --mirror-bootstrap "$MIRROR" --mirror-chroot "$MIRROR" --mirror-binary "$MIRROR"
   --binary-images iso-hybrid --debian-installer "$INSTALLER"
   --apt-recommends false
+  # live-build would otherwise install every firmware package of the archive
+  # (several hundred MB): the image gets the ones named in the package list.
+  --firmware-chroot false --firmware-binary false
   # Domicile's apt repository is https: the chroot needs the CA certificates
   # before live-build adds it, or apt fails with "certificate verify failed".
   --debootstrap-options "--include=ca-certificates,gnupg"
