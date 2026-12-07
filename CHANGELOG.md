@@ -2,6 +2,17 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.22 — 2026-12-07
+
+Changes since v0.11.21.
+
+- `918bfb5` test: match the new default Dock pins and flatpak install command
+- `dd69bb5` Polish Dock, Menubar, Flatpak/terminal launching, and Applications store
+- `68efda6` image: build sid after trixie on release, add Intel GPU and audio firmware (#93)
+- `e1e0dce` image: slim the live ISO (explicit firmware, zstd, squashfs blocks, prune docs/locales) (#91)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.11.21 — 2026-12-07
 
 Changes since v0.11.20.
