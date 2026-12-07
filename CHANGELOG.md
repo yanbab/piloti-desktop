@@ -2,6 +2,12 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.11.20 — 2026-12-07
+
+Changes since v0.11.19.
+
+- `b03270b` fix(iso): silence Calamares Qt debug logs and simplify partition/user options
+
 ## 0.11.19 — 2026-12-06
 
 Changes since v0.11.18.
