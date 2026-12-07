@@ -19,7 +19,7 @@ images for VMs, and everything here would be hand-written).
 
 *Actions ▸ Build image ▸ Run workflow* (`.github/workflows/build-image.yml`).
 A published release (`npm run release`) starts it by itself: it builds `trixie` and
-attaches the ISO to that release (`sid` can still be built manually via *Run workflow*). To build by hand, or again, run it from
+attaches the ISO to that release, then `sid` (Debian unstable, a testing build allowed to fail). To build by hand, or again, run it from
 there and tick `attach_to_release` to attach the ISO to a release. The ISO comes out under *Artifacts* of the run (kept 14 days). Nothing runs on your
 computer. This repository is public: standard runners are free there
 (4 vCPU, 16 GB RAM, 14 GB SSD according to GitHub's docs). A private repository

@@ -27,9 +27,10 @@ without your machine afterwards:
   and the signed APT repository (`/apt`, when `APT_GPG_PRIVATE_KEY` is configured),
   deployed to Pages (Pages only deploys from `main`, which is why the release commit
   goes there);
-- the published release starts *Build image*: builds the `trixie` ISO (45 to 90 min),
-  attached to the release with `SHA256SUMS-trixie` (an ISO over 2 GB is cut in
-  `.iso.part-NN`; `sid` can still be built manually via *Run workflow*).
+- the published release starts *Build image*: builds the `trixie` ISO and attaches it
+  with `SHA256SUMS-trixie`, then does the same for `sid` (testing build: its failure
+  does not fail the run). About 15 to 20 min each; an ISO over 2 GB is cut in
+  `.iso.part-NN`.
 
 `gh run list --limit 5` shows them; a failed image build is re-run by hand from
 *Actions ▸ Build image ▸ Run workflow* (release `vX.Y.Z`, `attach_to_release`).
