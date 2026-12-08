@@ -2,11 +2,32 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
-## Unreleased
+## 0.14.0 — 2026-12-08
 
-- A new user's desktop and the login screen have the keyboard chosen at install, and no other.
-- Settings ▸ Keyboard also writes the system keyboard (console, login screen), after an administrator's password.
-- In a VMware machine installed from the ISO, the host's shared folders are mounted in `/mnt/hgfs` and listed in Folders.
+Changes since v0.13.0.
+
+- **Performance:** lighter window switching and focus changes; Folders runs on its own, out of the shell.
+- **Workspaces:** the overview opens at once and moves cleanly; no empty Terminal strip.
+- **Themes:** Adwaita and dark mode in Qt apps, full-size icons, readable fonts in X11 apps; X11 apps start from the Terminal.
+- **Keyboard:** a new user's desktop and the login screen have the keyboard chosen at install; Settings ▸ Keyboard also writes the system keyboard.
+- **VMware:** the host's shared folders are mounted in `/mnt/hgfs` and listed in Folders.
+- **Docs:** reorganized, with an index.
+
+**The built images are not tested.** Type check, unit tests and build pass.
+
+- `9638d95` Themes: fix Qt Adwaita style, dark mode, icons and the Athena apps font (#117)
+- `c9055a4` Overview opens at once and moves cleanly; no empty Terminal strip (#118)
+- `58cbfa6` Performance: lighter window switching, Folders out of the shell (#116)
+- `f76f65f` Docs: fold RESPONSIVE-UI into PERFORMANCE, drop outdated studies, add docs index (#115)
+- `6e36685` WM: Wayland popups on the top layer, above the dock (#113)
+- `68911bf` Condense docs/BUGS.md: rank by cost vs value, short VM checklist (#111)
+- `87fe299` VMware shared folders: mounted by the image, listed in Folders (#107)
+- `e85353f` One system keyboard: from the installer, kept by Settings (#106)
+- `ed9650a` Installer: slideshow QML modules, fullscreen window, dock entry; GTK2 theme; double-click default (#105)
+- `8458f81` docs: VM baseline for Alt-Tab, focus, blur and idle CPU
+- `c99b407` Performance study (docs/PERFORMANCE.md); grab global shortcut chords once, not on every focus change
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
 
 ## 0.13.0 — 2026-12-08
 
