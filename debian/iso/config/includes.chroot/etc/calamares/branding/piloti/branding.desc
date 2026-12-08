@@ -2,7 +2,9 @@
 componentName: piloti
 welcomeStyleCalamares: true
 welcomeExpandingLogo: true
-windowExpanding: normal
+# Fullscreen: the Summary page is taller than 640px and the window kept its start
+# size (buttons cut off). Calamares only sizes its window at startup.
+windowExpanding: fullscreen
 windowSize: 1024px,640px
 windowPlacement: center
 sidebar: widget

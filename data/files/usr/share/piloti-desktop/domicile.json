@@ -1,13 +1,3 @@
 {
-  "shell": "/usr/share/piloti-desktop/shell.js",
-  "input": {
-    "keyboard": {
-      "keymaps": [
-        { "name": "fr", "xkb_layout": "fr" },
-        { "name": "us", "xkb_layout": "us" },
-        { "name": "fr-mac", "xkb_layout": "fr", "xkb_variant": "mac" },
-        { "name": "us-mac", "xkb_layout": "us", "xkb_variant": "mac" }
-      ]
-    }
-  }
+  "shell": "/usr/share/piloti-desktop/shell.js"
 }

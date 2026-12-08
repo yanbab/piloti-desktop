@@ -4,6 +4,7 @@ import {
   createThemeApplier,
   gsettingsEntries,
   gtkAccentCss,
+  gtk2Rc,
   gtkSettingsIni,
   qtFontString,
   qtStyleFor,
@@ -148,5 +149,14 @@ describe("theme applier", () => {
     const result = await createThemeApplier(host).apply(spec());
     expect(result.warnings.join()).toContain("Qt 6");
     expect(files.get(".config/qt6ct/qt6ct.conf")).toContain("style=Fusion");
+  });
+});
+
+describe("gtk2Rc", () => {
+  it("uses Adwaita-dark for the dark scheme and keeps the user's lines", () => {
+    const dark = gtk2Rc('gtk-button-images=1\n', spec({ scheme: "dark", gtkTheme: "Adwaita" }));
+    expect(dark).toContain('gtk-theme-name="Adwaita-dark"');
+    expect(dark).toContain("gtk-button-images=1");
+    expect(gtk2Rc(dark, spec({ scheme: "light", gtkTheme: "Adwaita" }))).toContain('gtk-theme-name="Adwaita"');
   });
 });

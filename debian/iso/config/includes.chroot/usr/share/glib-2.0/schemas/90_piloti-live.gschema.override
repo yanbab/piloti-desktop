@@ -1,0 +1,4 @@
+# Live session only (removed by installed-cleanup.sh): the dock gets "Install Piloti"
+# as its last app. The first five are the catalog's default pinned apps.
+[org.piloti.desktop.dock]
+pinned-apps=['nautilus', 'browser', 'terminal', 'applications', 'calculator', 'piloti-install.desktop']

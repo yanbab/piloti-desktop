@@ -11,6 +11,7 @@ import {
 } from "@/core/data/app-modules";
 import { baseName, joinPath, parentPath } from "@/core/ports/vfs";
 import { Bus } from "@domicile-desktop/sdk/system";
+import { chooseFilesWithPortal } from "@/platform/shared/portal-file-chooser";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import { createModuleApps } from "@/core/apps/module-apps";
 import { createModuleShell } from "@/core/apps/module-shell";
@@ -193,6 +194,7 @@ export async function createAppModuleHost(
       timer ??= setTimeout(flush, 400);
     },
     close: () => window.close(),
+    chooseFiles: (options) => chooseFilesWithPortal(domicile.dbus, options),
   };
 
   const desktop = await openDesktopSettings(domicile, home, watchDir);

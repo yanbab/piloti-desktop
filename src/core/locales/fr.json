@@ -1206,6 +1206,7 @@
   "Type here to test the keyboard": "Tapez ici pour tester le clavier",
   "Not in the system's keyboard list.": "Absent de la liste des claviers du système.",
   "Could not read or write ~/.config/piloti/domicile.json.": "Impossible de lire ou d'écrire ~/.config/piloti/domicile.json.",
+  "The system keyboard was not changed.": "Le clavier du système n’a pas été modifié.",
   "French (Macintosh)": "Français (Macintosh)",
   "English (Macintosh)": "Anglais (Macintosh)",
   "German": "Allemand",
@@ -1457,5 +1458,9 @@
   "Could not show %s": "Impossible d'afficher %s",
   "Position": "Position",
   "Install apache2 to enable Web Sharing.": "Installez apache2 pour activer le partage Web.",
-  "Install rygel to enable Media Sharing.": "Installez rygel pour activer le partage multimédia."
+  "Install rygel to enable Media Sharing.": "Installez rygel pour activer le partage multimédia.",
+  "No Recent Documents": "Aucun document récent",
+  "No Image Open": "Aucune image ouverte",
+  "Drag and drop files here": "Glissez-déposez des fichiers ici",
+  "Open Files…": "Ouvrir des fichiers…"
 }

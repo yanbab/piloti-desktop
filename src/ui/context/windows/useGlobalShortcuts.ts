@@ -33,6 +33,40 @@ export interface UseGlobalShortcutsParams {
   tileWindow: (id: string, side: "left" | "right") => void;
 }
 
+/** Chords the compositor keeps for the shell while the session is unlocked. */
+const GRABBED_CHORDS = [
+  "Alt+Space",
+  "Alt+space",
+  "Alt+Tab",
+  "Alt+Shift+Tab",
+  "Alt+F4",
+  "Alt+w",
+  "Alt+m",
+  "Alt+f",
+  "Alt+bracketleft",
+  "Alt+bracketright",
+  "F3",
+  "F11",
+  "Print",
+  "Meta+Return",
+  "Meta+Left",
+  "Meta+Right",
+  "Meta+Shift+Left",
+  "Meta+Shift+Right",
+  "Meta+Up",
+  "Meta+k",
+  "Meta+l",
+  "Meta+1",
+  "Meta+2",
+  "Meta+3",
+  "Meta+4",
+  "Meta+5",
+  "Meta+6",
+  "Meta+7",
+  "Meta+8",
+  "Meta+9",
+];
+
 export function useGlobalShortcuts({
   piloti,
   locked,
@@ -60,48 +94,32 @@ export function useGlobalShortcuts({
   tileWindow,
 }: UseGlobalShortcutsParams) {
   const { compositor } = useCapabilities();
-  // Global Domicile key grabs
+  // Grab once per lock state: the listener effect below re-runs on every focus
+  // change and every Alt+Tab step, and each re-run used to ungrab and grab ~30
+  // chords again (one IPC call each).
   React.useEffect(() => {
     if (locked) return;
-    const chords = [
-      "Alt+Space",
-      "Alt+space",
-      "Alt+Tab",
-      "Alt+Shift+Tab",
-      "Alt+F4",
-      "Alt+w",
-      "Alt+m",
-      "Alt+f",
-      "Alt+bracketleft",
-      "Alt+bracketright",
-      "F3",
-      "F11",
-      "Print",
-      "Meta+Return",
-      "Meta+Left",
-      "Meta+Right",
-      "Meta+Shift+Left",
-      "Meta+Shift+Right",
-      "Meta+Up",
-      "Meta+k",
-      "Meta+l",
-      "Meta+1",
-      "Meta+2",
-      "Meta+3",
-      "Meta+4",
-      "Meta+5",
-      "Meta+6",
-      "Meta+7",
-      "Meta+8",
-      "Meta+9",
-    ];
-    for (const c of chords) {
+    for (const c of GRABBED_CHORDS) {
       try {
         piloti.keyboard.grab(c);
       } catch {
         // ignore invalid keysym warnings in fake host
       }
     }
+    return () => {
+      for (const c of GRABBED_CHORDS) {
+        try {
+          piloti.keyboard.ungrab(c);
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, [locked, piloti]);
+
+  // Shortcut listeners
+  React.useEffect(() => {
+    if (locked) return;
     const unlisten = piloti.keyboard.on("shortcut", ({ chord }) => {
       if (chord === "Meta+k" || chord === "Meta+K") {
         piloti.windows.focusShell();
@@ -169,13 +187,6 @@ export function useGlobalShortcuts({
       unlisten();
       unlistenRelease();
       unlistenMods();
-      for (const c of chords) {
-        try {
-          piloti.keyboard.ungrab(c);
-        } catch {
-          // ignore
-        }
-      }
     };
   }, [
     altTabOpen,

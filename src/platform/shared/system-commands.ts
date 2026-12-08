@@ -3,6 +3,7 @@
  * command line or calls `piloti.processes` itself
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
+import type { SystemKeyboard } from "@/core/keyboard/system-keyboard";
 import { getEngine } from "@/core/ports/engine";
 import type { Piloti } from "@/platform/shared/piloti";
 
@@ -133,6 +134,20 @@ export function showKeyboardLayout(piloti: Piloti, layout: string, variant = "")
     ["tecla", variant ? `${layout}+${variant}` : layout],
     ["gkbd-keyboard-display", "-l", variant ? `${layout}\t${variant}` : layout],
   ]);
+}
+
+/** Writes the system keyboard, asking for an administrator's password. */
+export async function writeSystemKeyboard(piloti: Host, keyboard: SystemKeyboard): Promise<boolean> {
+  const { layouts, variants, model, options } = keyboard;
+  const res = await piloti.processes.run([
+    "pkexec",
+    "/usr/libexec/piloti-desktop/set-keyboard",
+    layouts,
+    variants,
+    model,
+    options,
+  ]);
+  return res.match({ Ok: (ran) => ran.code === 0, Err: () => false });
 }
 
 /**

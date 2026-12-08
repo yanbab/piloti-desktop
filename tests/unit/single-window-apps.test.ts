@@ -37,7 +37,9 @@ describe("single-window apps", () => {
 
   test("have no tab bar", () => {
     expect(showsTabBarFor(1, "calculator")).toBe(false);
-    expect(showsTabBarFor(1, "texts")).toBe(true);
+    expect(showsTabBarFor(1, "texts")).toBe(false);
+    expect(showsTabBarFor(2, "texts")).toBe(true);
+    expect(showsTabBarFor(1, "browser")).toBe(true);
     expect(showsTabBarFor(1)).toBe(true);
   });
 

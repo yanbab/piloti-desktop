@@ -40,6 +40,7 @@ import { _ } from "@/core/util/i18n";
 import { usePiloti } from "@/platform/shared/piloti";
 import { selectKeymap, useKeymaps } from "@/ui/hooks/keyboard";
 import { saveKeymaps, useKeyboardConfig, useXkbRules } from "@/ui/hooks/use-keyboard-config";
+import { useSystemKeyboard } from "@/ui/hooks/use-system-keyboard";
 
 /** A menu cannot hold an empty value: the default variant or model. */
 const DEFAULT = "-";
@@ -146,6 +147,8 @@ export function KeyboardPane() {
   const live = useKeymaps();
   const { keymaps, failed } = useKeyboardConfig();
   const rules = useXkbRules();
+  const system = useSystemKeyboard();
+  const syncSystem = system.sync;
   const [adding, setAdding] = React.useState(false);
   // A keymap to switch to once the compositor has read the new config.
   const [pending, setPending] = React.useState("");
@@ -159,8 +162,9 @@ export function KeyboardPane() {
     (name: string) => {
       selectKeymap(piloti, name);
       updateSettings({ keyboardLayout: name });
+      if (keymaps) syncSystem(keymaps, name);
     },
-    [piloti, updateSettings],
+    [piloti, updateSettings, keymaps, syncSystem],
   );
 
   React.useEffect(() => {
@@ -206,6 +210,13 @@ export function KeyboardPane() {
             <GroupedFormRow>
               <GroupedFormRowDescription>
                 {_("Could not read or write ~/.config/piloti/domicile.json.")}
+              </GroupedFormRowDescription>
+            </GroupedFormRow>
+          )}
+          {system.failed && (
+            <GroupedFormRow>
+              <GroupedFormRowDescription>
+                {_("The system keyboard was not changed.")}
               </GroupedFormRowDescription>
             </GroupedFormRow>
           )}

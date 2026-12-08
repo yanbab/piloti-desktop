@@ -18,6 +18,10 @@ Depends:
  libglib2.0-bin,
  qt6ct,
  adwaita-qt6,
+ adwaita-qt,
+ gnome-themes-extra,
+ libqt6svg6,
+ libqt5svg5,
  ${misc:Depends}
 Recommends:
  python3,

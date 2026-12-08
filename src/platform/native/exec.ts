@@ -2,6 +2,7 @@ import type { Piloti } from "@/platform/shared/piloti";
 import {
   ensureXwaylandSatellite,
   getCachedXwaylandDisplay,
+  getCachedXresourcesFile,
 } from "./xwayland";
 import { getEngine } from "@/core/ports/engine";
 import {
@@ -55,7 +56,11 @@ export function hashPathKey(input: string): string {
 export async function x11Environment(piloti: Piloti): Promise<Record<string, string> | undefined> {
   if (!getEngine().capabilities.systemServices) return undefined;
   const display = getCachedXwaylandDisplay() ?? (await ensureXwaylandSatellite(piloti).catch(() => null));
-  return display ? { DISPLAY: display } : undefined;
+  if (!display) return undefined;
+  // XENVIRONMENT: Athena, Motif and xterm programs read the Adwaita colors before they connect
+  // (the xrdb merge in the satellite wrapper comes too late for the program that starts Xwayland).
+  const resources = getCachedXresourcesFile();
+  return resources ? { DISPLAY: display, XENVIRONMENT: resources } : { DISPLAY: display };
 }
 
 /**

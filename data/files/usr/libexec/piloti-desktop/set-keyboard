@@ -1,0 +1,37 @@
+#!/bin/sh
+# set-keyboard LAYOUTS VARIANTS MODEL OPTIONS
+# Writes the system keyboard (console, login screen, new users). Settings runs
+# it with pkexec. An empty MODEL or OPTIONS keeps the current value.
+set -eu
+
+[ "$#" -eq 4 ] && [ -n "$1" ] || { echo "usage: set-keyboard LAYOUTS VARIANTS MODEL OPTIONS" >&2; exit 2; }
+for value in "$@"; do
+  case "$value" in
+    *[!A-Za-z0-9_,:.+-]*) echo "set-keyboard: invalid value: $value" >&2; exit 2 ;;
+  esac
+done
+
+# pkexec clears the environment: only tests set this.
+file="${PILOTI_KEYBOARD_FILE:-/etc/default/keyboard}"
+
+put() {
+  if grep -q "^$1=" "$file" 2>/dev/null; then
+    sed "s/^$1=.*/$1=\"$2\"/" "$file" > "$file.new"
+    cat "$file.new" > "$file"
+    rm "$file.new"
+  else
+    printf '%s="%s"\n' "$1" "$2" >> "$file"
+  fi
+}
+
+put XKBLAYOUT "$1"
+put XKBVARIANT "$2"
+[ -z "$3" ] || put XKBMODEL "$3"
+[ -z "$4" ] || put XKBOPTIONS "$4"
+
+[ "$file" = /etc/default/keyboard ] || exit 0
+# The console now, and the initramfs (disk passphrase) in the background.
+command -v setupcon >/dev/null 2>&1 && setupcon -k --force --save || true
+if command -v update-initramfs >/dev/null 2>&1; then
+  systemd-run --quiet --no-block update-initramfs -u || true
+fi

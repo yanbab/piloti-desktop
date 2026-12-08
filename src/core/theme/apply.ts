@@ -1,4 +1,4 @@
-import { GTK_DIRS, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, type QtVersion } from "./targets";
+import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, type QtVersion } from "./targets";
 import { themeSpecKey, type ThemeSpec } from "./spec";
 
 /** What the theme writers need from the system; paths are relative to `$HOME`. */
@@ -49,6 +49,8 @@ export function createThemeApplier(host: ThemeHost) {
       await writeIfChanged(`${dir}/settings.ini`, (text) => gtkSettingsIni(text, spec), changed);
       await writeIfChanged(`${dir}/gtk.css`, (text) => gtkAccentCss(text, spec), changed);
     }
+
+    await writeIfChanged(GTK2_RC, (text) => gtk2Rc(text, spec), changed);
 
     for (const { schema, key, value } of gsettingsEntries(spec)) {
       const id = `${schema} ${key}`;

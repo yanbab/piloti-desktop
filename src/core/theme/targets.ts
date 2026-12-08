@@ -50,6 +50,24 @@ export function gtkSettingsEntries(spec: ThemeSpec): [string, string][] {
 export const gtkSettingsIni = (existing: string, spec: ThemeSpec): string =>
   upsertIniKeys(existing, gtkSettingsEntries(spec), "Settings");
 
+// ---- GTK 2 ----------------------------------------------------------------
+
+export const GTK2_RC = ".gtkrc-2.0";
+const RC_BEGIN = "# piloti-theme:begin (managed by Piloti, edits inside are overwritten)";
+const RC_END = "# piloti-theme:end";
+
+/** `~/.gtkrc-2.0`: GTK 2 has no dark preference, so dark Adwaita is the `Adwaita-dark` theme. */
+export function gtk2Rc(existing: string, spec: ThemeSpec): string {
+  const theme = spec.scheme === "dark" && spec.gtkTheme === "Adwaita" ? "Adwaita-dark" : spec.gtkTheme;
+  const lines: string[] = [];
+  const add = (key: string, value: string) => value && lines.push(`${key}="${value}"`);
+  add("gtk-theme-name", theme);
+  add("gtk-icon-theme-name", spec.iconTheme);
+  add("gtk-cursor-theme-name", spec.cursorTheme);
+  add("gtk-font-name", spec.uiFont);
+  return replaceManagedBlock(existing, RC_BEGIN, RC_END, lines.length ? lines.join("\n") : null);
+}
+
 const CSS_BEGIN = "/* piloti-theme:begin (managed by Piloti, edits inside are overwritten) */";
 const CSS_END = "/* piloti-theme:end */";
 

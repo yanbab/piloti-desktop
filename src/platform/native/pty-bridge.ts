@@ -99,7 +99,7 @@ export async function readLoginShells(
   const candidates = text
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l.startsWith("/") && !/\/(nologin|false)$/.test(l));
+    .filter((l) => l.startsWith("/") && !/\/(nologin|false|sh)$/.test(l));
   const seen = new Set<string>();
   const found: LoginShell[] = [];
   for (const path of candidates) {
