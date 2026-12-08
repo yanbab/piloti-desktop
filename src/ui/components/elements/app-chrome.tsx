@@ -54,14 +54,15 @@ export const HeaderEdgesContext = React.createContext<HeaderEdges>("both");
  * Padding a `host` header keeps for the controls the shell lays over it: 24px
  * buttons 8px apart plus margins (see `AppModuleSurface`), else the usual 9px.
  */
-export function hostControlInsets(buttonLayout?: string, windowMenu = false) {
+export function hostControlInsets(buttonLayout?: string, windowMenu = false, newTab = false) {
   const { left, right } = parseWindowButtonLayout(buttonLayout);
   const inset = (count: number) => (count ? 14 + 32 * count : 9);
   // The window menu button, the size of a control, opposite the close button.
-  const menuLeft = windowMenu && !isCloseOnLeft(buttonLayout);
-  const menuRight = windowMenu && !menuLeft;
+  // The new-tab button of multi-window apps sits beside it, on the same side.
+  const extra = (windowMenu ? 1 : 0) + (newTab ? 1 : 0);
+  const onLeft = !isCloseOnLeft(buttonLayout);
   return {
-    left: inset(left.length + (menuLeft ? 1 : 0)),
-    right: inset(right.length + (menuRight ? 1 : 0)),
+    left: inset(left.length + (onLeft ? extra : 0)),
+    right: inset(right.length + (onLeft ? 0 : extra)),
   };
 }

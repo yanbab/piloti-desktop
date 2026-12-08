@@ -69,7 +69,9 @@ export type ModuleRequest =
    * `on`). `x`, `y` are the pointer in the page's coordinates. The shell sees
    * no press in the page, so the module tells it.
    */
-  | { do: "drag-window"; on: boolean; x?: number; y?: number };
+  | { do: "drag-window"; on: boolean; x?: number; y?: number }
+  /** A shortcut of a multi-window app: its File ▸ New Window / New Tab. */
+  | { do: "window-action"; action: "new-window" | "new-tab" };
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -220,6 +222,10 @@ export function parseRequestWords(
         const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
+      case "window-action":
+        return request.action === "new-window" || request.action === "new-tab"
+          ? { do: "window-action", action: request.action }
+          : null;
       default:
         return null;
     }

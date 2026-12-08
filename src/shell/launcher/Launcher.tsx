@@ -535,7 +535,9 @@ export const Launcher = React.memo(function Launcher() {
           label: localizedName,
           onSelect: () => {
             recordLaunch(`builtin:${app.id}`);
-            runAndClose(() => launchApp(app.id));
+            // A multi-window app opens a new window; one with a single window is focused.
+            const another = ["terminal", "nautilus", "texts", "images"].includes(app.id);
+            runAndClose(() => launchApp(app.id, another ? { forceNew: true } : undefined));
           },
         };
       }),

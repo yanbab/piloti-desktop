@@ -46,6 +46,8 @@ export interface TerminalHost {
   watchFocus(listener: (focused: boolean) => void): () => void;
   /** Edit ▸ Select All for this window. */
   onSelectAll(listener: () => void): () => void;
+  /** The menu's Find (File ▸ Find…), where the host forwards menu actions. */
+  onFind?(listener: () => void): () => void;
   /** The demo has no processes: its apps are given made-up ones. */
   simulatedProcesses: boolean;
 }

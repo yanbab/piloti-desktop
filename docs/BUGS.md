@@ -14,9 +14,8 @@
 | Upstream apps | GNOME apps: no icon theme support in Piloti (falls back to high contrast / hicolor) |
 | Startup notification | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) |
 | Shell: Launcher | Review positioning and resizing |
-| Window Manager | GTK menus (mousepad, nautilus) open upwards: check what screen size / constraint the compositor gives their popups |
-| Window Manager | Terminal without toolbar (search via menu or Shift+Ctrl+H), Viewer without title bar in tab mode, "+" new-tab button next to the window menu when the tab bar is hidden: app side (modules), not done |
-| Window Manager | Ctrl+N / Ctrl+T style shortcuts for File ▸ New Window / New Tab: menu items exist, key bindings still per app |
+| Window Manager | GTK menus (mousepad, nautilus) open upwards: GTK flips a popup that does not fit below it inside the output; needs a VM look at the output size and toplevel offset Domicile reports (not reproducible from the shell code) |
+| Window Manager | Dock click on a running multi-window app still focuses it (only the Launcher opens a new window); decide if the dock should too |
 
 ### 2. Open features
 
@@ -34,6 +33,11 @@
 - **Session manager limits:** tab order is active-first after restore; pinned state and closed-tab list not kept; a frame whose active tab is an app module returns as a separate window.
 
 ### 3. Tests VM waiting
+
+- **Terminal:** no toolbar (a strip for the controls only when not a tab); Ctrl+Shift+H (or File ▸ Find…) opens a floating search at the top right; Shell is in the right-click menu, without `sh`; Ctrl+Shift+T / N open a tab / window.
+- **Viewer:** as a tab, the header keeps its buttons but not the file name.
+- **"+" button:** in a single-tab Editor, Folders, Terminal, Viewer window the "+" sits next to the window menu and opens a tab; the bar then appears. The controls do not jump.
+- **Launcher:** typing an app name for Terminal / Folders / Editor / Viewer opens a new window each time; Calculator or Monitor is only focused.
 
 - **Tab bar:** open Editor, Viewer, Terminal, Folders: no tab bar with one tab, it appears at two tabs (File ▸ New Tab) and goes at one; the Browser keeps its bar. Window controls stay in place when it appears.
 - **Menus:** File ▸ New Window and New Tab on those four apps; the Browser's "+" menu icons line up with the labels; opening a menubar menu draws in one frame (no fade or background flash).

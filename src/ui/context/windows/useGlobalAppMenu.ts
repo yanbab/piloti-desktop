@@ -170,8 +170,8 @@ export function useGlobalAppMenu({
     if (!fwAppId || fwAppId === "browser" || isSingleWindowApp(fwAppId)) return baseAppDef;
     if (!APP_MODULES.some((m) => (m.appId ?? m.id) === fwAppId)) return baseAppDef;
     const items = [
-      { label: "New Window", actionId: "app:new-window" },
-      { label: "New Tab", actionId: "app:new-tab", separatorAfter: true },
+      { label: "New Window", shortcut: "Ctrl+Shift+N", actionId: "app:new-window" },
+      { label: "New Tab", shortcut: "Ctrl+Shift+T", actionId: "app:new-tab", separatorAfter: true },
     ];
     const menus = baseAppDef.menus.some((m) => m.title === "File")
       ? baseAppDef.menus.map((m) =>
@@ -274,6 +274,19 @@ export function useGlobalAppMenu({
       toggleMinimizeWindow,
     ],
   );
+
+  // The shortcuts of a module window reach the same two actions.
+  const handleRef = React.useRef(handleMenuAction);
+  handleRef.current = handleMenuAction;
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === "new-window") handleRef.current("app:new-window");
+      else if (action === "new-tab") handleRef.current("app:new-tab");
+    };
+    window.addEventListener("piloti:module-window-action", on);
+    return () => window.removeEventListener("piloti:module-window-action", on);
+  }, []);
 
   return { activeAppDef, handleMenuAction };
 }
