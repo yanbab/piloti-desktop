@@ -257,8 +257,9 @@ module fills the folder under the pointer, its own window included. While the
 shell drags anything itself (items, a window), a layer covers each module's
 view (`AppModuleSurface`), else the view would take the pointer and the
 release; items dragged over it are reported to the module the same way.
-Its undo history is its own window's. Folders stays in the shell by default
-until dragging out of its own process is tried on Linux.
+Its undo history is its own window's. Folders runs on its own by default on
+Linux (checked on the VM: drags into a folder, to and from the desktop, to the
+sidebar and the Trash).
 
 **Porting an app:** a `host.ts` with what it needs, a `shell-host.tsx` for the
 shell, a `main.tsx` calling `mountModuleApp` (`apps/module-app.tsx`), a line in

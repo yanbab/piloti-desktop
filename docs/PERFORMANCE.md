@@ -78,6 +78,40 @@ processes of the machine together: 9.8.
 - A2 can save a few ms per Tab at most (4 to 5 ms is the whole update).
 - The 150 ms delay stays (decided 2026-12-08).
 
+## 0b. What was done (2026-12-08)
+
+| Item | State |
+|---|---|
+| Q1, A6, commit re-renders | done: unchanged windows keep their object, frames and views are memoised, `focusWindow` is stable and raises an app's windows in one update |
+| A2 / Q3 | done: Alt-Tab state in its own store |
+| A4, A7 | done: the switcher stays laid out (`visibility`, `contain: strict`), icons decoded ahead |
+| Menu bar overflow | done (not in the study): a set of menus seen before is not measured before painting; it was the largest JavaScript cost of a switch in a profile |
+| Q4 | done. Q5 (`will-change`) was already only during drags; `contain: paint` would clip the resize handles |
+| E1 | done: Folders runs on its own by default on Linux |
+| E2 | wallpaper tiles already used the system thumbnailers; Settings itself did not move (no module entry) |
+| E3 | no worker: native base64 where the engine has it |
+| Q6 | 128 folder watches before polling (was 30); events were already coalesced, link `stat` already capped |
+| Idle CPU | Monitor's memory bars no longer animate on each sample (needs a `.deb` to measure) |
+| E4, unmounting idle windows, blur off in drags | not done: little to gain, or app state would be lost |
+| A8 | draft in `_docs/domicile-alt-tab.md` |
+
+VM, same day, instrumented builds of `main` and of this work, five runs each
+alternated, 18 switches per run; median of the runs in ms. The VM had a load of
+about 2 on 2 cores and single runs vary by 30 ms.
+
+| | before, 2 / 6 windows | after, 2 / 6 windows |
+|---|---|---|
+| Alt released → switcher gone from the DOM | 47 / 44 | 41 / 39 |
+| Alt released → second animation frame | 53 / 58 | 64 / 67 |
+| Quick tap → second animation frame | 57 / 74 | 57 / 56 |
+| Further Tab → highlight drawn | 30 / 28 | 30 / 29 |
+
+**No clear gain in drawn time on this VM.** The 18 → 95 ms of section 0 did not
+show with these windows, on `main` either. What did drop is the work: a Tab
+redraws the switcher only, a focus change two window frames and no window
+content, and in a profile of the demo at 4x CPU throttling React's share of a
+switch went from 558 to 394 ms.
+
 ## 1. What runs in the main shell process
 
 One renderer, one main thread, for: menubar, dock, launcher, overview, Alt-Tab,
