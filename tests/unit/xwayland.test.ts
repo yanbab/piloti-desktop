@@ -3,7 +3,7 @@ import type { Piloti } from "@/platform/shared/piloti";
 import {
   ensureXwaylandSatellite,
   isSocketActivatedSatellite,
-  socketActivatedSatelliteArgv,
+  lazySatelliteArgv,
   parseRunningSatelliteDisplay,
   parseX11DisplaySockets,
   pickAvailableXDisplay,
@@ -64,17 +64,18 @@ describe("root access to the display", () => {
   });
 });
 
-describe("socket-activated satellite", () => {
-  it("listens on the display socket and starts satellite on the first X11 client", () => {
-    const argv = socketActivatedSatelliteArgv("/usr/bin/xwayland-satellite", ":4");
-    expect(argv.slice(0, 4)).toEqual(["systemd-socket-activate", "-l", "/tmp/.X11-unix/X4", "sh"]);
+describe("lazy satellite wrapper", () => {
+  it("runs satellite alone on the display (it listens and starts Xwayland itself)", () => {
+    const argv = lazySatelliteArgv("/usr/bin/xwayland-satellite", ":4");
+    expect(argv.slice(0, 2)).toEqual(["sh", "-c"]);
     expect(argv.slice(-3)).toEqual(["sh", "/usr/bin/xwayland-satellite", ":4"]);
-    expect(argv[5]).toContain("-listenfd 3");
-    expect(argv[5]).not.toContain("\n");
+    expect(argv[2]).not.toContain("-listenfd");
+    expect(argv[2]).not.toContain("systemd-socket-activate");
+    expect(argv[2]).not.toContain("\n");
   });
 
   it("recognises the wrapper, and still finds its display", () => {
-    const line = socketActivatedSatelliteArgv("/usr/bin/xwayland-satellite", ":4").join(" ");
+    const line = lazySatelliteArgv("/usr/bin/xwayland-satellite", ":4").join(" ");
     expect(isSocketActivatedSatellite(line)).toBe(true);
     expect(isSocketActivatedSatellite("/usr/bin/xwayland-satellite :4")).toBe(false);
     expect(parseRunningSatelliteDisplay(line)).toBe(":4");

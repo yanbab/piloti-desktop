@@ -93,7 +93,7 @@ export function BrowserNewTabButton({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
           <DropdownMenuItem onClick={() => openBrowserTab(windowId)}>
-            <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4" />
+            <SymbolicIcon name="web-browser" fallback={GlobeIcon} className="size-4 shrink-0" />
             {_("Web Page")}
           </DropdownMenuItem>
           {tabApps.length > 0 && <DropdownMenuSeparator />}

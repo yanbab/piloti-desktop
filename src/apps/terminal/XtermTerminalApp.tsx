@@ -9,22 +9,19 @@ import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import { setDemoApps } from "@/platform/shared/demo-processes";
 import { readLoginShells, startShell, type BashSession, type LoginShell } from "@/platform/shared/terminal";
-import { ChevronDownIcon } from "@/ui/components/ui/symbols";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/ui/components/ui/context-menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import {
   clampTerminalFontSize,
@@ -55,6 +52,7 @@ import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
 import { defineSettings } from "@/core/state/settings";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
+import { useAppChrome } from "@/ui/components/elements/app-chrome";
 
 /** `"piloti"` is the JavaScript REPL; anything else is a shell path from /etc/shells. */
 const PILOTI = "piloti";
@@ -152,7 +150,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     () =>
       [
         { value: PILOTI, label: shellDisplayName(PILOTI), available: true },
-        ...shells.map(({ path, available }) => ({
+        ...shells
+          .filter(({ path }) => path.split("/").pop() !== "sh")
+          .map(({ path, available }) => ({
           value: path,
           label: shellDisplayName(path),
           available,
@@ -172,6 +172,12 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [fontDelta, setFontDelta] = React.useState(0);
+  // The strip for the shell's window controls: not when the window is a tab
+  // (its tab bar holds them) or the shell draws no controls over us.
+  const chrome = useAppChrome();
+  const showStrip =
+    chrome.decorations !== "server" &&
+    (chrome.decorations !== "host" || Boolean(chrome.insets && chrome.insets.left + chrome.insets.right > 0));
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchMatches, setSearchMatches] = React.useState<TerminalSearchMatch[]>([]);
@@ -429,7 +435,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         return false;
       }
       if (e.shiftKey && key === "v") return false;
-      if (e.shiftKey && key === "f") {
+      // Ctrl+Shift+N / +T are the window's (New Window, New Tab), not the shell's.
+      if (e.shiftKey && (key === "n" || key === "t")) return false;
+      if (e.shiftKey && (key === "f" || key === "h")) {
         e.preventDefault();
         keyHandlersRef.current.openSearch();
         return false;
@@ -464,6 +472,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   }, []);
 
   React.useEffect(() => host.onSelectAll(() => termRef.current?.selectAll()), [host]);
+  React.useEffect(() => host.onFind?.(() => keyHandlersRef.current.openSearch()), [host]);
 
   React.useEffect(() => {
     if (!searchOpen || !searchQuery.trim()) {
@@ -624,44 +633,21 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col"
+      className="relative flex h-full min-h-0 flex-col"
       style={{ background: "var(--ui-terminal-background)" }}
     >
-      {/* Header bar, GNOME-style: the shell menu is the title. */}
-      {/* Header clicks must not take the keyboard from the terminal (search input excepted). */}
-      <HeaderBar
-        onMouseDown={(e) => {
-          if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
-        }}
-      >
-        <HeaderBar.Title interactive>
-          <DropdownMenu onOpenChange={(open) => !open && requestAnimationFrame(() => termRef.current?.focus())}>
-            <DropdownMenuTrigger
-              aria-label={_("Choose shell")}
-              className="inline-flex max-w-full items-center gap-1 rounded-[7px] px-2.5 py-1 text-ui-body font-semibold text-ui-label outline-none hover:bg-black/8 data-popup-open:bg-black/12 dark:hover:bg-white/10 dark:data-popup-open:bg-white/15"
-            >
-              <span className="truncate">
-                {shellDisplayName(mode)}
-              </span>
-              <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="min-w-[11rem]">
-              <DropdownMenuRadioGroup value={mode} onValueChange={(value) => {
-                  setMode(String(value));
-                  if (bashAvailable) terminalSettings.set("shell", String(value));
-                }}>
-                {menuEntries.map(({ value, label, available }) => (
-                  <DropdownMenuRadioItem key={value} value={value} disabled={!available}>
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </HeaderBar.Title>
-        <HeaderBar.End>
+      {/* No toolbar: an empty strip for the window controls, only while the shell
+          lays them over the page (not as a tab). The shell is chosen in the
+          context menu, the search opens with Ctrl+Shift+H or File ▸ Find. */}
+      {showStrip && <HeaderBar />}
+      {searchOpen && (
+        <div
+          data-slot="terminal-search"
+          className="absolute top-2 right-3 z-10 rounded-[10px] px-1.5 py-1 shadow-ui-menu ui-material-menu"
+        >
           <HeaderSearch
-            open={searchOpen}
+            open
+            showToggle={false}
             onOpenChange={(open) => {
               setSearchOpen(open);
               if (!open) requestAnimationFrame(() => termRef.current?.focus());
@@ -679,8 +665,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
                 : undefined
             }
           />
-        </HeaderBar.End>
-      </HeaderBar>
+        </div>
+      )}
       {/* The padding is around the host: the fit addon counts rows in the host's
           whole height (border-box), so padding on it would hide the last line. */}
       <ContextMenu
@@ -713,11 +699,29 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           <ContextMenuSeparator />
           <ContextMenuItem onClick={openSearch}>
             {_("Find")}
-            <ContextMenuShortcut>Ctrl+Shift+F</ContextMenuShortcut>
+            <ContextMenuShortcut>Ctrl+Shift+H</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem onClick={() => termRef.current?.clear()}>
             {_("Clear")}
           </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>{_("Shell")}</ContextMenuSubTrigger>
+            <ContextMenuSubContent>
+              <ContextMenuRadioGroup
+                value={mode}
+                onValueChange={(value) => {
+                  setMode(String(value));
+                  if (bashAvailable) terminalSettings.set("shell", String(value));
+                }}
+              >
+                {menuEntries.map(({ value, label, available }) => (
+                  <ContextMenuRadioItem key={value} value={value} disabled={!available}>
+                    {label}
+                  </ContextMenuRadioItem>
+                ))}
+              </ContextMenuRadioGroup>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => setFontDelta((d) => Math.min(19, d + 1))}>
             {_("Zoom In")}
