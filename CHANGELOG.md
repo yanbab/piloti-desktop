@@ -2,6 +2,10 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## Unreleased
+
+- A new user's desktop starts on the system keyboard chosen at install, not on French Mac.
+
 ## 0.12.1 — 2026-12-08
 
 Changes since v0.12.0.

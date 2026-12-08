@@ -32,7 +32,7 @@ describe("default files have one source", () => {
     for (const name of fs.readdirSync(path.join(REPO_ROOT, "data/files/home/user/Templates"))) {
       expect(fs.existsSync(path.join(root, "etc/skel/Templates", name))).toBe(true);
     }
-    expect(fs.existsSync(path.join(root, "etc/skel/.config/piloti/domicile.json"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "etc/skel/.config/piloti/domicile.json"))).toBe(false);
     fs.rmSync(stage, { recursive: true, force: true });
   });
 });

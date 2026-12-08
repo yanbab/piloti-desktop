@@ -70,6 +70,30 @@ describe("keymaps of the compositor config", () => {
   });
 });
 
+describe("system-keyboard.py", () => {
+  const share = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop");
+  const seed = (system: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-kb-"));
+    const [from, out] = [path.join(dir, "keyboard"), path.join(dir, "domicile.json")];
+    fs.writeFileSync(from, system);
+    spawnSync("python3", ["-I", path.join(share, "system-keyboard.py"), path.join(share, "domicile.json"), out, from]);
+    const { keymaps } = JSON.parse(fs.readFileSync(out, "utf8")).input.keyboard;
+    fs.rmSync(dir, { recursive: true });
+    return keymaps;
+  };
+
+  test("a new user starts on the system keyboard", () => {
+    const keymaps = seed('XKBMODEL="pc105"\nXKBLAYOUT="de"\nXKBVARIANT="nodeadkeys"\n');
+    expect(keymaps[0]).toEqual({ name: "de-nodeadkeys", xkb_layout: "de", xkb_variant: "nodeadkeys", xkb_model: "pc105" });
+    expect(keymaps.map((k: { name: string }) => k.name)).toContain("us");
+  });
+
+  test("a packaged layout is not listed twice", () => {
+    const names = seed('XKBLAYOUT="fr"\nXKBVARIANT="mac"\n').map((k: { name: string }) => k.name);
+    expect(names).toEqual(["fr-mac", "fr", "us", "us-mac"]);
+  });
+});
+
 // The startup repair compiles with libxkbcommon: Linux only.
 const SCRIPT = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop/check-keyboard.py");
 const hasXkb =
