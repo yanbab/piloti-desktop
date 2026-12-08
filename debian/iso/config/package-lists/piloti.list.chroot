@@ -23,6 +23,8 @@ locales
 keyboard-configuration
 kbd
 open-vm-tools
+# Mounts VMware shared folders (mnt-hgfs.mount); only a recommends of open-vm-tools.
+fuse3
 rtkit
 
 # initramfs-tools compresses with zstd when it is there (it is only a Recommends, and

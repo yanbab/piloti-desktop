@@ -41,7 +41,7 @@ import { parentPath } from "@/core/ports/vfs";
 import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
-import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
+import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, ServerIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
@@ -177,6 +177,9 @@ interface XdgPlaceItem {
 }
 
 const WEB_VFS_APPS_URI = APPS_ROOT;
+
+/** Where the image mounts a VMware host's shared folders. */
+const VM_SHARES_PATH = "/mnt/hgfs";
 
 function buildXdgPlaces(): XdgPlaceItem[] {
   return [
@@ -1225,6 +1228,9 @@ export function FilesApp({
     return () => window.removeEventListener("piloti:sidebar-bookmark-drop", onBookmarkDrop);
   }, [addBookmark]);
 
+  // Listed only when the host shares something.
+  const hasVmShares = Boolean(useVfsList(realFilesystem ? VM_SHARES_PATH : null).data?.length);
+
   const placesList = React.useMemo<XdgPlaceItem[]>(
     () => {
       const base = [
@@ -1238,6 +1244,9 @@ export function FilesApp({
       ];
       return [
         ...base,
+        ...(hasVmShares
+          ? [{ id: "vm-shares", label: "Shared Folders", path: VM_SHARES_PATH, icon: <ServerIcon className="size-4" /> }]
+          : []),
         // Not mounted yet: its id stands for the path until it is.
         ...drives.map((drive) => ({
           id: `drive:${drive.id}`,
@@ -1247,7 +1256,7 @@ export function FilesApp({
         })),
       ];
     },
-    [drives, xdgPlaces, bookmarks, xdgIconByPath]
+    [drives, xdgPlaces, bookmarks, xdgIconByPath, hasVmShares]
   );
 
   const activePlace = placesList.find((p) => p.path === currentPath);
@@ -1301,7 +1310,7 @@ export function FilesApp({
               ? undefined
               : place.path,
           separatorAfter: place.id === "network" && bookmarks.length > 0,
-          pinnedBottom: Boolean(drive),
+          pinnedBottom: Boolean(drive) || place.id === "vm-shares",
           bookmarkPath: place.id.startsWith("bookmark:") ? place.path : undefined,
           onBookmarkReorder: place.id.startsWith("bookmark:") ? moveBookmark : undefined,
           trailingAction: place.id.startsWith("bookmark:")

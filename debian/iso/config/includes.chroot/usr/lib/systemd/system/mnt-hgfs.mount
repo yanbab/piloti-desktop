@@ -1,0 +1,14 @@
+# The VMware host's shared folders. In /usr/lib so that an /etc/fstab entry wins.
+[Unit]
+Description=VMware shared folders
+ConditionVirtualization=vmware
+
+[Mount]
+What=.host:/
+Where=/mnt/hgfs
+Type=fuse.vmhgfs-fuse
+# 1000: the first user, the one the installer creates. x-gvfs-show: listed by GIO.
+Options=allow_other,uid=1000,gid=1000,x-gvfs-show
+
+[Install]
+WantedBy=multi-user.target

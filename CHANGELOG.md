@@ -2,6 +2,10 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## Unreleased
+
+- In a VMware machine installed from the ISO, the host's shared folders are mounted in `/mnt/hgfs` and listed in Folders.
+
 ## 0.12.1 — 2026-12-08
 
 Changes since v0.12.0.
