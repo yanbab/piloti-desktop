@@ -199,7 +199,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   restoreWindowsOnLogin: true,
   desktopIconsEnabled: true,
   desktopIconAlign: "left",
-  fileActivationMode: "single",
+  fileActivationMode: "double",
   showFileExtensionBadges: true,
   demoExtensionEnabled: true,
   pinnedExtensionIds: [],

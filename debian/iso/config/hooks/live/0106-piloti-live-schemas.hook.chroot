@@ -1,0 +1,4 @@
+#!/bin/sh
+# Compile the live-only gschema override (dock: "Install Piloti").
+set -e
+glib-compile-schemas /usr/share/glib-2.0/schemas
