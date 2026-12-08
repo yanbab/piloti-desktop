@@ -15,7 +15,6 @@
 | Startup notification | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) |
 | Shell: Launcher | Review positioning and resizing |
 | Window Manager | GTK menus (mousepad, nautilus) open upwards: GTK flips a popup that does not fit below it inside the output; needs a VM look at the output size and toplevel offset Domicile reports (not reproducible from the shell code) |
-| Window Manager | Dock click on a running multi-window app still focuses it (only the Launcher opens a new window); decide if the dock should too |
 
 ### 2. Open features
 
@@ -37,6 +36,7 @@
 - **Terminal:** no toolbar (a strip for the controls only when not a tab); Ctrl+Shift+H (or File ▸ Find…) opens a floating search at the top right; Shell is in the right-click menu, without `sh`; Ctrl+Shift+T / N open a tab / window.
 - **Viewer:** as a tab, the header keeps its buttons but not the file name.
 - **"+" button:** in a single-tab Editor, Folders, Terminal, Viewer window the "+" sits next to the window menu and opens a tab; the bar then appears. The controls do not jump.
+- **Dock:** a click on a running app only brings it to the front (decided); New Window stays in its menu.
 - **Launcher:** typing an app name for Terminal / Folders / Editor / Viewer opens a new window each time; Calculator or Monitor is only focused.
 
 - **Tab bar:** open Editor, Viewer, Terminal, Folders: no tab bar with one tab, it appears at two tabs (File ▸ New Tab) and goes at one; the Browser keeps its bar. Window controls stay in place when it appears.
