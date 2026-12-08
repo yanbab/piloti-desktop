@@ -93,7 +93,7 @@ CLI or a private file. Each move is a port with a native and a demo adapter.
 | Launcher search | own index | `org.gnome.Shell.SearchProvider2` |
 | Install, update | `flatpak`, `apt` | PackageKit; keep `flatpak` |
 | Trash, recents, thumbnails | XDG specs | done |
-| Keyboard layouts | Domicile config (Settings ▸ Keyboard writes it; `check-keyboard.py` repairs it at login) | mirror `input-sources` |
+| Keyboard layouts | Domicile config (Settings ▸ Keyboard writes it and `/etc/default/keyboard`; `check-keyboard.py` repairs it at login) | mirror `input-sources` |
 | Calendar | none | Evolution Data Server (optional) |
 | Own settings | `.ini` files | maybe an `org.piloti` GSettings schema |
 

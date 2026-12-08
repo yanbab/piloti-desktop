@@ -15,6 +15,14 @@ if [ "$1" = "configure" ]; then
     glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
   fi
 
+  # Up to 0.12.1 new users got a French Mac keyboard from this file, whatever
+  # the installer chose. Remove it unless the admin edited it.
+  skel_keyboard=/etc/skel/.config/piloti/domicile.json
+  if [ -f "$skel_keyboard" ] &&
+    [ "$(md5sum < "$skel_keyboard")" = "ca81efe0db48ce47fce9bbf2e0095166  -" ]; then
+    rm "$skel_keyboard"
+  fi
+
   # Pre-warm Domicile's shell cache system-wide so first login hits cache (~0.2s)
   # instead of running Vite re-bundling and showing the build splash screen.
   if [ -x /usr/libexec/domicile/builder ]; then
