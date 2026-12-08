@@ -84,6 +84,14 @@ qt6-wayland
 # xcb fallback of the Qt platform (needs libxcb-cursor0 + xwayland above):
 libxcb-cursor0
 libqt6svg6
+# QML modules of the installer slideshow (show.qml imports QtQuick); without them
+# the slideshow stays blank white. Installed without recommends, so named here.
+qml6-module-qtquick
+qml6-module-qtquick-window
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-templates
+qml6-module-qtqml-workerscript
 qt6ct
 adwaita-qt6
 # Qt 5 apps: Adwaita style, SVG icons (Adwaita/Papirus are SVG), qt5ct platform theme.
@@ -115,6 +123,10 @@ firmware-amd-graphics
 firmware-misc-nonfree
 firmware-brcm80211
 firmware-mediatek
+# More wifi: Marvell/Libertas, TI (wl18xx), Atheros USB (ath9k_htc).
+firmware-libertas
+firmware-ti-connectivity
+firmware-ath9k-htc
 # Intel GPUs (GuC/DMC) and other Intel devices.
 firmware-intel-graphics
 firmware-intel-misc
