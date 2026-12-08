@@ -1,0 +1,39 @@
+#!/bin/sh
+# Runs inside the image while it is built:
+#  1. debconf always uses its GNOME (GTK 3) frontend, so `sudo dpkg-reconfigure
+#     keyboard-configuration` (and gdebconf) open a window; debconf falls back to
+#     another frontend by itself where there is no display. Needs libgtk3-perl.
+#  2. Hides launcher entries that are not Piloti's: Domicile's own apps and vim.
+#     The entries are diverted (dpkg-divert) and rewritten with NoDisplay=true, so a
+#     package upgrade does not bring them back. The programs themselves stay.
+set -u
+
+# 1. debconf frontend
+if command -v debconf-set-selections >/dev/null; then
+  echo "debconf debconf/frontend select Gnome" | debconf-set-selections || true
+  echo "debconf debconf/priority select high" | debconf-set-selections || true
+fi
+# `sudo` drops the session variables the GTK frontend needs to find the screen.
+mkdir -p /etc/sudoers.d
+cat > /etc/sudoers.d/piloti-gui <<'CONF'
+Defaults env_keep += "DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR XAUTHORITY DBUS_SESSION_BUS_ADDRESS"
+CONF
+chmod 0440 /etc/sudoers.d/piloti-gui
+
+# 2. hidden launcher entries
+hide() { # hide <package> <entry file>: divert it, then write it back with NoDisplay=true
+  f=$1
+  [ -f "$f" ] || return 0
+  dpkg-divert --local --rename --divert "$f.piloti-orig" --add "$f" >/dev/null || return 0
+  { cat "$f.piloti-orig"; echo; } | awk '
+    /^NoDisplay=/ { next }
+    { print }
+    /^\[Desktop Entry\]/ { print "NoDisplay=true" }
+  ' > "$f"
+  echo "hidden: $f"
+}
+if dpkg -s domicile >/dev/null 2>&1; then
+  for f in $(dpkg -L domicile | grep '^/usr/share/applications/.*\.desktop$'); do hide "$f"; done
+fi
+for f in /usr/share/applications/vim.desktop /usr/share/applications/gvim.desktop; do hide "$f"; done
+exit 0
