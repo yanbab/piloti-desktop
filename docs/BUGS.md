@@ -33,7 +33,7 @@ Cost: S = under half a day, M = a day or two, L = several days or needs upstream
 |------|--------|------|-------|
 | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) | Startup | L | med |
 | Launching synaptic (or another app) shows a Qt6 dialog, not a Piloti one; review portal support (Opus, user approval required) | Portals | L | med |
-| Retina: waits for `displays.setScale` from Domicile (see HIDPI.md); do not use `--force-device-scale-factor` (breaks `vmwgfx`) | HiDPI | L | high |
+| Retina: waits for `displays.setScale` from Domicile (see LINUX.md, HiDPI); do not use `--force-device-scale-factor` (breaks `vmwgfx`) | HiDPI | L | high |
 | Tabs: apps that support our browser tabs also manage their own tabs | Tabs | L | med |
 
 ### Later / upstream / on hold
