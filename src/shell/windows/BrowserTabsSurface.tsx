@@ -3,7 +3,8 @@ import * as React from "react";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import { useBrowserTabMenu } from "@/shell/windows/browser-tab-page";
 import {
-  useWindowManager,
+  useWindowActions,
+  useWindowManagerSelector,
   type DesktopWindowInstance,
 } from "@/ui/context/DesktopStateContext";
 import type { BrowserTab } from "@/ui/context/WindowsContext";
@@ -55,7 +56,10 @@ export function BrowserTabContent({
   onToggleDarkReader: () => void;
 }) {
   const active = tab.id === win.browserWindowId;
-  const { setBrowserTitle, closeBrowserTab } = useWindowManager();
+  const { setBrowserTitle, closeBrowserTab } = useWindowManagerSelector((wm) => ({
+    setBrowserTitle: wm.setBrowserTitle,
+    closeBrowserTab: wm.closeBrowserTab,
+  }));
   const isCsd = useAppChrome().decorations === "client";
   const demoMod =
     tab.isApp && tab.url.startsWith(DEMO_APP_URL_PREFIX)
@@ -141,10 +145,19 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
     detachBrowserTab,
     moveBrowserTab,
     pinBrowserTab,
-    updateWindowGeometry,
     openBrowserTab,
     openModuleTab,
-  } = useWindowManager();
+  } = useWindowManagerSelector((wm) => ({
+    selectBrowserTab: wm.selectBrowserTab,
+    closeBrowserTab: wm.closeBrowserTab,
+    reorderBrowserTabs: wm.reorderBrowserTabs,
+    detachBrowserTab: wm.detachBrowserTab,
+    moveBrowserTab: wm.moveBrowserTab,
+    pinBrowserTab: wm.pinBrowserTab,
+    openBrowserTab: wm.openBrowserTab,
+    openModuleTab: wm.openModuleTab,
+  }));
+  const { updateWindowGeometry } = useWindowActions();
   const tabs = browserTabsOf(win);
   const showTabBar = showsTabBarFor(tabs.length, win.appId);
   // The tab bar is the window's titlebar (Chrome): window
