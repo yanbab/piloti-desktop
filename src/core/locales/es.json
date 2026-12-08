@@ -1456,5 +1456,9 @@
   "Could not show %s": "No se pudo mostrar %s",
   "Position": "Posición",
   "Install apache2 to enable Web Sharing.": "Instala apache2 para activar el uso compartido web.",
-  "Install rygel to enable Media Sharing.": "Instala rygel para activar el uso compartido de medios."
+  "Install rygel to enable Media Sharing.": "Instala rygel para activar el uso compartido de medios.",
+  "No Recent Documents": "Sin documentos recientes",
+  "No Image Open": "Ninguna imagen abierta",
+  "Drag and drop files here": "Arrastra y suelta archivos aquí",
+  "Open Files…": "Abrir archivos…"
 }

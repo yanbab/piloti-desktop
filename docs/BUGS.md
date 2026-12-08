@@ -44,6 +44,9 @@
 - **Image / installer UX:** open "Install Piloti": the window sits a few pixels under the top bar and its bottom (Next/Back) is above the dock; the language list shows Arabic, Hebrew, Thai, Chinese, Korean names with no empty boxes (`fc-list | grep -i noto`); the language combo and keyboard combos open above the dock, next to their field.
 - **Image / installer UX:** the Software page offers Piloti (minimal, selected), Piloti (LXQt), Piloti (GNOME); Partitions offers only Erase disk (check the boot loader combo stays on the disk's MBR/EFI); Location starts on the language's zone, else Europe/Paris; with the shell in dark mode the installer is dark and the Summary sections have no white background.
 - **Image / installer UX:** `/tmp/piloti-installer.log` has no `qt.*`/`QStandardPaths` warning lines after an install; at "Restart now" the CD/ISO is ejected and the machine reboots into the installed system (no boot loop).
+- **Editor / Terminal / Viewer (v0.13):** in the Editor select text, then Edit ▸ Cut, Copy, Paste and Undo/Redo from the menu bar (module window, separate process): each acts on the text, also in the Find field and in other apps' input fields; the same in the Folders address bar and a Settings field.
+- **Editor:** the Open button (folder icon, left of Save) lists recent documents, then Open…; a file saved or opened here appears in `~/.local/share/recently-used.xbel` and in the list; opening a recent file with unsaved changes asks first. Preview of a `.md` file shows headings, lists, code, tables and links (dark and light); a `<script>` in the Markdown does nothing.
+- **Terminal / Viewer / icons:** Ctrl+Shift+C/V (and Super+C/V) copy and paste in the Terminal, also from the right-click menu and the Edit menu; the shell list has no `sh`. The Viewer with no image shows the empty state (icon, "Drag and drop files here", "Open Files…") and the button opens the file dialog; dropping an image opens it. The Browser and Editor icons are square with an accent-coloured detail that follows Settings ▸ Appearance in Dock, Launcher and Alt-Tab.
 
 The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-2026-12-02-tests-vm.md`).
 
@@ -112,9 +115,9 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.
 - **Startup notification:** spinner on the dock icon; timeout with "Failed to start" toast and "Show log"; cancel button; compositor launch tokens.
 - **Lock Screen:** blurred wallpaper with clock and media controls; hidden notification contents; fingerprint/smartcard via PAM; idle auto-lock with dim warning.
-- **Terminal:** profiles; "Open in Terminal" keeps the last shell; find bar (Ctrl+Shift+F); bell or finished-command notification.
-- **Viewer:** PDF page jump and thumbnails sidebar; text search in PDFs (pdf.js text layer); fit width / fit page; slideshow over the folder's images.
-- **Editor:** auto-save with crash recovery; Markdown preview split; bracket matching and indent guides; distraction-free mode.
+- **Terminal:** profiles; "Open in Terminal" keeps the last shell; bell or finished-command notification; Ctrl+click on paths opens them in Editor or Folders; paste warning for multi-line text.
+- **Viewer:** empty state with the folder's recent images; PDF page jump and thumbnails sidebar; text search in PDFs (pdf.js text layer); fit width / fit page; slideshow over the folder's images.
+- **Editor:** auto-save with crash recovery; Markdown preview beside the text (split) with scroll sync; recent documents in the Launcher; GTK file chooser through the portal behind Open…; bracket matching and indent guides; distraction-free mode.
 - **Keyboard:** searchable "Add Input Source" with preview; translated layout names; Super+Space switch with indicator; per-window layout memory.
 - **Monitor:** memory history graph with the same stacked parts; a zram/zswap settings page (algorithm, size, swappiness); a pressure warning from `/proc/pressure/memory`; show `Zswapped` pages vs disk writeback; expand Desktop into shell, windows, compositor, helpers; Background Apps group; per-app history graph; per-window figures once Domicile gives a pid.
 - **dconf:** re-read after a compositor restart; follow `dconf reset -f`; write through the D-Bus service.

@@ -10,8 +10,14 @@
       "It ships its own desktop applications, the Piloti icon theme with animated Lottie icons, command-line utilities, and a Wayland session entry for GDM, SDDM and LightDM."
     ],
     "screenshots": [
-      { "file": "docs/assets/screenshot-light.png", "caption": "Dock, menu bar and windows" },
-      { "file": "docs/assets/screenshot-dark.png", "caption": "The same desktop in dark mode" }
+      {
+        "file": "docs/assets/screenshot-light.png",
+        "caption": "Dock, menu bar and windows"
+      },
+      {
+        "file": "docs/assets/screenshot-dark.png",
+        "caption": "The same desktop in dark mode"
+      }
     ]
   },
   "type": "module",
@@ -72,6 +78,7 @@
     "jszip": "^3.10.2",
     "lottie-web": "^5.13.0",
     "lucide-react": "^1.16.0",
+    "marked": "^18.4.1",
     "pdfjs-dist": "^5.4.149",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

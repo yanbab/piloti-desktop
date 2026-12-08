@@ -25,6 +25,7 @@ import {
 } from "@/ui/components/elements/app-chrome";
 import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/apps/module-overlay";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
+import { installEditActions } from "@/ui/edit/edit-commands";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
 
@@ -140,6 +141,7 @@ export function mountModuleApp(
         window.setInterval(() => applyLook(settings, files), 60_000);
         document.title = _(options.title);
         const render = await setup({ ...module, files });
+        installEditActions(module.instance);
         setApp({
           render,
           drawn: () => module.publish({ ready: true }),

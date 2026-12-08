@@ -14,7 +14,7 @@ function fakeDomicile(shells: string, installed: Record<string, string>) {
 }
 
 describe("login shells", () => {
-  test("merges /bin and /usr/bin, sorts a-z, skips missing and nologin", async () => {
+  test("merges /bin and /usr/bin, sorts a-z, skips missing, nologin and sh", async () => {
     const list = await readLoginShells(
       fakeDomicile(
         "# shells\n/bin/sh\n/bin/bash\n/usr/bin/bash\n/bin/dash\n/usr/bin/dash\n/usr/bin/zsh\n/usr/sbin/nologin\n/bin/fish\n",
@@ -28,15 +28,12 @@ describe("login shells", () => {
         },
       ),
     );
-    expect(list.map((s) => s.path)).toEqual(["/bin/bash", "/bin/sh", "/usr/bin/zsh"]);
+    expect(list.map((s) => s.path)).toEqual(["/bin/bash", "/bin/dash", "/usr/bin/zsh"]);
     expect(list.every((s) => s.available)).toBe(true);
   });
 
   test("lists bash as unavailable when it is not installed", async () => {
     const list = await readLoginShells(fakeDomicile("/bin/sh\n", { "/bin/sh": "/usr/bin/dash" }));
-    expect(list).toEqual([
-      { path: "/bin/bash", available: false },
-      { path: "/bin/sh", available: true },
-    ]);
+    expect(list).toEqual([{ path: "/bin/bash", available: false }]);
   });
 });
