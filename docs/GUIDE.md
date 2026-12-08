@@ -2,7 +2,7 @@
 
 Where things are and how to check them. Rules and commands:
 [AGENTS.md](../AGENTS.md). Paths are under `src/`.
-Also: [architecture](./ARCHITECTURE.md), [Linux](./LINUX.md), [API](./API.md),
+Also: the [index](./README.md), [architecture](./ARCHITECTURE.md), [Linux](./LINUX.md), [API](./API.md),
 [plugins](./PLUGINS.md).
 
 ## Themes and tokens

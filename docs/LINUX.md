@@ -19,6 +19,12 @@ Seen with `domicile 1.2.0-1`; recheck on newer releases.
 On VMware (`vmwgfx`) clicks land 6 px right, 4 px down: the engine omits the
 cursor hotspot (`drmModeSetCursor2`).
 
+## HiDPI
+
+No real support yet: it waits for `displays.setScale` from Domicile. Do not use
+`--force-device-scale-factor`: under `ozone-platform=drm` it breaks scanout on
+`vmwgfx` (cropped output, black screen).
+
 ## Portals
 
 Domicile handles D-Bus and permissions; `PortalDialogs.tsx` draws and answers.
