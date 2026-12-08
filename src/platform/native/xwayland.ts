@@ -219,8 +219,12 @@ export async function ensureXwaylandSatellite(
       if (runtime) cachedXresourcesFile = `${runtime}/piloti-xresources`;
       const runningDisplay = parseRunningSatelliteDisplay(psPart);
       if (runningDisplay) {
-        // Our wrapper grants root itself, and connecting would start Xwayland: connecting would start it.
-        if (!isSocketActivatedSatellite(psPart)) await allowRootOnDisplay(piloti, runningDisplay);
+        // Our wrapper grants root and loads the X resources itself, once Xwayland is up
+        // (connecting would start it). A satellite started by hand gets neither without this.
+        if (!isSocketActivatedSatellite(psPart)) {
+          await allowRootOnDisplay(piloti, runningDisplay);
+          await refreshXresources(piloti);
+        }
         cachedDisplay = runningDisplay;
         return runningDisplay;
       }

@@ -69,7 +69,7 @@ export function createThemeApplier(host: ThemeHost) {
       if (!qtAvailable.has(version)) qtAvailable.set(version, await host.adwaitaQtAvailable(version));
       const available = qtAvailable.get(version)!;
       const { dir, file } = QT_CONF[version];
-      await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available), changed);
+      await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available, version), changed);
       if (!available) warnings.push(`Adwaita-Qt for Qt ${version} is not installed: Qt ${version} apps use Fusion.`);
     }
     return { changed, warnings };

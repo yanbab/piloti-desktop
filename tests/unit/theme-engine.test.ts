@@ -84,14 +84,16 @@ describe("writers", () => {
   });
 
   it("writes qtct style, icons and fonts", () => {
-    const text = qtctConf("[Appearance]\ncolor_scheme_path=/x\n", spec({ iconTheme: "Papirus" }), true);
+    const text = qtctConf("[Appearance]\ncolor_scheme_path=/x\n", spec({ iconTheme: "Papirus" }), true, 6);
     expect(text).toContain("style=Adwaita-Dark");
     expect(text).toContain("icon_theme=Papirus");
     expect(text).toContain("color_scheme_path=/x");
     expect(text).toContain('general="Adwaita Sans,10,-1,5,400');
     expect(text).toContain('fixed="Adwaita Mono,11,-1,5,400');
-    expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true)).toBe(text);
-    expect(qtFontString("Noto Sans 9.5")).toStartWith('"Noto Sans,9.5,');
+    expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true, 6)).toBe(text);
+    expect(qtFontString("Noto Sans 9.5", 6)).toStartWith('"Noto Sans,9.5,');
+    // Qt 5 only reads the 10-field form.
+    expect(qtFontString("Noto Sans 9.5", 5)).toBe('"Noto Sans,9.5,-1,5,50,0,0,0,0,0"');
   });
 });
 
