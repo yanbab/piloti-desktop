@@ -138,7 +138,7 @@ run `/usr/lib/piloti-debian/iso/launch-installer` in a terminal on the live syst
 ### Choosing software at install
 
 After the user page, Calamares shows a **Software** page (module `packagechooser`,
-method `packages`): Minimal, Standard (default) or Complete. The chosen set's packages go
+method `packages`): Piloti (minimal, default), Piloti (LXQt) or Piloti (GNOME). The chosen set's packages go
 to the `packages` module (apt, inside the new system), run right after `networkcfg`.
 Everything is in `config/includes.chroot/etc/calamares/modules/packagechooser.conf`.
 
@@ -164,9 +164,9 @@ Related files: `modules/packages.conf` (apt options), `modules/shellprocess-netw
 (gives the chroot a `resolv.conf`). `installed-cleanup.sh` runs after `packages` and only
 purges live-only packages, so the selection is kept.
 
-To test on the ISO: the Software page shows the 3 options with Standard selected; install
-Standard with network and check `dpkg -l libreoffice-writer chromium`; install Complete
-and check `build-essential`; install Minimal; install with the network off and check it
+To test on the ISO: the Software page shows the 3 options with minimal selected; install
+LXQt with network and check `dpkg -l lxqt-core`; install GNOME and check `gnome-core`;
+install minimal; install with the network off and check it
 still finishes; check `/etc/resolv.conf` and login still work.
 
 ## Boot splash

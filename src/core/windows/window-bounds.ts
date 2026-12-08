@@ -31,6 +31,8 @@ export interface ClampWindowOptions {
   topBarHeight?: number;
   /** Optional margin reserved at the bottom of the canvas (px). */
   bottomInset?: number;
+  /** Gap kept between the top bar and the window (px). */
+  topMargin?: number;
 }
 
 /**
@@ -46,10 +48,11 @@ export function clampWindowBounds(
 ): { position: WindowPoint; size: WindowDimensions } {
   const topBarHeight = options?.topBarHeight ?? 30;
   const bottomInset = options?.bottomInset ?? 0;
+  const topMargin = Math.max(0, options?.topMargin ?? 0);
   const canvasWidth = Math.max(240, Math.round(screenWidth));
   const canvasHeight = Math.max(
     200,
-    Math.round(screenHeight - topBarHeight - bottomInset)
+    Math.round(screenHeight - topBarHeight - bottomInset - topMargin)
   );
 
   const effectiveMaxWidth =
@@ -85,7 +88,7 @@ export function clampWindowBounds(
   return {
     position: {
       x: Math.max(0, Math.min(maxX, rawX)),
-      y: Math.max(0, Math.min(maxY, rawY)),
+      y: topMargin + Math.max(0, Math.min(maxY, rawY)),
     },
     size: { width, height },
   };

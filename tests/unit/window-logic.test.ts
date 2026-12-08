@@ -35,7 +35,7 @@ describe("popups", () => {
       activeWorkspace: 1,
       windowDecorationMode: "auto",
     });
-    expect(menu).toMatchObject({ x: 110, y: 266, frame: 1, zIndex: 32 });
+    expect(menu).toMatchObject({ x: 110, y: 266, frame: 1, zIndex: 10030 });
     expect(sub).toMatchObject({ x: 115, y: 271, width: 220, height: 180 });
     expect(frames.get("top")).toBe(7);
   });

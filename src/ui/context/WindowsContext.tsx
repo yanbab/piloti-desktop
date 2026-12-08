@@ -1,3 +1,4 @@
+import { getWorkArea } from "@/core/windows/window-presentation";
 import { parseStoreLink, parseUninstallLink } from "@/core/apps/app-link";
 import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
@@ -622,12 +623,18 @@ export function useWindowsValue(
                 screenHeight,
                 remembered?.position
               );
+        // New windows open a few pixels under the top bar and above the dock.
+        const area = getWorkArea();
+        const dockInset =
+          area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
         const clamped = clampWindowBounds(
           rawPos,
           rawSize,
           screenWidth,
           screenHeight,
           {
+            topMargin: 8,
+            bottomInset: dockInset + 8,
             minWidth: constraints.minSize.width,
             minHeight: constraints.minSize.height,
             maxWidth: constraints.maxWidth,
