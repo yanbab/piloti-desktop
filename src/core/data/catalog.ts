@@ -384,6 +384,10 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
   ],
   terminal: [
     {
+      title: "File",
+      items: [{ label: "Find…", shortcut: "Ctrl+Shift+H", actionId: "terminal:find" }],
+    },
+    {
       title: "View",
       items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
     },

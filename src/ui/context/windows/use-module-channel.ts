@@ -157,6 +157,10 @@ export function useModuleChannel(
           window.dispatchEvent(new CustomEvent("piloti:module-drag-window", { detail: { instance: id, ...request } }));
           return;
         }
+        if (request.do === "window-action") {
+          window.dispatchEvent(new CustomEvent("piloti:module-window-action", { detail: { instance: id, action: request.action } }));
+          return;
+        }
         // Opens: `useModuleOpenRequests`; calls: `useModuleCalls`.
       }),
     [],
