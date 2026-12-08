@@ -30,6 +30,8 @@ systemctl enable piloti-live-autologin.service
 # ssh on the live medium: password login for the live user, written at each boot.
 test -x /usr/lib/piloti-image/live-ssh.sh
 systemctl enable piloti-live-ssh.service
+# VMware shared folders in /mnt/hgfs; the unit does nothing outside VMware.
+systemctl enable mnt-hgfs.mount
 # The installer is Calamares (config in /etc/calamares): its launcher is copied to the
 # live desktop at boot, and the live user may run it as root.
 test -x /usr/bin/calamares

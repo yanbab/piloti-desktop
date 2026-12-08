@@ -6,6 +6,7 @@ Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
 - A new user's desktop and the login screen have the keyboard chosen at install, and no other.
 - Settings ▸ Keyboard also writes the system keyboard (console, login screen), after an administrator's password.
+- In a VMware machine installed from the ISO, the host's shared folders are mounted in `/mnt/hgfs` and listed in Folders.
 
 ## 0.13.0 — 2026-12-08
 
