@@ -78,13 +78,15 @@ installer, which runs as root) and `/etc/skel/.config/` the ones of new users.
 
 ## Checked on the VM
 
-With the shell of this change loaded; environment variable, X resources and font
-fallback passed by hand (they come with the package):
+First with the new shell loaded, then with the package installed and a fresh
+session (`QT_QPA_PLATFORMTHEME` is `qt5ct`):
 
 - `pcmanfm-qt` (Qt 6) switches between Adwaita and Adwaita-Dark while running,
   with full-size Adwaita icons.
 - `qt5ct` (a Qt 5 app) shows Adwaita-Dark and reads the font settings.
 - `xcalc` and `xedit` use Terminus, `xterm` a monospace font, in light and dark.
+- `xcalc` typed in the first Terminal of a session opens, X support starting by
+  itself.
 
 ## Known issues
 
@@ -102,8 +104,6 @@ fallback passed by hand (they come with the package):
 
 ## To do
 
-- Check the installed package after a relogin: `echo $QT_QPA_PLATFORMTHEME`
-  says `qt5ct`, and `xcalc` typed in the first Terminal opens.
 - Accent colour for GTK 4 and Qt.
 - GTK 3 dark mode in synaptic and pcmanfm.
 - Fill the **Unknown** cells (Chromium, Electron, Firefox, cursor theme).
