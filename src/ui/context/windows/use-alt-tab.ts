@@ -68,6 +68,16 @@ export function useAltTab({
     return ordered;
   }, [combinedWindows, mruIds]);
 
+  // One entry per app: the most recent window stands for its siblings.
+  const altTabWindows = React.useMemo(() => {
+    const seen = new Set<string>();
+    return mruWindows.filter((w) => {
+      if (seen.has(w.appId)) return false;
+      seen.add(w.appId);
+      return true;
+    });
+  }, [mruWindows]);
+
   const showAltTab = React.useCallback(() => {
     clearAltTabTimer();
     focusShell();
@@ -78,20 +88,20 @@ export function useAltTab({
 
   // Menu / button entry: show the switcher right away.
   const openAltTab = React.useCallback(() => {
-    if (mruWindows.length === 0) return;
+    if (altTabWindows.length === 0) return;
     focusShell();
     clearAltTabTimer();
     setAltTabState({
       open: true,
       visible: true,
-      index: mruWindows.length > 1 ? 1 : 0,
+      index: altTabWindows.length > 1 ? 1 : 0,
     });
-  }, [clearAltTabTimer, focusShell, mruWindows.length]);
+  }, [clearAltTabTimer, focusShell, altTabWindows.length]);
 
   // Keyboard entry: the first press only arms a short timer.
   const cycleAltTab = React.useCallback(
     (delta: number) => {
-      if (mruWindows.length === 0) return;
+      if (altTabWindows.length === 0) return;
       if (!altTabOpenRef.current) {
         altTabOpenRef.current = true;
         altTabTimerRef.current = window.setTimeout(
@@ -101,7 +111,7 @@ export function useAltTab({
         setAltTabState({
           open: true,
           visible: false,
-          index: mruWindows.length > 1 ? 1 : 0,
+          index: altTabWindows.length > 1 ? 1 : 0,
         });
         return;
       }
@@ -109,24 +119,32 @@ export function useAltTab({
       showAltTab();
       setAltTabState((prev) => ({
         ...prev,
-        index: (prev.index + delta + mruWindows.length) % mruWindows.length,
+        index: (prev.index + delta + altTabWindows.length) % altTabWindows.length,
       }));
     },
-    [mruWindows.length, showAltTab],
+    [altTabWindows.length, showAltTab],
   );
 
   const commitAltTab = React.useCallback(
     (explicitWindowId?: string) => {
-      const targetId = explicitWindowId ?? mruWindows[altTabIndex]?.id;
+      const targetId = explicitWindowId ?? altTabWindows[altTabIndex]?.id;
+      const target = mruWindows.find((w) => w.id === targetId);
       clearAltTabTimer();
       setAltTabState((prev) =>
         prev.open ? { ...prev, open: false, visible: false } : prev,
       );
       if (targetId) {
+        // Raise the app's other windows first (oldest first), the chosen one last.
+        if (target) {
+          const siblings = mruWindows.filter(
+            (w) => w.appId === target.appId && w.id !== targetId,
+          );
+          for (const w of siblings.reverse()) focusWindow(w.id);
+        }
         focusWindow(targetId);
       }
     },
-    [altTabIndex, clearAltTabTimer, focusWindow, mruWindows],
+    [altTabIndex, altTabWindows, clearAltTabTimer, focusWindow, mruWindows],
   );
 
   const closeAltTab = resetAltTab;
@@ -137,6 +155,7 @@ export function useAltTab({
     altTabIndex,
     setAltTabIndex,
     mruWindows,
+    altTabWindows,
     openAltTab,
     cycleAltTab,
     commitAltTab,

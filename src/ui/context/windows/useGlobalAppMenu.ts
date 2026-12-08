@@ -8,6 +8,8 @@ import { getEngine } from "@/core/ports/engine";
 import { matchAppFromWayland } from "@/ui/context/AppsContext";
 import type { SystemBackendsContextValue } from "@/ui/context/SystemBackendsContext";
 import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
+import { APP_MODULES } from "@/core/data/app-modules";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { getRunIn, RUN_SEPARATELY_ACTION, setRunIn } from "@/core/windows/run-mode";
 
 export interface UseGlobalAppMenuParams {
@@ -24,6 +26,7 @@ export interface UseGlobalAppMenuParams {
     appId: string,
     options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean },
   ) => void;
+  openModuleTab?: (windowId: string, moduleId: string) => void;
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -39,6 +42,7 @@ export function useGlobalAppMenu({
   toggleMaximizeWindow,
   tileWindow,
   launchApp,
+  openModuleTab,
   setLauncherOpen,
   setControlPanelOpen,
 }: UseGlobalAppMenuParams) {
@@ -49,7 +53,7 @@ export function useGlobalAppMenu({
   const fwTitle = focusedWindow?.title;
   const fwIconUrl = focusedWindow?.iconUrl;
 
-  const activeAppDef = React.useMemo<AppDefinition>(() => {
+  const baseAppDef = React.useMemo<AppDefinition>(() => {
     if (hasFocused && fwAppId) {
       // Our app modules are web views too, but they are our apps, not web pages:
       // their whole menus, whose actions reach them as `piloti:app-action`
@@ -160,6 +164,23 @@ export function useGlobalAppMenu({
     installedXdgApps,
   ]);
 
+  // Multi-window apps (Editor, Viewer, Terminal, Folders) all get File ▸ New
+  // Window / New Tab, whatever their own menus hold.
+  const activeAppDef = React.useMemo<AppDefinition>(() => {
+    if (!fwAppId || fwAppId === "browser" || isSingleWindowApp(fwAppId)) return baseAppDef;
+    if (!APP_MODULES.some((m) => (m.appId ?? m.id) === fwAppId)) return baseAppDef;
+    const items = [
+      { label: "New Window", actionId: "app:new-window" },
+      { label: "New Tab", actionId: "app:new-tab", separatorAfter: true },
+    ];
+    const menus = baseAppDef.menus.some((m) => m.title === "File")
+      ? baseAppDef.menus.map((m) =>
+          m.title === "File" ? { ...m, items: [...items, ...m.items] } : m,
+        )
+      : [{ title: "File", items }, ...baseAppDef.menus];
+    return { ...baseAppDef, menus };
+  }, [baseAppDef, fwAppId]);
+
   const handleMenuAction = React.useCallback(
     (actionId: string) => {
       if (actionId === "window:close" && focusedWindowId) {
@@ -177,6 +198,11 @@ export function useGlobalAppMenu({
         setRunIn(appId, getRunIn(appId) === "isolated" ? "shell" : "isolated");
       } else if (actionId === "app:new-window" && focusedWindow) {
         launchApp(focusedWindow.appId, { forceNew: true });
+      } else if (actionId === "app:new-tab" && focusedWindow) {
+        const mod = APP_MODULES.find(
+          (m) => (m.appId ?? m.id) === focusedWindow.appId,
+        );
+        if (mod) openModuleTab?.(focusedWindow.id, mod.id);
       } else if (actionId === "edit:select-all") {
         // Once the menu has closed and given focus back.
         window.setTimeout(() => selectAll(focusedWindowId), 0);
@@ -240,6 +266,7 @@ export function useGlobalAppMenu({
       focusedWindow,
       focusedWindowId,
       launchApp,
+      openModuleTab,
       setControlPanelOpen,
       setLauncherOpen,
       tileWindow,

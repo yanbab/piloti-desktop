@@ -30,6 +30,10 @@
   .ui-menu {
     transition: opacity var(--fx-duration-fade) var(--fx-ease-fade);
   }
+  .ui-menu[data-starting-style] {
+    opacity: 1;
+    transition: none;
+  }
   .ui-menu[data-ending-style] {
     opacity: 0;
   }
