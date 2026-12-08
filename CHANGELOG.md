@@ -4,7 +4,8 @@ Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
 ## Unreleased
 
-- A new user's desktop starts on the system keyboard chosen at install, not on French Mac.
+- A new user's desktop and the login screen have the keyboard chosen at install, and no other.
+- Settings ▸ Keyboard also writes the system keyboard (console, login screen), after an administrator's password.
 
 ## 0.12.1 — 2026-12-08
 
