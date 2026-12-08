@@ -60,13 +60,12 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     drag: { left: 96, right: 260, height: 36 },
     size: { width: 760, height: 480 },
   },
-  // Its title is the shell menu: until modules send their drag regions, only a
-  // thin strip along the top moves the window.
+  // No toolbar: a strip along the top holds the controls and moves the window.
   {
     id: "terminal",
     dir: `${APPS_ROOT}/terminal`,
     csd: true,
-    drag: { left: 96, right: 96, height: 8 },
+    drag: { left: 96, right: 96, height: 36 },
     size: { width: 720, height: 460 },
   },
   {

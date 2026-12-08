@@ -131,7 +131,9 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     }
   }, []);
   const { binaryFiles } = host;
-  const { decorations } = useAppChrome();
+  const { decorations, insets } = useAppChrome();
+  // As a tab the tab bar shows the file name: the header keeps only its buttons.
+  const asTab = decorations === "host" && !!insets && insets.left + insets.right === 0;
   const baseBridge = useIsolatedAppBridge(windowId, decorations === "client", handleShellAction);
   const bridge = React.useMemo(
     () => (host.bridge ? { ...baseBridge, ...host.bridge } : baseBridge),
@@ -676,7 +678,8 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             />
           </HeaderBar.Start>
         )}
-        <HeaderBar.Title interactive={isRenameableVfsFile}>
+        <HeaderBar.Title interactive={isRenameableVfsFile && !asTab}>
+          {asTab ? null : <>
           {editingTitle && isRenameableVfsFile ? (
             <input
               ref={titleInputRef}
@@ -714,6 +717,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               {fileName}
             </span>
           )}
+          </>}
         </HeaderBar.Title>
         <HeaderBar.End>
           {canSave && (

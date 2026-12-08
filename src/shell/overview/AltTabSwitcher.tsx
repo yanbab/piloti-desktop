@@ -12,14 +12,14 @@ export function AltTabSwitcher() {
   const {
     altTabVisible,
     altTabIndex,
-    mruWindows,
+    altTabWindows,
     setAltTabIndex,
     commitAltTab,
     closeAltTab,
   } = useWindowManagerSelector((wm) => ({
     altTabVisible: wm.altTabVisible,
     altTabIndex: wm.altTabIndex,
-    mruWindows: wm.mruWindows,
+    altTabWindows: wm.altTabWindows,
     setAltTabIndex: wm.setAltTabIndex,
     commitAltTab: wm.commitAltTab,
     closeAltTab: wm.closeAltTab,
@@ -37,9 +37,9 @@ export function AltTabSwitcher() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-w-[90vw] flex-col items-center overflow-hidden rounded-[22px] px-3 py-3 text-ui-label shadow-ui-menu ui-material-menu"
+        className="flex max-w-[90vw] flex-col items-center overflow-hidden rounded-[22px] px-2 py-2 text-ui-label shadow-ui-menu ui-material-menu"
       >
-        {mruWindows.length === 0 ? (
+        {altTabWindows.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-4 text-center text-ui-label-secondary">
             <SparklesIcon className="mb-2 size-7 text-ui-accent" />
             <p className="text-ui-body font-medium text-ui-label">
@@ -50,10 +50,10 @@ export function AltTabSwitcher() {
           <div
             role="listbox"
             aria-label={_("Window switcher")}
-            aria-activedescendant={mruWindows[altTabIndex]?.id ? `alttab-${mruWindows[altTabIndex].id}` : undefined}
-            className="flex max-w-full items-start gap-1 overflow-x-auto px-2 pt-0.5 pb-7"
+            aria-activedescendant={altTabWindows[altTabIndex]?.id ? `alttab-${altTabWindows[altTabIndex].id}` : undefined}
+            className="flex max-w-full items-start gap-0.5 overflow-x-auto px-1 pt-0.5 pb-6"
           >
-            {mruWindows.map((win, index) => {
+            {altTabWindows.map((win, index) => {
               const selected = index === altTabIndex;
               const resolvedIconUrl =
                 win.iconUrl ?? getAppIconUrl(win.appId);
@@ -71,7 +71,7 @@ export function AltTabSwitcher() {
                 >
                   <div
                     className={cn(
-                      "flex size-[72px] items-center justify-center rounded-[16px] p-1",
+                      "flex size-[72px] items-center justify-center rounded-[14px] p-1",
                       selected
                         ? "bg-black/14 dark:bg-white/16"
                         : "bg-transparent hover-fill:bg-black/6 dark:hover-fill:bg-white/8",
@@ -90,7 +90,7 @@ export function AltTabSwitcher() {
                     />
                   </div>
                   {selected && (
-                    <span className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-ui-body font-medium text-ui-label-secondary">
+                    <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-ui-body font-medium text-ui-label-secondary">
                       {win.title}
                     </span>
                   )}

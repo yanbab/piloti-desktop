@@ -24,6 +24,7 @@ import {
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
 import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/apps/module-overlay";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
@@ -73,6 +74,7 @@ export function mountModuleApp(
 ): AppMain {
   const Boot = () => {
     const domicile = useAppDomicile();
+    const multiWindow = !isSingleWindowApp(options.appId);
     const [app, setApp] = React.useState<{
       render: () => React.ReactNode;
       chrome: AppChrome;
@@ -111,7 +113,7 @@ export function mountModuleApp(
         const geometry = () => ({
           visible,
           insets: visible
-            ? hostControlInsets(settings.windowButtonLayout, settings.showWindowMenu)
+            ? hostControlInsets(settings.windowButtonLayout, settings.showWindowMenu, multiWindow)
             : { left: 0, right: 0 },
           height: titlebarHeight,
         });
@@ -123,6 +125,16 @@ export function mountModuleApp(
             wco?.set(geometry());
             module.publish({ dragRegions: regions, titlebarHeight });
           });
+          if (multiWindow) {
+            // Ctrl/Cmd+Shift+N and +T: File ▸ New Window / New Tab.
+            addEventListener("keydown", (e) => {
+              if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
+              const key = e.key.toLowerCase();
+              if (key !== "n" && key !== "t") return;
+              e.preventDefault();
+              module.request({ do: "window-action", action: key === "n" ? "new-window" : "new-tab" });
+            });
+          }
           watchControlDrags((on, x, y) => module.request({ do: "drag-window", on, ...(on ? { x, y } : null) }), 5);
           module.onOverlay((next) => {
             visible = next;
@@ -146,7 +158,7 @@ export function mountModuleApp(
           chrome: { appId: options.appId, decorations: options.decorations },
         });
       })().catch((error) => console.error(`[piloti] ${options.appId} could not start`, error));
-    }, [domicile]);
+    }, [domicile, multiWindow]);
 
     const chrome = React.useMemo<AppChrome | undefined>(
       () =>
@@ -155,13 +167,13 @@ export function mountModuleApp(
           ...(options.decorations === "host"
             ? {
                 insets: overlay.visible
-                  ? hostControlInsets(overlay.layout, overlay.menu)
+                  ? hostControlInsets(overlay.layout, overlay.menu, multiWindow)
                   : hostControlInsets(""),
                 buttonInsets: hostControlInsets(overlay.visible ? overlay.layout : ""),
               }
             : null),
         },
-      [app, overlay]
+      [app, overlay, multiWindow]
     );
     return app && chrome ? (
       <AppChromeProvider value={chrome}>

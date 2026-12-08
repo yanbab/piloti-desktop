@@ -14,6 +14,8 @@
 | Upstream apps | GNOME apps: no icon theme support in Piloti (falls back to high contrast / hicolor) |
 | Startup notification | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) |
 | Shell: Launcher | Review positioning and resizing |
+| Window Manager | GTK menus (mousepad, nautilus) open upwards: GTK flips a popup that does not fit below it inside the output; needs a VM look at the output size and toplevel offset Domicile reports (not reproducible from the shell code) |
+| Window Manager | Dock click on a running multi-window app still focuses it (only the Launcher opens a new window); decide if the dock should too |
 
 ### 2. Open features
 
@@ -31,6 +33,15 @@
 - **Session manager limits:** tab order is active-first after restore; pinned state and closed-tab list not kept; a frame whose active tab is an app module returns as a separate window.
 
 ### 3. Tests VM waiting
+
+- **Terminal:** no toolbar (a strip for the controls only when not a tab); Ctrl+Shift+H (or File ▸ Find…) opens a floating search at the top right; Shell is in the right-click menu, without `sh`; Ctrl+Shift+T / N open a tab / window.
+- **Viewer:** as a tab, the header keeps its buttons but not the file name.
+- **"+" button:** in a single-tab Editor, Folders, Terminal, Viewer window the "+" sits next to the window menu and opens a tab; the bar then appears. The controls do not jump.
+- **Launcher:** typing an app name for Terminal / Folders / Editor / Viewer opens a new window each time; Calculator or Monitor is only focused.
+
+- **Tab bar:** open Editor, Viewer, Terminal, Folders: no tab bar with one tab, it appears at two tabs (File ▸ New Tab) and goes at one; the Browser keeps its bar. Window controls stay in place when it appears.
+- **Menus:** File ▸ New Window and New Tab on those four apps; the Browser's "+" menu icons line up with the labels; opening a menubar menu draws in one frame (no fade or background flash).
+- **Alt-Tab:** with two Terminal windows and one Folders window, the switcher shows two entries (64px icons, tighter); choosing Terminal raises both windows.
 
 - **X11 apps:** in the Terminal run `xterm` (or `xeyes`): it opens without launching `xwayland-satellite` by hand, `echo $DISPLAY` shows `:N`, and `ps -eo args | grep -i xwayland` shows the satellite wrapper (`piloti-x11-wrapper`) from the start, then `Xwayland` only once the app is open (satellite listens on the display socket itself: no `systemd-socket-activate` any more).
 - **X11 apps:** open an X11 app from the Launcher and from a Command plugin (`spawnProgram`): both open; close it and check with `ps` that `Xwayland` exits (the satellite wrapper stays, as a cheap listener); open another X11 app: it starts again.
@@ -104,7 +115,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Settings:** a "Reset to defaults" button per pane; a search box over all panes; a section for default apps; show which package a Desktop Tool needs; a live progress bar for the install started from Sharing and System; read the slideshow durations of timed `.xml` wallpapers and play them; filter system wallpapers by package; wallpaper by time of day; speed slider for Animated; "Random colour each day"; per-display wallpapers; pre-warm the thumbnail cache in the background after an install; virtualize the grid (render only visible cards); a 'Refresh thumbnails' action.
 - **HiDPI:** per-display scale in Displays once Domicile has `setScale`; auto-pick 200% when the output is above 3000 px wide; live preview of the scale without logging out; scale XWayland apps natively instead of `GDK_SCALE`.
 - **Themes:** recolor the Adwaita folders system-wide from the accent (a hook that regenerates `Adwaita-<color>` for the chosen accent, GTK/Qt file managers included); Xresources regenerated from the accent and merged live on a light/dark switch; a "Fix themes" check in Settings that lists missing GTK/Qt/icon/cursor packages; Papirus-style folder color choice per folder; a "Reset GTK theme" button; warn when `GTK_THEME` is set in the environment; show the [support table](./THEMES.md) in Settings ▸ Appearance; GTK 4 accent via generated `gtk.css`, Qt via palette file; "Restart apps to apply" hint; ship `adwaita-qt6` in the image.
-- **Tabs / Sessions:** Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
+- **Tabs / Sessions:** Ctrl+Shift+N / Ctrl+Shift+T bound in the shell for every multi-window app; drag a tab out of any app's bar; Ctrl+Shift+T reopens last closed tab, also across restarts; long press on + opens the chevron list; "Move Tab to…"; Tab Overview; exact tab order and pinned tabs; scroll/zoom per page; Reopen Closed Window.
 - **Piloti shell:** `history` with `!n` / `!!` and Ctrl+R; `export` saved in the ini; `[prompt]` with `{cwd}`, `{git}`; `/etc/piloti-shell/piloti-shell.ini` defaults; completion for `unalias`.
 - **Devtools:** export log / "Copy as issue report"; timeline grouped by correlation id; per-window filter; slow-operation highlight (>100 ms); a `piloti logs` Terminal command on the same log; split AdvancedPane.tsx (398 lines) into one file per group; a filter box in Registry; Logs: Verbose level picker instead of a switch.
 - **Menubar:** global search in menus; recent items per app; clock popover with calendar; quick toggles (Wi-Fi, volume, night light).
@@ -112,7 +123,7 @@ The previous batch passed on 2026-12-02 (archive: `piloti-docs/_ARCHIVES/BUGS-20
 - **Folders/Applications:** a "Hidden apps" manager in Settings (list, show again, reset to defaults); "Keep in Dock" and "Add to Desktop" on the right-click menu; "Show in Applications" for web apps and a Rename that edits `Name` in the override; Uninstall also for `.deb` apps through Applications.
 - **Folders/Desktop:** "Open With ▸ Other Application…" with the full app list, and "Always open with" on the menu; clean up thumbnails of deleted files; thumbnail size follows the zoom level (normal or large); remember grid or list per folder (the new view button); address field with recent paths; per-folder sort and view memory; filter-as-you-type bar; selection summary in a status bar; Redo in the snackbar; toast for copy and rename.
 - **Dock / Launcher icons:** watch the icon folders (not only `.desktop` dirs) so icons installed after the entry appear at once; a generic placeholder icon with retry instead of an empty tile; a "Rescan icons" action in Settings ▸ Appearance; per-app custom icon override in the Dock menu.
-- **Alt-Tab:** icon size in Settings (48/64/80); live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
+- **Alt-Tab:** Alt-` to cycle the windows of one app; show a count badge on grouped entries; icon size in Settings (48/64/80); live previews; Alt-` same-app cycling; type to filter; Q / H on the highlighted entry.
 - **Launcher:** inline calculator and units; clipboard history; window search; per-app quick actions.
 - **Startup notification:** spinner on the dock icon; timeout with "Failed to start" toast and "Show log"; cancel button; compositor launch tokens.
 - **Lock Screen:** blurred wallpaper with clock and media controls; hidden notification contents; fingerprint/smartcard via PAM; idle auto-lock with dim warning.

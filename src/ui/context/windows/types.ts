@@ -20,6 +20,7 @@ export interface WindowsContextValue {
   clearFocusedWindow: () => void;
   activeAppDef: AppDefinition;
   mruWindows: DesktopWindowInstance[];
+  altTabWindows: DesktopWindowInstance[];
   launchingApps: string[];
   markWindowReady: (windowId: string) => void;
   launchApp: (
