@@ -1,4 +1,5 @@
-import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, type QtVersion } from "./targets";
+import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, compositorThemeConfig, qtPalette, qtPalettePath, type QtVersion } from "./targets";
+import { USER_COMPOSITOR_CONFIG } from "@/core/keyboard/keymaps";
 import { themeSpecKey, type ThemeSpec } from "./spec";
 
 /** What the theme writers need from the system; paths are relative to `$HOME`. */
@@ -10,6 +11,8 @@ export interface ThemeHost {
   /** Current value of a GNOME key, unquoted; `null` when the key doesn't exist. */
   gsettingsGet(schema: string, key: string): Promise<string | null>;
   gsettingsSet(schema: string, key: string, value: string): Promise<boolean>;
+  /** Absolute `$HOME`, empty when unknown: Qt wants a full palette path. */
+  homeDir(): Promise<string>;
   /** Whether the Adwaita-Qt style plugin is installed for that Qt version. */
   adwaitaQtAvailable(version: QtVersion): Promise<boolean>;
 }
@@ -46,7 +49,7 @@ export function createThemeApplier(host: ThemeHost) {
     const warnings: string[] = [];
 
     for (const dir of GTK_DIRS) {
-      await writeIfChanged(`${dir}/settings.ini`, (text) => gtkSettingsIni(text, spec), changed);
+      await writeIfChanged(`${dir}/settings.ini`, (text) => gtkSettingsIni(text, spec, dir), changed);
       await writeIfChanged(`${dir}/gtk.css`, (text) => gtkAccentCss(text, spec), changed);
     }
 
@@ -65,11 +68,17 @@ export function createThemeApplier(host: ThemeHost) {
       if (await host.gsettingsSet(schema, key, value)) changed.push(id);
     }
 
+    await writeIfChanged(USER_COMPOSITOR_CONFIG, (text) => compositorThemeConfig(text, spec), changed);
+
+    const home = await host.homeDir();
     for (const version of [5, 6] as const) {
       if (!qtAvailable.has(version)) qtAvailable.set(version, await host.adwaitaQtAvailable(version));
       const available = qtAvailable.get(version)!;
       const { dir, file } = QT_CONF[version];
-      await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available, version), changed);
+      // The palette first: qtXct.conf points at it.
+      const palette = qtPalettePath(spec, version);
+      if (palette) await writeIfChanged(palette, () => qtPalette(spec, version), changed);
+      await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available, version, home), changed);
       if (!available) warnings.push(`Adwaita-Qt for Qt ${version} is not installed: Qt ${version} apps use Fusion.`);
     }
     return { changed, warnings };

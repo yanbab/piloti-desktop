@@ -23,7 +23,7 @@ Cost: S = under half a day, M = a day or two, L = several days or needs upstream
 | No shadow on GTK app menus (compositor) | Window Manager | M | med |
 | Tab bar: drag a tab out of any app; Ctrl+Shift+T reopens the last closed tab, also after restart | Tabs / Sessions | M | high |
 | Adwaita CSS window/content background (dark/light) and fewer background colours | Design | M | med |
-| Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file) | Themes | M | high |
+| Root apps (Synaptic) stay light in dark mode: needs a privileged helper (user approval) | Themes | M | med |
 | Devtools: export the log, `category:api` search, copy a State file as JSON | Devtools | M | med |
 | Startup notification: spinner on the dock icon, timeout toast | Startup | M | med |
 
@@ -43,7 +43,7 @@ Cost: S = under half a day, M = a day or two, L = several days or needs upstream
 - **Devtools Advanced pane:** remove Restart piloti, add GTK Inspector button, drop GNOME settings panes support.
 - **Editor:** session handling tests (multi-document tabbed window).
 - **Menubar:** global search in menus (to verify).
-- **Theme engine:** fill the Unknown cells of the support table in [THEMES.md](./THEMES.md).
+- **Theme engine:** fill the Unknown cells of the support table in [THEMES.md](./THEMES.md) (Electron, Firefox); accent for GTK 3 and for running Qt apps; folder colour in GTK and Qt file managers.
 
 ### Parked by the user (do not start)
 
@@ -59,6 +59,8 @@ Run `scripts/try.sh --all full`, then:
 3. **Themes:** Qt style is `Adwaita-Dark`; dark/light switch and icon theme reach GTK 3/4, Qt and X11 apps (`xterm`, `xcalc`).
    - After a relogin, `pcmanfm-qt` is dark with full-size Adwaita icons; switching to light in Settings changes it while it runs.
    - `qt5ct` (a Qt 5 app) looks the same as `qt6ct`, started from the Launcher.
+   - A new accent reaches nautilus, Chromium and a newly opened `pcmanfm-qt`; a running `pcmanfm` follows light/dark.
+   - With the Adwaita icon theme, Piloti's folders take the accent.
    - `xcalc` and `xedit` use the Terminus font, `xterm` a monospace one; opened after a light/dark switch, they have the new colours.
 4. **X11 apps:** `xterm` from the Terminal, Launcher and a Command plugin opens; `Xwayland` exits when the app closes; `pkexec` apps (Synaptic) still open.
    - After a fresh login with no X11 app opened yet, `xcalc` typed in the first Terminal opens without starting anything by hand.
@@ -76,7 +78,7 @@ Run `scripts/try.sh --all full`, then:
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
 - **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
-- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
+- **Themes:** folder icons of GTK and Qt file managers follow the accent; a "Fix themes" check in Settings (missing Qt or font packages).
 - **Settings:** a search box over all panes; "Reset to defaults" per pane.
 - **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.
 - **X11 apps:** a "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.
