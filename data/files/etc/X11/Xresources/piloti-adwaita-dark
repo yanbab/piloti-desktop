@@ -1,0 +1,137 @@
+! Piloti Desktop: Adwaita dark colors for X11 programs (Athena/Xaw: xcalc, xedit, xeyes,
+! xload, xmessage...; xterm; Motif; Tk). Merged into the X server by Piloti each
+! time Xwayland starts (xrdb -merge), then ~/.Xresources, which wins. Edit freely:
+! this file is a conffile and is not overwritten on upgrade.
+! Adwaita's rounded corners and shadows cannot be drawn by these toolkits: colors,
+! flat borders and fonts only.
+
+! ---- Everything (Athena, Tk, ...) ------------------------------------------
+*background: #242424
+*foreground: #ffffff
+*borderColor: #1a1a1a
+*highlightColor: #3584e4
+*shadowWidth: 1
+*beNiceToColormap: false
+*cursorColor: #ffffff
+
+! ---- Athena (Xaw) ---------------------------------------------------------
+*Text*background: #1e1e1e
+*Text*foreground: #ffffff
+*Text*borderWidth: 1
+*Text*cursorColor: #ffffff
+*Text*insertCursorForeground: #ffffff
+*Command.background: #383838
+*Command.foreground: #ffffff
+*Command.borderWidth: 1
+*Command.highlightThickness: 1
+*Command.shapeStyle: rectangle
+*MenuButton.background: #383838
+*MenuButton.foreground: #ffffff
+*Toggle.background: #383838
+*Toggle.foreground: #ffffff
+*SimpleMenu*background: #242424
+*SimpleMenu*foreground: #ffffff
+*SmeBSB.foreground: #ffffff
+*SmeBSB.background: #242424
+*Scrollbar.background: #383838
+*Scrollbar.foreground: #9a9996
+*Scrollbar.borderWidth: 0
+*Scrollbar.thickness: 12
+*Label.background: #242424
+*Label.foreground: #ffffff
+*List.background: #1e1e1e
+*List.foreground: #ffffff
+*Dialog*background: #242424
+*Viewport*background: #1e1e1e
+*Paned*internalBorderColor: #1a1a1a
+*Paned*background: #242424
+*Grip.background: #9a9996
+*Box.background: #242424
+*Form.background: #242424
+
+! xcalc: keys keep their own look, the display is a text view.
+XCalc*ti.background: #1e1e1e
+XCalc*ti.foreground: #ffffff
+XCalc*Command.background: #383838
+XCalc*screen.background: #1e1e1e
+XCalc*screen.foreground: #ffffff
+XCalc*LCD.background: #1e1e1e
+XCalc*LCD.foreground: #ffffff
+XCalc*LCD.Foreground: #ffffff
+! xeyes, xload: the pupil/graph in the accent color.
+XEyes*foreground: #3584e4
+XEyes*background: #1e1e1e
+XEyes*outline: #9a9996
+XEyes*center: #ffffff
+XLoad*foreground: #3584e4
+XLoad*background: #1e1e1e
+XLoad*highlight: #9a9996
+XClock*foreground: #ffffff
+XClock*hands: #3584e4
+XClock*highlight: #9a9996
+
+! ---- xterm ----------------------------------------------------------------
+XTerm*background: #1e1e1e
+XTerm*foreground: #ffffff
+XTerm*cursorColor: #ffffff
+XTerm*pointerColorBackground: #1e1e1e
+XTerm*pointerColor: #ffffff
+XTerm*faceName: Adwaita Mono:size=11
+XTerm*faceNameDoublesize: Adwaita Mono:size=11
+XTerm*renderFont: true
+XTerm*scrollBar: false
+XTerm*saveLines: 10000
+XTerm*metaSendsEscape: true
+XTerm*selectToClipboard: true
+XTerm*highlightColor: #1c71d8
+XTerm*highlightTextColor: #ffffff
+XTerm*internalBorder: 8
+XTerm*borderWidth: 0
+XTerm*vt100.translations: #override \n\
+  Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
+  Ctrl Shift <Key>V: insert-selection(CLIPBOARD)
+XTerm*color0: #241f31
+XTerm*color1: #c01c28
+XTerm*color2: #2ec27e
+XTerm*color3: #f5c211
+XTerm*color4: #1e78e4
+XTerm*color5: #9841bb
+XTerm*color6: #0ab9dc
+XTerm*color7: #c0bfbc
+XTerm*color8: #5e5c64
+XTerm*color9: #ed333b
+XTerm*color10: #57e389
+XTerm*color11: #f8e45c
+XTerm*color12: #51a1ff
+XTerm*color13: #c061cb
+XTerm*color14: #4fd2fd
+XTerm*color15: #ffffff
+
+! ---- Motif (XmPushButton, XmText, XmList, ...) -----------------------------
+*XmPushButton.background: #383838
+*XmPushButton.armColor: #424242
+*XmToggleButton.selectColor: #3584e4
+*XmText.background: #1e1e1e
+*XmTextField.background: #1e1e1e
+*XmList.background: #1e1e1e
+*XmScrollBar.troughColor: #1e1e1e
+*XmScrollBar.background: #383838
+*topShadowColor: #3d3d3d
+*bottomShadowColor: #1a1a1a
+*XmText.foreground: #ffffff
+*XmTextField.foreground: #ffffff
+*XmList.foreground: #ffffff
+*XmMenuShell*background: #242424
+*XmText.highlightColor: #3584e4
+*XmTextField.highlightColor: #3584e4
+*fontList: "Adwaita Sans-10"
+
+! ---- Tk (classic widgets) ----------------------------------------------------
+*Entry.background: #1e1e1e
+*Text.background: #1e1e1e
+*Listbox.background: #1e1e1e
+*Entry.selectBackground: #1c71d8
+*Text.selectBackground: #1c71d8
+*Listbox.selectBackground: #1c71d8
+*Button.activeBackground: #424242
+*Button.background: #383838

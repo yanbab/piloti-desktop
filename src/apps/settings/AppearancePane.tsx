@@ -394,7 +394,16 @@ function ThemeRow({
           onValueChange={(next) => onChange(next === SYSTEM_DEFAULT || next == null ? "" : String(next))}
         >
           <SelectTrigger variant="borderless" aria-label={title}>
-            <SelectValue />
+            {icons && value && icons[value] ? (
+              <SelectValue>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <img src={icons[value]} alt="" draggable={false} className="size-5 shrink-0 object-contain" />
+                  <span className="truncate">{value}</span>
+                </span>
+              </SelectValue>
+            ) : (
+              <SelectValue />
+            )}
           </SelectTrigger>
           <SelectContent>
             {allowDefault && (
