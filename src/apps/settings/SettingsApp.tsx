@@ -34,6 +34,7 @@ import {
   writeVfsStateString,
 } from "@/core/state/vfs-state";
 import { cn } from "@/core/util/utils";
+import { DeviceStrip, DeviceStripView } from "@/shell/desktop/DeviceStrip";
 
 type SettingsPaneId =
   | "appearance"
@@ -273,33 +274,49 @@ export function SettingsApp({
         </HeaderBar>
       )}
     >
-      {({ onContentScroll }) => (
-        <div
-          ref={detailContentRef}
-          onKeyDown={onContentKeyDown}
-          onScroll={onContentScroll}
-          className={cn(
-            "flex min-h-0 flex-1 flex-col",
-            activePane === "wallpaper" || activePane === "displays"
-              ? "overflow-hidden"
-              : "overflow-y-auto",
-          )}
-        >
+      {({ onContentScroll }) => {
+        const withDevice = activePane === "wallpaper" || activePane === "displays" || activePane === "system";
+        const pane = (
           <React.Suspense fallback={null}>
-          {activePane === "appearance" && <AppearancePane />}
-          {activePane === "fonts" && <FontsPane />}
-          {activePane === "dock" && <DockPane />}
-          {activePane === "topbar" && <TopBarPane />}
-          {activePane === "displays" && <DisplaysPane />}
-          {activePane === "keyboard" && <KeyboardPane />}
-          {activePane === "notifications" && <NotificationsPane />}
-          {activePane === "wallpaper" && <WallpaperPane />}
-          {activePane === "sharing" && <SharingPane />}
-          {activePane === "system" && <SystemPane />}
-          {activePane === "extensions" && <ExtensionsPane />}
+            {activePane === "appearance" && <AppearancePane />}
+            {activePane === "fonts" && <FontsPane />}
+            {activePane === "dock" && <DockPane />}
+            {activePane === "topbar" && <TopBarPane />}
+            {activePane === "displays" && <DisplaysPane />}
+            {activePane === "keyboard" && <KeyboardPane />}
+            {activePane === "notifications" && <NotificationsPane />}
+            {activePane === "wallpaper" && <WallpaperPane />}
+            {activePane === "sharing" && <SharingPane />}
+            {activePane === "system" && <SystemPane />}
+            {activePane === "extensions" && <ExtensionsPane />}
           </React.Suspense>
-        </div>
-      )}
+        );
+        return (
+          <div
+            ref={detailContentRef}
+            onKeyDown={onContentKeyDown}
+            onScroll={onContentScroll}
+            className={cn(
+              "flex min-h-0 flex-1 flex-col",
+              withDevice ? "overflow-hidden" : "overflow-y-auto",
+            )}
+          >
+            {/* One laptop for Wallpapers, Displays and System: it stays put when the pane changes. */}
+            <DeviceStrip>
+              {({ spec }) => (
+                <>
+                  {withDevice && <DeviceStripView spec={spec} />}
+                  {activePane === "system" ? (
+                    <div className="min-h-0 flex-1 overflow-y-auto">{pane}</div>
+                  ) : (
+                    pane
+                  )}
+                </>
+              )}
+            </DeviceStrip>
+          </div>
+        );
+      }}
     </AppSplitView>
   );
 }

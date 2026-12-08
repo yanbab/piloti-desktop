@@ -75,6 +75,7 @@ fonts-wqy-microhei
 
 # gtk-update-icon-cache, used by the Adwaita-colors hook (hooks/live/0095).
 libgtk-3-bin
+cups
 
 # Qt (the list is installed without recommends, so every Qt piece is named):
 # qt6-wayland: Wayland platform plugin (without it Calamares and any Qt 6 app cannot start in the session);

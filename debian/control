@@ -16,13 +16,14 @@ Depends:
  papirus-icon-theme,
  libarchive-tools,
  libglib2.0-bin,
+ qt6ct,
+ adwaita-qt6,
  ${misc:Depends}
 Recommends:
  python3,
+ cups,
  xwayland-satellite,
  qt5ct,
- qt6ct,
- adwaita-qt6,
  fonts-adwaita,
  fonts-noto-color-emoji,
  xdg-utils,

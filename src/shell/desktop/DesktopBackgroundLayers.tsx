@@ -55,10 +55,44 @@ export function useResolvedDesktopBackgroundSpec(): BackgroundRenderSpec {
   ]);
 }
 
+type Frame = { key: string; spec: BackgroundRenderSpec; shown: boolean };
+
+const FADE_MS = 320;
+
+const frameKey = (spec: BackgroundRenderSpec) =>
+  JSON.stringify([spec.baseCss, spec.overlayCss, spec.pictureLayer]);
+
+/** The URL inside a `url("...")` background-image, for preloading. */
+function pictureUrl(spec: BackgroundRenderSpec): string | undefined {
+  const image = spec.pictureLayer?.backgroundImage;
+  const match = image ? /url\(\s*["']?(.*?)["']?\s*\)/.exec(String(image)) : null;
+  return match?.[1];
+}
+
+function BackgroundFrame({ spec, shown }: { spec: BackgroundRenderSpec; shown: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+      style={{ opacity: shown ? 1 : 0, transition: `opacity ${FADE_MS}ms ease-out` }}
+    >
+      {spec.baseCss !== "transparent" && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: spec.baseCss }} />
+      )}
+      {spec.overlayCss && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: spec.overlayCss }} />
+      )}
+      {spec.pictureLayer && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" style={spec.pictureLayer} />
+      )}
+    </div>
+  );
+}
+
 /**
- * Renders the layered desktop background (shading/preset base + optional
- * GNOME `picture-options` /
- * `picture-opacity` image layer) with smooth cross-fade transitions.
+ * Renders the desktop background. A change is a cross-fade between two whole
+ * frames (colour, shading and picture together), after the new picture has
+ * loaded, so no bare colour shows between the old and the new one.
  */
 export function DesktopBackgroundLayers({
   spec,
@@ -69,32 +103,52 @@ export function DesktopBackgroundLayers({
   // Debug mode has no entrances: the wallpaper is there with the first frame.
   const { debugMode } = useDesktopSettings(["debugMode"]);
   const active = spec ?? effectiveSpec;
+  const activeKey = frameKey(active);
 
-  const [previousLayer, setPreviousLayer] = React.useState<
-    BackgroundRenderSpec["pictureLayer"] | undefined
-  >(undefined);
-  const currentUrlRef = React.useRef<string | undefined>(
-    active.pictureLayer?.backgroundImage
-  );
-  const previousLayerSnapshotRef = React.useRef<
-    BackgroundRenderSpec["pictureLayer"] | undefined
-  >(active.pictureLayer);
+  const [frames, setFrames] = React.useState<Frame[]>(() => [{ key: activeKey, spec: active, shown: true }]);
 
   React.useEffect(() => {
-    const nextUrl = active.pictureLayer?.backgroundImage;
-    if (nextUrl === currentUrlRef.current) return;
-
-    if (previousLayerSnapshotRef.current) {
-      setPreviousLayer(previousLayerSnapshotRef.current);
+    let cancelled = false;
+    let timer = 0;
+    let raf = 0;
+    const show = () => {
+      if (cancelled) return;
+      setFrames((prev) => {
+        if (prev[prev.length - 1]?.key === activeKey) return prev;
+        return [...prev, { key: activeKey, spec: active, shown: false }].slice(-3);
+      });
+      // Next frame: start the fade, then drop the older frames.
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          if (cancelled) return;
+          setFrames((prev) => prev.map((f) => (f.key === activeKey ? { ...f, shown: true } : f)));
+          timer = window.setTimeout(() => {
+            if (!cancelled) setFrames((prev) => prev.filter((f) => f.key === activeKey));
+          }, FADE_MS + 40);
+        });
+      });
+    };
+    setFrames((prev) => {
+      const last = prev[prev.length - 1];
+      return last?.key === activeKey ? prev.map((f) => (f.key === activeKey ? { ...f, spec: active } : f)) : prev;
+    });
+    const url = pictureUrl(active);
+    if (url) {
+      const img = new Image();
+      img.onload = show;
+      img.onerror = show;
+      img.src = url;
+    } else {
+      show();
     }
-    currentUrlRef.current = nextUrl;
-    previousLayerSnapshotRef.current = active.pictureLayer;
-
-    const timer = window.setTimeout(() => {
-      setPreviousLayer(undefined);
-    }, nextUrl ? 350 : 50);
-    return () => window.clearTimeout(timer);
-  }, [active.pictureLayer]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+    // `active` follows `activeKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeKey]);
 
   const isDesktopRoot = !spec;
   const [mounted, setMounted] = React.useState(!isDesktopRoot || debugMode);
@@ -116,35 +170,9 @@ export function DesktopBackgroundLayers({
           : "pointer-events-none absolute inset-0 overflow-hidden"
       }
     >
-      {active.baseCss !== "transparent" && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{ background: active.baseCss }}
-        />
-      )}
-      {active.overlayCss && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{ background: active.overlayCss }}
-        />
-      )}
-      {previousLayer && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={previousLayer}
-        />
-      )}
-      {active.pictureLayer && (
-        <div
-          key={active.pictureLayer.backgroundImage}
-          aria-hidden
-          className="pointer-events-none absolute inset-0 animate-in fade-in duration-300"
-          style={active.pictureLayer}
-        />
-      )}
+      {frames.map((frame) => (
+        <BackgroundFrame key={frame.key} spec={frame.spec} shown={frame.shown} />
+      ))}
     </div>
   );
 }

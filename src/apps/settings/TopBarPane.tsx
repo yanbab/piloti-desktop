@@ -6,7 +6,6 @@ import {
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
-  GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
@@ -18,7 +17,6 @@ export function TopBarPane() {
   return (
     <GroupedForm>
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Clock & Date")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>
@@ -61,12 +59,6 @@ export function TopBarPane() {
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Menubar & Status")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Show Battery Percentage")}</GroupedFormRowTitle>

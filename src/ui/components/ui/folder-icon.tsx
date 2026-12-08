@@ -26,6 +26,15 @@ export function ThemeFolderIcon({
   const getAppIconUrl = useAppIcons()?.getAppIconUrl;
   const url = [getAppIconUrl?.("folder"), getAppIconUrl?.("folder-open")].find(isLottieIconUrl);
   if (!url) {
+    // A theme without animated folders (Adwaita, Papirus…): draw its own folder.
+    const themed = (opened && getAppIconUrl?.("folder-open")) || getAppIconUrl?.("folder");
+    if (themed) {
+      return (
+        <span className={cn("relative block", className)}>
+          <img src={themed} alt="" draggable={false} className="size-full object-contain" />
+        </span>
+      );
+    }
     return <DynamicFolderIcon accentColor={accentColor} opened={opened} pathOrName={pathOrName} className={className} />;
   }
   const badge = inferFolderBadge(pathOrName);
