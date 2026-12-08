@@ -40,7 +40,7 @@ interface Target {
 const TEMPORARY = /\.domicile-\d+-\d+$/;
 
 export function createWatchHub(host: WatchHost, options: WatchHubOptions = {}) {
-  const { maxWatches = 30, pollMs = 6000, debounceMs = 100 } = options;
+  const { maxWatches = 128, pollMs = 6000, debounceMs = 100 } = options;
   const records = new Map<string, DirRecord>();
   let watching = 0;
 

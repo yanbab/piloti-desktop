@@ -1,4 +1,6 @@
+import * as React from "react";
 import { SparklesIcon } from "lucide-react";
+import { useStoreSelector } from "@/ui/context/windows/window-manager-store";
 import {
   useApps,
   useWindowManagerSelector,
@@ -6,33 +8,44 @@ import {
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
+import { isLottieIconUrl } from "@/ui/components/ui/lottie-icon";
 
 export function AltTabSwitcher() {
   const { getAppIconUrl } = useApps();
   const {
-    altTabVisible,
-    altTabIndex,
+    altTabStore,
     altTabWindows,
     setAltTabIndex,
     commitAltTab,
     closeAltTab,
   } = useWindowManagerSelector((wm) => ({
-    altTabVisible: wm.altTabVisible,
-    altTabIndex: wm.altTabIndex,
+    altTabStore: wm.altTabStore,
     altTabWindows: wm.altTabWindows,
     setAltTabIndex: wm.setAltTabIndex,
     commitAltTab: wm.commitAltTab,
     closeAltTab: wm.closeAltTab,
   }));
+  const { visible: altTabVisible, index: altTabIndex } = useStoreSelector(altTabStore, (s) => s);
+
+  // Icons are decoded before the switcher shows, not in the frame that shows it.
+  React.useEffect(() => {
+    for (const win of altTabWindows) {
+      const url = win.iconUrl ?? getAppIconUrl(win.appId);
+      if (!url || isLottieIconUrl(url)) continue;
+      const image = new Image();
+      image.src = url;
+      image.decode?.().catch(() => {});
+    }
+  }, [altTabWindows, getAppIconUrl]);
 
   return (
     <div
       aria-hidden={!altTabVisible || undefined}
-      className={
-        altTabVisible
-          ? "fixed inset-0 z-[500] flex items-center justify-center p-6"
-          : "hidden"
-      }
+      // Hidden, not removed: it is laid out already when it has to show.
+      className={cn(
+        "fixed inset-0 z-[500] flex items-center justify-center p-6 contain-strict",
+        !altTabVisible && "pointer-events-none invisible",
+      )}
       onClick={() => closeAltTab()}
     >
       <div

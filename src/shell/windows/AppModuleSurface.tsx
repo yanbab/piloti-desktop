@@ -18,7 +18,8 @@ import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import {
   useDesktopSettings,
-  useWindowManager,
+  useWindowActions,
+  useWindowManagerSelector,
   type DesktopWindowInstance,
 } from "@/ui/context/DesktopStateContext";
 
@@ -213,7 +214,8 @@ export function AppModuleSurface({
 }) {
   const isCsd = useAppChrome().decorations === "client";
   const windowCtx = useWindowContext();
-  const { setBrowserTitle, markWindowReady, focusWindow, focusedWindowId } = useWindowManager();
+  const { focusWindow, markWindowReady } = useWindowActions();
+  const setBrowserTitle = useWindowManagerSelector((wm) => wm.setBrowserTitle, Object.is);
   const viewRef = React.useRef<HTMLWebViewElement | null>(null);
   React.useEffect(() => {
     const view = viewRef.current;
@@ -244,7 +246,7 @@ export function AppModuleSurface({
     view.addEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
     return () => view.removeEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus);
   }, [win.browserWindowId]);
-  const isFocused = focusedWindowId === win.id;
+  const isFocused = useWindowManagerSelector((wm) => wm.focusedWindowId === win.id, Object.is);
   React.useEffect(() => {
     const view = viewRef.current;
     if (!isFocused && view && view === document.activeElement) view.blur();

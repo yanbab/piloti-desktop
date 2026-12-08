@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { useWindowManager } from "@/ui/context/DesktopStateContext";
+import { useWindowManagerSelector } from "@/ui/context/DesktopStateContext";
 import { APP_MODULES } from "@/core/data/app-modules";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
@@ -41,7 +41,10 @@ export function BrowserNewTabButton({
   compact?: boolean;
 }) {
   const buttonClass = compact ? COMPACT_BUTTON : TOOLBAR_BUTTON;
-  const { openBrowserTab, openModuleTab } = useWindowManager();
+  const { openBrowserTab, openModuleTab } = useWindowManagerSelector((wm) => ({
+    openBrowserTab: wm.openBrowserTab,
+    openModuleTab: wm.openModuleTab,
+  }));
   const tabApps = React.useMemo(
     () =>
       APP_MODULES.flatMap((m) => {

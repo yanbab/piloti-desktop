@@ -1,3 +1,5 @@
+import type { SelectorStore } from "./window-manager-store";
+import type { AltTabState } from "./use-alt-tab";
 /** The window manager's shapes (`context/WindowsContext.tsx` provides them). */
 import type {
   DesktopWindowInstance,
@@ -79,10 +81,9 @@ export interface WindowsContextValue {
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
   aboutOpen: boolean;
   setAboutOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  altTabOpen: boolean;
-  altTabVisible: boolean;
-  altTabIndex: number;
-  setAltTabIndex: React.Dispatch<React.SetStateAction<number>>;
+  /** The switcher's own state: a Tab press redraws it and nothing else. */
+  altTabStore: SelectorStore<AltTabState>;
+  setAltTabIndex: (index: number) => void;
   openAltTab: () => void;
   cycleAltTab: (delta: number) => void;
   commitAltTab: (explicitWindowId?: string) => void;
