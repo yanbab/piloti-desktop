@@ -168,6 +168,7 @@ export function mountModuleApp(
           ...app.chrome,
           ...(options.decorations === "host"
             ? {
+                overlaid: overlay.visible,
                 insets: overlay.visible
                   ? hostControlInsets(overlay.layout, overlay.menu, multiWindow)
                   : hostControlInsets(""),

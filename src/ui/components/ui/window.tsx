@@ -161,12 +161,18 @@ const lerp = (from: number, to: number, t: number) => from + (to - from) * t
 // The keyframes that shrink a window into `target` (e.g. its Dock tile).
 // "genie" pulls the edge nearest the target into it first, narrowing the
 // window into a funnel, then lets the far edge follow; "scale" simply
-// scales it down. Played in reverse to restore.
+// scales it down; "fade" leaves it where it is. Played in reverse to restore.
 function minimizeAnimation(
   element: HTMLElement,
   target: Element | null | undefined,
-  effect: "genie" | "scale"
+  effect: "genie" | "scale" | "fade"
 ) {
+  if (effect === "fade") {
+    return {
+      keyframes: [{ opacity: 1 }, { opacity: 0 }],
+      options: { duration: FX_DURATION.fade, easing: FX_EASE.fade },
+    }
+  }
   const rect = element.getBoundingClientRect()
   const width = element.offsetWidth
   const height = element.offsetHeight
@@ -302,7 +308,8 @@ function Window({
   onZoom?: () => void
   minimized?: boolean
   minimizeTo?: React.RefObject<Element | null>
-  minimizeEffect?: "genie" | "scale"
+  /** `fade`: in place, without going to `minimizeTo` (the Overview). */
+  minimizeEffect?: "genie" | "scale" | "fade"
   maximized?: boolean
   maximizeInsets?: WindowInsets
   buttonLayout?: string
@@ -386,7 +393,7 @@ function Window({
           animation.cancel()
         })
         .catch(() => {})
-    } else if (minimizeEffect === "scale") {
+    } else if (minimizeEffect !== "genie") {
       // Settles into place, like it settled into the Dock.
       node.animate([...keyframes].reverse(), { ...options, fill: "backwards" })
     } else {

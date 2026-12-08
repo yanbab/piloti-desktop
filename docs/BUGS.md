@@ -64,10 +64,14 @@ Run `scripts/try.sh --all full`, then:
 8. **Monitor / Devtools / Logs:** zram/zswap memory split matches `zramctl`; Devtools sidebar (Tools, Registry, Performance) and Logs badges filter.
 9. **Folders:** Hide/Show apps, Uninstall Flatpak, thumbnails, Open With list; `smb://localhost/` guest and login (`scripts/vm-samba.sh`); drive eject fades the tile out.
 10. **Dock / Launcher icons:** an app installed with Applications shows its icon without restarting the shell.
+11. **Overview:** first opening after login is as quick as the next ones; maximized and minimized windows move straight to their places and back, nothing flies out of the Dock.
+12. **Overview thumbnails:** clicking another desktop zooms from its thumbnail without a side slide; clicking the current one only puts the windows back.
+13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
 
 ## 3. Suggestions (by domain, at most two)
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
+- **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
 - **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings.
 - **Settings:** a search box over all panes; "Reset to defaults" per pane.
 - **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.

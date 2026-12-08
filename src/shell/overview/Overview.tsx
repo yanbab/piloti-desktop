@@ -8,7 +8,8 @@ import {
   useDesktopSettings,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
-import { computeOverviewWindowLayouts } from "@/shell/overview/overview-layout";
+import { computeOverviewWindowLayouts, overviewFrameOf } from "@/shell/overview/overview-layout";
+import { getWorkArea } from "@/core/windows/window-presentation";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
@@ -89,18 +90,22 @@ function OverviewWorkspacesBar({
                   type="button"
                   aria-label={_("Desktop %d", ws)}
                   onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    window.dispatchEvent(
-                      new CustomEvent("piloti:workspace-zoom-from-thumb", {
-                        detail: {
-                          left: rect.left,
-                          top: rect.top,
-                          width: rect.width,
-                          height: rect.height,
-                        },
-                      }),
-                    );
-                    updateSettings({ activeWorkspace: ws });
+                    // Another desktop grows out of its thumbnail; the one on
+                    // screen only has its windows go back to their places.
+                    if (!active) {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      window.dispatchEvent(
+                        new CustomEvent("piloti:workspace-zoom-from-thumb", {
+                          detail: {
+                            left: rect.left,
+                            top: rect.top,
+                            width: rect.width,
+                            height: rect.height,
+                          },
+                        }),
+                      );
+                      updateSettings({ activeWorkspace: ws });
+                    }
                     setOverviewOpen(false);
                   }}
                   className={cn(
@@ -111,7 +116,7 @@ function OverviewWorkspacesBar({
                     dropActive && "ring-2 ring-ui-accent opacity-100"
                   )}
                 >
-                  <DesktopBackgroundLayers />
+                  <DesktopBackgroundLayers entrance={false} />
                   {wsWins.map((w) => {
                     const leftPct = Math.max(0, Math.min(82, (w.position.x / screenW) * 100));
                     const topPct = Math.max(6, Math.min(80, (w.position.y / screenH) * 100));
@@ -235,10 +240,12 @@ function WorkspaceOverview() {
 
   const layouts = React.useMemo(() => {
     if (typeof window === "undefined") return new Map();
+    const stage = { width: window.innerWidth, height: window.innerHeight - 30 };
     return computeOverviewWindowLayouts(
       activeWindows,
-      window.innerWidth,
-      window.innerHeight - 30,
+      stage.width,
+      stage.height,
+      overviewFrameOf(getWorkArea(), stage),
     );
   }, [activeWindows]);
 

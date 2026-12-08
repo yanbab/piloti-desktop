@@ -27,12 +27,13 @@ void initAppModules();
 
 /**
  * Window Controls Overlay with a module (`core/apps/window-controls-overlay.ts`):
- * tells it whether the shell's controls lie over its titlebar (not as a tab),
+ * tells it whether the shell's controls lie over its titlebar (not as a tab,
+ * nor under a titlebar of the shell),
  * and returns where its titlebar drags the window and how tall it is, once it says.
  */
 function useModuleOverlay(
   url: string | undefined,
-  tabbed: boolean
+  overlaid: boolean
 ): { regions: Rect[] | undefined; titlebarHeight: number | undefined } {
   const piloti = usePiloti();
   const instance = moduleInstance(url);
@@ -49,14 +50,14 @@ function useModuleOverlay(
       const height = state?.titlebarHeight;
       if (typeof height === "number" && height > 0 && height <= 96) setTitlebarHeight(Math.round(height));
       // Told once the module is listening (it has sent a state), and on change.
-      if (state && told.current !== tabbed) {
-        told.current = tabbed;
-        sendToModule(piloti, { to: instance, type: "overlay", visible: !tabbed });
+      if (state && told.current !== overlaid) {
+        told.current = overlaid;
+        sendToModule(piloti, { to: instance, type: "overlay", visible: overlaid });
       }
     };
     sync();
     return onModuleState(sync);
-  }, [instance, tabbed, piloti]);
+  }, [instance, overlaid, piloti]);
   return { regions, titlebarHeight };
 }
 
@@ -266,7 +267,7 @@ export function AppModuleSurface({
     view.addEventListener("domicile-dialog", onDialog);
     return () => view.removeEventListener("domicile-dialog", onDialog);
   }, [isModule, win.browserWindowId]);
-  const { regions, titlebarHeight } = useModuleOverlay(win.browserUrl, tabbed);
+  const { regions, titlebarHeight } = useModuleOverlay(win.browserUrl, isCsd && !tabbed);
   if (mod?.csd) {
     // The module draws its own header. The webview swallows pointer events, so
     // the shell lays window controls and drag strips over the header area:
@@ -319,13 +320,14 @@ export function AppModuleSurface({
               style={{ left: r.x, top: r.y, width: r.width, height: r.height }}
             />
           ))
-        ) : (
+        ) : isCsd && !tabbed ? (
+          // As a tab there is no titlebar to drag: the strip would cover the page.
           <div
             data-window-drag-region=""
             className="absolute top-0 z-10"
             style={{ left: drag.left, right: drag.right, height: drag.height }}
           />
-        )}
+        ) : null}
       </div>
       </div>
     );

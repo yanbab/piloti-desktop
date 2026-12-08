@@ -71,11 +71,9 @@ const OnScreenKeyboard = React.lazy(() =>
     default: m.OnScreenKeyboard,
   }))
 );
-const Overview = React.lazy(() =>
-  import("@/shell/overview/Overview").then((m) => ({
-    default: m.Overview,
-  }))
-);
+// Not lazy: React holds back what a Suspense fallback reveals by 300 ms, so
+// the first opening showed the windows moving before the Overview itself.
+import { Overview } from "@/shell/overview/Overview";
 const PortalDialogs = React.lazy(() =>
   import("@/shell/dialogs/PortalDialogs").then((m) => ({
     default: m.PortalDialogs,
@@ -334,11 +332,7 @@ function DesktopSurface() {
       <AltTabSwitcher />
 
       {/* Overview (Workspaces & Window Spread) */}
-      {overviewMounted && (
-        <React.Suspense fallback={null}>
-          <Overview />
-        </React.Suspense>
-      )}
+      {overviewMounted && <Overview />}
 
       {/* XDG Desktop Portal Dialogs (Screenshot, ScreenCast, Access, PickColor) */}
       <React.Suspense fallback={null}>
