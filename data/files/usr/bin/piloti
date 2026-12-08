@@ -122,7 +122,8 @@ start_session() {
   export XDG_SESSION_DESKTOP="${XDG_SESSION_DESKTOP:-piloti}"
   export DESKTOP_SESSION="${DESKTOP_SESSION:-piloti}"
   export XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
-  export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+  # See piloti-session: "qt5ct" reaches Qt 5 and Qt 6.
+  case "${QT_QPA_PLATFORMTHEME:-}" in ""|qt6ct) export QT_QPA_PLATFORMTHEME=qt5ct ;; esac
 
   # Expose Chrome DevTools on localhost:9222 when enabled in Piloti settings
   # (dconf or settings.ini) or via PILOTI_DEVTOOLS=1.

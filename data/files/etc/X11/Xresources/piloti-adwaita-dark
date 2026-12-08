@@ -5,6 +5,16 @@
 ! Adwaita's rounded corners and shadows cannot be drawn by these toolkits: colors,
 ! flat borders and fonts only.
 
+! ---- Font -------------------------------------------------------------------
+! These programs draw with the X server's fonts, which are not smoothed: without
+! a bitmap font they get a print font full of jagged edges. Terminus (package
+! xfonts-terminus) is made for the screen. Tk and Motif programs get it too.
+*font: -*-terminus-medium-r-normal--14-*-*-*-*-*-iso10646-1
+! The programs whose own defaults name another font.
+XCalc*font: -*-terminus-medium-r-normal--14-*-*-*-*-*-iso10646-1
+XCalc*hp.button26.font: -*-terminus-medium-r-normal--14-*-*-*-*-*-iso10646-1
+XTerm*SimpleMenu*menuLabel.font: -*-terminus-bold-r-normal--14-*-*-*-*-*-iso10646-1
+
 ! ---- Everything (Athena, Tk, ...) ------------------------------------------
 *background: #242424
 *foreground: #ffffff

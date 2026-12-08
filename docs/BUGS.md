@@ -57,6 +57,9 @@ Run `scripts/try.sh --all full`, then:
 1. **Image (v0.13):** the ISO boots with the Piloti splash and greetd auto-login; `vim` and `libgtk3-perl` installed, `htop`/`fastfetch`/`micro` not; Domicile's own apps hidden from the Launcher.
 2. **Installer:** "Install Piloti" opens Calamares (Piloti name, dark mode, fonts, Software choices, Erase disk only); install on an empty disk (UEFI, then BIOS) reboots into Piloti logged in; no `live-boot` left.
 3. **Themes:** Qt style is `Adwaita-Dark`; dark/light switch and icon theme reach GTK 3/4, Qt and X11 apps (`xterm`, `xcalc`).
+   - After a relogin, `pcmanfm-qt` is dark with full-size Adwaita icons; switching to light in Settings changes it while it runs.
+   - `qt5ct` (a Qt 5 app) looks the same as `qt6ct`, started from the Launcher.
+   - `xcalc` and `xedit` use the Terminus font, `xterm` a monospace one; opened after a light/dark switch, they have the new colours.
 4. **X11 apps:** `xterm` from the Terminal, Launcher and a Command plugin opens; `Xwayland` exits when the app closes; `pkexec` apps (Synaptic) still open.
 5. **WM / menus:** tab bar appears at two tabs only; File ▸ New Window/Tab; Alt-Tab groups windows of one app; Edit menu (Cut/Copy/Paste/Undo) works in module windows.
 6. **Apps (v0.13):** Editor recents, Markdown preview, portal file chooser; Terminal Ctrl+Shift+C/V; Viewer empty state; Browser/Editor icons follow the accent.
@@ -68,7 +71,7 @@ Run `scripts/try.sh --all full`, then:
 ## 3. Suggestions (by domain, at most two)
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
-- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings.
+- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
 - **Settings:** a search box over all panes; "Reset to defaults" per pane.
 - **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.
 - **X11 apps:** a "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.

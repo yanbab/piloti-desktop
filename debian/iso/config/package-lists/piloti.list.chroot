@@ -86,6 +86,9 @@ qt6-wayland
 # xcb fallback of the Qt platform (needs libxcb-cursor0 + xwayland above):
 libxcb-cursor0
 libqt6svg6
+# The SVG icon and image plugins of Qt 6 are apart from the library: without them Qt 6 apps
+# only find the small PNG icons of a theme such as Adwaita.
+qt6-svg-plugins
 # QML modules of the installer slideshow (show.qml imports QtQuick); without them
 # the slideshow stays blank white. Installed without recommends, so named here.
 qml6-module-qtquick
@@ -100,6 +103,10 @@ adwaita-qt6
 adwaita-qt
 qt5ct
 libqt5svg5
+# Adwaita's colour icons for the standard names (document-open, go-previous...).
+adwaita-icon-theme-legacy
+# The font of Athena X11 programs (xcalc, xedit...), set in /etc/X11/Xresources/piloti-adwaita-*.
+xfonts-terminus
 # GTK 3: Adwaita and Adwaita-dark themes (GTK 4 / libadwaita carry theirs).
 gnome-themes-extra
 # gsettings needs a persistent backend and the interface schema, or the icon theme / color scheme

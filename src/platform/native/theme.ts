@@ -1,11 +1,19 @@
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
 import { runText } from "./exec";
+import { refreshXresources } from "./xwayland";
 
 const STYLE_DIRS = {
   5: "/usr/lib/*/qt5/plugins/styles /usr/lib/qt5/plugins/styles /usr/lib64/qt5/plugins/styles",
   6: "/usr/lib/*/qt6/plugins/styles /usr/lib/qt6/plugins/styles /usr/lib64/qt6/plugins/styles",
 } as const;
+
+/**
+ * Lists the style plugins of one Qt version. Most of the folders don't exist on
+ * a given system, which makes `ls` fail: `; true` keeps the listing of the ones
+ * that do (without it `runText` returned nothing, so Qt always got Fusion).
+ */
+export const qtStylePluginProbe = (dirs: string): string[] => ["sh", "-c", `ls ${dirs} 2>/dev/null; true`];
 
 /** `gsettings get` prints GVariant text: `'Adwaita'`. */
 function unquote(raw: string): string {
@@ -34,7 +42,7 @@ function nativeThemeHost(piloti: Piloti): ThemeHost {
     async adwaitaQtAvailable(version) {
       // adwaita-qt installs one plugin (`adwaita.so`; some builds `libadwaita.so`) that registers Adwaita, Adwaita-Dark, ...
       // Matching only `libadwaita.so` wrote style=Fusion on Debian, where the file has no `lib` prefix.
-      const out = await runText(piloti, ["sh", "-c", `ls ${STYLE_DIRS[version]} 2>/dev/null`]);
+      const out = await runText(piloti, qtStylePluginProbe(STYLE_DIRS[version]));
       return Boolean(out && /(?:lib)?adwaita\.so/.test(out));
     },
   };
@@ -53,7 +61,9 @@ export async function applyTheme(piloti: Piloti, spec: ThemeSpec): Promise<void>
     applier = createThemeApplier(nativeThemeHost(piloti));
     appliers.set(piloti, applier);
   }
-  const { warnings } = await applier.apply(spec);
+  const { changed, warnings } = await applier.apply(spec);
+  // X11 programs started after a light/dark switch read the matching resources.
+  if (changed.includes("org.gnome.desktop.interface color-scheme")) await refreshXresources(piloti);
   for (const warning of warnings) {
     if (warned.has(warning)) continue;
     warned.add(warning);

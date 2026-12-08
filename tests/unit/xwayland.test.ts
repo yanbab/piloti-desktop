@@ -7,6 +7,7 @@ import {
   parseRunningSatelliteDisplay,
   parseX11DisplaySockets,
   pickAvailableXDisplay,
+  refreshXresourcesArgv,
   resetXwaylandCacheForTest,
   XWAYLAND_SATELLITE_FALLBACK_PATHS,
 } from "@/platform/native/xwayland";
@@ -96,5 +97,14 @@ describe("x11Environment", () => {
     const { x11Environment } = await import("@/platform/native/exec");
     // The test engine has no systemServices: no display is given.
     expect(await x11Environment(piloti)).toBeUndefined();
+  });
+});
+
+describe("X resources", () => {
+  it("are valid shell, in the wrapper and when refreshed", () => {
+    for (const script of [lazySatelliteArgv("/usr/bin/xwayland-satellite", ":4")[2]!, refreshXresourcesArgv()[2]!]) {
+      expect(Bun.spawnSync(["sh", "-n", "-c", script]).exitCode).toBe(0);
+      expect(script).not.toContain("\n");
+    }
   });
 });

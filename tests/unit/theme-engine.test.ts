@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
+import { qtStylePluginProbe } from "@/platform/native/theme";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   createThemeApplier,
   gsettingsEntries,
@@ -158,5 +162,17 @@ describe("gtk2Rc", () => {
     expect(dark).toContain('gtk-theme-name="Adwaita-dark"');
     expect(dark).toContain("gtk-button-images=1");
     expect(gtk2Rc(dark, spec({ scheme: "light", gtkTheme: "Adwaita" }))).toContain('gtk-theme-name="Adwaita"');
+  });
+});
+
+describe("Qt style plugin probe", () => {
+  it("lists the folders that exist even when others don't", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-qt-"));
+    fs.writeFileSync(path.join(dir, "adwaita.so"), "");
+    // As on Debian: one folder has the plugin, the /usr/lib/qt5 and lib64 ones don't exist.
+    const run = Bun.spawnSync(qtStylePluginProbe(`${dir} ${dir}/missing ${dir}/*/styles`));
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString()).toContain("adwaita.so");
+    fs.rmSync(dir, { recursive: true });
   });
 });

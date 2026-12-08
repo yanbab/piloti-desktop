@@ -57,8 +57,14 @@ export async function x11Environment(piloti: Piloti): Promise<Record<string, str
   if (!getEngine().capabilities.systemServices) return undefined;
   const display = getCachedXwaylandDisplay() ?? (await ensureXwaylandSatellite(piloti).catch(() => null));
   if (!display) return undefined;
-  // XENVIRONMENT: Athena, Motif and xterm programs read the Adwaita colors before they connect
-  // (the xrdb merge in the satellite wrapper comes too late for the program that starts Xwayland).
+  return x11DisplayEnv(display);
+}
+
+/**
+ * XENVIRONMENT: Athena, Motif and xterm programs read the Adwaita colors and font before they
+ * connect (the xrdb merge in the satellite wrapper comes too late for the program that starts Xwayland).
+ */
+function x11DisplayEnv(display: string): Record<string, string> {
   const resources = getCachedXresourcesFile();
   return resources ? { DISPLAY: display, XENVIRONMENT: resources } : { DISPLAY: display };
 }
@@ -153,13 +159,13 @@ export function launchDesktopCommand(
 
   const cachedDisplay = getCachedXwaylandDisplay();
   if (cachedDisplay) {
-    spawnWithEnv({ DISPLAY: cachedDisplay });
+    spawnWithEnv(x11DisplayEnv(cachedDisplay));
     return;
   }
 
   void ensureXwaylandSatellite(piloti)
     .then((display) => {
-      spawnWithEnv(display ? { DISPLAY: display } : undefined);
+      spawnWithEnv(display ? x11DisplayEnv(display) : undefined);
     })
     .catch(() => {
       spawnWithEnv();
