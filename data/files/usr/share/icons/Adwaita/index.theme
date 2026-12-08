@@ -4,6 +4,16 @@ Comment=GNOME Adwaita Icon Theme
 Inherits=hicolor
 Directories=scalable/apps,scalable/places,scalable/status,scalable/mimetypes,scalable/devices,symbolic/actions,symbolic/apps,symbolic/categories,symbolic/devices,symbolic/emblems,symbolic/legacy,symbolic/mimetypes,symbolic/places,symbolic/status,symbolic/ui
 
+# Accent-colored folders (read by Piloti Desktop, ignored by GTK and Qt): the blue
+# of Adwaita's folders follows the desktop accent color, as Piloti's own icons do.
+# Plain Adwaita colors below; the Adwaita-<color> variants (Adwaita-colors, built
+# into the image) give the other toolkits fixed colored folders.
+[X-Piloti Accent]
+Accent=#62a0ea
+Darker=#438de6
+Lighter=#afd4ff
+InheritedIcons=folder;folder-*;user-home;user-desktop
+
 [scalable/apps]
 Context=Applications
 Size=128

@@ -678,49 +678,6 @@ const ICONS = {
       44
     ),
   },
-
-  "apps/accessories-text-editor": {
-    ...lottieDoc(
-      "piloti-texts",
-      [
-        // Lottie draws the first shape on top: pencil, then badge, then shadow.
-        layer(
-          1,
-          "Pencil",
-          [
-            pathGroup("PencilTip", {
-              d: "M 41,52.4 L 41,56 L 44.6,56 L 53.6,47 L 50,43.4 Z M 56.7,43.9 C 57.1,43.5 57.1,42.9 56.7,42.5 L 54.5,40.3 C 54.1,39.9 53.5,39.9 53.1,40.3 L 51.3,42.1 L 54.8,45.7 Z",
-              fill: "#ffffff",
-            }),
-            circleGroup("PencilBadge", {
-              cx: 48,
-              cy: 48,
-              r: 13,
-              // Accent placeholder: follows the desktop accent color.
-              fill: "#5294e2",
-            }),
-            circleGroup("PencilBadgeShadow", {
-              cx: 48,
-              cy: 49,
-              r: 13,
-              fill: "#000000",
-              opacity: 20,
-            }),
-          ],
-          {
-            // Scaled up to the Calculator badge: r16 centred on 46,46.
-            a: kStatic([48, 48]),
-            s: kStatic([123, 123]),
-            p: kFrames([[0, [46, 46]], [12, [44, 44]], [26, [47, 45]], [40, [46, 46]]]),
-            r: kFrames([[0, [0]], [12, [-8]], [26, [5]], [40, [0]]]),
-          }
-        ),
-        textDocLines(2),
-        textDocPage(3),
-      ],
-      48
-    ),
-  },
 };
 
 // Keep animated/ directory cleanly synced to the generated set only (remove old redrawn app animations)

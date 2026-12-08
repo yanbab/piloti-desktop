@@ -5,9 +5,12 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   tone?: "default" | "error";
+  /** A button (or two) under the text: "Open Files…". */
+  action?: React.ReactNode;
 }
 
 /**
+ * The empty state of the desktop: a symbolic icon, a title, sometimes a description and a button.
  * Centered placeholder shown inside a pane when a folder is empty or failed to open.
  * Styled via `styles/components/empty-state.css`.
  */
@@ -16,6 +19,7 @@ export function EmptyState({
   title,
   description,
   tone = "default",
+  action,
 }: EmptyStateProps) {
   return (
     <div className="ui-empty-state">
@@ -34,6 +38,7 @@ export function EmptyState({
       {description && (
         <span className="ui-empty-state-description">{description}</span>
       )}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

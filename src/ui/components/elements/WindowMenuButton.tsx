@@ -119,7 +119,7 @@ export function SymbolicAppIcon({ appId, className }: { appId?: string; classNam
     return url === null ? (
       <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} className={cn("size-4", className)} />
     ) : (
-      <span className={cn("size-4", className)} />
+      <span className={cn("inline-block size-4 shrink-0", className)} />
     );
   }
   const mask = `url("${url}") center / contain no-repeat`;
@@ -127,7 +127,7 @@ export function SymbolicAppIcon({ appId, className }: { appId?: string; classNam
     <span
       aria-hidden="true"
       data-slot="window-menu-icon"
-      className={cn("size-4 bg-current", className)}
+      className={cn("inline-block size-4 shrink-0 bg-current", className)}
       style={{ mask, WebkitMask: mask }}
     />
   );

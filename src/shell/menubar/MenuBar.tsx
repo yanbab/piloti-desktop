@@ -476,6 +476,7 @@ export const MenuBar = React.memo(function MenuBar() {
 
   // The shell's Edit menu on a native window types the keys; on its own pages
   // it uses the document.
+  const moduleWindow = Boolean(resolveAppModuleByUrl(focusedWindow?.browserUrl));
   const editCommand = React.useCallback(
     (command: "undo" | "redo" | "cut" | "copy" | "paste" | "selectAll") => {
       if (nativeAppId) {
@@ -483,11 +484,14 @@ export const MenuBar = React.memo(function MenuBar() {
         sendShortcut(genericEditItems()[index]![1]);
       } else if (command === "selectAll") {
         handleMenuAction("edit:select-all");
+      } else if (moduleWindow) {
+        // A module is another page: it runs the command on its own field.
+        handleMenuAction(`edit:${command}`);
       } else {
         document.execCommand?.(command);
       }
     },
-    [nativeAppId, sendShortcut, handleMenuAction],
+    [nativeAppId, sendShortcut, handleMenuAction, moduleWindow],
   );
 
   const localeTag = getLocale() === "fr" ? "fr-FR" : "en-US";

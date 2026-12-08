@@ -12,9 +12,12 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { DRAG_THRESHOLD } from "@/ui/fx/drag-feedback";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
-import { useWindowContext, WindowControls } from "@/ui/components/ui/window";
+import { isCloseOnLeft, useWindowContext, WindowControls } from "@/ui/components/ui/window";
+import { BrowserNewTabButton } from "@/shell/windows/BrowserNewTabButton";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import {
+  useDesktopSettings,
   useWindowManager,
   type DesktopWindowInstance,
 } from "@/ui/context/DesktopStateContext";
@@ -180,6 +183,18 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
 }
 
 /** A Domicile app module window (`domicile open --app <entry.js>`). */
+/**
+ * "+" beside the window menu while the tab bar is hidden: a new tab of the
+ * same app (Editor, Viewer, Terminal, Folders). Its room is reserved by
+ * `hostControlInsets`.
+ */
+function NewTabSlot({ side, win }: { side: "left" | "right"; win: DesktopWindowInstance }) {
+  const { windowButtonLayout } = useDesktopSettings(["windowButtonLayout"]);
+  if (isSingleWindowApp(win.appId)) return null;
+  if (side !== (isCloseOnLeft(windowButtonLayout) ? "right" : "left")) return null;
+  return <BrowserNewTabButton windowId={win.id} appId={win.appId} compact />;
+}
+
 export function isAppModuleWindow(win: DesktopWindowInstance) {
   return Boolean(win.browserIsApp && win.browserUrl?.startsWith("domicile://app-"));
 }
@@ -280,12 +295,14 @@ export function AppModuleSurface({
               <WindowControls side="left" />
               {/* The window menu (the app's menus too), as in the shell's own header bars. */}
               <WindowMenuButton side="left" windowId={win.id} />
+              <NewTabSlot side="left" win={win} />
             </div>
             <div
               className="absolute top-0 right-0 z-20 flex items-center gap-1.5 pr-[9px]"
               style={{ height: controlsHeight }}
               data-window-no-drag
             >
+              <NewTabSlot side="right" win={win} />
               <WindowMenuButton side="right" windowId={win.id} />
               <WindowControls side="right" />
             </div>

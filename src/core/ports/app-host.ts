@@ -20,6 +20,11 @@ export interface AppHost {
   notify(notification: { summary: string; body?: string }): void;
   /** Closes the app's window. */
   close(windowId: string): void;
+  /**
+   * The desktop's own file chooser (the portal): the chosen paths, `null` if the
+   * user cancels or it is not available. Without it, an app draws its own.
+   */
+  chooseFiles?(options: { title: string; multiple?: boolean }): Promise<string[] | null>;
 }
 
 /** For an app whose window holds a file: an editor, a viewer. */

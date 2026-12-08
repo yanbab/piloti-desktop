@@ -7,6 +7,22 @@ Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 - A new user's desktop and the login screen have the keyboard chosen at install, and no other.
 - Settings ▸ Keyboard also writes the system keyboard (console, login screen), after an administrator's password.
 
+## 0.13.0 — 2026-12-08
+
+Changes since v0.12.1.
+
+- **Windows:** the tab bar shows from two tabs (the Browser keeps it), File ▸ New Window / New Tab, window shortcuts, Alt-Tab with one entry per app.
+- **Apps:** the Edit menu works in app windows, Terminal copy/paste, Editor recent documents and Markdown preview, a Viewer empty state, new Browser and Editor icons.
+- **Image and themes:** Adwaita for GTK, Qt and X11 apps, `vim` and a graphical debconf, `htop`, `fastfetch` and `micro` removed, X11 apps start through a simpler `xwayland-satellite` wrapper.
+
+**Not tested on a VM or a built image.** Type check, unit tests and build pass.
+
+- `023df3a` v0.13 apps: Edit menu, Terminal copy/paste, Editor recents and Markdown preview, Viewer empty state, icons (#110)
+- `14c4476` v0.13 image packages and theming (#109)
+- `1761c80` WM: tabs from two, File New Window/Tab, Alt-Tab grouping (#108)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.12.1 — 2026-12-08
 
 Changes since v0.12.0.

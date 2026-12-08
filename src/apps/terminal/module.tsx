@@ -8,7 +8,7 @@ import { watchDocumentFocus } from "@/apps/document-focus";
 import type { TerminalHost } from "@/apps/terminal/host";
 import { XtermTerminalApp } from "@/apps/terminal/XtermTerminalApp";
 
-// The Terminal draws its own header bar; the shell lays its controls over it
+// The Terminal has no toolbar, only a strip for the shell's controls; the shell lays them over it
 // (`csd: true` in core/data/app-modules.ts).
 export const start: AppMain = mountModuleApp(
   { appId: "terminal", title: "Terminal", decorations: "host" },
@@ -43,6 +43,14 @@ export const start: AppMain = mountModuleApp(
         const onAction = (e: Event) => {
           const { windowId, actionId } = (e as CustomEvent).detail ?? {};
           if (windowId === instance && actionId === "edit:select-all") listener();
+        };
+        addEventListener("piloti:app-action", onAction);
+        return () => removeEventListener("piloti:app-action", onAction);
+      },
+      onFind: (listener) => {
+        const onAction = (e: Event) => {
+          const { windowId, actionId } = (e as CustomEvent).detail ?? {};
+          if (windowId === instance && actionId === "terminal:find") listener();
         };
         addEventListener("piloti:app-action", onAction);
         return () => removeEventListener("piloti:app-action", onAction);

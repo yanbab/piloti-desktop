@@ -224,7 +224,7 @@
       <default>'left'</default>
     </key>
     <key name="file-activation-mode" type="s">
-      <default>'single'</default>
+      <default>'double'</default>
     </key>
     <key name="show-extension-badges" type="b">
       <default>true</default>
