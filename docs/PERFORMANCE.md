@@ -1,20 +1,82 @@
 # Performance release: study
 
-Status: study, 2026-12-08, against `main` at v0.13.0. Read-only analysis of the
-code plus the VM measures already in [RESPONSIVE-UI.md](./RESPONSIVE-UI.md)
-(section 0). **Nothing new was measured on the VM** (economy mode, no Remote
-Control session): every number below marked "target" is to be measured first
-(step 0 of the order of work). One code change is included (Q1).
+Status: study, 2026-12-08, against `main` at v0.13.0, with a baseline measured
+on the VM the same day (section 0). The analysis in sections 1 to 3 was written
+from the code before those measurements: where they disagree, section 0 wins.
+One code change is included (Q1).
 
 Goals from the request: (1) move out of the main shell process everything that
 can leave, the window manager (WM) excepted; (2) Alt-Tab shows its selector in a
 single frame, and a window that takes focus appears in a single frame; (3) make
 the WM itself cheaper.
 
-Reminder of the measured facts (RESPONSIVE-UI.md section 0): on the VM the
-freezes are **paint/raster/composite, not JavaScript** (empty `scripts` in every
-long animation frame); idle is clean (0 long tasks in 95 s, ~1 % CPU, no render
-storm). VM: 2 cores, no GPU (software SVGA3D), the worst case.
+Earlier measured facts (RESPONSIVE-UI.md section 0): on the VM the freezes seen
+there are **paint/raster/composite, not JavaScript**. VM: 2 cores, 2.4 GB,
+graphics through VMware SVGA3D.
+
+## 0. Baseline on the VM (2026-12-08)
+
+### Method
+
+- Shell of this branch (v0.13.0 plus Q1), 1440x900, scale 1, `piloti` theme with
+  "more transparency" on, so the switcher has `blur(22px) saturate(1.6)`.
+- A throwaway in-page harness (not committed) called the window manager's own
+  `cycleAltTab` and `commitAltTab`, so the compositor key hop is not included
+  except in the "real keys" line. Blur off was a `backdrop-filter: none`
+  override on the switcher only.
+- "Drawn" is the second animation frame after the action. It is an in-page
+  proxy, not the page flip, and it does not see GPU work done by the host.
+- Run A: 2 windows (2 apps). Run B: 6 windows (6 apps). 18 samples per cell,
+  blur on and off alternated; medians in ms.
+
+### Alt-Tab and focus
+
+| | A, blur | A, no blur | B, blur | B, no blur |
+|---|---|---|---|---|
+| First Tab → switcher drawn (150 ms delay included) | 166 | 166 | 173 | 173 |
+| Second Tab (shows at once) → switcher drawn | 15 | 14 | 39 | 32 |
+| Further Tab → highlight drawn | 17 | 13 | 25 | 25 |
+| Alt released → focused window drawn | 18 | 17 | 95 | 89 |
+| Quick tap → focused window drawn | 16 | 12 | 117 | 110 |
+| Frame time while the highlight moves every frame | 15.5 | 15.1 | 34 | 31 |
+| CPU meanwhile, GPU process (% of one core) | 47 | 47 | 36 | 32 |
+| CPU meanwhile, shell renderer | 55 | 56 | 105 | 105 |
+
+Switcher open and still: GPU process 4 to 10 %, shell about 0 %, with or without
+blur.
+
+Real keys (`domicile key alt+Tab`, run A, 12 taps): the shell gets the shortcut
+22 ms after the command starts (the command itself takes 15 ms), and the window
+is drawn at 61 ms (p90 70).
+
+### Re-renders from the shared window state
+
+- Each further Tab: `AltTabSwitcher` 1, `AppModuleSurface` 2,
+  `BrowserTabsSurface` 2 renders. `WindowManager` does not re-render. The DOM is
+  updated 4 to 5 ms after the call, for all of it together.
+- Each commit: `WindowManager` 2, `AppModuleSurface` 4 to 6,
+  `BrowserTabsSurface` 2 to 4, `MenuBar` 2 to 6, and in run B `Dock` 1.
+- Commit to switcher hidden in the DOM: 5 ms in run A, 55 ms in run B.
+
+### Idle CPU
+
+Installed 0.13.0, 4 windows including Monitor, no input, 90 s, % of one core:
+shell renderer 0.06, GPU process 3.2, engine main process 0.6, compositor 0.6,
+one app module renderer 4.4 (most likely Monitor), the other modules 0.0. All
+processes of the machine together: 9.8.
+
+### What it means
+
+- **The blur is not the bottleneck on this VM**: at most 7 ms on the first draw,
+  3 ms per frame, no clear CPU difference. A3/Q2 is not worth a look change.
+- `isSoftwareRendering()` is **false** here (renderer: "ANGLE (VMware Inc.,
+  SVGA3D...)"), so a guard on it would not apply to this VM. llvmpipe or
+  SwiftShader machines were not measured.
+- **The focus commit is the cost that grows with windows** (18 → 95 ms from 2 to
+  6 windows, much of it before the DOM is updated): A6 and the re-renders of
+  the commit come first.
+- A2 can save a few ms per Tab at most (4 to 5 ms is the whole update).
+- The 150 ms delay stays (decided 2026-12-08).
 
 ## 1. What runs in the main shell process
 
@@ -110,7 +172,7 @@ Options, ranked by cost vs gain:
 | A2 | Move Alt-Tab state out of the WM context value into its own store (as `createSelectorStore`), so a Tab press re-renders only the switcher | S | removes N window-surface re-renders per press | low |
 | A3 | Replace `backdrop-filter` by a solid/translucent fill on the switcher when `isSoftwareRendering()` (already used for animations), or always: it is an overlay of 72 px tiles | S | likely the biggest first-frame saving on the VM | low (look change on VM only) |
 | A4 | Keep the switcher mounted with `visibility`/`contain: strict` + `content-visibility: auto` instead of `display: none`; pre-decode icons (`decoding="sync"` / preloaded `Image`) when the window list changes, not on show | S | first show = style recalc only | low |
-| A5 | Shorten or make adaptive the 150 ms delay (e.g. 80 ms, or show immediately but with no animation and commit on release before the delay) | XS | selector visible 70 ms earlier; the "tap flashes the switcher" trade-off is the user's call | UX |
+| A5 | ~~Shorten or make adaptive the 150 ms delay~~ **Refused (2026-12-08): the delay stays** | | | |
 | A6 | `focusWindow`: batch the setStates in one update, skip `clampWindowBounds`/`updateSettings` when nothing changed, and call `piloti.windows.focus` before React state (the IPC is the longest leg) | M | focus visible one frame earlier | medium (ordering with z-order) |
 | A7 | Switcher in its own surface/layer (`will-change`, `contain: paint`) so showing it does not repaint the windows below | S | cuts raster to the overlay only | low |
 | A8 | Ask Domicile (report `domicile-*.md`) for a compositor-side switcher or for the key event carrying the window list (removes the IPC hop and `focusShell`) | L | a true one-frame switch | upstream |
@@ -169,7 +231,8 @@ Done in this PR:
 
 Safe to do next (each < 1 day, isolated, not in this PR):
 
-- **Q2** A3: no `backdrop-filter` on the Alt-Tab panel in software rendering.
+- ~~**Q2** A3: no `backdrop-filter` on the Alt-Tab panel in software rendering.~~
+  Dropped for now: no meaningful gain measured (section 0).
 - **Q3** A2: Alt-Tab state in its own store.
 - **Q4** Snap preview: `transition: all` → `transition: transform, width, height`.
 - **Q5** `will-change` only during animations; `contain: paint` on idle windows.
@@ -184,26 +247,25 @@ scripted check over the VM (see `vm-scripted-checks`, CDP 9222).
 
 | Metric | Today (VM) | Target |
 |---|---|---|
-| Alt-Tab: key → selector painted | not measured; ≥ 150 ms by design | ≤ 1 frame after the delay; ≤ 50 ms total with A5 |
-| Alt-Tab step (2nd+ press) → highlight moves | not measured | ≤ 1 frame (16 ms GPU, ≤ 50 ms VM) |
-| Focus click/key → window raised and painted | not measured | ≤ 1 frame GPU, ≤ 50 ms VM |
-| IPC calls per Alt-Tab step | ~60 (re-grab) + focus | ≤ 2 |
-| Re-renders of window surfaces per Alt-Tab step | all windows | 0 (A2) |
+| Alt-Tab: first Tab → selector painted | 166 to 173 ms (150 ms delay) | ≤ 1 frame after the delay |
+| Alt-Tab step (2nd+ press) → highlight moves | 17 to 25 ms | ≤ 1 frame (16 ms GPU, ≤ 50 ms VM) |
+| Focus click/key → window raised and painted | 18 ms (2 windows), 95 ms (6 windows) | ≤ 1 frame GPU, ≤ 50 ms VM |
+| IPC calls per Alt-Tab step | ~60 before Q1 (read from the code) | ≤ 2 |
+| Re-renders of window surfaces per Alt-Tab step | 4 (2 module windows) | 0 (A2) |
 | Open 4 Folders windows | frame 1275 ms, 14 long tasks | no frame > 200 ms, 0 long tasks > 100 ms |
 | Open folder of 5500 items | task 556 ms | ≤ 100 ms (virtualise, skeleton first) |
 | Settings ▸ Wallpapers | frame 670 ms | ≤ 100 ms (small thumbnails, `decoding="async"`) |
 | Idle | 0 long tasks / 95 s, ~1 % CPU | unchanged (regression gate) |
 
-First step is a baseline run of the left column with a scripted Alt-Tab and
-focus scenario (`performance.mark` around `cycleAltTab`, `commitAltTab`,
-`focusWindow`, plus a `PerformanceObserver` on `long-animation-frame`).
+The Alt-Tab, focus and idle rows were measured on 2026-12-08 (section 0); the
+Folders and Settings rows are from RESPONSIVE-UI.md.
 
 ## 6. Proposed order of work
 
-1. **Baseline** (0.5 day, needs a VM session): the scenario above, a Chrome
-   Tracing capture of Alt-Tab and of opening 4 Folders windows. Decides A3/A7.
-2. **Alt-Tab/focus** (1–2 days): Q1 (done), A3, A2, A4, A7, then A6; decide A5
-   with the user.
+1. **Baseline**: done for Alt-Tab, focus and idle (section 0). A Chrome Tracing
+   capture and the 4 Folders windows scenario are still to do.
+2. **Focus, then Alt-Tab** (1–2 days): Q1 (done), A6 and the commit re-renders
+   first, then A2, A4, A7.
 3. **Paint cost in the WM** (2 days): section 3 (blur off during drags and in
    software rendering, `will-change`/`contain`, unmount idle windows).
 4. **Folders as a module by default** (E1) once the drag-out checks pass; Settings
@@ -214,5 +276,6 @@ focus scenario (`performance.mark` around `cycleAltTab`, `commitAltTab`,
    and the demo's e2e; record the table of section 5 in the release notes.
 7. Upstream request (A8) written in parallel, no dependency.
 
-Decisions for the user: the 150 ms Alt-Tab delay (A5); blur off on software
-renderers (look change on the VM only); whether Settings should become a module.
+Decided on 2026-12-08: the 150 ms Alt-Tab delay stays. Still open: whether
+Settings should become a module. Blur off on software renderers needs a measure
+on such a machine before it is worth asking again.
