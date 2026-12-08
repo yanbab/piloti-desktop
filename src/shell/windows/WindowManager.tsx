@@ -24,7 +24,7 @@ import {
   consumeLaunchOriginRect,
   type LaunchOriginRect,
 } from "@/core/windows/launch-origin";
-import { computeOverviewWindowLayouts } from "@/shell/overview/overview-layout";
+import { computeOverviewWindowLayouts, overviewFrameOf } from "@/shell/overview/overview-layout";
 import {
   getWindowPresentations,
   presentationTransform,
@@ -267,6 +267,8 @@ export function WindowManager() {
       window.setTimeout(() => {
         if (windowElementsRef.current.get(win.id) === el) {
           el.style.transformOrigin = "top left";
+          // React set this once and won't again: the open timing would stay.
+          el.style.transition = fxTransition(FX_DURATION.scale, "settle", "transform");
         }
       }, FX_DURATION.open + 10);
     }
@@ -563,14 +565,6 @@ export function WindowManager() {
     if (focusedWindowId !== win.id || win.zIndex < currentTopZ()) focusWindow(win.id);
   };
 
-  const overviewLayouts = React.useMemo(() => {
-    if (!overviewOpen || typeof window === "undefined") return null;
-    return computeOverviewWindowLayouts(
-      workspaceWindows,
-      window.innerWidth,
-      window.innerHeight - 30,
-    );
-  }, [overviewOpen, workspaceWindows]);
   const dockPosition = settings.dockPosition ?? "bottom";
   const dockEdgeClearance = settings.dockAutoHide ? 8 : settings.dockSize + 24;
   const bottomDockClearance = dockPosition === "bottom" ? dockEdgeClearance : 8;
@@ -615,6 +609,16 @@ export function WindowManager() {
   React.useEffect(() => {
     setWorkArea(workArea);
   }, [workArea]);
+  const overviewLayouts = React.useMemo(() => {
+    if (!overviewOpen || typeof window === "undefined") return null;
+    const stage = { width: window.innerWidth, height: window.innerHeight - 30 };
+    return computeOverviewWindowLayouts(
+      workspaceWindows,
+      stage.width,
+      stage.height,
+      overviewFrameOf(workArea, stage),
+    );
+  }, [overviewOpen, workspaceWindows, workArea]);
   React.useEffect(() => {
     pruneWindowPresentations(new Set(windows.map((w) => w.id)));
   }, [windows]);
@@ -644,17 +648,17 @@ export function WindowManager() {
       stage.style.transition = "none";
       stage.style.transformOrigin = "top left";
       stage.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scaleX}, ${scaleY})`;
-      stage.style.borderRadius = "14px";
+      // The workspace changes right after: no slide on top of the zoom.
+      stage.dataset.zooming = "";
       void stage.offsetWidth;
-      stage.style.transition = fxTransition(FX_DURATION.overview, "settle", "transform", "border-radius");
+      stage.style.transition = fxTransition(FX_DURATION.overview, "settle", "transform");
       stage.style.transform = "translate3d(0, 0, 0) scale(1, 1)";
-      stage.style.borderRadius = "0px";
       cleanupTimer = window.setTimeout(() => {
         stage.style.transition = "";
         stage.style.transformOrigin = "";
         stage.style.transform = "";
-        stage.style.borderRadius = "";
-      }, 370);
+        delete stage.dataset.zooming;
+      }, FX_DURATION.overview + 20);
     };
     window.addEventListener("piloti:workspace-zoom-from-thumb", onZoomFromThumb);
     return () => {
@@ -860,7 +864,7 @@ export function WindowManager() {
             bottom: `${bottomDockClearance + 6}px`,
           }}
           className={cn(
-            "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-150",
+            "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-settle)]",
             snapPreview === "left" && "left-2 right-1/2 mr-1",
             snapPreview === "right" && "right-2 left-1/2 ml-1",
             snapPreview === "full" && "inset-x-2"

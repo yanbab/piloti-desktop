@@ -30,7 +30,7 @@ export function WorkspaceTransition({
     setHint(activeWorkspace);
     const timer = window.setTimeout(() => setHint(null), HINT_MS);
     const reduced = reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const slide = reduced
+    const slide = reduced || stageRef.current?.dataset.zooming !== undefined
       ? undefined
       : stageRef.current?.animate(
           [{ transform: `translateX(${direction * SLIDE_PX}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],

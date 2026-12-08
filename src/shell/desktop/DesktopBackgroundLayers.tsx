@@ -96,8 +96,11 @@ function BackgroundFrame({ spec, shown }: { spec: BackgroundRenderSpec; shown: b
  */
 export function DesktopBackgroundLayers({
   spec,
+  entrance = !spec,
 }: {
   spec?: BackgroundRenderSpec;
+  /** Fade in when it appears, as the desktop does; thumbnails of it don't. */
+  entrance?: boolean;
 }) {
   const effectiveSpec = useResolvedDesktopBackgroundSpec();
   // Debug mode has no entrances: the wallpaper is there with the first frame.
@@ -150,20 +153,19 @@ export function DesktopBackgroundLayers({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey]);
 
-  const isDesktopRoot = !spec;
-  const [mounted, setMounted] = React.useState(!isDesktopRoot || debugMode);
+  const [mounted, setMounted] = React.useState(!entrance || debugMode);
 
   React.useEffect(() => {
-    if (!isDesktopRoot) return;
+    if (!entrance) return;
     const raf = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(raf);
-  }, [isDesktopRoot]);
+  }, [entrance]);
 
   return (
     <div
       aria-hidden
       className={
-        isDesktopRoot
+        entrance
           ? `pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-500 ease-out ${
               mounted ? "opacity-100" : "opacity-0"
             }`

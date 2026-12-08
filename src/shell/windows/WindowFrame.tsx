@@ -102,6 +102,13 @@ export const WindowFrame = React.memo(function WindowFrame({
   const windowRef = React.useCallback((handle: WindowHandle | null) => api.setHandle(id, handle), [api, id]);
   const onContextValue = React.useCallback((value: WindowContextValue) => api.publishContext(id, value), [api, id]);
   const resizes = canResize(win.appId);
+  // Entering or leaving the Overview shows and hides a minimized window where it
+  // is: flying out of the Dock would fight the move to its place.
+  const wasOverviewOpen = React.useRef(overviewOpen);
+  const overviewToggled = wasOverviewOpen.current !== overviewOpen;
+  React.useLayoutEffect(() => {
+    wasOverviewOpen.current = overviewOpen;
+  });
 
   return (
     <Window
@@ -123,7 +130,7 @@ export const WindowFrame = React.memo(function WindowFrame({
       inactive={!isFocused}
       minimized={overviewOpen ? false : win.minimized}
       minimizeTo={dockRef as FrameProps["minimizeTo"]}
-      minimizeEffect="scale"
+      minimizeEffect={overviewToggled ? "fade" : "scale"}
       maximized={win.maximized || Boolean(win.fullscreen)}
       buttonLayout={buttonLayout}
       maximizeInsets={

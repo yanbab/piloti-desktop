@@ -751,7 +751,7 @@ export const MenuBar = React.memo(function MenuBar() {
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-0 -z-10 ui-material-hud transition-opacity duration-200",
+          "pointer-events-none absolute inset-0 -z-10 ui-material-hud transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)]",
           overviewOpen && "opacity-0",
         )}
       />
@@ -1214,7 +1214,7 @@ export const MenuBar = React.memo(function MenuBar() {
             <span
               key={ws}
               className={cn(
-                "h-[6px] rounded-full transition-all duration-200 motion-reduce:transition-none",
+                "h-[6px] rounded-full transition-[width,background-color] duration-[var(--fx-duration-quick)] ease-[var(--fx-ease-settle)] motion-reduce:transition-none",
                 active
                   ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
                   : hasWins
