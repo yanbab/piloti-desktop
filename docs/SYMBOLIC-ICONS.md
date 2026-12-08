@@ -151,24 +151,5 @@ single spinner glyph (GTK draws it).
 
 ## Still drawn by Lucide
 
-No standard name, Papirus-only names, spinners, and the favourite heart.
-
-| File (`src/ui/components/`) | Icons |
-|---|---|
-| `ui/apps/app-store/AppStoreApp.tsx` | Briefcase, CheckCircle2, Code2, Layers, Sparkles |
-| `ui/apps/console/ConsoleApp.tsx` | Cpu, Database, Gauge |
-| `ui/apps/files/FilesApp.tsx` | Briefcase, Heart, Tag |
-| `ui/apps/images/ImagesApp.tsx` | Crop |
-| `ui/apps/settings/SettingsApp.tsx` | Dock |
-| `ui/apps/settings/FontsPane.tsx` | ChevronsUpDown |
-| `ui/apps/settings/WallpaperPane.tsx` | SunMoon |
-| `ui/shell/overview/AltTabSwitcher.tsx` | Sparkles |
-| `ui/shell/session/AuthPasswordCard.tsx` | Loader2 |
-| `ui/shell/windows/BrowserExtensionsMenu.tsx` | PinOff |
-| `ui/shell/launcher/Launcher.tsx` | Layers, LayoutTemplate |
-| `ui/shell/dialogs/PortalDialogs.tsx` | Sparkles |
-| `ui/shell/windows/WindowManager.tsx` | Loader2 |
-| `ui/dropdown-menu.tsx` | Circle |
-| `ui/icon-grid.tsx` | Briefcase, Heart, Tag |
-| `ui/search-field.tsx` | ListFilter |
-| `ui/select.tsx` | ChevronsUpDown |
+Names marked "—" or "Papirus only" above, spinners, and the favourite heart stay
+Lucide. Find them with `grep -rn "lucide-react" src/`.

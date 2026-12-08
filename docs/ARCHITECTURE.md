@@ -221,7 +221,7 @@ demo's iframe it has Piloti Shell only, and asks the page around it for the
 settings, launching and opening (`FrameRequest` in `app-bridge.ts`). Every
 module should have such an iframe entry, so it can be tried in the demo.
 
-The App Store (`app-store`) takes an `AppStoreHost` (`apps/app-store/host.ts`:
+The App Store (`app-store`) takes an `AppStoreHost` (`apps/applications/host.ts`:
 settings, icons, launch and open, notifications, plugins), the same way: the shell
 provides one from its contexts (`shell-host.tsx`); the module and the iframe build
 one with `standalone-host.ts`, which reads the settings, the icon themes, the
