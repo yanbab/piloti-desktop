@@ -7,6 +7,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  ImageIcon,
   Maximize2Icon,
   RotateCcwIcon,
   RotateCwIcon,
@@ -18,6 +19,8 @@ import {
 import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
 import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
+import { Button } from "@/ui/components/ui/button";
+import { EmptyState } from "@/ui/components/ui/empty-state";
 import { Banner } from "@/ui/components/ui/banner";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
@@ -164,6 +167,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   const [rotation, setRotation] = React.useState(0);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [saveAsOpen, setSaveAsOpen] = React.useState(false);
+  const [openOpen, setOpenOpen] = React.useState(false);
   const [dimensions, setDimensions] = React.useState<{ width: number; height: number } | null>(null);
   const [fileStat, setFileStat] = React.useState<VfsStat | null>(null);
   const [exif, setExif] = React.useState<ImageExifInfo | null>(null);
@@ -867,9 +871,18 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             )}
           </div>
         ) : (
-          <div className="text-ui-small text-ui-dim">
-            {_("No image loaded. Open an image from Files.")}
-          </div>
+          <EmptyState
+            icon={<ImageIcon />}
+            title={_("No Image Open")}
+            description={_("Drag and drop files here")}
+            action={<Button
+                onClick={() =>
+                  host.chooseFiles
+                    ? void host.chooseFiles({ title: _("Open Files…") }).then((paths) => paths?.[0] && setActivePath(paths[0]))
+                    : setOpenOpen(true)
+                }
+              >{_("Open Files…")}</Button>}
+          />
         )}
 
         {/* Bottom Floating RoundRect Overlay Controls */}
@@ -1010,6 +1023,16 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           }}
         />
       )}
+      <FilePathDialog
+        open={openOpen}
+        onOpenChange={setOpenOpen}
+        mode="open"
+        vfs={host.vfs}
+        initialPath={host.userDir("DESKTOP")}
+        title={_("Open Files…")}
+        confirmLabel={_("Open")}
+        onConfirm={(target) => setActivePath(target)}
+      />
       <FilePathDialog
         open={saveAsOpen}
         onOpenChange={setSaveAsOpen}

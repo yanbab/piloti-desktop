@@ -117,7 +117,10 @@ describe("XDG specifications (Autostart, Recents XBEL, Globs2/Magic)", () => {
       "/usr/share/icons/Piloti/scalable/apps/accessories-calculator.svg"
     );
     expect(lookupXdgIconPath(index, "accessories-text-editor", 64, 1)).toBe(
-      "/usr/share/icons/Piloti/animated/apps/accessories-text-editor.json"
+      "/usr/share/icons/Piloti/scalable/apps/accessories-text-editor.svg"
+    );
+    expect(lookupXdgIconPath(index, "internet-web-browser", 64, 1)).toBe(
+      "/usr/share/icons/Piloti/scalable/apps/internet-web-browser.svg"
     );
     // Piloti overrides it: full 56px square, light accent on the dark base.
     expect(lookupXdgIconPath(index, "utilities-terminal", 64, 1)).toBe(

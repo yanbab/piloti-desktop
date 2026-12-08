@@ -1,4 +1,5 @@
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
+import { readClipboardText, writeClipboardText } from "@/ui/edit/edit-commands";
 import { runShellLine, setExecutable } from "@/platform/shared/system-commands";
 import * as React from "react";
 import { Terminal } from "@xterm/xterm";
@@ -194,17 +195,25 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const copySelection = React.useCallback(() => {
     const selected = termRef.current?.getSelection() ?? "";
     if (!selected) return;
-    void navigator.clipboard?.writeText(selected).catch(() => undefined);
+    void writeClipboardText(selected);
   }, []);
 
   const pasteClipboard = React.useCallback(() => {
-    void navigator.clipboard
-      ?.readText()
-      .then((text) => {
-        if (text) termRef.current?.paste(text);
-      })
-      .catch(() => undefined);
+    void readClipboardText().then((text) => {
+      if (text) termRef.current?.paste(text);
+    });
   }, []);
+
+  // The Edit menu of the shell (Cut = Copy: a terminal cannot cut).
+  React.useEffect(() => {
+    const onEdit = (e: Event) => {
+      const command = (e as CustomEvent<{ command: string }>).detail?.command;
+      if (command === "copy" || command === "cut") copySelection();
+      else if (command === "paste") pasteClipboard();
+    };
+    window.addEventListener("piloti:terminal-edit", onEdit);
+    return () => window.removeEventListener("piloti:terminal-edit", onEdit);
+  }, [copySelection, pasteClipboard]);
 
   const runSearch = React.useCallback(
     (query: string, direction: "first" | "next" | "prev") => {
@@ -411,16 +420,21 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return true;
       const key = e.key.toLowerCase();
+      // Cmd+C/V/X (Super) never reach a program: they copy and paste. Ctrl needs Shift.
+      const meta = e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+      if (meta && (key === "c" || key === "x") && termRef.current?.hasSelection()) {
+        e.preventDefault();
+        keyHandlersRef.current.copySelection();
+        return false;
+      }
+      // Paste: the browser's own paste event reaches xterm (no clipboard permission needed).
+      if (meta && key === "v") return false;
       if (e.shiftKey && key === "c") {
         e.preventDefault();
         keyHandlersRef.current.copySelection();
         return false;
       }
-      if (e.shiftKey && key === "v") {
-        e.preventDefault();
-        keyHandlersRef.current.pasteClipboard();
-        return false;
-      }
+      if (e.shiftKey && key === "v") return false;
       // Ctrl+Shift+N / +T are the window's (New Window, New Tab), not the shell's.
       if (e.shiftKey && (key === "n" || key === "t")) return false;
       if (e.shiftKey && (key === "f" || key === "h")) {

@@ -7,6 +7,8 @@ import {
   historyKeymap,
   indentWithTab,
   insertNewline,
+  redo,
+  undo,
 } from "@codemirror/commands";
 import { css } from "@codemirror/lang-css";
 import { html } from "@codemirror/lang-html";
@@ -32,7 +34,9 @@ import {
   lineNumbers,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { CodeIcon, EyeIcon, PencilRulerIcon, SaveIcon, SlidersHorizontalIcon, XIcon } from "@/ui/components/ui/symbols";
+import { markdownDocument } from "@/apps/texts/markdown-preview";
+import { readRecentFiles, recordRecentFile } from "@/core/xdg/recent-files";
+import { ClockIcon, CodeIcon, EyeIcon, FolderOpenIcon, PencilRulerIcon, SaveIcon, SlidersHorizontalIcon, XIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import {
@@ -209,51 +213,6 @@ const adwDarkHighlightStyle = HighlightStyle.define([
   { tag: [tags.attributeName], color: "#c084fc" },
 ]);
 
-function renderSimpleMarkdown(md: string): React.ReactNode {
-  const lines = md.split("\n");
-  return lines.map((line, i) => {
-    if (line.startsWith("# ")) {
-      return (
-        <h1 key={i} className="mt-2 mb-1 text-ui-title font-bold text-ui-label">
-          {line.slice(2)}
-        </h1>
-      );
-    }
-    if (line.startsWith("## ")) {
-      return (
-        <h2 key={i} className="mt-2 mb-1 text-ui-title font-semibold text-ui-label">
-          {line.slice(3)}
-        </h2>
-      );
-    }
-    if (line.startsWith("### ")) {
-      return (
-        <h3 key={i} className="mt-1.5 mb-0.5 text-ui-body font-semibold text-ui-label">
-          {line.slice(4)}
-        </h3>
-      );
-    }
-    if (line.startsWith("- ") || line.startsWith("* ")) {
-      return (
-        <li
-          key={i}
-          className="ml-4 list-disc text-ui-body leading-relaxed text-ui-label"
-        >
-          {line.slice(2)}
-        </li>
-      );
-    }
-    if (!line.trim()) {
-      return <div key={i} className="h-2" />;
-    }
-    return (
-      <p key={i} className="text-ui-body leading-relaxed text-ui-label">
-        {line}
-      </p>
-    );
-  });
-}
-
 const adwEditorTheme = EditorView.theme({
   "&": {
     height: "100%",
@@ -362,6 +321,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       setHighlightLine((v) => !v);
     } else if (actionId === "texts:toggle-cursor-position") {
       setShowCursorPos((v) => !v);
+    } else if (actionId === "edit:undo" || actionId === "edit:redo") {
+      const view = viewRef.current;
+      if (view) {
+        view.focus();
+        (actionId === "edit:undo" ? undo : redo)(view);
+      }
     } else if (actionId === "texts:new") {
       menuHandlersRef.current.newDoc();
     } else if (actionId === "texts:open") {
@@ -959,13 +924,32 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     resetToNewDocument();
   }, [resetToNewDocument]);
 
+  /** The home folder: the Desktop's parent. */
+  const homeDir = React.useCallback(() => host.userDir("DESKTOP").replace(/\/[^/]+\/?$/, ""), [host]);
+  const [recentFiles, setRecentFiles] = React.useState<string[]>([]);
+  const loadRecents = React.useCallback(
+    (open: boolean) => {
+      if (open) void readRecentFiles(host.vfs, homeDir(), 8, (_p, mime) => mime.startsWith("text/") || /json|xml|javascript|x-shellscript/.test(mime)).then(setRecentFiles);
+    },
+    [host, homeDir],
+  );
+
+  const openFileRef = React.useRef<(path: string) => void>(() => {});
+  /** The desktop's file chooser when the host has one; else our own dialog. */
+  const showOpenDialog = React.useCallback(() => {
+    if (!host.chooseFiles) return setFileDialogMode("open");
+    void host.chooseFiles({ title: _("Open…") }).then((paths) => {
+      if (paths?.[0]) openFileRef.current(paths[0]);
+    });
+  }, [host]);
+
   const requestOpen = React.useCallback(() => {
     if (isDirtyRef.current) {
       setPendingDiscardAction("open");
       return;
     }
-    setFileDialogMode("open");
-  }, []);
+    showOpenDialog();
+  }, [showOpenDialog]);
 
   const handleOpenFile = React.useCallback(
     (targetPath: string) => {
@@ -977,6 +961,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     },
     [host],
   );
+  openFileRef.current = handleOpenFile;
 
   const openFindReplace = React.useCallback(() => {
     setFindOpen(true);
@@ -1038,7 +1023,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
   React.useEffect(() => {
     host.opened?.(filePath);
-  }, [filePath, host]);
+    if (filePath) void recordRecentFile(host.vfs, homeDir(), filePath);
+  }, [filePath, host, homeDir]);
 
   React.useEffect(
     () =>
@@ -1384,6 +1370,26 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       {/* Headerbar */}
       <HeaderBar onClose={requestClose}>
         <HeaderBar.Start>
+          <DropdownMenu onOpenChange={loadRecents}>
+            <DropdownMenuTrigger render={<HeaderButton icon={FolderOpenIcon} label={_("Open")} />} />
+            <DropdownMenuContent align="start" className="w-64">
+              <DropdownMenuItem onClick={requestOpen}>
+                {_("Open…")}
+                <DropdownMenuShortcut>Ctrl+O</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {recentFiles.length === 0 ? (
+                <DropdownMenuItem disabled>{_("No Recent Documents")}</DropdownMenuItem>
+              ) : (
+                recentFiles.map((path) => (
+                  <DropdownMenuItem key={path} title={path} onClick={() => (isDirtyRef.current ? requestOpen() : handleOpenFile(path))}>
+                    <ClockIcon className="size-4" />
+                    <span className="truncate">{getBaseName(path)}</span>
+                  </DropdownMenuItem>
+                ))
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <HeaderButton
             icon={SaveIcon}
             label={_("Save")}
@@ -1622,9 +1628,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               })()}
             </div>
           ) : (
-            <div className="h-full w-full overflow-auto bg-ui-window p-4 select-text">
-              {renderSimpleMarkdown(content)}
-            </div>
+            <iframe
+              sandbox=""
+              srcDoc={markdownDocument(content, isDark)}
+              title={filePath ? getBaseName(filePath) : _("Preview")}
+              className="h-full w-full border-0"
+            />
           )
         ) : (
           <div ref={editorHostRef} className="h-full w-full" />
@@ -1652,7 +1661,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                setFileDialogMode("open");
+                showOpenDialog();
               }
             }}
             onSave={async () => {
@@ -1666,7 +1675,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                setFileDialogMode("open");
+                showOpenDialog();
               }
             }}
           />
