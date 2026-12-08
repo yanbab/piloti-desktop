@@ -1,9 +1,10 @@
 # Theme support by toolkit
 
-What Piloti sets for each toolkit today, read from the code (not from tests on
-a running system). Status words:
+What Piloti sets for each toolkit today. Read from the code; the Qt and X11 rows
+were also checked on the VM (Debian 13, 2026-12-08, see "Checked on the VM").
+Status words:
 
-- **Works**: set by Piloti and checked on the VM (see `BUGS.md`, "Themes / GTK").
+- **Works**: set by Piloti and checked on the VM.
 - **Set**: Piloti writes the value; the effect on apps is not checked.
 - **Not set**: Piloti does nothing for this feature.
 - **Unknown**: not checked; do not rely on it.
@@ -52,16 +53,38 @@ qt6ct get `Fusion` instead of an unknown style, and a warning is logged once.
 Theme, icon, cursor and Qt style lists come from `src/core/xdg/xdg-themes.ts`.
 Light/dark names come from `src/core/config/color-scheme.ts`.
 
-## Defaults on the image
+## Packages
 
-The live image ships `/etc/skel/.config/{gtk-3.0,gtk-4.0}/settings.ini` and
-`{qt5ct,qt6ct}/…ct.conf` (Adwaita, Papirus, Cantarell 11), so apps match before
-Piloti has written anything. The `.deb` depends on what Qt and X11 theming need:
-`qt5ct`, `qt6ct`, `adwaita-qt`, `adwaita-qt6`, `libqt5svg5`, `qt6-svg-plugins`
-(without it Qt 6 finds only a theme's small PNG icons),
-`adwaita-icon-theme-legacy` and `xfonts-terminus` (without a bitmap font, Athena
-programs get an unsmoothed print font). `gtk.css` is not shipped: Piloti owns a
-managed block in it (plugins). Qt accent is not synced.
+The `.deb` depends on what Qt and X11 theming need (the image installs without
+recommends, so `debian/iso/config/package-lists/piloti.list.chroot` names them
+too):
+
+| Package | Without it |
+|---------|------------|
+| `qt5ct`, `qt6ct` | Qt apps ignore Piloti's style, icons and fonts |
+| `adwaita-qt`, `adwaita-qt6` | `Fusion` instead of Adwaita |
+| `libqt5svg5`, `qt6-svg-plugins` | Qt finds only a theme's small PNG icons |
+| `adwaita-icon-theme-legacy` | Adwaita lacks many standard icon names |
+| `xfonts-terminus` | Athena programs get an unsmoothed print font |
+
+`fonts-adwaita` is only recommended: Debian 13 does not have it, hence the
+fontconfig fallback.
+
+## Defaults before Piloti writes
+
+`/etc/xdg/` holds system-wide GTK, qt5ct and qt6ct defaults (used by the
+installer, which runs as root) and `/etc/skel/.config/` the ones of new users.
+`gtk.css` is not shipped: Piloti owns a managed block in it (plugins).
+
+## Checked on the VM
+
+With the shell of this change loaded; environment variable, X resources and font
+fallback passed by hand (they come with the package):
+
+- `pcmanfm-qt` (Qt 6) switches between Adwaita and Adwaita-Dark while running,
+  with full-size Adwaita icons.
+- `qt5ct` (a Qt 5 app) shows Adwaita-Dark and reads the font settings.
+- `xcalc` and `xedit` use Terminus, `xterm` a monospace font, in light and dark.
 
 ## Known issues
 
@@ -70,11 +93,20 @@ managed block in it (plugins). Qt accent is not synced.
   missing dark variant is likely).
 - The Qt platform theme name comes from the session: log out and back in after
   an upgrade.
+- Qt 5 apps run through XWayland (`qtwayland5` is not installed).
 - GNOME apps do not use Piloti's icon theme everywhere (falls back to high
-  contrast or hicolor): see "Upstream apps" in `BUGS.md`.
+  contrast or hicolor): see "Later / upstream" in `BUGS.md`.
 - No accent colour for GTK or Qt. Ideas: generated `gtk.css` for GTK 4, a
   palette file for Qt.
-- No "restart apps to apply" hint: running apps keep their old theme.
+- No "restart apps to apply" hint: running GTK and X11 apps keep their old theme.
+
+## To do
+
+- Check the installed package after a relogin: `echo $QT_QPA_PLATFORMTHEME`
+  says `qt5ct`, and `xcalc` typed in the first Terminal opens.
+- Accent colour for GTK 4 and Qt.
+- GTK 3 dark mode in synaptic and pcmanfm.
+- Fill the **Unknown** cells (Chromium, Electron, Firefox, cursor theme).
 
 ## Tests VM
 
