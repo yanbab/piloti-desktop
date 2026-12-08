@@ -934,13 +934,22 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     [host, homeDir],
   );
 
+  const openFileRef = React.useRef<(path: string) => void>(() => {});
+  /** The desktop's file chooser when the host has one; else our own dialog. */
+  const showOpenDialog = React.useCallback(() => {
+    if (!host.chooseFiles) return setFileDialogMode("open");
+    void host.chooseFiles({ title: _("Open…") }).then((paths) => {
+      if (paths?.[0]) openFileRef.current(paths[0]);
+    });
+  }, [host]);
+
   const requestOpen = React.useCallback(() => {
     if (isDirtyRef.current) {
       setPendingDiscardAction("open");
       return;
     }
-    setFileDialogMode("open");
-  }, []);
+    showOpenDialog();
+  }, [showOpenDialog]);
 
   const handleOpenFile = React.useCallback(
     (targetPath: string) => {
@@ -952,6 +961,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     },
     [host],
   );
+  openFileRef.current = handleOpenFile;
 
   const openFindReplace = React.useCallback(() => {
     setFindOpen(true);
@@ -1651,7 +1661,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                setFileDialogMode("open");
+                showOpenDialog();
               }
             }}
             onSave={async () => {
@@ -1665,7 +1675,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                setFileDialogMode("open");
+                showOpenDialog();
               }
             }}
           />

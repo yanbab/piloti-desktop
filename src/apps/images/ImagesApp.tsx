@@ -871,7 +871,13 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             icon={<ImageIcon />}
             title={_("No Image Open")}
             description={_("Drag and drop files here")}
-            action={<Button onClick={() => setOpenOpen(true)}>{_("Open Files…")}</Button>}
+            action={<Button
+                onClick={() =>
+                  host.chooseFiles
+                    ? void host.chooseFiles({ title: _("Open Files…") }).then((paths) => paths?.[0] && setActivePath(paths[0]))
+                    : setOpenOpen(true)
+                }
+              >{_("Open Files…")}</Button>}
           />
         )}
 
