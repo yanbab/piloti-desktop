@@ -108,3 +108,23 @@ describe("X resources", () => {
     }
   });
 });
+
+describe("starting the satellite from an app module", () => {
+  it("detaches it through run when there is no processes.launch", async () => {
+    resetXwaylandCacheForTest();
+    const calls: string[][] = [];
+    const piloti = {
+      processes: {
+        run: async (argv: string[]) => {
+          calls.push(argv);
+          const stdout = argv[2]?.startsWith("command -v xwayland-satellite") ? "/usr/bin/xwayland-satellite\n" : "ENV_DISPLAY=\n---\n";
+          return { match: (m: { Ok: (r: unknown) => unknown }) => m.Ok({ code: 0, stdout }) };
+        },
+      },
+    } as unknown as Piloti;
+    expect(await ensureXwaylandSatellite(piloti)).toBe(":0");
+    const start = calls.find((argv) => argv[2]?.startsWith("setsid -f"));
+    expect(start?.slice(-3)).toEqual(["sh", "/usr/bin/xwayland-satellite", ":0"]);
+    resetXwaylandCacheForTest();
+  });
+});

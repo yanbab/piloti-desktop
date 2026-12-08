@@ -193,6 +193,19 @@ async function allowRootOnDisplay(piloti: Piloti, display: string): Promise<void
 }
 
 /**
+ * Starts `argv` and leaves it running. An app module (the Terminal) has no
+ * `processes.launch`: calling it threw, so no X display was ever started from a
+ * module window. There `setsid -f` detaches the program from a plain `run`.
+ */
+async function startDetached(piloti: Piloti, argv: string[]): Promise<void> {
+  if (typeof piloti.processes.launch === "function") {
+    piloti.processes.launch(argv);
+    return;
+  }
+  await piloti.processes.run(["sh", "-c", 'setsid -f "$@" </dev/null >/dev/null 2>&1', "sh", ...argv]);
+}
+
+/**
  * Detects an existing `xwayland-satellite` instance or starts one cleanly on a
  * free X11 display (`:0`, `:1`, ...) under the active Wayland session.
  */
@@ -245,7 +258,7 @@ export async function ensureXwaylandSatellite(
 
       const display = pickAvailableXDisplay(sockets);
       const sockPath = `/tmp/.X11-unix/X${display.slice(1)}`;
-      piloti.processes.launch(lazySatelliteArgv(bin, display));
+      await startDetached(piloti, lazySatelliteArgv(bin, display));
 
       // Wait briefly for Xwayland socket creation so first X11 app succeeds immediately
       let ready = false;

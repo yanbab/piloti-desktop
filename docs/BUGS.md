@@ -61,6 +61,7 @@ Run `scripts/try.sh --all full`, then:
    - `qt5ct` (a Qt 5 app) looks the same as `qt6ct`, started from the Launcher.
    - `xcalc` and `xedit` use the Terminus font, `xterm` a monospace one; opened after a light/dark switch, they have the new colours.
 4. **X11 apps:** `xterm` from the Terminal, Launcher and a Command plugin opens; `Xwayland` exits when the app closes; `pkexec` apps (Synaptic) still open.
+   - After a fresh login with no X11 app opened yet, `xcalc` typed in the first Terminal opens without starting anything by hand.
 5. **WM / menus:** tab bar appears at two tabs only; File ▸ New Window/Tab; Alt-Tab groups windows of one app; Edit menu (Cut/Copy/Paste/Undo) works in module windows.
 6. **Apps (v0.13):** Editor recents, Markdown preview, portal file chooser; Terminal Ctrl+Shift+C/V; Viewer empty state; Browser/Editor icons follow the accent.
 7. **Settings:** Wallpapers grid stays responsive, no flash between panes; Sharing install flow; Desktop Tools install buttons.
