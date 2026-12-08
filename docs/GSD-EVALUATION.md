@@ -89,7 +89,7 @@ All **unknown** until checked on the VM; this is the list to check:
 ## How to verify on the VM
 
 Needs the user's agreement for a Remote Control session. All read-only, over
-`ssh debian@192.168.162.236`:
+`ssh yanbab@192.168.162.248`:
 
 1. `apt-cache show gnome-settings-daemon | grep -E 'Version|Installed-Size|Depends'`
    then `apt-get install -s gnome-settings-daemon | tail -3`: version, size,

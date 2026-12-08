@@ -6,6 +6,7 @@ import { WorkspaceTransition } from "@/shell/windows/WorkspaceTransition";
 import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { currentTopZ } from "@/ui/context/windows/z-order";
 import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -130,6 +131,8 @@ export function WindowManager() {
     return dock;
   };
 
+  // The window area's box: popups are drawn on the page's top layer, above the dock.
+  const stageBoxRef = React.useRef<HTMLDivElement | null>(null);
   const lastPointerRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const windowHandlesRef = React.useRef<Map<string, WindowHandle>>(new Map());
   const windowElementsRef = React.useRef<Map<string, HTMLDivElement>>(
@@ -772,6 +775,7 @@ export function WindowManager() {
 
   return (
     <div
+      ref={stageBoxRef}
       className="relative isolate z-10 min-h-0 flex-1 overflow-clip"
       onPointerDown={(e) => {
         // Menus are portaled out of their window (React still bubbles their
@@ -1063,34 +1067,42 @@ export function WindowManager() {
         empty={!overviewOpen && !renderedWindows.some((w) => (w.pinned || w.workspace === settings.activeWorkspace) && !w.minimized)}
       />
 
-      {/* Wayland Child Popups */}
-      {waylandPopups.map((popup) => (
-        <div
-          key={popup.appId}
-          data-wayland-popup=""
-          onPointerDown={() => {
-            if (focusedWindowId !== popup.parentToplevelId) {
-              focusWindow(popup.parentToplevelId);
-            }
-          }}
-          style={{
-            position: "absolute",
-            left: `${popup.x}px`,
-            top: `${popup.y}px`,
-            width: `${popup.width}px`,
-            height: `${popup.height}px`,
-            zIndex: popup.zIndex,
-          }}
-          className="pointer-events-auto overflow-visible"
-        >
-          <app
-            app-id={popup.appId}
-            frame={String(popup.frame)}
-            style={popup.cursor ? { cursor: popup.cursor } : undefined}
-            className="block h-full w-full"
-          />
-        </div>
-      ))}
+      {/* Wayland Child Popups: portaled out of the window area (a stacking context below
+          the dock) and placed from its box, so menus can cover the dock. */}
+      {waylandPopups.length > 0 &&
+        createPortal(
+          waylandPopups.map((popup) => {
+            const box = stageBoxRef.current?.getBoundingClientRect();
+            return (
+              <div
+                key={popup.appId}
+                data-wayland-popup=""
+                onPointerDown={() => {
+                  if (focusedWindowId !== popup.parentToplevelId) {
+                    focusWindow(popup.parentToplevelId);
+                  }
+                }}
+                style={{
+                  position: "fixed",
+                  left: `${(box?.left ?? 0) + popup.x}px`,
+                  top: `${(box?.top ?? 0) + popup.y}px`,
+                  width: `${popup.width}px`,
+                  height: `${popup.height}px`,
+                  zIndex: popup.zIndex,
+                }}
+                className="pointer-events-auto overflow-visible"
+              >
+                <app
+                  app-id={popup.appId}
+                  frame={String(popup.frame)}
+                  style={popup.cursor ? { cursor: popup.cursor } : undefined}
+                  className="block h-full w-full"
+                />
+              </div>
+            );
+          }),
+          document.body,
+        )}
 
       {/* Headerbar Right-Click Window Menu (same entries as the ⋮ button) */}
       {windowContextMenu && (

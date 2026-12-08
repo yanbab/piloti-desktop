@@ -124,10 +124,10 @@ Paths without a root are under `src/`.
 
 A cloud session gets there through a Remote Control session on the Mac.
 
-- ssh: `debian@192.168.162.236` (the Mac's key works, no password). The IP comes
+- ssh: `yanbab@192.168.162.248` (the Mac's key works, no password). The IP comes
   from VMware's DHCP: `vmrun getGuestIPAddress <vmx>` if it changes.
 - `domicile` and `piloti` need the desktop's socket, which ssh doesn't have:
-  `ssh debian@192.168.162.236 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
+  `ssh yanbab@192.168.162.248 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
   `status` shows which `shell.js` is served (`try.sh … vm` builds
   `~/.cache/piloti-try/dist/shell.js`).
 - `domicile` CLI for scripted checks: `list-windows --json`, `focus-window`,
@@ -138,7 +138,7 @@ A cloud session gets there through a Remote Control session on the Mac.
 - DevTools: the engine runs with `--remote-debugging-port=9222` on the VM's
   127.0.0.1. The shell is the page `domicile://shell/`, with `window.piloti`
   and `__PILOTI_RENDER_COUNTS__` as in the demo. From the Mac:
-  `ssh -N -L 9222:127.0.0.1:9222 debian@192.168.162.236`, then a plain
+  `ssh -N -L 9222:127.0.0.1:9222 yanbab@192.168.162.248`, then a plain
   WebSocket to the page's `webSocketDebuggerUrl` (from `/json/list`) sending
   `Runtime.evaluate` (`awaitPromise`, `returnByValue`). **Not Playwright's
   `connectOverCDP`**: once it is attached, opening a browser window makes the
@@ -151,10 +151,10 @@ A cloud session gets there through a Remote Control session on the Mac.
 
 ### Checking the running shell on the VM
 
-- ssh: `debian@192.168.162.236` (the Mac's key works, no password). The IP comes
+- ssh: `yanbab@192.168.162.248` (the Mac's key works, no password). The IP comes
   from VMware's DHCP: `vmrun getGuestIPAddress <vmx>` if it changes.
 - `domicile` and `piloti` need the desktop's socket, which ssh doesn't have:
-  `ssh debian@192.168.162.236 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
+  `ssh yanbab@192.168.162.248 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
   `status` shows which `shell.js` is served (`try.sh … vm` builds
   `~/.cache/piloti-try/dist/shell.js`).
 - `domicile` CLI for scripted checks: `list-windows --json`, `focus-window`,
@@ -165,7 +165,7 @@ A cloud session gets there through a Remote Control session on the Mac.
 - DevTools: the engine runs with `--remote-debugging-port=9222` on the VM's
   127.0.0.1. The shell is the page `domicile://shell/`, with `window.piloti`
   and `__PILOTI_RENDER_COUNTS__` as in the demo. From the Mac:
-  `ssh -N -L 9222:127.0.0.1:9222 debian@192.168.162.236`, then a plain
+  `ssh -N -L 9222:127.0.0.1:9222 yanbab@192.168.162.248`, then a plain
   WebSocket to the page's `webSocketDebuggerUrl` (from `/json/list`) sending
   `Runtime.evaluate` (`awaitPromise`, `returnByValue`). **Not Playwright's
   `connectOverCDP`**: once it is attached, opening a browser window makes the
