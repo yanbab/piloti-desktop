@@ -12,6 +12,7 @@ Architecture: all
 Depends:
  domicile,
  adwaita-icon-theme,
+ adwaita-icon-theme-legacy,
  hicolor-icon-theme,
  papirus-icon-theme,
  libarchive-tools,
@@ -22,12 +23,14 @@ Depends:
  gnome-themes-extra,
  libqt6svg6,
  libqt5svg5,
+ qt6-svg-plugins,
+ qt5ct,
+ xfonts-terminus,
  ${misc:Depends}
 Recommends:
  python3,
  cups,
  xwayland-satellite,
- qt5ct,
  fonts-adwaita,
  fonts-noto-color-emoji,
  xdg-utils,

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
+import { qtStylePluginProbe } from "@/platform/native/theme";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   createThemeApplier,
   gsettingsEntries,
@@ -80,14 +84,16 @@ describe("writers", () => {
   });
 
   it("writes qtct style, icons and fonts", () => {
-    const text = qtctConf("[Appearance]\ncolor_scheme_path=/x\n", spec({ iconTheme: "Papirus" }), true);
+    const text = qtctConf("[Appearance]\ncolor_scheme_path=/x\n", spec({ iconTheme: "Papirus" }), true, 6);
     expect(text).toContain("style=Adwaita-Dark");
     expect(text).toContain("icon_theme=Papirus");
     expect(text).toContain("color_scheme_path=/x");
     expect(text).toContain('general="Adwaita Sans,10,-1,5,400');
     expect(text).toContain('fixed="Adwaita Mono,11,-1,5,400');
-    expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true)).toBe(text);
-    expect(qtFontString("Noto Sans 9.5")).toStartWith('"Noto Sans,9.5,');
+    expect(qtctConf(text, spec({ iconTheme: "Papirus" }), true, 6)).toBe(text);
+    expect(qtFontString("Noto Sans 9.5", 6)).toStartWith('"Noto Sans,9.5,');
+    // Qt 5 only reads the 10-field form.
+    expect(qtFontString("Noto Sans 9.5", 5)).toBe('"Noto Sans,9.5,-1,5,50,0,0,0,0,0"');
   });
 });
 
@@ -158,5 +164,17 @@ describe("gtk2Rc", () => {
     expect(dark).toContain('gtk-theme-name="Adwaita-dark"');
     expect(dark).toContain("gtk-button-images=1");
     expect(gtk2Rc(dark, spec({ scheme: "light", gtkTheme: "Adwaita" }))).toContain('gtk-theme-name="Adwaita"');
+  });
+});
+
+describe("Qt style plugin probe", () => {
+  it("lists the folders that exist even when others don't", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-qt-"));
+    fs.writeFileSync(path.join(dir, "adwaita.so"), "");
+    // As on Debian: one folder has the plugin, the /usr/lib/qt5 and lib64 ones don't exist.
+    const run = Bun.spawnSync(qtStylePluginProbe(`${dir} ${dir}/missing ${dir}/*/styles`));
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString()).toContain("adwaita.so");
+    fs.rmSync(dir, { recursive: true });
   });
 });

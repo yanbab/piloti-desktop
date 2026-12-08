@@ -15,8 +15,10 @@ export XDG_CURRENT_DESKTOP="Piloti:GNOME"
 export XDG_SESSION_DESKTOP="piloti"
 export DESKTOP_SESSION="piloti"
 export XDG_SESSION_TYPE="wayland"
-# Qt apps follow qt5ct/qt6ct (Settings > Appearance > Advanced) (qt6ct only: it warns about a list).
-export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-qt6ct}"
+# Qt apps follow qt5ct/qt6ct (Settings > Appearance). "qt5ct" is the one name both read:
+# the qt6ct plugin answers to it too, while Qt 5 finds nothing under "qt6ct" (what older
+# versions exported, still possibly in the systemd user environment).
+case "${QT_QPA_PLATFORMTHEME:-}" in ""|qt6ct) export QT_QPA_PLATFORMTHEME=qt5ct ;; esac
 # Workaround until Domicile's settings portal publishes icon-theme (report
 # domicile-settings-portal-icon-theme.md): GTK 4 apps ask the portal first, get no icon theme and fall
 # back to hicolor. Without portals they read ~/.config/gtk-4.0/settings.ini (written by

@@ -7,6 +7,7 @@ import {
   parseRunningSatelliteDisplay,
   parseX11DisplaySockets,
   pickAvailableXDisplay,
+  refreshXresourcesArgv,
   resetXwaylandCacheForTest,
   XWAYLAND_SATELLITE_FALLBACK_PATHS,
 } from "@/platform/native/xwayland";
@@ -96,5 +97,34 @@ describe("x11Environment", () => {
     const { x11Environment } = await import("@/platform/native/exec");
     // The test engine has no systemServices: no display is given.
     expect(await x11Environment(piloti)).toBeUndefined();
+  });
+});
+
+describe("X resources", () => {
+  it("are valid shell, in the wrapper and when refreshed", () => {
+    for (const script of [lazySatelliteArgv("/usr/bin/xwayland-satellite", ":4")[2]!, refreshXresourcesArgv()[2]!]) {
+      expect(Bun.spawnSync(["sh", "-n", "-c", script]).exitCode).toBe(0);
+      expect(script).not.toContain("\n");
+    }
+  });
+});
+
+describe("starting the satellite from an app module", () => {
+  it("detaches it through run when there is no processes.launch", async () => {
+    resetXwaylandCacheForTest();
+    const calls: string[][] = [];
+    const piloti = {
+      processes: {
+        run: async (argv: string[]) => {
+          calls.push(argv);
+          const stdout = argv[2]?.startsWith("command -v xwayland-satellite") ? "/usr/bin/xwayland-satellite\n" : "ENV_DISPLAY=\n---\n";
+          return { match: (m: { Ok: (r: unknown) => unknown }) => m.Ok({ code: 0, stdout }) };
+        },
+      },
+    } as unknown as Piloti;
+    expect(await ensureXwaylandSatellite(piloti)).toBe(":0");
+    const start = calls.find((argv) => argv[2]?.startsWith("setsid -f"));
+    expect(start?.slice(-3)).toEqual(["sh", "/usr/bin/xwayland-satellite", ":0"]);
+    resetXwaylandCacheForTest();
   });
 });

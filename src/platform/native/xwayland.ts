@@ -69,33 +69,65 @@ export function isSocketActivatedSatellite(psOutput: string): boolean {
 }
 
 /**
+ * Shell function `piloti_res [display]`: writes the Adwaita X resources of the
+ * current scheme (`/etc/X11/Xresources/piloti-adwaita-<scheme>`, then
+ * `~/.Xresources`, which wins) to `$XDG_RUNTIME_DIR/piloti-xresources`, and with
+ * a display also merges them into that X server. One line, like its callers.
+ */
+const XRESOURCES_FUNCTION =
+  'piloti_res() { s=dark; case "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" in *light*|*default*) s=light;; esac; ' +
+  'x="/etc/X11/Xresources/piloti-adwaita-$s"; [ -r "$x" ] || return 0; ' +
+  '[ -n "$XDG_RUNTIME_DIR" ] && cat "$x" "$HOME/.Xresources" > "$XDG_RUNTIME_DIR/piloti-xresources" 2>/dev/null; ' +
+  '[ -n "${1:-}" ] && command -v xrdb >/dev/null || return 0; ' +
+  'for f in "$x" "$HOME/.Xresources"; do [ -r "$f" ] && DISPLAY="$1" timeout 3 xrdb -merge "$f" >/dev/null 2>&1; done; }; ';
+
+/**
  * Command that runs `xwayland-satellite` on `display`. Satellite (0.7 and later)
  * listens on the display socket itself and starts Xwayland only when a first X11
  * client connects: no outside socket activation (a second listener on the same
  * socket made it fail, so X11 apps stayed closed until satellite was run by hand).
  * A background loop grants root the display each time Xwayland is up (see
  * `allowRootOnDisplay`; doing it at once would connect and start Xwayland) and
- * merges the Adwaita X resources (`/etc/X11/Xresources/piloti-adwaita-<scheme>`, then
- * `~/.Xresources`) so Athena, Motif, Tk and xterm programs match the desktop.
+ * merges the Adwaita X resources so Athena, Motif, Tk and xterm programs match
+ * the desktop.
  */
 export function lazySatelliteArgv(bin: string, display: string): string[] {
   // One line: `ps` would otherwise cut the argument at a newline.
   const script =
     `: ${WRAPPER_MARK}; bin=$1; d=$2; ` +
-    's=dark; case "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" in *light*|*default*) s=light;; esac; ' +
-    'x="/etc/X11/Xresources/piloti-adwaita-$s"; ' +
-    '[ -n "$XDG_RUNTIME_DIR" ] && [ -r "$x" ] && cat "$x" "$HOME/.Xresources" > "$XDG_RUNTIME_DIR/piloti-xresources" 2>/dev/null; ' +
+    XRESOURCES_FUNCTION +
+    "piloti_res; " +
     '"$bin" "$d" & pid=$!; ' +
     'if command -v xhost >/dev/null && command -v pgrep >/dev/null; then ' +
     'while kill -0 "$pid" 2>/dev/null; do ' +
     'if pgrep -x Xwayland >/dev/null; then ' +
     'i=0; while [ "$i" -lt 25 ]; do DISPLAY="$d" timeout 3 xhost +si:localuser:root >/dev/null 2>&1 && break; i=$((i+1)); sleep 0.2; done; ' +
-    'if command -v xrdb >/dev/null; then for f in "$x" "$HOME/.Xresources"; do ' +
-    '[ -r "$f" ] && DISPLAY="$d" timeout 3 xrdb -merge "$f" >/dev/null 2>&1; done; fi; ' +
+    'piloti_res "$d"; ' +
     'while pgrep -x Xwayland >/dev/null && kill -0 "$pid" 2>/dev/null; do sleep 2; done; ' +
     "fi; sleep 1; done; fi; " +
     'wait "$pid"';
   return ["sh", "-c", script, "sh", bin, display];
+}
+
+/**
+ * Rewrites the X resources after a light/dark change. Merges them into the
+ * running Xwayland only if there is one: connecting would start it.
+ */
+export function refreshXresourcesArgv(): string[] {
+  const script =
+    XRESOURCES_FUNCTION +
+    'd=""; if pgrep -x Xwayland >/dev/null 2>&1; then ' +
+    `d="$(ps -eo args 2>/dev/null | sed -n 's/^[^ ]*xwayland-satellite \\(:[0-9]*\\).*/\\1/p' | head -n 1)"; fi; ` +
+    'piloti_res "$d"; true';
+  return ["sh", "-c", script];
+}
+
+export async function refreshXresources(piloti: Piloti): Promise<void> {
+  try {
+    await piloti.processes.run(refreshXresourcesArgv());
+  } catch {
+    // X11 programs keep the previous colors
+  }
 }
 
 /**
@@ -161,6 +193,19 @@ async function allowRootOnDisplay(piloti: Piloti, display: string): Promise<void
 }
 
 /**
+ * Starts `argv` and leaves it running. An app module (the Terminal) has no
+ * `processes.launch`: calling it threw, so no X display was ever started from a
+ * module window. There `setsid -f` detaches the program from a plain `run`.
+ */
+async function startDetached(piloti: Piloti, argv: string[]): Promise<void> {
+  if (typeof piloti.processes.launch === "function") {
+    piloti.processes.launch(argv);
+    return;
+  }
+  await piloti.processes.run(["sh", "-c", 'setsid -f "$@" </dev/null >/dev/null 2>&1', "sh", ...argv]);
+}
+
+/**
  * Detects an existing `xwayland-satellite` instance or starts one cleanly on a
  * free X11 display (`:0`, `:1`, ...) under the active Wayland session.
  */
@@ -187,8 +232,12 @@ export async function ensureXwaylandSatellite(
       if (runtime) cachedXresourcesFile = `${runtime}/piloti-xresources`;
       const runningDisplay = parseRunningSatelliteDisplay(psPart);
       if (runningDisplay) {
-        // Our wrapper grants root itself, and connecting would start Xwayland: connecting would start it.
-        if (!isSocketActivatedSatellite(psPart)) await allowRootOnDisplay(piloti, runningDisplay);
+        // Our wrapper grants root and loads the X resources itself, once Xwayland is up
+        // (connecting would start it). A satellite started by hand gets neither without this.
+        if (!isSocketActivatedSatellite(psPart)) {
+          await allowRootOnDisplay(piloti, runningDisplay);
+          await refreshXresources(piloti);
+        }
         cachedDisplay = runningDisplay;
         return runningDisplay;
       }
@@ -209,7 +258,7 @@ export async function ensureXwaylandSatellite(
 
       const display = pickAvailableXDisplay(sockets);
       const sockPath = `/tmp/.X11-unix/X${display.slice(1)}`;
-      piloti.processes.launch(lazySatelliteArgv(bin, display));
+      await startDetached(piloti, lazySatelliteArgv(bin, display));
 
       // Wait briefly for Xwayland socket creation so first X11 app succeeds immediately
       let ready = false;
