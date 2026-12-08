@@ -248,6 +248,9 @@ export function thumbnailerArgv(
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
+  // Native where the engine has it: several milliseconds less per thumbnail.
+  const native = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
+  if (native) return native.call(bytes);
   let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {

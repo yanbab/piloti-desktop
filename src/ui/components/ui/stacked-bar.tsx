@@ -40,7 +40,7 @@ export function StackedBar({
           <div
             key={part.label}
             title={`${part.label}: ${format(part.value)}${part.note ? `\n${part.note}` : ""}`}
-            className={cn("h-full min-w-px transition-[width] duration-500", TONE[part.tone])}
+            className={cn("h-full min-w-px", TONE[part.tone])}
             style={{ width: `${(part.value / total) * 100}%` }}
           />
         ))}

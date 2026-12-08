@@ -92,3 +92,33 @@ test.describe("Window Management", () => {
     await expect(termWin).not.toHaveAttribute("data-maximized", "true");
   });
 });
+
+test("Alt+Tab redraws only the switcher, and the focus change only the windows concerned", async ({ page }) => {
+  await bootDesktop(page);
+  for (const app of ["nautilus", "terminal", "applications"]) await launchFromDock(page, app);
+  await page.waitForTimeout(1500);
+  const counts = () =>
+    page.evaluate(() =>
+      (window as unknown as { __PILOTI_RENDER_COUNTS__: () => Record<string, number> }).__PILOTI_RENDER_COUNTS__(),
+    );
+
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const switcher = page.getByRole("listbox", { name: "Window switcher" });
+  await expect(switcher).toBeVisible();
+  const before = await counts();
+  await page.keyboard.press("Tab");
+  await page.waitForTimeout(200);
+  const afterTab = await counts();
+  expect(afterTab.WindowFrame).toBe(before.WindowFrame);
+  expect(afterTab.WindowView).toBe(before.WindowView);
+
+  await page.keyboard.up("Alt");
+  await expect(switcher).toBeHidden();
+  await page.waitForTimeout(500);
+  const afterCommit = await counts();
+  expect(afterCommit.WindowBody).toBe(afterTab.WindowBody);
+  console.log("renders on commit", afterCommit.WindowFrame! - afterTab.WindowFrame!, afterCommit.WindowView! - afterTab.WindowView!);
+  expect(afterCommit.WindowFrame! - afterTab.WindowFrame!).toBeLessThanOrEqual(6);
+});

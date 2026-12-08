@@ -10,9 +10,9 @@ can leave, the window manager (WM) excepted; (2) Alt-Tab shows its selector in a
 single frame, and a window that takes focus appears in a single frame; (3) make
 the WM itself cheaper.
 
-Earlier measured facts (RESPONSIVE-UI.md section 0): on the VM the freezes seen
-there are **paint/raster/composite, not JavaScript**. VM: 2 cores, 2.4 GB,
-graphics through VMware SVGA3D.
+Earlier measured facts (section 7): on the VM the freezes seen there are
+**paint/raster/composite, not JavaScript**. VM: 2 cores, 2.4 GB, graphics
+through VMware SVGA3D.
 
 ## 0. Baseline on the VM (2026-12-08)
 
@@ -78,6 +78,40 @@ processes of the machine together: 9.8.
 - A2 can save a few ms per Tab at most (4 to 5 ms is the whole update).
 - The 150 ms delay stays (decided 2026-12-08).
 
+## 0b. What was done (2026-12-08)
+
+| Item | State |
+|---|---|
+| Q1, A6, commit re-renders | done: unchanged windows keep their object, frames and views are memoised, `focusWindow` is stable and raises an app's windows in one update |
+| A2 / Q3 | done: Alt-Tab state in its own store |
+| A4, A7 | done: the switcher stays laid out (`visibility`, `contain: strict`), icons decoded ahead |
+| Menu bar overflow | done (not in the study): a set of menus seen before is not measured before painting; it was the largest JavaScript cost of a switch in a profile |
+| Q4 | done. Q5 (`will-change`) was already only during drags; `contain: paint` would clip the resize handles |
+| E1 | done: Folders runs on its own by default on Linux |
+| E2 | wallpaper tiles already used the system thumbnailers; Settings itself did not move (no module entry) |
+| E3 | no worker: native base64 where the engine has it |
+| Q6 | 128 folder watches before polling (was 30); events were already coalesced, link `stat` already capped |
+| Idle CPU | Monitor's memory bars no longer animate on each sample (needs a `.deb` to measure) |
+| E4, unmounting idle windows, blur off in drags | not done: little to gain, or app state would be lost |
+| A8 | draft in `_docs/domicile-alt-tab.md` |
+
+VM, same day, instrumented builds of `main` and of this work, five runs each
+alternated, 18 switches per run; median of the runs in ms. The VM had a load of
+about 2 on 2 cores and single runs vary by 30 ms.
+
+| | before, 2 / 6 windows | after, 2 / 6 windows |
+|---|---|---|
+| Alt released → switcher gone from the DOM | 47 / 44 | 41 / 39 |
+| Alt released → second animation frame | 53 / 58 | 64 / 67 |
+| Quick tap → second animation frame | 57 / 74 | 57 / 56 |
+| Further Tab → highlight drawn | 30 / 28 | 30 / 29 |
+
+**No clear gain in drawn time on this VM.** The 18 → 95 ms of section 0 did not
+show with these windows, on `main` either. What did drop is the work: a Tab
+redraws the switcher only, a focus change two window frames and no window
+content, and in a profile of the demo at 4x CPU throttling React's share of a
+switch went from 558 to 394 ms.
+
 ## 1. What runs in the main shell process
 
 One renderer, one main thread, for: menubar, dock, launcher, overview, Alt-Tab,
@@ -96,7 +130,7 @@ Timers and polling found (`setInterval`): all are cheap or scoped.
 |---|---|---|
 | `SettingsContext` clock | 60 s | negligible |
 | `capture-activity.ts` | 1 s, only while a camera/mic track is live | negligible |
-| `vfs-watch.ts` fallback | 6 s per folder past 30 watches | full re-list per folder: the only polling that can burst (open: RESPONSIVE-UI Q6) |
+| `vfs-watch.ts` fallback | 6 s per folder past 30 watches | full re-list per folder: the only polling that can burst (open: Q6) |
 | Lock screen, session lock countdown | 1 s, locked only | negligible |
 | Settings Sharing / System panes | 3 s, only while the pane is open | cheap, but IPC each tick |
 | Console Performance panel | while open | debug only |
@@ -236,8 +270,8 @@ Safe to do next (each < 1 day, isolated, not in this PR):
 - **Q3** A2: Alt-Tab state in its own store.
 - **Q4** Snap preview: `transition: all` → `transition: transform, width, height`.
 - **Q5** `will-change` only during animations; `contain: paint` on idle windows.
-- **Q6** RESPONSIVE-UI Q2/Q3/Q6: coalesce watch events, cap `stat` concurrency,
-  raise the 6 s polling threshold.
+- **Q6** Raise the 6 s watch polling threshold or use mtime checks (watch events
+  are already coalesced at 100 ms and `stat` runs 16 at a time).
 
 ## 5. Measurable targets and measuring
 
@@ -258,7 +292,7 @@ scripted check over the VM (see `vm-scripted-checks`, CDP 9222).
 | Idle | 0 long tasks / 95 s, ~1 % CPU | unchanged (regression gate) |
 
 The Alt-Tab, focus and idle rows were measured on 2026-12-08 (section 0); the
-Folders and Settings rows are from RESPONSIVE-UI.md.
+Folders and Settings rows are from section 7.
 
 ## 6. Proposed order of work
 
@@ -279,3 +313,49 @@ Folders and Settings rows are from RESPONSIVE-UI.md.
 Decided on 2026-12-08: the 150 ms Alt-Tab delay stays. Still open: whether
 Settings should become a module. Blur off on software renderers needs a measure
 on such a machine before it is worth asking again.
+
+## 7. Freezes, workers and process architecture (earlier study, 2026-12-06)
+
+Measured on the VM (2 cores, 2.4 GB, SVGA3D, Chrome 160), the worst case:
+
+- **Freezes are rendering, not JavaScript.** Every long-animation-frame had an
+  empty `scripts` list; time is in paint/raster/composite (style+layout at most
+  135 ms). A Worker cannot help.
+  - 4 Folders windows opened in a row: frame 1275 ms, 14 long tasks (max 293 ms).
+  - Settings ▸ Wallpapers: frame 670 ms, no long task: decode and raster of images.
+  - Folder of 5500 items: 7 long tasks (max 556 ms), frame 692 ms on open.
+- Idle is clean (0 long tasks in 95 s with 5 windows, ~1 % CPU, no render storm).
+- Modules are `<webview>`s with their own renderer: a freeze in one does not
+  freeze the shell. Built-in apps in the shell share its one main thread.
+- Workers: a same-origin file Worker loads under `domicile://`; `blob:`/`data:`
+  workers are refused by the CSP; the host API (`piloti`) in a worker is not
+  checked. DOM, layout and React are main-thread only: workers fit CPU work
+  only (PNG chunks, md5, base64 in `platform/native/thumbnailer.ts`, parsing,
+  sorting, search). `SharedWorker` is useless (modules have their own origin).
+  `scheduler.yield` and `OffscreenCanvas` exist.
+- A helper daemon doing batched list+stat, thumbnails and `/proc` sampling would
+  remove thousands of small IPC calls, but is the heaviest option to ship.
+
+Already in place: `content-visibility`/`contain` on windows and thumbnail tiles,
+watch events coalesced at 100 ms, symlink `stat` capped at 16 in flight, system
+thumbnailers (2 at once), stall monitor (`core/util/stall-monitor.ts`).
+Not used anywhere: `startTransition`, `useDeferredValue`, Workers.
+
+Rules to keep: no task over 50 ms (yield or chunk); coalesce system updates
+(watch, dconf, windows) and apply them as transitions; virtualise long lists;
+one IPC call per user-visible operation (batch `stat`); bytes parsing goes to a
+worker; heavy apps run as modules once their drag and drop works.
+
+Still to do, by value:
+
+1. Fewer and lighter layers and smaller wallpaper thumbnails
+   (`decoding="async"`), unmount off-screen window bodies (sections 3 and 4).
+2. Open big folders progressively: virtualise, skeleton first.
+3. `startTransition`/`useDeferredValue` for listing results, search filters,
+   overview and launcher results.
+4. A data worker (`src/core/workers/`), first for the thumbnailer; first spike
+   must answer whether the host API is reachable from a worker.
+5. Batched list+stat host call; a render-count test for MenuBar/Dock while
+   opening a folder of 5000 files.
+6. Upstream (`_docs/domicile-*.md`): host API in workers, `worker-src` in the
+   shell CSP, per-window renderer CPU stats.

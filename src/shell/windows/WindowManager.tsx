@@ -18,12 +18,13 @@ import {
   getAppSettingsVersion,
   subscribeAppSettings,
 } from "@/core/config/app-settings";
-import { PresentationOverlay } from "@/shell/windows/PresentationOverlay";
+import { WindowFrame, WindowView, type WindowFrameApi } from "@/shell/windows/WindowFrame";
+import { useStoreSelector } from "@/ui/context/windows/window-manager-store";
 import {
   consumeLaunchOriginRect,
   type LaunchOriginRect,
 } from "@/core/windows/launch-origin";
-import { computeOverviewWindowLayouts } from "@/shell/overview/overview-layout";
+import { computeOverviewWindowLayouts, overviewFrameOf } from "@/shell/overview/overview-layout";
 import {
   getWindowPresentations,
   presentationTransform,
@@ -81,7 +82,7 @@ export function WindowManager() {
     workspaceWindows,
     waylandPopups,
     focusedWindowId,
-    altTabOpen,
+    altTabStore,
     overviewOpen,
     launcherOpen,
     controlPanelOpen,
@@ -95,7 +96,7 @@ export function WindowManager() {
       workspaceWindows: wm.workspaceWindows,
       waylandPopups: wm.waylandPopups,
       focusedWindowId: wm.focusedWindowId,
-      altTabOpen: wm.altTabOpen,
+      altTabStore: wm.altTabStore,
       overviewOpen: wm.overviewOpen,
       launcherOpen: wm.launcherOpen,
       controlPanelOpen: wm.controlPanelOpen,
@@ -106,6 +107,7 @@ export function WindowManager() {
     }),
     shallowEqual,
   );
+  const altTabOpen = useStoreSelector(altTabStore, (s) => s.open);
   const {
     focusWindow,
     closeWindow,
@@ -265,6 +267,8 @@ export function WindowManager() {
       window.setTimeout(() => {
         if (windowElementsRef.current.get(win.id) === el) {
           el.style.transformOrigin = "top left";
+          // React set this once and won't again: the open timing would stay.
+          el.style.transition = fxTransition(FX_DURATION.scale, "settle", "transform");
         }
       }, FX_DURATION.open + 10);
     }
@@ -561,14 +565,6 @@ export function WindowManager() {
     if (focusedWindowId !== win.id || win.zIndex < currentTopZ()) focusWindow(win.id);
   };
 
-  const overviewLayouts = React.useMemo(() => {
-    if (!overviewOpen || typeof window === "undefined") return null;
-    return computeOverviewWindowLayouts(
-      workspaceWindows,
-      window.innerWidth,
-      window.innerHeight - 30,
-    );
-  }, [overviewOpen, workspaceWindows]);
   const dockPosition = settings.dockPosition ?? "bottom";
   const dockEdgeClearance = settings.dockAutoHide ? 8 : settings.dockSize + 24;
   const bottomDockClearance = dockPosition === "bottom" ? dockEdgeClearance : 8;
@@ -613,6 +609,16 @@ export function WindowManager() {
   React.useEffect(() => {
     setWorkArea(workArea);
   }, [workArea]);
+  const overviewLayouts = React.useMemo(() => {
+    if (!overviewOpen || typeof window === "undefined") return null;
+    const stage = { width: window.innerWidth, height: window.innerHeight - 30 };
+    return computeOverviewWindowLayouts(
+      workspaceWindows,
+      stage.width,
+      stage.height,
+      overviewFrameOf(workArea, stage),
+    );
+  }, [overviewOpen, workspaceWindows, workArea]);
   React.useEffect(() => {
     pruneWindowPresentations(new Set(windows.map((w) => w.id)));
   }, [windows]);
@@ -642,17 +648,17 @@ export function WindowManager() {
       stage.style.transition = "none";
       stage.style.transformOrigin = "top left";
       stage.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scaleX}, ${scaleY})`;
-      stage.style.borderRadius = "14px";
+      // The workspace changes right after: no slide on top of the zoom.
+      stage.dataset.zooming = "";
       void stage.offsetWidth;
-      stage.style.transition = fxTransition(FX_DURATION.overview, "settle", "transform", "border-radius");
+      stage.style.transition = fxTransition(FX_DURATION.overview, "settle", "transform");
       stage.style.transform = "translate3d(0, 0, 0) scale(1, 1)";
-      stage.style.borderRadius = "0px";
       cleanupTimer = window.setTimeout(() => {
         stage.style.transition = "";
         stage.style.transformOrigin = "";
         stage.style.transform = "";
-        stage.style.borderRadius = "";
-      }, 370);
+        delete stage.dataset.zooming;
+      }, FX_DURATION.overview + 20);
     };
     window.addEventListener("piloti:workspace-zoom-from-thumb", onZoomFromThumb);
     return () => {
@@ -773,6 +779,50 @@ export function WindowManager() {
     }
   };
 
+  // The frames and views are memoised: they get one object for good, which
+  // calls the handlers of the latest render.
+  const latest = {
+    publishContext: publishWindowContext,
+    geometry: updateWindowGeometry,
+    snapPreview: setSnapPreview,
+    snapCommit: tileWindow,
+    close: (id: string) => {
+      const win = windowsRef.current.find((w) => w.id === id);
+      if (win) handleAnimatedClose(win);
+    },
+    minimize: minimizeWindow,
+    zoom: toggleMaximizeWindow,
+    contextMenu: openTitlebarMenu,
+    raise: (id: string) => {
+      const win = windowsRef.current.find((w) => w.id === id);
+      if (win) raiseOnPress(win);
+    },
+    toggleDarkReader: toggleDarkReaderForWindow,
+  };
+  const latestRef = React.useRef(latest);
+  latestRef.current = latest;
+  const [api] = React.useState<WindowFrameApi>(() => ({
+    setElement: (id, node) => {
+      if (node) windowElementsRef.current.set(id, node);
+      else windowElementsRef.current.delete(id);
+    },
+    setHandle: (id, handle) => {
+      if (handle) windowHandlesRef.current.set(id, handle);
+      else windowHandlesRef.current.delete(id);
+    },
+    handle: (id) => windowHandlesRef.current.get(id),
+    publishContext: (...a) => latestRef.current.publishContext(...a),
+    geometry: (...a) => latestRef.current.geometry(...a),
+    snapPreview: (zone) => latestRef.current.snapPreview(zone),
+    snapCommit: (...a) => latestRef.current.snapCommit(...a),
+    close: (id) => latestRef.current.close(id),
+    minimize: (id) => latestRef.current.minimize(id),
+    zoom: (id) => latestRef.current.zoom(id),
+    contextMenu: (...a) => latestRef.current.contextMenu(...a),
+    raise: (id) => latestRef.current.raise(id),
+    toggleDarkReader: (id) => latestRef.current.toggleDarkReader(id),
+  }));
+
   return (
     <div
       ref={stageBoxRef}
@@ -814,7 +864,7 @@ export function WindowManager() {
             bottom: `${bottomDockClearance + 6}px`,
           }}
           className={cn(
-            "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-all duration-150",
+            "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-settle)]",
             snapPreview === "left" && "left-2 right-1/2 mr-1",
             snapPreview === "right" && "right-2 left-1/2 ml-1",
             snapPreview === "full" && "inset-x-2"
@@ -850,155 +900,37 @@ export function WindowManager() {
             : undefined;
 
           return (
-            <Window
+            <WindowFrame
               key={win.id}
-              data-app-id={win.appId}
-              data-window-id={win.id}
-              ref={(node) => {
-                if (node) {
-                  windowElementsRef.current.set(win.id, node);
-                } else {
-                  windowElementsRef.current.delete(win.id);
-                }
-              }}
-              tabIndex={-1}
-              onContextValue={(value) => publishWindowContext(win.id, value)}
-              windowRef={(handle) => {
-                if (handle) {
-                  windowHandlesRef.current.set(win.id, handle);
-                } else {
-                  windowHandlesRef.current.delete(win.id);
-                }
-              }}
-              position={win.position}
-              onPositionChange={(pos) =>
-                updateWindowGeometry(win.id, { position: pos })
-              }
-              size={win.size}
-              onSizeChange={(sz) => updateWindowGeometry(win.id, { size: sz })}
-              minSize={win.minSize}
-              maxSize={win.maxSize}
-              draggable={!win.fullscreen}
-              resizable={canResize(win.appId) && !presentation && !win.fullscreen}
-              bounds="parent"
-              inactive={!isFocused}
-              minimized={overviewOpen ? false : win.minimized}
-              minimizeTo={getDockRef(win.appId)}
-              minimizeEffect="scale"
-              maximized={win.maximized || Boolean(win.fullscreen)}
+              api={api}
+              win={win}
+              isActiveWorkspace={isActiveWorkspace}
+              isFocused={isFocused}
+              isCsd={isCsd}
+              isWaylandSurface={isWaylandSurface}
+              overview={ovLayout}
+              overviewOpen={overviewOpen}
+              presentation={presentation}
+              presented={presented}
+              workArea={workArea}
+              zIndex={effectiveZById.get(win.id) ?? win.zIndex}
+              dockRef={getDockRef(win.appId)}
+              dock={dockOf(win)}
               buttonLayout={settings.windowButtonLayout}
-              maximizeInsets={
-                win.fullscreen
-                  ? { top: 0, right: 0, bottom: 0, left: 0 }
-                  : {
-                      top: 0,
-                      right: rightDockClearance,
-                      bottom: bottomDockClearance,
-                      left: leftDockClearance,
-                    }
-              }
-              onDragPointer={dockOf(win)?.pointer}
-              onDragDrop={dockOf(win)?.drop}
-              onSnapPreviewChange={
-                !canResize(win.appId) ? undefined : setSnapPreview
-              }
-              onSnapCommit={
-                !canResize(win.appId)
-                  ? undefined
-                  : (zone) => tileWindow(win.id, zone)
-              }
-              onClose={() => handleAnimatedClose(win)}
-              onMinimize={() => minimizeWindow(win.id)}
-              onZoom={
-                !canResize(win.appId)
-                  ? undefined
-                  : () => toggleMaximizeWindow(win.id)
-              }
-              onContextMenu={(e) => openTitlebarMenu(win.id, e)}
-              onWheel={(e) => e.stopPropagation()}
-              // Capture: a click anywhere in the window raises it, even on
-              // content that stops the event (icon views, info panes).
-              // Also when focused but under a shell window (About Computer).
-              onPointerDownCapture={() => raiseOnPress(win)}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                zIndex: effectiveZById.get(win.id) ?? win.zIndex,
-                transformOrigin: "top left",
-                transform: ovLayout
-                  ? `translate(${ovLayout.dx}px, ${ovLayout.dy}px) scale(${ovLayout.scale})`
-                  : presented
-                    ? `translate(${presented.dx}px, ${presented.dy}px) scale(${presented.scale})`
-                    : "translate3d(0px, 0px, 0px) scale(1)",
-                transition:
-                  presentation?.animate === false
-                    ? "none"
-                    : // No opacity fade: while a window is part transparent the
-                    // vibrant sidebar cannot blur what is behind the window.
-                    fxTransition(FX_DURATION.scale, "settle", "transform"),
-              }}
-              className={cn(
-                "contain-[layout_style] outline-none",
-                win.fullscreen && "rounded-none!",
-                isWaylandSurface && "bg-transparent",
+              leftClearance={leftDockClearance}
+              rightClearance={rightDockClearance}
+              bottomClearance={bottomDockClearance}
+              loading={
                 // Debug mode shows a window while it is still loading.
                 !settings.debugMode &&
-                (win.ready === false ||
-                  (win.builtinComponent && !domReadyIds.has(win.id))) &&
-                "opacity-0 pointer-events-none",
-                overviewOpen && "pointer-events-none",
-                closingWindowIds.has(win.id) && "pointer-events-none",
-                !isActiveWorkspace && "invisible pointer-events-none",
-                // Per-app dark mode (`apps/<app-id>.ini` color-scheme=dark).
-                appSettingsVersion >= 0 &&
-                getAppSetting(win.appId, "color-scheme") === "dark" &&
-                "dark",
-              )}
-              aria-hidden={!isActiveWorkspace || undefined}
+                (win.ready === false || Boolean(win.builtinComponent && !domReadyIds.has(win.id)))
+              }
+              closing={closingWindowIds.has(win.id)}
+              dark={appSettingsVersion >= 0 && getAppSetting(win.appId, "color-scheme") === "dark"}
               // Other workspaces, and windows still coming back: no style, layout or paint of the content.
-              data-deferred={!isActiveWorkspace || (revealedIds && !revealedIds.has(win.id)) || undefined}
-            >
-              <WindowMain
-                className={cn(
-                  "relative",
-                  isWaylandSurface && "bg-transparent"
-                )}
-              >
-                {/* Server-Side Titlebar (SSD) */}
-                {!isCsd && win.builtinComponent !== "terminal" && (
-                  <ShellTitlebar windowId={win.id} appId={win.appId} title={win.title} />
-                )}
-
-                {/* Non-interactive presentation: the presenter gets the pointer */}
-                {presentation &&
-                  (presentation.interactive === false || presentation.floating) && (
-                    <PresentationOverlay
-                      windowId={win.id}
-                      presentation={presentation}
-                      naturalSize={
-                        win.maximized
-                          ? { width: workArea.width, height: workArea.height }
-                          : win.size
-                      }
-                      workArea={workArea}
-                    />
-                  )}
-
-                {/* Silent Alt / Super + Drag Full-Window Grab Overlay */}
-                {modifierGrabActive && !altTabOpen && (
-                  <div
-                    data-window-drag-region
-                    className="absolute inset-0 z-40"
-                  />
-                )}
-
-                <WindowContent className="flex flex-col overflow-hidden">
-                  {/* The view is rendered below (`SurfacePortal`) and shown here. */}
-                  <SurfaceSlot surfaceId={win.id} className="flex min-h-0 w-full flex-1 flex-col" />
-                </WindowContent>
-              </WindowMain>
-            </Window>
+              deferred={!isActiveWorkspace || Boolean(revealedIds && !revealedIds.has(win.id))}
+              modifierGrab={modifierGrabActive && !altTabOpen}
+            />
           );
         })}
       </div>
@@ -1006,60 +938,28 @@ export function WindowManager() {
           window shows it (`surface-host.tsx`): one list, so a tab moving to
           another window keeps its place in React. */}
       {renderedWindows.flatMap((win) => [
-        <SurfacePortal
+        <WindowView
           key={win.id}
+          api={api}
           surfaceId={win.id}
-          events={{
-            onPointerDownCapture: () => raiseOnPress(win),
-            onPointerDown: (e) => windowHandlesRef.current.get(win.id)?.pointerDown(e),
-            onDoubleClick: (e) => windowHandlesRef.current.get(win.id)?.doubleClick(e),
-            onContextMenu: (e) => openTitlebarMenu(win.id, e),
-          }}
-        >
-          <WindowContextProvider value={windowContexts[win.id] ?? null}>
-            <WindowAppChrome
-              windowId={win.id}
-              appId={win.appId}
-              // The terminal never gets a server-side titlebar.
-              isCsd={isClientFrame(win) || win.builtinComponent === "terminal"}
-            >
-              <WindowBody
-                win={win}
-                onDomReady={handleDomReady}
-                darkReaderEnabled={Boolean(
-                  darkReaderByWindowId[win.id] ??
-                  settings.darkReaderWebEnabled
-                )}
-                onToggleDarkReader={() => toggleDarkReaderForWindow(win.id)}
-              />
-            </WindowAppChrome>
-          </WindowContextProvider>
-        </SurfacePortal>,
+          win={win}
+          context={windowContexts[win.id] ?? null}
+          // The terminal never gets a server-side titlebar.
+          isCsd={isClientFrame(win) || win.builtinComponent === "terminal"}
+          onDomReady={handleDomReady}
+          darkReaderEnabled={Boolean(darkReaderByWindowId[win.id] ?? settings.darkReaderWebEnabled)}
+        />,
         ...(showsBrowserTabs(win, compositor) ? browserTabsOf(win) : []).map((tab) => (
-          <SurfacePortal
+          <WindowView
             key={browserTabSurfaceId(tab.id)}
+            api={api}
             surfaceId={browserTabSurfaceId(tab.id)}
-            events={{
-              onPointerDownCapture: () => raiseOnPress(win),
-              onPointerDown: (e) => windowHandlesRef.current.get(win.id)?.pointerDown(e),
-              onDoubleClick: (e) => windowHandlesRef.current.get(win.id)?.doubleClick(e),
-              onContextMenu: (e) => openTitlebarMenu(win.id, e),
-            }}
-          >
-            <WindowContextProvider value={windowContexts[win.id] ?? null}>
-              <WindowAppChrome windowId={win.id} appId={win.appId} isCsd={isClientFrame(win)}>
-                <BrowserTabContent
-                  win={win}
-                  tab={tab}
-                  tabbed={showsTabBarFor(win.browserTabs?.length ?? 0, win.appId)}
-                  darkReaderEnabled={Boolean(
-                    darkReaderByWindowId[win.id] ?? settings.darkReaderWebEnabled
-                  )}
-                  onToggleDarkReader={() => toggleDarkReaderForWindow(win.id)}
-                />
-              </WindowAppChrome>
-            </WindowContextProvider>
-          </SurfacePortal>
+            win={win}
+            tab={tab}
+            context={windowContexts[win.id] ?? null}
+            isCsd={isClientFrame(win)}
+            darkReaderEnabled={Boolean(darkReaderByWindowId[win.id] ?? settings.darkReaderWebEnabled)}
+          />
         )),
       ])}
       <WorkspaceTransition

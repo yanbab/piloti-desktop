@@ -7,14 +7,20 @@ export const BAR_OVERFLOW_ATTRIBUTE = "data-bar-overflow";
 // "»" before it is drawn.
 const OVERFLOW_WIDTH = 28;
 
+/** Past this, a bar seen before is measured again, once its frame is out. */
+const RECHECK_MS = 100;
+
 /**
- * How many of `titles` the bar shows. All are drawn once when they change, to
- * be measured before anything is painted; their widths then serve every resize.
+ * How many of `titles` the bar shows. A new set is all drawn once, to be
+ * measured before anything is painted; a set seen before takes the same count
+ * at once, so that switching windows forces no layout.
  */
 export function useMenuOverflow(barRef: React.RefObject<HTMLElement | null>, titles: readonly string[]): number {
   const key = titles.join("\n");
   const [fit, setFit] = React.useState<{ key: string; count: number }>({ key: "", count: 0 });
-  const widths = React.useRef<{ key: string; list: number[] }>({ key: "", list: [] });
+  const widths = React.useRef(new Map<string, number[]>());
+  const counts = React.useRef(new Map<string, number>());
+  const known = `${key}\n${typeof window === "undefined" ? 0 : window.innerWidth}`;
 
   const measure = React.useCallback(() => {
     const bar = barRef.current;
@@ -24,9 +30,10 @@ export function useMenuOverflow(barRef: React.RefObject<HTMLElement | null>, tit
     );
     const sections = entries.filter((el) => el.hasAttribute(BAR_SECTION_ATTRIBUTE));
     if (sections.length === titles.length) {
-      widths.current = { key, list: sections.map((el) => el.offsetWidth) };
+      widths.current.set(key, sections.map((el) => el.offsetWidth));
     }
-    if (widths.current.key !== key) return;
+    const list = widths.current.get(key);
+    if (!list) return;
     const gap = Number.parseFloat(getComputedStyle(bar).columnGap) || 0;
     const overflow = entries.find((el) => el.hasAttribute(BAR_OVERFLOW_ATTRIBUTE));
     const others = entries
@@ -35,15 +42,23 @@ export function useMenuOverflow(barRef: React.RefObject<HTMLElement | null>, tit
     const count = fittingMenus({
       available: bar.clientWidth,
       others,
-      widths: widths.current.list,
+      widths: list,
       overflowWidth: overflow?.offsetWidth || OVERFLOW_WIDTH,
       gap,
     });
+    counts.current.set(known, count);
     setFit((prev) => (prev.key === key && prev.count === count ? prev : { key, count }));
-  }, [barRef, key, titles.length]);
+  }, [barRef, key, known, titles.length]);
 
   // After every render: the bar's other menus come and go with the app.
-  React.useLayoutEffect(measure);
+  React.useLayoutEffect(() => {
+    if (!counts.current.has(known)) {
+      measure();
+      return;
+    }
+    const timer = setTimeout(measure, RECHECK_MS);
+    return () => clearTimeout(timer);
+  });
 
   React.useEffect(() => {
     const bar = barRef.current;
@@ -53,5 +68,6 @@ export function useMenuOverflow(barRef: React.RefObject<HTMLElement | null>, tit
     return () => observer.disconnect();
   }, [barRef, measure]);
 
-  return fit.key === key ? fit.count : titles.length;
+  // `fit` may still be that of the app just left, or older than the cache.
+  return counts.current.get(known) ?? (fit.key === key ? fit.count : titles.length);
 }

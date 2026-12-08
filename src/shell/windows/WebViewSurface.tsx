@@ -59,7 +59,8 @@ import { useWindowContext } from "@/ui/components/ui/window";
 import {
   normalizeWebUrl,
   useSystemBackends,
-  useWindowManager,
+  useWindowActions,
+  useWindowManagerSelector,
   type DesktopWindowInstance,
   useDesktopSettings,
   useSettingsSelector,
@@ -228,19 +229,24 @@ export function WebViewSurface({
   const settings = useDesktopSettings(["activeWorkspace", "darkReaderWebEnabled", "debugMode", "demoExtensionEnabled", "dockAutoHide", "dockPosition", "dockSize", "installedWebApps", "pinnedAppIds", "pinnedExtensionIds", "windowButtonLayout", "windowDecorationMode"]);
   const updateSettings = useUpdateSettings();
   const { pushNotification } = useSystemBackends();
+  const { launchApp, focusWindow, markWindowReady } = useWindowActions();
   const {
-    focusedWindowId,
-    launchApp,
-    focusWindow,
     setBrowserFavicon,
     setBrowserTitle,
-    markWindowReady,
     openBrowserTab,
     closeBrowserTab,
     reopenClosedBrowserTab,
     selectBrowserTab,
-  } = useWindowManager();
-  const isFocusedTab = active && focusedWindowId === win.id;
+  } = useWindowManagerSelector((wm) => ({
+    setBrowserFavicon: wm.setBrowserFavicon,
+    setBrowserTitle: wm.setBrowserTitle,
+    openBrowserTab: wm.openBrowserTab,
+    closeBrowserTab: wm.closeBrowserTab,
+    reopenClosedBrowserTab: wm.reopenClosedBrowserTab,
+    selectBrowserTab: wm.selectBrowserTab,
+  }));
+  const isFocusedWindow = useWindowManagerSelector((wm) => wm.focusedWindowId === win.id, Object.is);
+  const isFocusedTab = active && isFocusedWindow;
   const isBrowserApp = win.appId === "browser";
   const windowCtx = useWindowContext();
   const webviewRef = React.useRef<HTMLWebViewElement | null>(null);

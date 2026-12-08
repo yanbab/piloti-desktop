@@ -20,6 +20,8 @@ export interface AppChrome {
    * on the side opposite the window controls.
    */
   menu?: (side: "left" | "right") => React.ReactNode;
+  /** `host` only: the shell's controls lie over the app's header (not as a tab). */
+  overlaid?: boolean;
   /** `host` only: pixels to keep free for the shell's controls. */
   insets?: { left: number; right: number };
   /**

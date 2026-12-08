@@ -221,7 +221,7 @@ demo's iframe it has Piloti Shell only, and asks the page around it for the
 settings, launching and opening (`FrameRequest` in `app-bridge.ts`). Every
 module should have such an iframe entry, so it can be tried in the demo.
 
-The App Store (`app-store`) takes an `AppStoreHost` (`apps/app-store/host.ts`:
+The App Store (`app-store`) takes an `AppStoreHost` (`apps/applications/host.ts`:
 settings, icons, launch and open, notifications, plugins), the same way: the shell
 provides one from its contexts (`shell-host.tsx`); the module and the iframe build
 one with `standalone-host.ts`, which reads the settings, the icon themes, the
@@ -257,8 +257,9 @@ module fills the folder under the pointer, its own window included. While the
 shell drags anything itself (items, a window), a layer covers each module's
 view (`AppModuleSurface`), else the view would take the pointer and the
 release; items dragged over it are reported to the module the same way.
-Its undo history is its own window's. Folders stays in the shell by default
-until dragging out of its own process is tried on Linux.
+Its undo history is its own window's. Folders runs on its own by default on
+Linux (checked on the VM: drags into a folder, to and from the desktop, to the
+sidebar and the Trash).
 
 **Porting an app:** a `host.ts` with what it needs, a `shell-host.tsx` for the
 shell, a `main.tsx` calling `mountModuleApp` (`apps/module-app.tsx`), a line in

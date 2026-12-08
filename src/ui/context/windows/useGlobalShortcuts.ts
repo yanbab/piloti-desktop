@@ -12,7 +12,7 @@ export interface UseGlobalShortcutsParams {
   toggleOverview: () => void;
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  altTabOpen: boolean;
+  altTabStore: { get: () => { open: boolean } };
   cycleAltTab: (dir: 1 | -1) => void;
   commitAltTab: () => void;
   closeAltTab: () => void;
@@ -76,7 +76,7 @@ export function useGlobalShortcuts({
   toggleOverview,
   setLauncherOpen,
   setControlPanelOpen,
-  altTabOpen,
+  altTabStore,
   cycleAltTab,
   commitAltTab,
   closeAltTab,
@@ -176,7 +176,7 @@ export function useGlobalShortcuts({
     );
     const unlistenMods = piloti.keyboard.on("modifierschange", () => {
       if (
-        altTabOpen &&
+        altTabStore.get().open &&
         piloti.keyboard.modifiers &&
         !piloti.keyboard.modifiers.alt
       ) {
@@ -189,7 +189,7 @@ export function useGlobalShortcuts({
       unlistenMods();
     };
   }, [
-    altTabOpen,
+    altTabStore,
     closeWindow,
     commitAltTab,
     cycleAltTab,
@@ -251,7 +251,7 @@ export function useGlobalShortcuts({
         cycleAltTab(e.shiftKey ? -1 : 1);
         return;
       }
-      if (altTabOpen) {
+      if (altTabStore.get().open) {
         if (e.key === "ArrowRight" || (!compositor && e.key === "Tab")) {
           e.preventDefault();
           cycleAltTab(e.shiftKey ? -1 : 1);
@@ -370,7 +370,7 @@ export function useGlobalShortcuts({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (altTabOpen && e.key === "Alt") {
+      if (altTabStore.get().open && e.key === "Alt") {
         commitAltTab();
       }
     };
@@ -390,7 +390,7 @@ export function useGlobalShortcuts({
       window.removeEventListener("keyup", onKeyUp);
     };
   }, [
-    altTabOpen,
+    altTabStore,
     closeAltTab,
     closeWindow,
     commitAltTab,

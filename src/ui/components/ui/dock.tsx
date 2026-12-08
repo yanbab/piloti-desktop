@@ -236,7 +236,7 @@ function Dock({
           role="toolbar"
           aria-label={_("Dock")}
           className={cn(
-            "group/dock flex gap-2 border-black/10 text-ui-label shadow-ui-dock ui-material-dock transition-[translate,opacity] duration-300 ease-out data-[state=hidden]:pointer-events-none data-[state=hidden]:opacity-0 dark:border-white/10",
+            "group/dock flex gap-2 border-black/10 text-ui-label shadow-ui-dock ui-material-dock transition-[translate,opacity] duration-[var(--fx-duration-slide)] ease-[var(--fx-ease-settle)] data-[state=hidden]:pointer-events-none data-[state=hidden]:opacity-0 dark:border-white/10",
             positionClass,
             className
           )}

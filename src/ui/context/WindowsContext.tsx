@@ -92,6 +92,7 @@ import { useWindowReadiness } from "./windows/use-window-readiness";
 import { useStartupNotifications } from "./windows/use-startup-notifications";
 import { useDockRefs } from "./windows/use-dock-refs";
 import { nextZ } from "./windows/z-order";
+import { shareWindows } from "@/core/windows/share-windows";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["windows"]> = [];
@@ -924,16 +925,23 @@ export function useWindowsValue(
     getWindowTitlesVersion,
     getWindowTitlesVersion,
   );
+  const sharedWindowsRef = React.useRef<DesktopWindowInstance[]>([]);
   const combinedWindows = React.useMemo(
-    () =>
-      untitledWindows.map((win) => {
+    () => {
+      const titled = untitledWindows.map((win) => {
         const title = win.builtinComponent ? getWindowTitle(win.id) : undefined;
         return title && title !== win.title ? { ...win, title } : win;
-      }),
+      });
+      // A window that did not change keeps its object: only the others draw again.
+      sharedWindowsRef.current = shareWindows(sharedWindowsRef.current, titled);
+      return sharedWindowsRef.current;
+    },
     // The version stands for the titles' content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [untitledWindows, titlesVersion],
   );
+  const combinedWindowsRef = React.useRef<DesktopWindowInstance[]>(combinedWindows);
+  combinedWindowsRef.current = combinedWindows;
 
   const waylandPopups = React.useMemo(
     () =>
@@ -1006,77 +1014,58 @@ export function useWindowsValue(
     [setBrowserMeta, setWaylandMeta],
   );
 
+  // Read at call time: `focusWindow` keeps its identity while windows change.
+  const focusInputsRef = React.useRef({ settings, screenWidth, screenHeight });
+  focusInputsRef.current = { settings, screenWidth, screenHeight };
+
+  /** Focuses a window; `below` come up right under it (the app's other windows), oldest first. */
   const focusWindow = React.useCallback(
-    (windowId: string) => {
-      const newZ = nextZ();
-      clearLaunchOverlays();
-      setFocusedWindowId(windowId);
-      setMruIds((prev) => [windowId, ...prev.filter((id) => id !== windowId)]);
-
-      const existing = combinedWindows.find((w) => w.id === windowId);
-      const targetWorkspace = existing
-        ? clampWorkspace(existing.workspace, settings.workspaceCount)
-        : undefined;
-      if (
-        existing &&
-        targetWorkspace !== undefined &&
-        !existing.pinned &&
-        targetWorkspace !== settings.activeWorkspace
-      ) {
-        updateSettings({ activeWorkspace: targetWorkspace });
-      }
-
-      const clampForWindow = (
-        pos: { x: number; y: number },
-        sz: { width: number; height: number },
-        maximized?: boolean,
-        fullscreen?: boolean,
-        minSize?: { width?: number; height?: number }
-      ) =>
-        !maximized && !fullscreen
-          ? clampWindowBounds(pos, sz, screenWidth, screenHeight, {
-              minWidth: minSize?.width,
-              minHeight: minSize?.height,
-            })
-          : null;
-
-      patchWindow(windowId, (cur) => {
-        const clamped = clampForWindow(
-          cur.position,
-          cur.size,
-          cur.maximized,
-          cur.fullscreen,
-          existing?.minSize
-        );
-        return {
-          ...(clamped ? { position: clamped.position, size: clamped.size } : {}),
-          workspace: clampWorkspace(cur.workspace, settings.workspaceCount),
-          minimized: false,
-          zIndex: newZ,
-        };
-      });
-      for (const child of combinedWindows) {
-        if (child.transientFor === windowId && !child.minimized) {
-          patchWindow(child.id, () => ({ zIndex: nextZ() }));
-        }
-      }
+    (windowId: string, below: readonly string[] = []) => {
+      const { settings, screenWidth, screenHeight } = focusInputsRef.current;
+      const windows = combinedWindowsRef.current;
+      // Ask the compositor first: it is another process, and runs meanwhile.
       if (windowId.startsWith("wayland:")) {
         piloti.windows.focus(windowId.slice("wayland:".length));
       } else {
         piloti.windows.focusShell();
       }
+      clearLaunchOverlays();
+      setFocusedWindowId(windowId);
+      const raised = [...below, windowId];
+      setMruIds((prev) => [...[...raised].reverse(), ...prev.filter((id) => !raised.includes(id))]);
+
+      for (const id of raised) {
+        const newZ = nextZ();
+        const existing = windows.find((w) => w.id === id);
+        patchWindow(id, (cur) => {
+          const clamped =
+            !cur.maximized && !cur.fullscreen
+              ? clampWindowBounds(cur.position, cur.size, screenWidth, screenHeight, {
+                  minWidth: existing?.minSize?.width,
+                  minHeight: existing?.minSize?.height,
+                })
+              : null;
+          return {
+            ...(clamped ? { position: clamped.position, size: clamped.size } : {}),
+            workspace: clampWorkspace(cur.workspace, settings.workspaceCount),
+            minimized: false,
+            zIndex: newZ,
+          };
+        });
+        for (const child of windows) {
+          if (child.transientFor === id && !child.minimized) {
+            patchWindow(child.id, () => ({ zIndex: nextZ() }));
+          }
+        }
+      }
+
+      const target = windows.find((w) => w.id === windowId);
+      if (target && !target.pinned) {
+        const workspace = clampWorkspace(target.workspace, settings.workspaceCount);
+        if (workspace !== settings.activeWorkspace) updateSettings({ activeWorkspace: workspace });
+      }
     },
-    [
-      clearLaunchOverlays,
-      combinedWindows,
-      patchWindow,
-      piloti.windows,
-      screenHeight,
-      screenWidth,
-      settings.activeWorkspace,
-      settings.workspaceCount,
-      updateSettings,
-    ]
+    [clearLaunchOverlays, patchWindow, piloti.windows, updateSettings],
   );
 
   const focusWindowRef = React.useRef(focusWindow);
@@ -1198,7 +1187,7 @@ export function useWindowsValue(
   const detachBrowserTab = React.useCallback(
     (windowId: string, tabId: string, at?: { x: number; y: number }): string | undefined => {
       const group = windowId.slice("browser:".length);
-      const meta = browserMeta[group];
+      const meta = browserMetaRef.current[group];
       if (!meta) return undefined;
       const newKey = `${tabId}~${Date.now().toString(36)}`;
       const next = detachToFrame(frameRootsRef.current, windowId, `browser:${tabId}`, `browser:${newKey}`);
@@ -1229,7 +1218,7 @@ export function useWindowsValue(
       setMruIds((prev) => [`browser:${newKey}`, ...prev]);
       return `browser:${newKey}`;
     },
-    [browserMeta, setBrowserMeta, screenWidth, screenHeight]
+    [setBrowserMeta, screenWidth, screenHeight]
   );
 
   const moveBrowserTab = React.useCallback(
@@ -1483,8 +1472,6 @@ export function useWindowsValue(
     ]
   );
 
-  const combinedWindowsRef = React.useRef<DesktopWindowInstance[]>(combinedWindows);
-  combinedWindowsRef.current = combinedWindows;
   const repeatedRef = React.useRef(createRepeatGuard());
 
   // A document window follows its file, so opening it again finds the window.
@@ -1866,9 +1853,7 @@ export function useWindowsValue(
 
   const focusShellWindow = React.useCallback(() => piloti.windows.focusShell(), [piloti.windows]);
   const {
-    altTabOpen,
-    altTabVisible,
-    altTabIndex,
+    altTabStore,
     setAltTabIndex,
     mruWindows,
     altTabWindows,
@@ -1955,7 +1940,7 @@ export function useWindowsValue(
     toggleOverview,
     setLauncherOpen,
     setControlPanelOpen,
-    altTabOpen,
+    altTabStore,
     cycleAltTab,
     commitAltTab,
     closeAltTab,
@@ -2096,9 +2081,7 @@ export function useWindowsValue(
       setControlPanelOpen,
       aboutOpen,
       setAboutOpen,
-      altTabOpen,
-      altTabVisible,
-      altTabIndex,
+      altTabStore,
       setAltTabIndex,
       openAltTab,
       cycleAltTab,
@@ -2116,9 +2099,7 @@ export function useWindowsValue(
     [
       aboutOpen,
       activeAppDef,
-      altTabIndex,
-      altTabOpen,
-      altTabVisible,
+      altTabStore,
       closeAltTab,
       closeWindow,
       clearFocusedWindow,

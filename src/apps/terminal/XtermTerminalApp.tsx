@@ -52,7 +52,7 @@ import { ACCENT_COLORS } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
 import { defineSettings } from "@/core/state/settings";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
-import { useAppChrome } from "@/ui/components/elements/app-chrome";
+import { HeaderEdgesContext, useAppChrome } from "@/ui/components/elements/app-chrome";
 
 /** `"piloti"` is the JavaScript REPL; anything else is a shell path from /etc/shells. */
 const PILOTI = "piloti";
@@ -172,12 +172,12 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [fontDelta, setFontDelta] = React.useState(0);
-  // The strip for the shell's window controls: not when the window is a tab
-  // (its tab bar holds them) or the shell draws no controls over us.
+  // The strip only holds window controls: none when the window is a tab (its tab
+  // bar has them) or under the shell's own titlebar.
   const chrome = useAppChrome();
+  const edges = React.useContext(HeaderEdgesContext);
   const showStrip =
-    chrome.decorations !== "server" &&
-    (chrome.decorations !== "host" || Boolean(chrome.insets && chrome.insets.left + chrome.insets.right > 0));
+    chrome.decorations === "host" ? chrome.overlaid === true : chrome.decorations === "client" && edges !== "none";
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchMatches, setSearchMatches] = React.useState<TerminalSearchMatch[]>([]);
