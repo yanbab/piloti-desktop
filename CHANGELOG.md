@@ -2,6 +2,16 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.12.1 — 2026-12-08
+
+Changes since v0.12.0.
+
+- `fba0a4b` 0.12.0 UI bugs: Alt-Tab, Settings polish, fresh-install defaults (#104)
+- `8d383a3` Installer: Calamares UX, fonts, software choices, popup layering (#103)
+- `8e131f7` image: ssh on by default on the live ISO (password for the live user) (#102)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.12.0 — 2026-12-07
 
 Changes since v0.11.22.
