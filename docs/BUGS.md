@@ -71,13 +71,19 @@ Run `scripts/try.sh --all full`, then:
 11. **Overview:** first opening after login is as quick as the next ones; maximized and minimized windows move straight to their places and back, nothing flies out of the Dock.
 12. **Overview thumbnails:** clicking another desktop zooms from its thumbnail without a side slide; clicking the current one only puts the windows back.
 13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
+14. **Live session:** the ISO starts in Light mode with the Piloti theme; files open with a double click; Calamares uses the light Adwaita style and follows dark mode when it is on.
+15. **Settings ▸ Wallpapers:** sections Piloti / My Images / GNOME / Debian, four previews per row, "Show more" expands; picking a picture keeps the Waves in the list and only changes the picture; GNOME and Debian wallpapers from the packages (`gnome-backgrounds`, `desktop-base`) are listed.
+16. **Settings ▸ System:** "Open" on GNOME Settings starts `gnome-control-center`; when it cannot start, the row says so.
+17. **Applications ▸ Discover:** the banner shows the tinted gradient with the blurred icon glow and white text, readable in light and dark; slide changes fade.
 
 ## 3. Suggestions (by domain, at most two)
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
 - **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
 - **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
-- **Settings:** a search box over all panes; "Reset to defaults" per pane.
+- **Settings:** a search box over all panes; "Reset to defaults" per pane; wallpaper folders watched for new images; "Rotate automatically" like macOS.
+- **Applications / Discover:** editor's-pick slides with a short text and screenshots; an "Updates" banner with a count; app of the day.
+- **Image / live mode:** a first-run welcome in the live session (language, keyboard, theme); persistence option on the USB stick.
 - **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.
 - **X11 apps:** a "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.
 - **HiDPI:** auto-pick 200% above 3000 px wide; per-display scale once `setScale` exists.

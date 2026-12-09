@@ -1462,5 +1462,10 @@
   "No Recent Documents": "Aucun document récent",
   "No Image Open": "Aucune image ouverte",
   "Drag and drop files here": "Glissez-déposez des fichiers ici",
-  "Open Files…": "Ouvrir des fichiers…"
+  "Open Files…": "Ouvrir des fichiers…",
+  "Could not start. Run it from a terminal to see the error.": "Impossible de démarrer. Lancez-le depuis un terminal pour voir l'erreur.",
+  "My Images": "Mes images",
+  "No images in your Pictures folder": "Aucune image dans votre dossier Images",
+  "Piloti Waves": "Vagues Piloti",
+  "Debian": "Debian"
 }

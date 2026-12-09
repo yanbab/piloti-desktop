@@ -113,6 +113,11 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
       style={{ "--apps-banner-tint": tint } as React.CSSProperties}
       className="piloti-apps-featured"
     >
+      <div key={active.id} className="piloti-apps-featured-backdrop" aria-hidden="true">
+        {active.iconUrl && (
+          <img src={active.iconUrl} alt="" draggable={false} className="piloti-apps-featured-glow" />
+        )}
+      </div>
       <div className="piloti-apps-featured-row">
         <button
           type="button"
