@@ -16,9 +16,16 @@ export function JsonTree({ data, themeMode }: { data: object; themeMode: string 
   }
   return (
     <>
-      {entries.map(([key, value]) => (
-        <ObjectView key={key} valueGetter={() => value} name={key} expandLevel={1} style={style} />
-      ))}
+      {entries.map(([key, value]) =>
+        // A tree each for plain values would be too heavy to redraw every second.
+        typeof value === "object" && value !== null ? (
+          <ObjectView key={key} valueGetter={() => value} name={key} expandLevel={1} style={style} />
+        ) : (
+          <pre key={key} className="select-text">
+            {Array.isArray(data) ? String(value) : `${key}: ${JSON.stringify(value)}`}
+          </pre>
+        ),
+      )}
     </>
   );
 }

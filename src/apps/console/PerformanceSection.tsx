@@ -75,16 +75,19 @@ export function PerformanceSection() {
       </div>
       <InspectorJsonCard
         title={_("Main thread stalls")}
-        data={[...stalls].reverse().map((s) => ({
-          at: `${(s.at / 1000).toFixed(1)}s`,
-          ms: Math.round(s.duration),
-          ...(s.kind === "frame"
-            ? { script: Math.round(s.script), layout: Math.round(s.layout), source: s.source ?? "no script (rendering)" }
-            : {}),
-          after: s.cause,
-          dom: s.dom,
-          windows: s.windows,
-        }))}
+        data={[...stalls].reverse().map((s) =>
+          [
+            `${(s.at / 1000).toFixed(1)}s`,
+            `${Math.round(s.duration)} ms`,
+            s.kind === "frame"
+              ? `script ${Math.round(s.script)}, layout ${Math.round(s.layout)}, ${s.source ?? "no script (rendering)"}`
+              : "",
+            s.cause ? `after ${s.cause}` : "",
+            `dom ${s.dom}, windows ${s.windows}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        )}
         themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
         count={stalls.length}
       />
