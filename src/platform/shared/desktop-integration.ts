@@ -5,6 +5,7 @@ export {
   applyTheme,
   runXdgAutostartOnce,
   ensurePolkitAgent,
+  startPilotiPolkitAgent,
   openAppModule,
   tellModulesMoved,
 } from "@/platform/native";

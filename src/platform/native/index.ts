@@ -10,6 +10,7 @@ export * from "./flatpak";
 export * from "@/core/system/gnome-background";
 export * from "./xwayland";
 export * from "./autostart";
+export * from "./polkit-agent";
 export * from "./greeter";
 
 export * from "./system-stats";

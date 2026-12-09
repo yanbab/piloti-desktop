@@ -1,3 +1,4 @@
+import { aptAdminScript } from "@/core/apt/apt-privilege";
 import type { FlatpakAppEntry } from "@/core/system/flatpak-entry";
 import {
   DEFAULT_FLATPAK_PERMISSIONS,
@@ -1182,7 +1183,7 @@ export async function runAptUpdateAndFlatpakRefresh(
     const res = await piloti.processes.run([
       "sh",
       "-c",
-      "pkexec apt update && flatpak update --appstream -y",
+      `(${aptAdminScript("update")}) && flatpak update --appstream -y`,
     ]);
     return res.match({
       Ok: (ran) =>
@@ -1200,12 +1201,7 @@ export async function runAptUpgrade(
   piloti: Piloti
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const res = await piloti.processes.run([
-      "pkexec",
-      "apt",
-      "upgrade",
-      "-y",
-    ]);
+    const res = await piloti.processes.run(["sh", "-c", aptAdminScript("upgrade")]);
     return res.match({
       Ok: (ran) =>
         ran.code === 0

@@ -16,6 +16,7 @@ import { _ } from "@/core/util/i18n";
 import {
   runXdgAutostartOnce,
   ensurePolkitAgent,
+  startPilotiPolkitAgent,
 } from "@/platform/shared/desktop-integration";
 import {
   type NotificationActionItem,
@@ -266,7 +267,10 @@ export function useSystemBackendsValue(
     if (!systemServices || greeterMode) return;
     const deferTimer = window.setTimeout(() => {
       const finishBackends = startBootPhase("system backends");
-      void ensurePolkitAgent(piloti);
+      // Piloti's own agent draws the prompt; a GTK one only if it can't run.
+      void startPilotiPolkitAgent(piloti).then((started) => {
+        if (!started) void ensurePolkitAgent(piloti);
+      });
       void runXdgAutostartOnce(piloti).finally(finishBackends);
     }, 250);
     return () => window.clearTimeout(deferTimer);

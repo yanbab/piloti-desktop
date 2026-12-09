@@ -1,0 +1,5 @@
+# Piloti: members of the sudo group may refresh and upgrade the system packages
+# without a password (Applications ▸ Updates). Exact command lines only, no
+# wildcard: an argument such as `-o APT::Update::Pre-Invoke::=...` would run
+# any command as root. Installing or removing a package still asks.
+%sudo ALL=(root) NOPASSWD: /usr/bin/apt-get update, /usr/bin/apt-get -y upgrade

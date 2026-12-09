@@ -58,6 +58,9 @@ Run `scripts/try.sh --all full`, then:
 11. **Overview:** first opening after login is as quick as the next ones; maximized and minimized windows move straight to their places and back, nothing flies out of the Dock.
 12. **Overview thumbnails:** clicking another desktop zooms from its thumbnail without a side slide; clicking the current one only puts the windows back.
 13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
+14. **Portals / polkit / updates:** in Settings ▸ Advanced try File Open: the dialog lists Home, the bookmarks and a plugged USB drive (a click mounts it), and the address bar completes a typed path. `xdg-desktop-portal --verbose` names `piloti-portals.conf` and picks `domicile` before `gtk`.
+15. **Admin prompt:** with no `mate-polkit` installed, `pkexec true` shows Piloti's own sheet (correct size, in the shell's style); a wrong password says "try again" and asks again; Cancel and Escape end it; `pgrep -a piloti-polkit` shows one agent, started by the shell, gone after Log Out.
+16. **Updates without a password:** as a sudo-group user, Applications ▸ Updates ▸ Check and Upgrade run with no prompt (`sudo -n -l /usr/bin/apt-get update` exits 0, `visudo -c` is clean, `ls -l /etc/sudoers.d/piloti-apt` is 0440); installing a package still asks for the password.
 14. **Live session:** the ISO starts in Light mode with the Piloti theme; files open with a double click; Calamares uses the light Adwaita style and follows dark mode when it is on.
 15. **Settings ▸ Wallpapers:** sections Piloti / My Images / GNOME / Debian, four previews per row, "Show more" expands; picking a picture keeps the Waves in the list and only changes the picture; GNOME and Debian wallpapers from the packages (`gnome-backgrounds`, `desktop-base`) are listed.
 16. **Settings ▸ System:** "Open" on GNOME Settings starts `gnome-control-center`; when it cannot start, the row says so.
@@ -79,6 +82,8 @@ Run `scripts/try.sh --all full`, then:
 - **Devtools / shell:** export log as issue report; shell `history` with Ctrl+R.
 - **Terminal / Editor / Viewer:** Ctrl+click on paths opens them; Editor auto-save with recovery; Viewer PDF page jump.
 - **Monitor:** memory history graph; pressure warning from `/proc/pressure/memory`.
+- **Portals / polkit:** draw the admin prompt in its own app module (own origin, so plugins in the shell page can't read the field); shared `FolderBrowser` pane with Computer, Network, Trash and create-folder in the file chooser; fingerprint and smart-card messages in the prompt; "remember for 5 minutes" like `sudo`.
+- **Updates:** PackageKit instead of `pkexec apt` for installs, with progress and a polkit rule per action.
 - **Menubar / Lock screen:** quick toggles (Wi-Fi, volume); idle auto-lock with dim warning.
 
 ## 4. Plan for the open threads

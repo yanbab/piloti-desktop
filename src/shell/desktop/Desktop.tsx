@@ -79,6 +79,11 @@ const PortalDialogs = React.lazy(() =>
     default: m.PortalDialogs,
   }))
 );
+const PolkitPrompt = React.lazy(() =>
+  import("@/shell/dialogs/PolkitPrompt").then((m) => ({
+    default: m.PolkitPrompt,
+  }))
+);
 const PowerActionDialog = React.lazy(() =>
   import("@/shell/session/PowerActionDialog").then((m) => ({
     default: m.PowerActionDialog,
@@ -337,6 +342,11 @@ function DesktopSurface() {
       {/* XDG Desktop Portal Dialogs (Screenshot, ScreenCast, Access, PickColor) */}
       <React.Suspense fallback={null}>
         <PortalDialogs />
+      </React.Suspense>
+
+      {/* Administrator password (Piloti's polkit agent) */}
+      <React.Suspense fallback={null}>
+        <PolkitPrompt />
       </React.Suspense>
 
       {/* About Computer Dialog */}
