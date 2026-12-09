@@ -162,3 +162,63 @@ busctl --user list | grep -i -E 'portal|polkit'
 busctl --user tree org.freedesktop.impl.portal.desktop.domicile 2>&1 | head
 pgrep -a -f polkit
 ```
+
+## 6. What Piloti offers itself, and what we rely on
+
+"Own" means Piloti's React UI or Domicile's compositor; "borrowed" means a
+system package or tool we call. Based on `docs/LINUX.md` and the code; items
+marked (?) are unverified on the VM.
+
+| Area | Own (Piloti / Domicile) | Borrowed | Note |
+|---|---|---|---|
+| Portal dialogs (screenshot, screencast, colour, access, account, wallpaper, print, app chooser...) | Domicile backend + `PortalDialogs.tsx` | `xdg-desktop-portal` (the frontend), `xdg-desktop-portal-gtk` as fallback (?) | No explicit `portals.conf` |
+| File chooser | Basic modal in `PortalDialogs.tsx` | GTK portal for apps that skip ours (?) | Not Folders (section 3) |
+| Admin password prompt | none | `mate-polkit`, `pkexec` | GTK window |
+| Notifications | Domicile serves the bus name, shell draws | none | Settings via gsettings |
+| Screenshot, screen cast, picker | Domicile capture + shell UI | none | |
+| Idle, lock, session power | Domicile; actions via `systemctl`/`loginctl` | logind | |
+| Tray, global menu, shortcuts | Domicile + shell | none | |
+| Appearance, fonts, wallpaper | shell, written to gsettings/dconf | `dconf-gsettings-backend`, GNOME schemas | GTK apps follow |
+| Files, trash, recents, thumbnails, mounts | Folders and `core/xdg/`, UDisks2 adapter | `udisks2`, `gvfs`, `gvfs-fuse`, `gio` CLI | gvfs is the base for network places |
+| Network, Wi-Fi | Settings pane | `nmcli`/NetworkManager | D-Bus later |
+| Bluetooth | none | BlueZ | not started |
+| Audio volume | Settings, panel | `wpctl`, `pactl` | |
+| Battery, power profiles, brightness | Settings, panel | UPower, power-profiles-daemon, `brightnessctl` | |
+| Media keys / MPRIS | panel | `playerctl` | |
+| Install and update | Applications app | `apt` via `pkexec`, `flatpak` | PackageKit planned |
+| X11 apps | Domicile | `xwayland-satellite`, `xhost` | root apps need `xhost` |
+| Login | `greetd` greeter (own) / SDDM on the VM | SDDM or greetd | |
+| Keyboard layouts | Settings writes Domicile config | `/etc/default/keyboard` | |
+| Terminal, browser, texts, images | Own modules | Browser engine from Domicile | |
+
+## 7. Work to do, by priority
+
+| # | Item | Cost | Why |
+|---|---|---|---|
+| 1 | Verify on the VM which portal backend wins; ship an explicit `portals.conf` (section 5 commands) | S (about half a day) | Removes a guess behind every dialog bug |
+| 2 | Passwordless `apt update` / `apt upgrade` for sudo users (section 8) | S | Asked by the user |
+| 3 | Give the file chooser Folders' places, address bar and gvfs | S-M | Most visible inconsistency |
+| 4 | Shared `FolderBrowser` pane used by Folders, portal chooser and the browser's file picker | M-L | Ends the duplicated list code |
+| 5 | PackageKit instead of `pkexec apt` for updates | M | Fewer prompts, progress, polkit rules per action |
+| 6 | Own polkit agent in a separate process | M | Consistent look and sizing; high review cost |
+| 7 | Bluetooth pane (BlueZ), D-Bus for network | M each | Gaps in Settings |
+| 8 | Own portal daemon | L | Only if Domicile lacks an interface |
+
+## 8. Passwordless `apt update` and `apt upgrade` for sudo users
+
+Yes, with a sudoers drop-in, not by changing polkit (apt itself does not go
+through polkit; only `pkexec` and PackageKit do). Put it in the `.deb` or the
+image as `/etc/sudoers.d/piloti-apt` (mode 0440, check with `visudo -cf`):
+
+```
+%sudo ALL=(root) NOPASSWD: /usr/bin/apt-get update, /usr/bin/apt-get -y upgrade, /usr/bin/apt update, /usr/bin/apt -y upgrade
+```
+
+Exact command lines only, no wildcards: with `*`, a user could pass
+`-o APT::Update::Pre-Invoke::=...` and run any command as root. Upgrades run
+maintainer scripts as root, so this is "sudo users may update the system
+without a password", which is a policy choice. Piloti's code must then call
+`sudo -n apt-get update` (falling back to `pkexec`) instead of `pkexec apt update`
+(`ApplicationsApp.tsx`, `platform/native/flatpak.ts`). The alternative for
+GUI use is PackageKit with a polkit rule granting
+`org.freedesktop.packagekit.system-update` to `sudo` members (item 5).
