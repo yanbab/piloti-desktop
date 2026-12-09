@@ -1,6 +1,6 @@
 # Portals, polkit and file dialogs: audit and plan
 
-Investigation, no code change. Written from the repository only: nothing was
+Investigation first; stages 1, 2 (partly) and 4 are now implemented (see `docs/LINUX.md`). Written from the repository only: nothing was
 run on the VM (economy mode), so the points marked **to verify** need a check
 there (commands at the end).
 

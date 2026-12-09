@@ -1461,5 +1461,12 @@
   "No Recent Documents": "Sin documentos recientes",
   "No Image Open": "Ninguna imagen abierta",
   "Drag and drop files here": "Arrastra y suelta archivos aquí",
-  "Open Files…": "Abrir archivos…"
+  "Open Files…": "Abrir archivos…",
+  "Password:": "Contraseña:",
+  "Authenticate as": "Autenticarse como",
+  "Authenticate": "Autenticarse",
+  "Command": "Comando",
+  "Program": "Programa",
+  "User": "Usuario",
+  "Sorry, that didn't work. Please try again.": "Lo sentimos, no ha funcionado. Inténtelo de nuevo."
 }

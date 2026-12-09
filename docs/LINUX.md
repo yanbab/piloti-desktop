@@ -32,11 +32,67 @@ Done: Screenshot, ScreenCast, PickColor, Access, Account, Wallpaper,
 InputCapture, USB, Inhibit, FileChooser, AppChooser, GlobalShortcuts,
 DynamicLauncher, RemoteDesktop, Print.
 
+The backend order is explicit: `/usr/share/xdg-desktop-portal/piloti-portals.conf`
+(`default=domicile;gtk`). The session is `XDG_CURRENT_DESKTOP=Piloti:GNOME`, so
+`xdg-desktop-portal` reads that file before `gnome-portals.conf` and
+`portals.conf`. A backend that is not installed is skipped. An admin can
+override it in `/etc/xdg-desktop-portal/piloti-portals.conf`.
+
+Check which backend wins (on the VM, in a Piloti session):
+
+```sh
+ls /usr/share/xdg-desktop-portal/portals/        # the .portal files: names the conf can use
+pkill -f xdg-desktop-portal; /usr/libexec/xdg-desktop-portal --verbose 2>&1 | grep -i -E 'portals.conf|using|choosing'
+busctl --user list | grep -i portal              # who owns org.freedesktop.impl.portal.desktop.*
+```
+
+The verbose log names the configuration file it read and, for each interface,
+the `.portal` file it picked. The name in the conf must be the `.portal` file's
+base name (`gtk` for `gtk.portal`; check Domicile's with the first command).
+
+The file chooser dialog lists the same places as Folders: Home, the GTK
+bookmarks file (`~/.config/gtk-3.0/bookmarks`, seeded with the user
+directories) and removable drives (mounted on click), and has Folders' address
+bar (paths, `~`, folder suggestions). Not yet: Computer and Network (gvfs),
+Trash, create-folder, search; they wait for the shared `FolderBrowser` pane
+(see `docs/PORTALS-POLKIT.md`).
+
 ## Admin prompts
 
-Piloti starts an installed polkit agent (`ensurePolkitAgent`), found through its
-`/etc/xdg/autostart` entry. The `.deb` recommends `mate-polkit`; without an
-agent `pkexec` is refused.
+Piloti has its own polkit authentication agent,
+`/usr/libexec/piloti-desktop/piloti-polkit-agent` (Python, `python3-gi`). The
+shell spawns it with pipes (`platform/native/polkit-agent.ts`) and draws the
+prompt as a `ModalSheet` (`shell/dialogs/PolkitPrompt.tsx`). If it cannot run
+(missing, no `python3-gi`, another agent already serves the session), the
+shell falls back to a GTK agent found through `/etc/xdg/autostart`
+(`ensurePolkitAgent`); without any agent `pkexec` is refused. Never started in
+the greeter.
+
+Design and security choices:
+
+- A separate process, not shell code: the web page never holds a polkit cookie
+  or talks to polkitd. It runs as the user; the PAM conversation is done by
+  polkit's own setuid `polkit-agent-helper-1`, as in every other agent.
+- It registers on the system bus for this login session and answers only
+  `polkitd`'s current bus name owner, so no other process can make the shell
+  show a prompt.
+- The cookie stays in the agent: the shell sees an opaque id. The password goes
+  from the dialog's field (never kept in React state) over the pipe to the
+  helper's stdin; it is not logged, stored, or put in an argument or the environment.
+- The pipe is private to the shell and the agent. When the shell exits, the
+  agent sees EOF, cancels what is open and unregisters.
+- Limit: the shell page is one JavaScript context, so a plugin loaded in it
+  could read the field. A stronger version draws the prompt in its own app
+  module (own origin and process); see Suggestions in `BUGS.md`.
+
+## Updates without a password
+
+`/etc/sudoers.d/piloti-apt` (mode 0440, checked with `visudo -cf` by the
+`.deb`'s postinst, which removes it if it is not valid) lets the `sudo` group run
+exactly `apt-get update` and `apt-get -y upgrade`, no wildcard. Applications
+runs them through `sudo -n` when `sudo -n -l` says no password is needed, and
+through `pkexec` otherwise (`core/apt/apt-privilege.ts`). Installing a package
+still asks for the administrator's password.
 
 Root apps (Synaptic) draw through X: Piloti grants `si:localuser:root` on its
 Xwayland display with `xhost` (`x11-xserver-utils`).

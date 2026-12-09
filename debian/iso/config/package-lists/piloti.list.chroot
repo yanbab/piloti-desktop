@@ -12,7 +12,7 @@ pipewire-pulse
 wireplumber
 xwayland
 pkexec
-mate-polkit
+python3-gi
 udisks2
 xdg-utils
 x11-xserver-utils

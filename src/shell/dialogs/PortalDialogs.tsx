@@ -21,6 +21,11 @@ import { useApps, useSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { setDefaultMimeApp } from "@/core/xdg/xdg-mimeapps";
 import { Button } from "@/ui/components/ui/button";
+import { useChooserPlaces } from "@/shell/dialogs/use-chooser-places";
+import { AddressBar } from "@/ui/components/address-bar/AddressBar";
+import { useAddressField } from "@/ui/components/address-bar/use-address-field";
+import { classifyAddressInput, tildePath } from "@/core/address/input";
+import { pathSuggestions } from "@/core/address/path-suggestions";
 import { ModalSheet } from "@/ui/components/ui/modal-sheet";
 import {
   Select,
@@ -388,15 +393,35 @@ export function FileChooserPortalDialog({
   };
 
   const homeBase = (body.home || `${VFS_HOME}`).replace(/\/$/, "");
-  const places = [
-    { label: _("Home"), path: homeBase },
-    { label: _("Desktop"), path: `${homeBase}/Desktop` },
-    { label: _("Documents"), path: `${homeBase}/Documents` },
-    { label: _("Downloads"), path: `${homeBase}/Downloads` },
-    { label: _("Pictures"), path: `${homeBase}/Pictures` },
-    { label: _("Music"), path: `${homeBase}/Music` },
-    { label: _("Videos"), path: `${homeBase}/Videos` },
-  ];
+  const { places, resolve: resolvePlace } = useChooserPlaces(homeBase);
+
+  const goTo = (path: string) => {
+    setCwd(path);
+    setSelectedPaths([]);
+  };
+  // The address bar, as in Folders: a folder opens, a file is picked.
+  const piloti = usePiloti();
+  const addressField = useAddressField({
+    value: tildePath(cwd, homeBase),
+    suggest: (draft, untouched) => (untouched ? [] : pathSuggestions(draft, piloti.vfs, homeBase)),
+    enterCompletes: false,
+    onSubmit: ({ suggestion, text }) => {
+      const typed = suggestion?.target.kind === "path" ? suggestion.target.path : null;
+      const input = typed ? { kind: "path" as const, path: typed } : classifyAddressInput(text.trim(), homeBase);
+      if (input.kind !== "path") return;
+      void piloti.vfs.stat(input.path).catch(() => null).then((stat) => {
+        if (!stat) return;
+        if (stat.kind === "directory") {
+          goTo(input.path);
+          return;
+        }
+        const parent = input.path.slice(0, input.path.lastIndexOf("/")) || "/";
+        setCwd(parent);
+        if (body.mode === FileChooserMode.Save) setSaveName(input.path.slice(parent.length + 1));
+        else setSelectedPaths([input.path]);
+      });
+    },
+  });
 
   return (
     <ModalSheet
@@ -416,9 +441,17 @@ export function FileChooserPortalDialog({
                       ? _("Select Folder")
                       : _("Open File"))}
             </h3>
-            <p className="truncate font-mono text-ui-small text-ui-label-secondary">
-              {cwd}
-            </p>
+            <AddressBar
+              boxed
+              field={addressField}
+              label={_("Folder path")}
+              suggestionsLabel={_("Folders")}
+              className="mt-1.5"
+              inputClassName="font-mono"
+              leading={<FolderIcon className="size-4" />}
+            >
+              <span className="truncate font-mono text-ui-small">{tildePath(cwd, homeBase)}</span>
+            </AddressBar>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
@@ -453,12 +486,9 @@ export function FileChooserPortalDialog({
           <aside className="w-36 shrink-0 space-y-1 border-r border-ui-separator p-2">
             {places.map((p) => (
               <button
-                key={p.path}
+                key={p.id}
                 type="button"
-                onClick={() => {
-                  setCwd(p.path);
-                  setSelectedPaths([]);
-                }}
+                onClick={() => void resolvePlace(p).then((path) => path && goTo(path))}
                 className={cn(
                   "flex w-full items-center gap-2 rounded-ui-control px-2.5 py-1.5 text-left text-ui-body transition-colors",
                   cwd === p.path
