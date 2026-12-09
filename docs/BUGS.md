@@ -1,56 +1,41 @@
 # Bugs
 
-Condensed 2026-12-08. Resolved items and low-value ideas were dropped; the VM test batches that passed are in the archive (`piloti-docs/_ARCHIVES/`).
-Cost: S = under half a day, M = a day or two, L = several days or needs upstream (Domicile) work. Value = visible UI impact.
+Condensed 2026-12-08 against v0.14.0: resolved and low-value items dropped, duplicates merged.
+Cost: S = under half a day, M = a day or two, L = several days or upstream (Domicile) work. Value = visible UI impact.
 
 ## 1. Open items, ranked by cost vs value
 
-### Quick wins (S, med/high value)
-
 | Item | Domain | Cost | Value |
 |------|--------|------|-------|
-| `app-dark-mode` plugin fails in a loop (`getSetting`/`setSetting` undefined) | Plugins | S | high |
+| `app-dark-mode` plugin fails in a loop: it reads `piloti.desktop.apps`, but `getSetting`/`setSetting` are on `piloti.apps` | Plugins | S | high |
 | Resizing up or down enlarges the window in height, like Windows | Window Manager | S | med |
+| Alt-` cycles the windows of one app; count badge on grouped Alt-Tab entries | Alt-Tab | S | med |
 | Launcher: review positioning and resizing | Shell | S | med |
-| Alt-` cycles the windows of one app; count badge on grouped entries | Alt-Tab | S | med |
-| `export` saved in the ini; `history` with `!!` and Ctrl+R | Piloti shell | S | low |
-
-### Worth doing (M, med/high value)
-
-| Item | Domain | Cost | Value |
-|------|--------|------|-------|
-| GTK menus (mousepad, nautilus) open upwards; **not reproduced** on the VM (now 192.168.162.248): needs the output size and toplevel offset Domicile reports | Window Manager | M | med |
-| No shadow on GTK app menus (compositor) | Window Manager | M | med |
+| Piloti shell: `export` saved in the ini; `history` with `!!` and Ctrl+R | Piloti shell | S | low |
 | Tab bar: drag a tab out of any app; Ctrl+Shift+T reopens the last closed tab, also after restart | Tabs / Sessions | M | high |
 | Adwaita CSS window/content background (dark/light) and fewer background colours | Design | M | med |
-| Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file) | Themes | M | high |
+| Root apps (Synaptic) stay light in dark mode: needs a privileged helper (user approval) | Themes | M | med |
 | Devtools: export the log, `category:api` search, copy a State file as JSON | Devtools | M | med |
+| Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file); Chromium, Firefox and cursor cells in [THEMES.md](./THEMES.md) | Themes | M | high |
+| GTK app menus (mousepad, nautilus) open upwards (**not reproduced** on the VM: needs the output size and toplevel offset Domicile reports); no shadow on them | Window Manager | M | med |
+| Adwaita window/content background (dark/light), fewer background colours | Design | M | med |
 | Startup notification: spinner on the dock icon, timeout toast | Startup | M | med |
-
-### Costly (L)
-
-| Item | Domain | Cost | Value |
-|------|--------|------|-------|
 | Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) | Startup | L | med |
-| Launching synaptic (or another app) shows a Qt6 dialog, not a Piloti one; review portal support (Opus, user approval required) | Portals | L | med |
-| Retina: waits for `displays.setScale` from Domicile (see LINUX.md, HiDPI); do not use `--force-device-scale-factor` (breaks `vmwgfx`) | HiDPI | L | high |
-| Tabs: apps that support our browser tabs also manage their own tabs | Tabs | L | med |
-
-### Later / upstream / on hold
+| Apps launched through a portal (synaptic) show a Qt6 dialog, not a Piloti one (Opus, user approval required) | Portals | L | med |
+| Retina: waits for `displays.setScale` from Domicile (see LINUX.md, HiDPI); never `--force-device-scale-factor` (breaks `vmwgfx`) | HiDPI | L | high |
+| Apps with their own tabs also get our browser tabs | Tabs | L | med |
 
 - **GNOME apps:** no icon theme support in Piloti (fall back to high contrast / hicolor); **yelp:** content too small. Both upstream.
 - **Idle CPU:** gpu-process about 6 % at rest (needs a VM measurement).
 - **Devtools Advanced pane:** remove Restart piloti, add GTK Inspector button, drop GNOME settings panes support.
 - **Editor:** session handling tests (multi-document tabbed window).
 - **Menubar:** global search in menus (to verify).
-- **Theme engine:** fill the Unknown cells of the support table in [THEMES.md](./THEMES.md).
+- **Theme engine:** fill the Unknown cells of the support table in [THEMES.md](./THEMES.md) (Electron, Firefox); accent for GTK 3 and for running Qt apps; folder colour in GTK and Qt file managers.
+**Upstream / later:** GNOME apps ignore the icon theme (yelp content too small); idle gpu-process about 6 % CPU (measure on the VM).
 
-### Parked by the user (do not start)
+**Parked by the user (do not start):** VFS `apps://` duplicates and Tracker emblems; shell `&&`, `>>`, prompt, `autoexec.psh`; tiling/panels in the WM; session manager limits (tab order after restore, pinned and closed-tab state).
 
-- VFS: `apps://` duplicate names, Tracker/Sparql emblems; Piloti shell `&&`, `>>`, prompt, `autoexec.psh`, per-app ini, GUIDE-ADMIN.md; tiling/panels in the WM.
-- Session manager limits: tab order is active-first after restore; pinned state and closed-tab list not kept.
-
-## 2. Tests VM (essential checklist)
+## 2. Tests VM (unverified since v0.13/v0.14; the images are not tested)
 
 Run `scripts/try.sh --all full`, then:
 
@@ -59,6 +44,8 @@ Run `scripts/try.sh --all full`, then:
 3. **Themes:** Qt style is `Adwaita-Dark`; dark/light switch and icon theme reach GTK 3/4, Qt and X11 apps (`xterm`, `xcalc`).
    - After a relogin, `pcmanfm-qt` is dark with full-size Adwaita icons; switching to light in Settings changes it while it runs.
    - `qt5ct` (a Qt 5 app) looks the same as `qt6ct`, started from the Launcher.
+   - A new accent reaches nautilus, Chromium and a newly opened `pcmanfm-qt`; a running `pcmanfm` follows light/dark.
+   - With the Adwaita icon theme, Piloti's folders take the accent.
    - `xcalc` and `xedit` use the Terminus font, `xterm` a monospace one; opened after a light/dark switch, they have the new colours.
 4. **X11 apps:** `xterm` from the Terminal, Launcher and a Command plugin opens; `Xwayland` exits when the app closes; `pkexec` apps (Synaptic) still open.
    - After a fresh login with no X11 app opened yet, `xcalc` typed in the first Terminal opens without starting anything by hand.
@@ -73,29 +60,23 @@ Run `scripts/try.sh --all full`, then:
 13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
 14. **Dialogs (GTK/Qt):** `pkexec synaptic` shows the whole "Authenticate" dialog with its buttons (also after opening Details); a Qt dialog with a late layout grows to fit; a dialog you resized by hand keeps its size.
 15. **Dialogs:** a GTK file chooser and a message box stay inside the screen and above the dock when they grow.
+1. **Image and installer:** the ISO boots to the splash and greetd auto-login; Calamares installs on an empty disk (UEFI, then BIOS) and reboots into Piloti.
+2. **Themes:** after a relogin `pcmanfm-qt` is dark with full icons and follows a light/dark switch; `qt5ct` looks like `qt6ct`; `xcalc`/`xedit` use Terminus.
+3. **X11 apps:** `xterm` opens from Terminal, Launcher and a Command plugin; `Xwayland` exits with the app; the first `xcalc` after login works; `pkexec` apps (Synaptic) open.
+4. **WM / apps:** Alt-Tab groups an app's windows; module Edit menu works; Terminal Ctrl+Shift+C/V and no empty strip (first line selectable); Editor recents and Markdown preview.
+5. **Overview:** first opening is as quick as the next; windows move straight to place; clicking a desktop thumbnail zooms from it.
+6. **Settings / Monitor / Folders:** Wallpapers grid stays responsive; zram/zswap split matches `zramctl`; `smb://localhost/` guest and login (`scripts/vm-samba.sh`); a newly installed app shows its dock icon without a shell restart.
 
-## 3. Suggestions (by domain, at most two)
+## 3. Suggestions (one or two per domain)
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window; remember the size of each dialog per app; centre dialogs on their parent window; a "fit to content" window menu entry for clipped clients.
 - **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
-- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
+- **Themes:** folder icons of GTK and Qt file managers follow the accent; a "Fix themes" check in Settings (missing Qt or font packages).
+- **WM / Tabs:** reopen last closed window.
+- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check (missing Qt/font packages).
 - **Settings:** a search box over all panes; "Reset to defaults" per pane.
-- **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.
-- **X11 apps:** a "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.
-- **HiDPI:** auto-pick 200% above 3000 px wide; per-display scale once `setScale` exists.
-- **Folders / Desktop:** "Open With ▸ Other Application…" and "Always open with"; per-folder sort and view memory.
-- **Dock / Launcher / Startup:** dock spinner while an app starts; inline calculator in the Launcher.
-- **Devtools / shell:** export log as issue report; shell `history` with Ctrl+R.
-- **Terminal / Editor / Viewer:** Ctrl+click on paths opens them; Editor auto-save with recovery; Viewer PDF page jump.
-- **Monitor:** memory history graph; pressure warning from `/proc/pressure/memory`.
-- **Menubar / Lock screen:** quick toggles (Wi-Fi, volume); idle auto-lock with dim warning.
-
-## 4. Plan for the open threads
-
-| Thread | Domains | Model / effort |
-|--------|---------|----------------|
-| Shell UI | Alt-Tab, Launcher, Startup notification, plugins | Sonnet 5.5 medium |
-| Window Manager + Tabs + Sessions | | Sonnet 5.5 high |
-| Themes + Design | | Sonnet 5.5 high |
-| Devtools + Piloti shell | | Sonnet 5.5 high |
-| VFS, Portals | | Opus 5.5 high, **user approval required** |
+- **Folders:** "Open With ▸ Other Application…" and "Always open with"; per-folder sort and view memory.
+- **Dock / Launcher:** inline calculator in the Launcher.
+- **Terminal / Editor:** Ctrl+click on paths opens them; Editor auto-save with recovery.
+- **Monitor / Lock screen:** memory pressure warning; idle auto-lock with dim warning.
+- **HiDPI / Image:** auto-pick 200% above 3000 px wide; wallpaper and accent on the greeter.

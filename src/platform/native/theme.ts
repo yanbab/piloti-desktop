@@ -39,6 +39,9 @@ function nativeThemeHost(piloti: Piloti): ThemeHost {
     async gsettingsSet(schema, key, value) {
       return (await runText(piloti, ["gsettings", "set", schema, key, value])) !== null;
     },
+    async homeDir() {
+      return (await runText(piloti, ["sh", "-c", 'printf %s "$HOME"'])) ?? "";
+    },
     async adwaitaQtAvailable(version) {
       // adwaita-qt installs one plugin (`adwaita.so`; some builds `libadwaita.so`) that registers Adwaita, Adwaita-Dark, ...
       // Matching only `libadwaita.so` wrote style=Fusion on Debian, where the file has no `lib` prefix.

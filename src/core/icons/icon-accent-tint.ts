@@ -103,7 +103,7 @@ function encodeIconDataUrl({ kind, text }: IconPayload): string {
   return `data:${mime};charset=utf-8,${encodeURIComponent(text)}`;
 }
 
-const SVG_MARKER_RE = /class="[^"]*\baccent(-darker|-lighter)?(-stroke)?\b/;
+const SVG_MARKER_RE = /class="[^"]*\baccent(-darker|-lighter)?(-stroke|-stop)?\b/;
 const LOTTIE_MARKER_RE = /"cl":"accent(-darker|-lighter)?(-stroke)?"/;
 
 function payloadHasMarkers(payload: IconPayload): boolean {
@@ -178,8 +178,18 @@ function matchesIconPattern(name: string, pattern: string): boolean {
     : name === pattern;
 }
 
+/** Stock Adwaita's folder blues, in fills and gradient stops. */
+const ADWAITA_BLUES: [string, Shade][] = [
+  ["62a0ea", "accent"],
+  ["438de6", "accent-darker"],
+  ["a4caee", "accent-lighter"],
+  ["afd4ff", "accent-lighter"],
+  ["c0d5ea", "accent-lighter"],
+];
+const ADWAITA_PLACES_RE = /\/Adwaita\/scalable\/places\/(folder|user-home|user-desktop|user-bookmarks)[^/]*\.svg$/;
+
 /**
- * Adds accent markers to an unmarked SVG whose name the theme lists in
+ * Adds accent markers to an unmarked SVG: Adwaita's folders, and icons whose name the theme lists in
  * `InheritedIcons`. Other icons are returned unchanged.
  */
 export function markInheritedAccentIcon(
@@ -189,26 +199,28 @@ export function markInheritedAccentIcon(
 ): string | undefined {
   if (!dataUrl || !dataUrl.startsWith("data:image/svg+xml")) return dataUrl;
   const name = iconNameFromPath(iconPath);
-  if (!config.inheritedIcons.some((p) => matchesIconPattern(name, p))) {
+  const adwaita = ADWAITA_PLACES_RE.test(iconPath);
+  if (!adwaita && !config.inheritedIcons.some((p) => matchesIconPattern(name, p))) {
     return dataUrl;
   }
   const payload = decodeIconDataUrl(dataUrl);
   if (!payload || payloadHasMarkers(payload)) return dataUrl;
 
-  const colors: [string, Shade][] = [
+  const colors: [string, Shade][] = adwaita ? ADWAITA_BLUES : [
     [config.accent.slice(1), "accent"],
     [config.darker.slice(1), "accent-darker"],
     [config.lighter.slice(1), "accent-lighter"],
   ];
   let marked = 0;
   const text = payload.text.replace(
-    /<(path|rect|circle|ellipse|polygon|line|g)\b([^>]*?)(\/?)>/g,
+    /<(path|rect|circle|ellipse|polygon|line|g|stop)\b([^>]*?)(\/?)>/g,
     (tag, el: string, attrs: string, close: string) => {
       if (/\bclass="/.test(attrs)) return tag;
       const classes: string[] = [];
       for (const [hex, shade] of colors) {
         if (new RegExp(`fill(:|=")#${hex}`, "i").test(attrs)) classes.push(shade);
         if (new RegExp(`stroke(:|=")#${hex}`, "i").test(attrs)) classes.push(`${shade}-stroke`);
+        if (new RegExp(`stop-color(:|=")#${hex}`, "i").test(attrs)) classes.push(`${shade}-stop`);
       }
       if (classes.length === 0) return tag;
       marked++;
@@ -225,7 +237,7 @@ function tintSvg(text: string, shades: Record<Shade, Rgb>): string {
   // `style="fill:…"`, so the artwork itself is left untouched.
   const rules = SHADES.map((shade) => {
     const hex = toHex(shades[shade]);
-    return `.${shade}{fill:${hex}!important}.${shade}-stroke{stroke:${hex}!important}`;
+    return `.${shade}{fill:${hex}!important}.${shade}-stroke{stroke:${hex}!important}.${shade}-stop{stop-color:${hex}!important}`;
   }).join("");
   return text.replace(/<svg\b[^>]*>/, (open) => `${open}<style>${rules}</style>`);
 }

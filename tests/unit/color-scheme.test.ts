@@ -20,7 +20,8 @@ test("a custom Qt style is left alone", () => {
 
 test("gtkThemeName never falls back to high contrast unless asked", () => {
   expect(gtkThemeName("light", false, "")).toBe("Adwaita");
-  expect(gtkThemeName("dark", false, "HighContrast")).toBe("Adwaita");
+  expect(gtkThemeName("dark", false, "HighContrast")).toBe("Adwaita-dark");
+  expect(gtkThemeName("light", false, "Adwaita-dark")).toBe("Adwaita");
   expect(gtkThemeName("dark", false, "Yaru")).toBe("Yaru");
   expect(gtkThemeName("light", true, "Yaru")).toBe("HighContrast");
   expect(gtkThemeName("dark", true, "")).toBe("HighContrastInverse");
