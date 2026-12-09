@@ -59,6 +59,8 @@ Run `scripts/try.sh --all full`, then:
 3. **Themes:** Qt style is `Adwaita-Dark`; dark/light switch and icon theme reach GTK 3/4, Qt and X11 apps (`xterm`, `xcalc`).
    - After a relogin, `pcmanfm-qt` is dark with full-size Adwaita icons; switching to light in Settings changes it while it runs.
    - `qt5ct` (a Qt 5 app) looks the same as `qt6ct`, started from the Launcher.
+   - Qt 5 apps start on Wayland: `qt5ct` and `pcmanfm-qt` open with no "no Qt platform plugin Wayland" error; `dpkg -l qtwayland5` is installed (image and `.deb`).
+   - On an existing VM: `sudo apt install qtwayland5`, then start a Qt 5 app from the Launcher.
    - `xcalc` and `xedit` use the Terminus font, `xterm` a monospace one; opened after a light/dark switch, they have the new colours.
 4. **X11 apps:** `xterm` from the Terminal, Launcher and a Command plugin opens; `Xwayland` exits when the app closes; `pkexec` apps (Synaptic) still open.
    - After a fresh login with no X11 app opened yet, `xcalc` typed in the first Terminal opens without starting anything by hand.
