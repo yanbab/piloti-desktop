@@ -41,7 +41,8 @@ if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
   timeout 3 xhost +si:localuser:root >/dev/null 2>&1 || true
 fi
 # Follow the session's dark setting (Piloti keeps GNOME's color-scheme in sync).
-QT_STYLE=""
+# The live session is Light: Calamares gets the Adwaita style, light unless dark.
+QT_STYLE="adwaita"
 if command -v gsettings >/dev/null 2>&1 &&
    [ "$(timeout 3 gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" = "'prefer-dark'" ]; then
   QT_STYLE="adwaita-dark"

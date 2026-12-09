@@ -63,6 +63,7 @@ const FLATPAK_PERMISSION_DEFS: ReadonlyArray<{
   { key: "audio", label: "Audio & Microphone" },
   { key: "devices", label: "Devices & USB" },
 ];
+import { aptAdminLabel } from "@/core/apt/apt-privilege";
 import { _ } from "@/core/util/i18n";
 import { setXdgAppUrgent } from "@/core/xdg/xdg-badge-count";
 import { publishWindowMenuState } from "@/platform/shared/app-bridge";
@@ -1182,7 +1183,7 @@ export function ApplicationsApp({
       id: "apt:check",
       appName: _("System Updates"),
       kind: "refreshing",
-      command: "pkexec apt update",
+      command: aptAdminLabel("update"),
       initialStatus: _("Checking system updates…"),
       run: async (pushLine, signal) => {
         if (!systemServices) {
@@ -1213,7 +1214,7 @@ export function ApplicationsApp({
       id: "apt:upgrade",
       appName: _("System Updates"),
       kind: "updating",
-      command: "pkexec apt upgrade -y",
+      command: aptAdminLabel("upgrade"),
       initialStatus: _("Upgrading system…"),
       run: async (pushLine, signal) => {
         if (!systemServices) {

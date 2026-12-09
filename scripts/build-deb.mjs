@@ -57,6 +57,8 @@ function getDesiredFileMode(relPath, srcStat) {
   ) {
     return 0o755;
   }
+  // sudo ignores a drop-in that is not 0440.
+  if (norm.startsWith("etc/sudoers.d/")) return 0o440;
   return srcStat && (srcStat.mode & 0o111) ? 0o755 : 0o644;
 }
 
@@ -335,6 +337,8 @@ function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
     "Architecture: all",
     "Depends: domicile, adwaita-icon-theme, adwaita-icon-theme-legacy, hicolor-icon-theme, papirus-icon-theme, libarchive-tools, libglib2.0-bin, qt6ct, adwaita-qt6, adwaita-qt, gnome-themes-extra, libqt6svg6, libqt5svg5, qtwayland5, qt6-svg-plugins, qt5ct, xfonts-terminus",
     "Recommends: python3, cups, xwayland-satellite, fonts-adwaita, fonts-noto-color-emoji, xdg-utils, dbus-user-session, udisks2, gvfs, gvfs-backends, gvfs-fuse, pkexec, mate-polkit | lxpolkit | lxqt-policykit | polkit-kde-agent-1, x11-xserver-utils",
+    "Depends: domicile, adwaita-icon-theme, adwaita-icon-theme-legacy, hicolor-icon-theme, papirus-icon-theme, libarchive-tools, libglib2.0-bin, qt6ct, adwaita-qt6, adwaita-qt, gnome-themes-extra, libqt6svg6, libqt5svg5, qt6-svg-plugins, qt5ct, xfonts-terminus",
+    "Recommends: python3, cups, xwayland-satellite, fonts-adwaita, fonts-noto-color-emoji, xdg-utils, dbus-user-session, udisks2, gvfs, gvfs-backends, gvfs-fuse, pkexec, python3-gi, x11-xserver-utils",
     "Suggests: fonts-cantarell, fonts-ubuntu, greetd, gnome-control-center, flatpak, network-manager, pipewire, tecla, wvkbd",
     "Provides: wayland-session",
     `Installed-Size: ${installedSizeKiB}`,

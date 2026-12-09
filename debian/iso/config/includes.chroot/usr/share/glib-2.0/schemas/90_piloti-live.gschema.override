@@ -1,4 +1,16 @@
-# Live session only (removed by installed-cleanup.sh): the dock gets "Install Piloti"
-# as its last app. The first five are the catalog's default pinned apps.
+# Live session only (removed by installed-cleanup.sh): defaults of the live user.
+# The dock gets "Install Piloti" as its last app. The first five are the catalog's default pinned apps.
 [org.piloti.desktop.dock]
 pinned-apps=['nautilus', 'browser', 'terminal', 'applications', 'calculator', 'piloti-install.desktop']
+
+# The live session looks the same on every boot: Piloti theme, Light mode, and a
+# double click opens files and folders.
+[org.piloti.desktop.interface]
+interface-theme='piloti'
+color-scheme='light'
+
+[org.piloti.desktop.files]
+file-activation-mode='double'
+
+[org.gnome.desktop.interface]
+color-scheme='default'

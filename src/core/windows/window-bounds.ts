@@ -173,3 +173,32 @@ export function clampWorkspace(
   return Math.max(1, Math.min(maxWs, Math.round(workspace)));
 }
 
+
+/**
+ * A client that changes its own size hints after it was mapped (GTK/Qt dialogs
+ * that lay out late, expanders, polkit "Details") must not stay clipped in the
+ * frame the shell sized at map time.
+ *
+ * `previous` is the outer size the client asked for last time (null when
+ * unknown). Returns the new outer size, or null when the frame already fits:
+ * - the frame is below the client's minimum: it grows to the minimum;
+ * - the client asks for a different size than before: the frame follows it.
+ * A size the user chose is kept while the client does not change its request.
+ */
+export function followClientSize(
+  hints: WaylandSurfaceSizeHints,
+  isCsd: boolean,
+  current: WindowDimensions,
+  previous: WindowDimensions | null
+): WindowDimensions | null {
+  const c = resolveWaylandOuterConstraints(hints, isCsd, current);
+  const asked = hints.width && hints.height ? c.defaultSize : null;
+  let { width, height } = current;
+  if (asked && previous && (asked.width !== previous.width || asked.height !== previous.height)) {
+    width = asked.width;
+    height = asked.height;
+  }
+  width = Math.max(c.minSize.width, c.maxWidth ? Math.min(c.maxWidth, width) : width);
+  height = Math.max(c.minSize.height, c.maxHeight ? Math.min(c.maxHeight, height) : height);
+  return width === current.width && height === current.height ? null : { width, height };
+}

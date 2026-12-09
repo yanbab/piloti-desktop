@@ -1,0 +1,341 @@
+#!/usr/bin/python3
+"""Piloti's polkit authentication agent: no window, no password of its own.
+
+The shell starts it with pipes and draws the prompt. It speaks JSON lines:
+
+  agent -> shell (stdout)
+    {"type": "ready"}                        registered with polkitd
+    {"type": "begin", "id", "action", "message", "icon", "details", "identities", "identity"}
+    {"type": "prompt", "id", "text", "echo"} PAM asks something
+    {"type": "info" | "error", "id", "text"} PAM says something
+    {"type": "retry", "id"}                  wrong password, asking again
+    {"type": "end", "id", "ok"}              finished (ok false: cancelled or refused)
+  shell -> agent (stdin)
+    {"type": "answer", "id", "text"}         the reply to the last prompt
+    {"type": "identity", "id", "name"}       authenticate as another admin
+    {"type": "cancel", "id"}
+
+Security design (see docs/PORTALS-POLKIT.md):
+  * Runs as the user, never as root. The PAM conversation is done by polkit's own
+    setuid helper (polkit-agent-helper-1), which checks the cookie against polkitd.
+  * Registers on the system bus for this login session only, and accepts calls
+    only from polkitd's current bus name owner: no other process can make the
+    shell show a prompt.
+  * The polkit cookie never leaves this process: the shell sees an opaque id.
+  * A password is written to the helper's stdin and dropped; it is never logged,
+    stored, or put in an argument or the environment. stderr carries no secrets.
+  * Standard library plus python3-gi (Gio) only.
+"""
+import grp
+import json
+import os
+import pwd
+import queue
+import subprocess
+import sys
+import threading
+
+HELPERS = (
+    "/usr/lib/polkit-1/polkit-agent-helper-1",
+    "/usr/libexec/polkit-agent-helper-1",
+    "/usr/lib/policykit-1/polkit-agent-helper-1",
+)
+OBJECT_PATH = "/org/piloti/PolicyKit1/AuthenticationAgent"
+AGENT_XML = """
+<node><interface name="org.freedesktop.PolicyKit1.AuthenticationAgent">
+  <method name="BeginAuthentication">
+    <arg type="s" name="action_id" direction="in"/>
+    <arg type="s" name="message" direction="in"/>
+    <arg type="s" name="icon_name" direction="in"/>
+    <arg type="a{ss}" name="details" direction="in"/>
+    <arg type="s" name="cookie" direction="in"/>
+    <arg type="a(sa{sv})" name="identities" direction="in"/>
+  </method>
+  <method name="CancelAuthentication"><arg type="s" name="cookie" direction="in"/></method>
+</interface></node>
+"""
+
+_out_lock = threading.Lock()
+
+
+def send(event):
+    with _out_lock:
+        sys.stdout.write(json.dumps(event) + "\n")
+        sys.stdout.flush()
+
+
+def find_helper():
+    for path in HELPERS:
+        if os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def identity_names(identities):
+    """User names for polkit identities: unix-user as is, unix-group expanded to its members."""
+    names = []
+    for kind, props in identities:
+        try:
+            if kind == "unix-user":
+                names.append(pwd.getpwuid(props["uid"]).pw_name)
+            elif kind == "unix-group":
+                names.extend(grp.getgrgid(props["gid"]).gr_mem)
+        except (KeyError, ValueError):
+            continue
+    seen = []
+    for name in names:
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
+def default_identity(names):
+    me = pwd.getpwuid(os.getuid()).pw_name
+    return me if me in names else (names[0] if names else None)
+
+
+def parse_helper_line(line):
+    """(kind, text) for a helper line: PAM_PROMPT_ECHO_OFF, PAM_PROMPT_ECHO_ON,
+    PAM_ERROR_MSG, PAM_TEXT_INFO, SUCCESS or FAILURE."""
+    line = line.rstrip("\n")
+    kind, _, text = line.partition(" ")
+    return kind, text
+
+
+class Authentication:
+    """One BeginAuthentication, from the request to the result."""
+
+    def __init__(self, request_id, cookie, names, helper, emit, finish):
+        self.id = request_id
+        self.cookie = cookie
+        self.names = names
+        self.helper = helper
+        self.emit = emit
+        self.finish = finish  # finish(ok: bool, cancelled: bool), once
+        self.identity = default_identity(names)
+        self.answers = queue.Queue()
+        self.process = None
+        self.cancelled = False
+        self.switch_to = None
+        self.done = False
+
+    def start(self):
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def cancel(self):
+        self.cancelled = True
+        self.answers.put(None)
+        self.stop_helper()
+
+    def switch(self, name):
+        if name in self.names and name != self.identity:
+            self.switch_to = name
+            self.answers.put(None)  # wakes a wait for the password
+            self.stop_helper()
+
+    def stop_helper(self):
+        process = self.process
+        if process and process.poll() is None:
+            process.kill()
+
+    def run(self):
+        ok = False
+        try:
+            while not self.cancelled and self.identity:
+                result = self.session(self.identity)
+                if result == "SUCCESS":
+                    ok = True
+                    break
+                if self.switch_to:
+                    self.identity, self.switch_to = self.switch_to, None
+                    continue
+                if result == "FAILURE" and not self.cancelled:
+                    self.emit({"type": "retry", "id": self.id})
+                    continue
+                break
+        except OSError:
+            ok = False
+        if not self.done:
+            self.done = True
+            self.finish(ok, self.cancelled)
+
+    def session(self, user):
+        """One run of the helper for `user`. Returns SUCCESS, FAILURE or None."""
+        self.answers = queue.Queue()
+        self.process = subprocess.Popen(
+            [self.helper, user],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+            close_fds=True,
+        )
+        process = self.process
+        process.stdin.write(self.cookie + "\n")
+        process.stdin.flush()
+        result = None
+        for line in process.stdout:
+            kind, text = parse_helper_line(line)
+            if kind in ("PAM_PROMPT_ECHO_OFF", "PAM_PROMPT_ECHO_ON"):
+                self.emit({"type": "prompt", "id": self.id, "text": text, "echo": kind.endswith("ON")})
+                answer = self.answers.get()
+                if answer is None:
+                    break
+                try:
+                    process.stdin.write(answer + "\n")
+                    process.stdin.flush()
+                except OSError:
+                    break
+                answer = None  # nothing keeps the password
+            elif kind == "PAM_ERROR_MSG":
+                self.emit({"type": "error", "id": self.id, "text": text})
+            elif kind == "PAM_TEXT_INFO":
+                self.emit({"type": "info", "id": self.id, "text": text})
+            elif kind in ("SUCCESS", "FAILURE"):
+                result = kind
+                break
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+        process.stdout.close()
+        process.wait()
+        self.process = None
+        return result
+
+
+def session_id():
+    sid = os.environ.get("XDG_SESSION_ID")
+    return sid or None
+
+
+def main():
+    helper = find_helper()
+    if not helper:
+        print("piloti-polkit-agent: polkit-agent-helper-1 not found", file=sys.stderr)
+        return 2
+    try:
+        import gi
+
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+    except (ImportError, ValueError):
+        print("piloti-polkit-agent: python3-gi is not installed", file=sys.stderr)
+        return 2
+
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    loop = GLib.MainLoop()
+    active = {}  # request id -> Authentication
+    by_cookie = {}
+    counter = [0]
+
+    def polkit_owner():
+        reply = bus.call_sync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+            GLib.Variant("(s)", ("org.freedesktop.PolicyKit1",)), None, Gio.DBusCallFlags.NONE, -1, None)
+        return reply.unpack()[0]
+
+    def on_call(connection, sender, path, interface, method, params, invocation):
+        # Only polkitd may ask for a prompt.
+        try:
+            trusted = sender == polkit_owner()
+        except GLib.Error:
+            trusted = False
+        if not trusted:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", "Only polkitd may call the agent")
+            return
+        if method == "BeginAuthentication":
+            action, message, icon, details, cookie, identities = params.unpack()
+            names = identity_names(identities)
+            if not names:
+                invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Failed", "No usable identity")
+                return
+            counter[0] += 1
+            request_id = "auth%d" % counter[0]
+
+            def finish(ok, cancelled):
+                def reply():
+                    active.pop(request_id, None)
+                    by_cookie.pop(cookie, None)
+                    send({"type": "end", "id": request_id, "ok": ok})
+                    if ok:
+                        invocation.return_value(None)
+                    elif cancelled:
+                        invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Cancelled", "Dismissed")
+                    else:
+                        invocation.return_dbus_error("org.freedesktop.PolicyKit1.Error.Failed", "Authentication failed")
+                    return False
+                GLib.idle_add(reply)
+
+            auth = Authentication(request_id, cookie, names, helper, send, finish)
+            active[request_id] = auth
+            by_cookie[cookie] = auth
+            send({
+                "type": "begin", "id": request_id, "action": action, "message": message, "icon": icon,
+                "details": details, "identities": names, "identity": auth.identity,
+            })
+            auth.start()
+        elif method == "CancelAuthentication":
+            auth = by_cookie.get(params.unpack()[0])
+            if auth:
+                auth.cancel()
+            invocation.return_value(None)
+
+    node = Gio.DBusNodeInfo.new_for_xml(AGENT_XML)
+    bus.register_object(OBJECT_PATH, node.interfaces[0], on_call, None, None)
+
+    sid = session_id()
+    if not sid:
+        print("piloti-polkit-agent: no XDG_SESSION_ID", file=sys.stderr)
+        return 2
+    try:
+        bus.call_sync(
+            "org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
+            "org.freedesktop.PolicyKit1.Authority", "RegisterAuthenticationAgent",
+            GLib.Variant("((sa{sv})so)",
+                         (("unix-session", {"session-id": GLib.Variant("s", sid)}),
+                          os.environ.get("LANG", "C"), OBJECT_PATH)),
+            None, Gio.DBusCallFlags.NONE, -1, None)
+    except GLib.Error as error:
+        # Another agent already serves this session: leave it be.
+        print("piloti-polkit-agent: cannot register: %s" % error.message, file=sys.stderr)
+        return 3
+
+    def read_commands():
+        for line in sys.stdin:
+            try:
+                command = json.loads(line)
+            except ValueError:
+                continue
+            auth = active.get(command.get("id"))
+            if not auth:
+                continue
+            kind = command.get("type")
+            if kind == "answer" and isinstance(command.get("text"), str):
+                auth.answers.put(command["text"])
+            elif kind == "identity":
+                auth.switch(command.get("name"))
+            elif kind == "cancel":
+                auth.cancel()
+        # The shell is gone: nobody can answer, so stop.
+        for auth in list(active.values()):
+            auth.cancel()
+        GLib.idle_add(loop.quit)
+
+    threading.Thread(target=read_commands, daemon=True).start()
+    send({"type": "ready"})
+    loop.run()
+    try:
+        bus.call_sync(
+            "org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
+            "org.freedesktop.PolicyKit1.Authority", "UnregisterAuthenticationAgent",
+            GLib.Variant("((sa{sv})o)", (("unix-session", {"session-id": GLib.Variant("s", sid)}), OBJECT_PATH)),
+            None, Gio.DBusCallFlags.NONE, -1, None)
+    except GLib.Error:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
