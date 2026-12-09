@@ -35,6 +35,17 @@ export const start: AppMain = (root, domicile) =>
         setProgress: (progress) =>
           void calls.apps.setProgress("applications", progress === undefined ? -1 : progress),
       });
+      // Links sent while the window is open.
+      module.watchDir(".cache/piloti", () => {
+        void module.takeOpenFile().then((link) => {
+          if (!link) return;
+          window.dispatchEvent(
+            new CustomEvent("piloti:app-action", {
+              detail: { windowId: instance, actionId: `piloti:open-path:${link}` },
+            }),
+          );
+        });
+      });
       return () => (
         <DomicileProvider domicile={piloti as never}>
           <PilotiQueryProvider>

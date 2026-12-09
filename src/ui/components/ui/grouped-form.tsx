@@ -231,7 +231,13 @@ function GroupedFormAccordion({
   )
 }
 
+/** What went wrong, under a row's description. */
+function GroupedFormRowError({ children }: { children: React.ReactNode }) {
+  return <span role="alert" className="block text-ui-red">{children}</span>
+}
+
 export {
+  GroupedFormRowError,
   GroupedForm,
   GroupedFormAccordion,
   GroupedFormExpanderRow,

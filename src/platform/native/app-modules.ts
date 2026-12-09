@@ -3,6 +3,13 @@ import { MODULE_MOVES_DIR, MODULE_MOVES_FILE, type ModuleMove, APP_MODULES } fro
 import { hostFiles } from "@/core/files/host-files";
 import type { Piloti } from "@/platform/shared/piloti";
 
+/** Leaves `path` where the module's window looks for what to open. */
+export async function sendToAppModule(piloti: Piloti, appId: string, path: string): Promise<void> {
+  const files = hostFiles(piloti);
+  await files.createDir(".cache/piloti");
+  await files.write(`.cache/piloti/${appId}-open`, path);
+}
+
 /**
  * Opens the app in its own window, with `path` as the file to open. False when
  * its module isn't installed (a shell run from a checkout).
@@ -18,8 +25,7 @@ export async function openAppModule(piloti: Piloti, appId: string, path?: string
   );
   if (!installed) return false;
   // Modules take no arguments yet: the file to open is left where they look.
-  await files.createDir(".cache/piloti");
-  await files.write(`.cache/piloti/${mod.id}-open`, path ?? "");
+  await sendToAppModule(piloti, mod.id, path ?? "");
   piloti.processes.launch(["domicile", "open", "--app", entry]);
   return true;
 }

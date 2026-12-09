@@ -67,8 +67,9 @@ describe("security guards", () => {
     expect((await installDebPackage(piloti, "/tmp/pkg.deb")).ok).toBe(true);
     expect((await installFlatpakFile(piloti, "/tmp/app.flatpakref")).ok).toBe(true);
     expect(calls).toEqual([
-      ["pkexec", "apt", "install", "-y", "--", "/tmp/pkg.deb"],
-      // flatpak runs in a pseudo-terminal when python3 is there.
+      // apt and flatpak run in a pseudo-terminal when python3 is there.
+      ["sh", "-c", 'command -v "$1"', "sh", "python3"],
+      ["pkexec", "apt", "-o", "Dpkg::Progress-Fancy=0", "-o", "APT::Color=0", "install", "-y", "--", "/tmp/pkg.deb"],
       ["sh", "-c", 'command -v "$1"', "sh", "python3"],
       ["flatpak", "install", "--user", "-y", "--", "/tmp/app.flatpakref"],
     ]);

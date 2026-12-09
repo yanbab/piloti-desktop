@@ -40,7 +40,7 @@ export function PerformanceSection() {
     { label: _("Reloads from other windows"), value: stats.reloads },
   ];
   return (
-    <div className="space-y-3">
+    <>
       <div className="flex items-center justify-between">
         <span className="text-ui-body text-ui-label-secondary">
           {stats && _("Since %s", new Date(stats.startedAt).toLocaleTimeString())}
@@ -94,6 +94,6 @@ export function PerformanceSection() {
         themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
         count={Object.keys(renders).length}
       />
-    </div>
+    </>
   );
 }

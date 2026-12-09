@@ -4,6 +4,7 @@ export {
   getFlatpakAppDetails,
   getFlatpakPermissions,
   listInstalledFlatpaks,
+  listFlatpakRuntimes,
   setFlatpakPermissionOverride,
   cleanFlatpakOutputLine,
   ensureFlathubRemote,
@@ -36,6 +37,7 @@ export type {
   FlatpakCapabilities,
   FlatpakInstallPreview,
   FlatpakInstallRequirement,
+  FlatpakRuntime,
   FlatpakStreamUpdate,
   FlatpakUpdateEntry,
 } from "@/platform/native/flatpak";

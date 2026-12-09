@@ -70,6 +70,8 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.topbar", "clock-show-date", "clockShowDate", "boolean"],
   ["org.piloti.desktop.topbar", "show-battery-percentage", "showBatteryPercentage", "boolean"],
 
+  ["org.piloti.desktop.launcher", "hidden-sources", "launcherHiddenSources", "string[]"],
+
   ["org.piloti.desktop.wm", "decoration-mode", "windowDecorationMode", "string"],
   ["org.piloti.desktop.wm", "button-layout", "windowButtonLayout", "string"],
   ["org.piloti.desktop.wm", "show-window-menu", "showWindowMenu", "boolean"],

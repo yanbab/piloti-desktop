@@ -1,11 +1,13 @@
 import * as React from "react";
-import { CopyIcon, EraserIcon, ListPlusIcon, PauseIcon, PlayIcon, WrenchIcon } from "lucide-react";
+import { CopyIcon, EraserIcon, ListPlusIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
-import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { Segmented } from "@/ui/components/ui/segmented";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
+import { BootView, JournalView } from "@/apps/logs/SystemViews";
 import type { LogsHost } from "@/apps/logs/host";
 import { appendLogEntries, chipSelection, matchesLogFilter } from "@/apps/logs/filter";
 
@@ -31,6 +33,8 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [paused, setPaused] = React.useState(false);
   const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
   const lastId = React.useRef(0);
+  const [source, setSource] = React.useState<"shell" | "journal" | "boot">("shell");
+  const [refresh, setRefresh] = React.useState(0);
 
   React.useEffect(() => {
     if (paused) return;
@@ -96,11 +100,24 @@ export function LogsApp({ host }: { host: LogsHost }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       <HeaderBar>
-        <HeaderBar.Start>
-          <HeaderHeading>{errorCount > 0 ? _("Logs (%s errors)", errorCount) : _("Logs")}</HeaderHeading>
-        </HeaderBar.Start>
+        <HeaderBar.Title interactive>
+          <Segmented
+            value={source}
+            onChange={setSource}
+            options={[
+              { id: "shell", label: _("Desktop") },
+              { id: "journal", label: _("System") },
+              { id: "boot", label: _("Boot") },
+            ]}
+          />
+        </HeaderBar.Title>
         <HeaderBar.End>
-          <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />
+          {source !== "boot" && <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />}
+          {source !== "shell" && (
+            <HeaderButton icon={RefreshCwIcon} label={_("Refresh")} onClick={() => setRefresh((n) => n + 1)} />
+          )}
+          {source === "shell" && (
+            <>
           <HeaderButton
             icon={ListPlusIcon}
             label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
@@ -114,9 +131,15 @@ export function LogsApp({ host }: { host: LogsHost }) {
             label={_("Copy visible")}
             onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
           />
+            </>
+          )}
           <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
         </HeaderBar.End>
       </HeaderBar>
+      {source === "journal" && <JournalView host={host} query={text} refresh={refresh} />}
+      {source === "boot" && <BootView host={host} refresh={refresh} />}
+      {source === "shell" && (
+        <>
       <div className="px-2 py-1">
         <ChipToggles
           options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
@@ -125,6 +148,8 @@ export function LogsApp({ host }: { host: LogsHost }) {
         />
       </div>
       <LogView rows={rows} empty={_("Nothing logged yet.")} />
+        </>
+      )}
     </div>
   );
 }

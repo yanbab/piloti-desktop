@@ -2,6 +2,7 @@
 // It asks the shell for the lines over the app contract (`devlog.read`).
 import * as React from "react";
 import { mountModuleApp } from "@/apps/module-app";
+import { runText } from "@/platform/shared/system-commands";
 import type { LogsHost } from "@/apps/logs/host";
 import { LogsApp } from "@/apps/logs/LogsApp";
 
@@ -12,6 +13,7 @@ export const main = mountModuleApp(
       read: (after, limit) => module.calls.devlog.read(after, limit),
       setVerbose: (verbose) => module.calls.devlog.setVerbose(verbose),
       openDevtools: () => void module.calls.apps.launch("console"),
+      run: (argv) => runText({ processes: module.processes }, argv),
     };
     return () => <LogsApp host={host} />;
   },

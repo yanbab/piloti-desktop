@@ -5,6 +5,8 @@ import { addressSuggestions, readBrowserHistory } from "@/core/address/web-histo
 import type { AddressSuggestion } from "@/core/address/types";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { readBrowserBookmarks } from "@/shell/windows/browser-bookmarks";
+import { listFsRecentEntries } from "@/platform/shared/fs-bridge";
+import { LAUNCHER_SETTINGS_PANES, type LauncherSourceId } from "@/core/system/launcher-sources";
 import { usePiloti } from "@/platform/shared/piloti";
 import { getEngine } from "@/core/ports/engine";
 import { listPathPrograms } from "@/platform/shared/system-commands";
@@ -214,7 +216,7 @@ const LIST_BOTTOM_MARGIN = 24;
 
 export const Launcher = React.memo(function Launcher() {
   countRender("Launcher");
-  const settings = useDesktopSettings(["installedWebApps", "muted", "themeMode"]);
+  const settings = useDesktopSettings(["doNotDisturb", "installedWebApps", "launcherHiddenSources", "muted", "nightLight", "themeMode"]);
   const updateSettings = useUpdateSettings();
   const { compositor } = useCapabilities();
   const { pluginCommands } = usePlugins();
@@ -258,7 +260,15 @@ export const Launcher = React.memo(function Launcher() {
     tileWindow,
     toggleMaximizeWindow,
     openAltTab,
+    toggleOverview,
+    toggleMinimizeWindow,
+    toggleFullscreenWindow,
+    closeWindow,
   } = useWindowActions();
+  const searches = React.useCallback(
+    (source: LauncherSourceId) => !settings.launcherHiddenSources?.includes(source),
+    [settings.launcherHiddenSources],
+  );
 
   const [searchQuery, setSearchQueryState] = React.useState(
     () => persistedLauncherQuery
@@ -381,6 +391,19 @@ export const Launcher = React.memo(function Launcher() {
     };
   }, [launcherOpen, piloti, searchQuery, systemServices]);
 
+  // The files GTK apps and Piloti opened last.
+  const [recentFiles, setRecentFiles] = React.useState<readonly { path: string; name: string; kind: string }[]>([]);
+  React.useEffect(() => {
+    if (!launcherOpen || !searches("recent-files")) return;
+    let current = true;
+    void listFsRecentEntries(piloti)
+      .then((list) => current && setRecentFiles(list.slice(0, 60)))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [launcherOpen, piloti, searches]);
+
   // Pages from the browser's bookmarks and history.
   const pageMatches = React.useMemo(
     () =>
@@ -411,7 +434,7 @@ export const Launcher = React.memo(function Launcher() {
     if (!launcherOpen) return [];
     const out: { heading: string; items: PaletteEntry[] }[] = [];
 
-    if (mathResult) {
+    if (mathResult && searches("calculator")) {
       out.push({
         heading: "Calculator",
         items: [
@@ -492,7 +515,7 @@ export const Launcher = React.memo(function Launcher() {
       });
     }
 
-    if (typedProgram) {
+    if (typedProgram && searches("commands")) {
       out.push({
         heading: "Run Command",
         items: [
@@ -746,7 +769,38 @@ export const Launcher = React.memo(function Launcher() {
       out.push({ heading: "Folders", items: folderItems });
     }
 
-    if (pageMatches.length > 0) {
+    const fileEntry = (file: (typeof recentFiles)[number], score: number): PaletteEntry => ({
+      value: `recent-file:${file.path}`,
+      score,
+      icon: file.kind === "directory" ? <FolderIcon className="size-4" /> : <FileIcon className="size-4" />,
+      label: file.name,
+      hint: file.path.replace(`${VFS_HOME}/`, "~/"),
+      onSelect: () =>
+        runAndClose(() => void openPath(file.path, { kind: file.kind === "directory" ? "directory" : "file" })),
+    });
+    if (searches("recent-files")) {
+      const files =
+        tokens.length === 0
+          ? recentFiles.slice(0, 4).map((f) => fileEntry(f, 0))
+          : filterAndSort(recentFiles.map((f) => fileEntry(f, scoreMatch(tokens, f.name, f.path)))).slice(0, 6);
+      if (files.length > 0) out.push({ heading: "Recent Files", items: files });
+    }
+
+    if (tokens.length > 0 && searches("settings")) {
+      const panes = filterAndSort(
+        LAUNCHER_SETTINGS_PANES.map((pane) => ({
+          value: `settings:${pane.id}`,
+          score: scoreMatch(tokens, _(pane.label), `${pane.label} ${pane.keywords} settings`),
+          icon: <SettingsIcon className="size-4" />,
+          label: _(pane.label),
+          hint: _("Settings"),
+          onSelect: () => runAndClose(() => launchApp("settings", { payload: pane.id })),
+        })),
+      );
+      if (panes.length > 0) out.push({ heading: "Settings", items: panes });
+    }
+
+    if (searches("pages") && pageMatches.length > 0) {
       out.push({
         heading: "Pages",
         items: pageMatches.map((m) => ({
@@ -763,7 +817,14 @@ export const Launcher = React.memo(function Launcher() {
       });
     }
 
-    if (tokens.length > 0) {
+    if (tokens.length > 0 && searches("actions")) {
+      const action = (id: string, label: string, keywords: string, icon: React.ReactNode, run: () => void): PaletteEntry => ({
+        value: `act:${id}`,
+        score: scoreMatch(tokens, _(label), `${label} ${keywords}`),
+        icon,
+        label: _(label),
+        onSelect: () => runAndClose(run),
+      });
       const actionEntries: PaletteEntry[] = [
       {
         value: "act:screenshot",
@@ -948,6 +1009,24 @@ export const Launcher = React.memo(function Launcher() {
         onSelect: () => runAndClose(() => lockSession()),
       },
     ];
+      actionEntries.push(
+        action("overview", "Show Overview", "windows workspaces expose", <LayersIcon className="size-4" />, () => toggleOverview()),
+        action("dnd", settings.doNotDisturb ? "Turn Off Do Not Disturb" : "Turn On Do Not Disturb", "notifications silence", <BellRingIcon className="size-4" />, () =>
+          updateSettings({ doNotDisturb: !settings.doNotDisturb }),
+        ),
+        action("night-light", settings.nightLight ? "Turn Off Night Light" : "Turn On Night Light", "warm colors eyes", <MoonIcon className="size-4" />, () =>
+          updateSettings({ nightLight: !settings.nightLight }),
+        ),
+        action("terminal", "New Terminal", "shell console", <TerminalIcon className="size-4" />, () => launchApp("terminal", { forceNew: true })),
+        action("logs", "Open Logs", "journal boot errors", <FileIcon className="size-4" />, () => launchApp("logs")),
+        ...(focusedWindowId
+          ? [
+              action("minimize", "Minimize Focused Window", "hide", <Maximize2Icon className="size-4" />, () => toggleMinimizeWindow(focusedWindowId)),
+              action("fullscreen", "Full Screen Focused Window", "", <Maximize2Icon className="size-4" />, () => toggleFullscreenWindow(focusedWindowId)),
+              action("close", "Close Focused Window", "quit", <Maximize2Icon className="size-4" />, () => closeWindow(focusedWindowId)),
+            ]
+          : []),
+      );
       const filteredActions = filterAndSort(actionEntries);
       if (filteredActions.length > 0) {
         out.push({ heading: "Actions", items: filteredActions });
@@ -971,7 +1050,7 @@ export const Launcher = React.memo(function Launcher() {
     }
 
     const webQuery = searchQuery.trim();
-    if (webQuery && !detectedUrl && !mathResult && !looksLikePath(webQuery)) {
+    if (searches("web") && webQuery && !detectedUrl && !mathResult && !looksLikePath(webQuery)) {
       out.push({
         heading: _("Web Search"),
         items: [
@@ -1027,6 +1106,14 @@ export const Launcher = React.memo(function Launcher() {
     windows,
     xdgUserDirs,
     compositor,
+    recentFiles,
+    searches,
+    settings.doNotDisturb,
+    settings.nightLight,
+    toggleOverview,
+    toggleMinimizeWindow,
+    toggleFullscreenWindow,
+    closeWindow,
   ]);
 
   const firstItemValue = sections[0]?.items[0]?.value ?? "";

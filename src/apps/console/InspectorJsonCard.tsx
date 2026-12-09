@@ -1,18 +1,15 @@
 import * as React from "react";
-import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
-import "react-obj-view/dist/react-obj-view.css";
+import { JsonTree } from "@/apps/console/JsonTree";
 
 export function InspectorJsonCard({
   title,
   data,
   themeMode,
-  expandLevel = 1,
   count,
 }: {
   title: string;
   data: unknown;
   themeMode: string;
-  expandLevel?: number;
   count?: number;
 }) {
   const isObject = typeof data === "object" && data !== null;
@@ -28,19 +25,7 @@ export function InspectorJsonCard({
       </div>
       <div className="p-3">
         {isObject ? (
-          <ObjectView
-            valueGetter={() => data}
-            name={title}
-            expandLevel={expandLevel}
-            style={
-              {
-                ...(themeMode === "light" ? themeGitHubLight : themeOneDark),
-                backgroundColor: "transparent",
-                "--bigobjview-bg-color": "transparent",
-                fontSize: "var(--ui-font-body)",
-              } as React.CSSProperties
-            }
-          />
+          <JsonTree data={data as object} themeMode={themeMode} />
         ) : (
           <pre className="font-mono text-ui-body text-ui-label-secondary select-text">
             {String(data ?? "null")}

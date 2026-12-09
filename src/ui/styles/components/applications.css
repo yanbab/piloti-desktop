@@ -307,9 +307,29 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: var(--ui-font-small);
+    font-variant-numeric: tabular-nums;
     color: var(--ui-label-secondary);
+  }
+  .piloti-apps-progress-line[data-status="error"] {
+    color: var(--ui-red);
+  }
+
+  .piloti-apps-progress-stop {
+    display: flex;
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--ui-red) 16%, transparent);
+    color: var(--ui-red);
+    outline: none;
+  }
+  .piloti-apps-progress-stop:hover,
+  .piloti-apps-progress-stop:focus-visible {
+    background-color: color-mix(in srgb, var(--ui-red) 28%, transparent);
   }
 
   .piloti-apps-progress-trigger {
@@ -333,6 +353,8 @@
 
   .piloti-apps-progress-track {
     position: relative;
+    display: block;
+    flex-shrink: 0;
     width: 8.5rem;
     height: 0.375rem;
     overflow: hidden;
@@ -388,8 +410,8 @@
   }
 
   .piloti-apps-progress-logs {
-    max-height: 10.5rem;
-    overflow-y: auto;
+    max-height: 12.5rem;
+    overflow: auto;
     padding: 0.5rem 1rem 0.625rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: var(--ui-font-caption);
@@ -398,8 +420,7 @@
   }
 
   .piloti-apps-log-line {
-    white-space: pre-wrap;
-    word-break: break-word;
+    white-space: pre;
     color: var(--ui-label-secondary);
   }
   .piloti-apps-log-line[data-stream="cmd"] {
@@ -408,6 +429,23 @@
   }
   .piloti-apps-log-line[data-stream="stderr"] {
     color: var(--ui-red);
+  }
+
+  .piloti-apps-runtime-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.625rem 1rem;
+  }
+  .piloti-apps-runtime-row + .piloti-apps-runtime-row {
+    border-top: 1px solid var(--ui-separator);
+  }
+  .piloti-apps-runtime-meta {
+    flex-shrink: 0;
+    text-align: right;
+    font-size: var(--ui-font-small);
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-label-secondary);
   }
 
   .piloti-apps-badge {

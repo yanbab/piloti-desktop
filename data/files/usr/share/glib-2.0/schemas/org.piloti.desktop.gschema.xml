@@ -173,6 +173,11 @@
       <default>false</default>
     </key>
   </schema>
+  <schema id="org.piloti.desktop.launcher" path="/org/piloti/desktop/launcher/">
+    <key name="hidden-sources" type="as">
+      <default>@as []</default>
+    </key>
+  </schema>
   <schema id="org.piloti.desktop.wm" path="/org/piloti/desktop/wm/">
     <key name="decoration-mode" type="s">
       <default>'auto'</default>

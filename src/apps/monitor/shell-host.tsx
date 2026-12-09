@@ -1,5 +1,6 @@
 /** Monitor in a shell window, or in the demo's iframe. */
 import * as React from "react";
+import type { StorageUsage } from "@/core/system/storage-usage";
 import type { ShellHost } from "@/core/ports/shell-host";
 import { getEngine } from "@/core/ports/engine";
 import { appIconThemes, createAppDescriber } from "@/core/apps/describe-apps";
@@ -12,11 +13,18 @@ import { createShellAppHost } from "@/platform/shared/app-shell-host";
 import { createFrameShellHost } from "@/platform/shared/app-frame-shell";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { usePiloti, type Piloti } from "@/platform/shared/piloti";
-import { readSystemSample } from "@/platform/shared/system-commands";
+import { readStorageUsage, readSystemSample } from "@/platform/shared/system-commands";
 import { type MonitorAppInfo, type MonitorHost } from "@/apps/monitor/host";
 import { MonitorApp } from "@/apps/monitor/MonitorApp";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { useShellHost } from "@/ui/hooks/use-shell-host";
+
+/** The demo has no disk. */
+const DEMO_STORAGE: StorageUsage = {
+  size: 250e9,
+  used: 168e9,
+  categories: { documents: 74e9, packages: 11e9, flatpak: 24e9, appData: 9e9, var: 14e9, cache: 6e9, trash: 2e9, other: 28e9 },
+};
 
 type Describe = MonitorHost["describeApps"];
 
@@ -28,6 +36,9 @@ function createHost(
   return {
     shell,
     readSample: (options) => readSystemSample(piloti, options),
+    readStorage: getEngine().capabilities.systemServices
+      ? (onUsage) => readStorageUsage(piloti, onUsage)
+      : async (onUsage) => onUsage(DEMO_STORAGE),
     ...apps,
     simulatedProcesses: !getEngine().capabilities.systemServices,
   };

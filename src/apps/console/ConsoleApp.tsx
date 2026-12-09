@@ -1,16 +1,15 @@
 import * as React from "react";
-import { DatabaseIcon, GaugeIcon, ScrollTextIcon, WrenchIcon } from "lucide-react";
+import { ScrollTextIcon } from "lucide-react";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import { AdvancedPane } from "@/apps/console/AdvancedPane";
-import { AppsModule } from "@/apps/console/AppsModule";
 import { PerformanceSection } from "@/apps/console/PerformanceSection";
 import { StateSection } from "@/apps/console/StateSection";
-import { WindowsSection } from "@/apps/console/WindowsSection";
-import { HeaderBar, HeaderButton, HeaderHeading } from "@/ui/components/elements/header-bar";
-import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
+import { AppContent, AppWindow } from "@/ui/components/elements/app-window";
+import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { GroupedForm } from "@/ui/components/ui/grouped-form";
+import { Segmented } from "@/ui/components/ui/segmented";
 import { useWindowManager } from "@/ui/context/DesktopStateContext";
-import { resolveConsoleSection, SECTION_IDS, type ConsoleSectionId } from "@/apps/console/sections";
+import { resolveConsoleSection, type ConsoleSectionId } from "@/apps/console/sections";
 import { _ } from "@/core/util/i18n";
 import {
   parseVfsStateString,
@@ -27,9 +26,9 @@ export function ConsoleApp({ initialModule }: { initialModule?: string }) {
     const fromPayload = resolveConsoleSection(initialModule);
     if (fromPayload) return fromPayload;
     try {
-      return resolveConsoleSection(readVfsStateString(VFS_STATE_PATHS.devtoolsModule)?.trim()) ?? "tools";
+      return resolveConsoleSection(readVfsStateString(VFS_STATE_PATHS.devtoolsModule)?.trim()) ?? "tests";
     } catch {
-      return "tools";
+      return "tests";
     }
   });
 
@@ -55,75 +54,31 @@ export function ConsoleApp({ initialModule }: { initialModule?: string }) {
     }
   }, [active]);
 
-  const sections: { id: ConsoleSectionId; label: string; icon: React.ReactNode }[] = [
-    { id: "tools", label: _("Tools"), icon: <WrenchIcon className="size-4" /> },
-    { id: "registry", label: _("Registry"), icon: <DatabaseIcon className="size-4" /> },
-    { id: "performance", label: _("Performance"), icon: <GaugeIcon className="size-4" /> },
+  const sections: { id: ConsoleSectionId; label: string }[] = [
+    { id: "tests", label: _("Tests") },
+    { id: "data", label: _("Data") },
+    { id: "rendering", label: _("Rendering") },
   ];
-  const current = sections.find((s) => s.id === active);
-  useWindowTitle(current?.label ?? null);
-
-  const sidebarRef = React.useRef<HTMLElement | null>(null);
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const { highlightedId, onSidebarKeyDown, onSidebarKeyUp, onContentKeyDown } = useSidebarKeyboardNav({
-    itemIds: [...SECTION_IDS],
-    activeId: active,
-    onActivate: (id) => setActive(id),
-    sidebarRef,
-    contentRef,
-  });
-
-  const sidebarItems: SidebarItem[] = sections.map((s) => ({
-    id: s.id,
-    label: s.label,
-    icon: s.icon,
-    selected: highlightedId === s.id,
-    onClick: () => setActive(s.id),
-  }));
+  useWindowTitle(sections.find((s) => s.id === active)?.label ?? null);
 
   return (
-    <AppSplitView
-      title={_("DevTools")}
-      sidebarItems={sidebarItems}
-      sidebarWidthClass="w-[176px]"
-      sidebarId="devtools-sidebar"
-      sidebarRef={sidebarRef}
-      onSidebarKeyDown={onSidebarKeyDown}
-      onSidebarKeyUp={onSidebarKeyUp}
-      contentClassName="bg-ui-window"
-      header={() => (
-        <HeaderBar>
-          <HeaderBar.Start>
-            <HeaderHeading>{current?.label ?? ""}</HeaderHeading>
-          </HeaderBar.Start>
-          <HeaderBar.End>
-            {/* The trace of the shell lives in its own app, out of the shell. */}
-            <HeaderButton icon={ScrollTextIcon} label={_("Logs")} onClick={() => launchApp("logs")} />
-          </HeaderBar.End>
-        </HeaderBar>
-      )}
-    >
-      {({ onContentScroll }) => (
-        <div
-          ref={contentRef}
-          onKeyDown={onContentKeyDown}
-          onScroll={onContentScroll}
-          className="min-h-0 flex-1 overflow-auto p-4"
-        >
-          {active === "tools" && <AdvancedPane />}
-          {active === "registry" && <StateSection />}
-          {active === "performance" && (
-            <div className="space-y-6">
-              <PerformanceSection />
-              <WindowsSection />
-              <div>
-                <HeaderHeading className="mb-2">{_("Apps")}</HeaderHeading>
-                <AppsModule />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </AppSplitView>
+    <AppWindow>
+      <HeaderBar>
+        <HeaderBar.Title interactive>
+          <Segmented value={active} options={sections} onChange={setActive} />
+        </HeaderBar.Title>
+        <HeaderBar.End>
+          {/* The trace of the shell lives in its own app, out of the shell. */}
+          <HeaderButton icon={ScrollTextIcon} label={_("Logs")} onClick={() => launchApp("logs")} />
+        </HeaderBar.End>
+      </HeaderBar>
+      <AppContent key={active}>
+        <GroupedForm>
+          {active === "tests" && <AdvancedPane />}
+          {active === "data" && <StateSection />}
+          {active === "rendering" && <PerformanceSection />}
+        </GroupedForm>
+      </AppContent>
+    </AppWindow>
   );
 }

@@ -1,4 +1,11 @@
 import * as React from "react";
+import { closestCenter, DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { ShortcutsSection } from "@/apps/settings/ShortcutsSection";
+import { showKeyboardLayout } from "@/platform/shared/system-commands";
+import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
+import { DRAG_THRESHOLD } from "@/ui/fx/drag-feedback";
+import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { Button } from "@/ui/components/ui/button";
 import {
   Dialog,
@@ -18,7 +25,6 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
-import { Input } from "@/ui/components/ui/input";
 import { Segmented } from "@/ui/components/ui/segmented";
 import {
   Select,
@@ -27,9 +33,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import { CheckIcon, PlusIcon, Trash2Icon } from "@/ui/components/ui/symbols";
+import { CheckIcon, EyeIcon, PlusIcon, Trash2Icon } from "@/ui/components/ui/symbols";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
-import { changeKeymap, keymapName, type KeymapEntry } from "@/core/keyboard/keymaps";
+import { keymapName, type KeymapEntry } from "@/core/keyboard/keymaps";
 import {
   isListedKeyboard,
   keyboardDescription,
@@ -140,6 +146,72 @@ function AddKeyboardDialog({
   );
 }
 
+function KeymapRow({
+  id,
+  label,
+  unlisted,
+  selected,
+  removable,
+  showable,
+  onSelect,
+  onShow,
+  onRemove,
+}: {
+  id: string;
+  label: string;
+  unlisted: boolean;
+  selected: boolean;
+  removable: boolean;
+  showable: boolean;
+  onSelect: () => void;
+  onShow: () => void;
+  onRemove: () => void;
+}) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <GroupedFormRow
+      ref={setNodeRef}
+      {...listeners}
+      style={{
+        transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
+        transition,
+        position: "relative",
+        zIndex: isDragging ? 1 : undefined,
+      }}
+    >
+      <button
+        type="button"
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 cursor-default items-center gap-2 text-left outline-none focus-visible:ui-focus-ring"
+        onClick={onSelect}
+      >
+        <CheckIcon className={selected ? "size-4 shrink-0" : "invisible size-4 shrink-0"} />
+        <GroupedFormRowLabel>
+          <GroupedFormRowTitle>{label}</GroupedFormRowTitle>
+          {unlisted && (
+            <GroupedFormRowDescription>{_("Not in the system's keyboard list.")}</GroupedFormRowDescription>
+          )}
+        </GroupedFormRowLabel>
+      </button>
+      <GroupedFormRowControl className="gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${_("Show Keyboard Layout")}: ${label}`}
+          title={_("Show Keyboard Layout")}
+          disabled={!showable}
+          onClick={onShow}
+        >
+          <EyeIcon className="size-4" />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label={`${_("Remove")} ${label}`} disabled={!removable} onClick={onRemove}>
+          <Trash2Icon className="size-4" />
+        </Button>
+      </GroupedFormRowControl>
+    </GroupedFormRow>
+  );
+}
+
 export function KeyboardPane() {
   const piloti = usePiloti();
   const settings = useDesktopSettings(["computerModel", "keyboardLayout"]);
@@ -150,13 +222,14 @@ export function KeyboardPane() {
   const system = useSystemKeyboard();
   const syncSystem = system.sync;
   const [adding, setAdding] = React.useState(false);
+  const [noViewer, setNoViewer] = React.useState(false);
+  const { systemServices } = useCapabilities();
   // A keymap to switch to once the compositor has read the new config.
   const [pending, setPending] = React.useState("");
 
   const wanted = pending || live.active || settings.keyboardLayout;
   const found = keymaps?.findIndex((km) => km.name === wanted) ?? -1;
   const index = Math.max(found, 0);
-  const current: KeymapEntry | undefined = keymaps?.[index];
 
   const typeOn = React.useCallback(
     (name: string) => {
@@ -180,16 +253,19 @@ export function KeyboardPane() {
     void saveKeymaps(piloti, next);
   };
 
-  const change = (fields: Parameters<typeof changeKeymap>[2]) => {
-    if (!keymaps) return;
-    const next = changeKeymap(keymaps, index, fields);
-    apply(next, next[index].name);
-  };
-
   const remove = (at: number) => {
     if (!keymaps || keymaps.length < 2) return;
     const next = keymaps.filter((_km, i) => i !== at);
     apply(next, at === index ? next[0].name : keymaps[index].name);
+  };
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }));
+  const reorder = ({ active, over }: DragEndEvent) => {
+    if (!keymaps || !over || active.id === over.id) return;
+    const from = keymaps.findIndex((km) => km.name === active.id);
+    const to = keymaps.findIndex((km) => km.name === over.id);
+    if (from < 0 || to < 0) return;
+    apply(arrayMove(keymaps, from, to), keymaps[index].name);
   };
 
   const add = (layout: string, variant: string) => {
@@ -220,85 +296,46 @@ export function KeyboardPane() {
               </GroupedFormRowDescription>
             </GroupedFormRow>
           )}
-          {keymaps?.map((km, at) => {
-            const label = _(keyboardDescription(rules, km.layout, km.variant));
-            return (
-              <GroupedFormRow key={km.name}>
-                <button
-                  type="button"
-                  aria-pressed={at === index}
-                  className="flex min-w-0 flex-1 cursor-default items-center gap-2 text-left outline-none focus-visible:ui-focus-ring"
-                  onClick={() => typeOn(km.name)}
-                >
-                  <CheckIcon className={at === index ? "size-4 shrink-0" : "invisible size-4 shrink-0"} />
-                  <GroupedFormRowLabel>
-                    <GroupedFormRowTitle>{label}</GroupedFormRowTitle>
-                    {rules && !isListedKeyboard(rules, km.layout, km.variant, km.model) && (
-                      <GroupedFormRowDescription>
-                        {_("Not in the system's keyboard list.")}
-                      </GroupedFormRowDescription>
-                    )}
-                  </GroupedFormRowLabel>
-                </button>
-                <GroupedFormRowControl>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`${_("Remove")} ${label}`}
-                    disabled={keymaps.length < 2}
-                    onClick={() => remove(at)}
-                  >
-                    <Trash2Icon className="size-4" />
-                  </Button>
-                </GroupedFormRowControl>
-              </GroupedFormRow>
-            );
-          })}
-          <GroupedFormRow>
-            <Button variant="ghost" disabled={!keymaps || !rules} onClick={() => setAdding(true)}>
-              <PlusIcon className="size-4" />
-              {_("Add Input Source…")}
-            </Button>
-          </GroupedFormRow>
+          {keymaps && (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
+              <DndKitDragSession />
+              <SortableContext items={keymaps.map((km) => km.name)} strategy={verticalListSortingStrategy}>
+                {keymaps.map((km, at) => (
+                  <KeymapRow
+                    key={km.name}
+                    id={km.name}
+                    label={_(keyboardDescription(rules, km.layout, km.variant))}
+                    unlisted={Boolean(rules && !isListedKeyboard(rules, km.layout, km.variant, km.model))}
+                    selected={at === index}
+                    removable={keymaps.length > 1}
+                    showable={systemServices}
+                    onSelect={() => typeOn(km.name)}
+                    onShow={() => void showKeyboardLayout(piloti, km.layout, km.variant).then((ok) => setNoViewer(!ok))}
+                    onRemove={() => remove(at)}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
+          )}
+          {noViewer && (
+            <GroupedFormRow>
+              <GroupedFormRowDescription>{_("Install tecla to show the keyboard layout.")}</GroupedFormRowDescription>
+            </GroupedFormRow>
+          )}
+          <button
+            type="button"
+            data-slot="grouped-form-row"
+            className="ui-form-row"
+            disabled={!keymaps || !rules}
+            onClick={() => setAdding(true)}
+          >
+            <span className="flex items-center gap-2">
+              <PlusIcon className="size-4 shrink-0" />
+              <GroupedFormRowTitle>{_("Add Input Source…")}</GroupedFormRowTitle>
+            </span>
+          </button>
         </GroupedFormGroup>
       </GroupedFormSection>
-
-      {current && rules && (
-        <GroupedFormSection>
-          <GroupedFormSectionTitle>{_("Selected Keyboard")}</GroupedFormSectionTitle>
-          <GroupedFormGroup>
-            <ChoiceRow
-              title={_("Layout")}
-              value={current.layout}
-              choices={rules.layouts}
-              onChange={(layout) => change({ layout })}
-            />
-            <ChoiceRow
-              title={_("Variant")}
-              value={current.variant}
-              choices={rules.variants[current.layout] ?? []}
-              defaultLabel={_("Default")}
-              onChange={(variant) => change({ variant })}
-            />
-            <ChoiceRow
-              title={_("Model")}
-              value={current.model}
-              choices={rules.models}
-              defaultLabel={_("Default")}
-              onChange={(model) => change({ model })}
-            />
-            <GroupedFormRow>
-              <Input
-                className="w-full"
-                aria-label={_("Test the keyboard")}
-                placeholder={_("Type here to test the keyboard")}
-                spellCheck={false}
-                autoComplete="off"
-              />
-            </GroupedFormRow>
-          </GroupedFormGroup>
-        </GroupedFormSection>
-      )}
 
       <GroupedFormSection>
         <GroupedFormGroup>
@@ -319,6 +356,8 @@ export function KeyboardPane() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
+
+      <ShortcutsSection model={settings.computerModel === "mac" ? "mac" : "pc"} />
 
       {rules && (
         <AddKeyboardDialog rules={rules} open={adding} onClose={() => setAdding(false)} onAdd={add} />

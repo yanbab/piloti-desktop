@@ -39,6 +39,9 @@ export function KeyboardMenu() {
     pushNotification({ appName: "Piloti", summary: _("Keyboard"), body: missing });
   };
 
+  // One layout: nothing to choose, no menu in the bar.
+  if ((keymaps?.length ?? 0) < 2) return null;
+
   return (
     <KeyboardLayoutSwitcher
       sideOffset={6}

@@ -10,6 +10,7 @@ import { hostFiles } from "@/core/files/host-files";
 import { getEngine } from "@/core/ports/engine";
 import { commandExists, runText } from "./exec";
 import { PTY_BRIDGE_PY } from "./pty-bridge";
+import { createTerminalScreen } from "@/core/util/terminal-screen";
 
 export type { FlatpakAppEntry };
 
@@ -23,7 +24,13 @@ export interface FlatpakStreamUpdate {
   line: string;
   progress: number | null;
   stream?: "stdout" | "stderr";
+  /** The screen line this is: a redraw of it replaces what was there. */
+  row?: string;
 }
+
+/** The size programs draw their progress for. */
+const PTY_COLS = 80;
+const PTY_ROWS = 12;
 
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 const PROGRESS_GLYPHS_RE = /[=#>─━█▓▒░-]{3,}/g;
@@ -190,6 +197,54 @@ export async function listInstalledFlatpaks(
   ]);
   if (!out) return [];
   return parseFlatpakListOutput(out);
+}
+
+export interface FlatpakRuntime {
+  /** `id/arch/branch`, once per installation. */
+  ref: string;
+  name: string;
+  description?: string;
+  version?: string;
+  /** As flatpak writes it: `1.1 GB`. */
+  size?: string;
+  /** Installed apps that run on it. */
+  apps: number;
+}
+
+/**
+ * `flatpak list --runtime --columns=ref,name,description,version,size`, with the
+ * output of `flatpak list --app --columns=runtime` to count who uses each.
+ */
+export function parseFlatpakRuntimes(runtimes: string, appRuntimes: string): FlatpakRuntime[] {
+  const users = new Map<string, number>();
+  for (const line of appRuntimes.split(/\r?\n/)) {
+    const ref = line.trim();
+    if (ref) users.set(ref, (users.get(ref) ?? 0) + 1);
+  }
+  const results = new Map<string, FlatpakRuntime>();
+  for (const line of runtimes.split(/\r?\n/)) {
+    const [ref, name, description, version, size] = line.split("\t").map((part) => part.trim());
+    if (!ref || !name) continue;
+    const short = ref.replace(/^runtime\//, "");
+    results.set(short, {
+      ref: short,
+      name,
+      description: description || undefined,
+      // Runtimes often have only their branch.
+      version: version || short.split("/")[2],
+      size: size || undefined,
+      apps: users.get(short) ?? 0,
+    });
+  }
+  return [...results.values()].sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name));
+}
+
+export async function listFlatpakRuntimes(piloti: Piloti): Promise<FlatpakRuntime[]> {
+  const [runtimes, apps] = await Promise.all([
+    runText(piloti, ["flatpak", "list", "--runtime", "--columns=ref,name,description,version,size"]),
+    runText(piloti, ["flatpak", "list", "--app", "--columns=runtime"]),
+  ]);
+  return parseFlatpakRuntimes(runtimes ?? "", apps ?? "");
 }
 
 interface FlathubPopularHit {
@@ -493,7 +548,7 @@ async function runStreamingFlatpakCommand(
     // Run inside a pseudo-terminal so `flatpak` emits live progress bars, percentages, and speeds.
     const usePty = await commandExists(piloti, "python3").catch(() => false);
     const spawnArgv = usePty
-      ? ["python3", "-c", PTY_BRIDGE_PY, "100", "24", ...argv]
+      ? ["python3", "-c", PTY_BRIDGE_PY, String(PTY_COLS), String(PTY_ROWS), ...argv]
       : argv;
     const launchRes = await piloti.processes.spawn(
       spawnArgv,
@@ -537,37 +592,30 @@ async function runStreamingFlatpakCommand(
       ) => {
         const reader = stream.getReader();
         const decoder = new TextDecoder();
-        let carry = "";
+        const screen = createTerminalScreen(PTY_COLS, PTY_ROWS);
+        const name = isStderr ? "stderr" : "stdout";
+        const draw = (text: string) => {
+          for (const { row, text: drawn } of screen.write(text)) {
+            const line = cleanFlatpakOutputLine(drawn);
+            if (!line) continue;
+            if (isStderr) lastStderrLine = line;
+            else lastStdoutLine = line;
+            onUpdate?.({
+              line: drawn,
+              progress: parseFlatpakProgress(line),
+              stream: name,
+              row: `${name}:${row}`,
+            });
+          }
+        };
         try {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            if (!value) continue;
-            carry += decoder.decode(value, { stream: true });
-            const parts = carry.split(/[\r\n]+/);
-            carry = parts.pop() ?? "";
-            for (const part of parts) {
-              const cleaned = cleanFlatpakOutputLine(part);
-              if (!cleaned) continue;
-              if (isStderr) lastStderrLine = cleaned;
-              else lastStdoutLine = cleaned;
-              onUpdate?.({
-                line: cleaned,
-                progress: parseFlatpakProgress(cleaned),
-                stream: isStderr ? "stderr" : "stdout",
-              });
-            }
+            // Without a pseudo-terminal, a new line does not return the cursor.
+            if (value) draw(decoder.decode(value, { stream: true }));
           }
-          const trailing = cleanFlatpakOutputLine(carry + decoder.decode());
-          if (trailing) {
-            if (isStderr) lastStderrLine = trailing;
-            else lastStdoutLine = trailing;
-            onUpdate?.({
-              line: trailing,
-              progress: parseFlatpakProgress(trailing),
-              stream: isStderr ? "stderr" : "stdout",
-            });
-          }
+          draw(decoder.decode());
         } catch {
           // stream closed
         }
@@ -656,7 +704,7 @@ export async function probeFlatpakInstallRequirements(
     const usePty = await commandExists(piloti, "python3").catch(() => false);
     const cmd = ["flatpak", "install", "--user", "--", remote, appId];
     const spawnArgv = usePty
-      ? ["python3", "-c", PTY_BRIDGE_PY, "100", "24", ...cmd]
+      ? ["python3", "-c", PTY_BRIDGE_PY, String(PTY_COLS), String(PTY_ROWS), ...cmd]
       : cmd;
     const spawned = await piloti.processes.spawn(spawnArgv, { stdin: true });
     const proc = spawned.match({ Ok: (p) => p, Err: () => null });
@@ -1214,34 +1262,32 @@ export async function runAptUpgrade(
   }
 }
 
+/** Plain `Progress:` lines: the fancy bar needs a scrolling region. */
+const aptInstallArgv = (target: string) => [
+  "pkexec", "apt", "-o", "Dpkg::Progress-Fancy=0", "-o", "APT::Color=0", "install", "-y", "--", target,
+];
+
 /** Installs a Debian APT package by name. Needs polkit (`pkexec`). */
 export async function installAptPackage(
   piloti: Piloti,
-  packageName: string
-): Promise<{ ok: boolean; error?: string }> {
+  packageName: string,
+  onUpdate?: (update: FlatpakStreamUpdate) => void,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
   const pkg = packageName.trim();
   if (!pkg || !/^[a-z0-9][a-z0-9+.-]+$/i.test(pkg)) {
     return { ok: false, error: "Invalid APT package name" };
   }
-  try {
-    const res = await piloti.processes.run(["pkexec", "apt", "install", "-y", "--", pkg]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0
-          ? { ok: true }
-          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
-      Err: (err) => ({ ok: false, error: String(err) }),
-    });
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
+  return runStreamingFlatpakCommand(piloti, aptInstallArgv(pkg), onUpdate, signal);
 }
 
 /** Installs a local `.deb` file through apt (resolves its dependencies). Needs polkit (`pkexec`). */
 export async function installDebPackage(
   piloti: Piloti,
-  debPath: string
-): Promise<{ ok: boolean; error?: string }> {
+  debPath: string,
+  onUpdate?: (update: FlatpakStreamUpdate) => void,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
   if (
     !debPath ||
     debPath.startsWith("-") ||
@@ -1251,18 +1297,7 @@ export async function installDebPackage(
   ) {
     return { ok: false, error: "Invalid local .deb package path" };
   }
-  try {
-    const res = await piloti.processes.run(["pkexec", "apt", "install", "-y", "--", debPath]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0
-          ? { ok: true }
-          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
-      Err: (err) => ({ ok: false, error: String(err) }),
-    });
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
+  return runStreamingFlatpakCommand(piloti, aptInstallArgv(debPath), onUpdate, signal);
 }
 
 /** Installs a `.flatpakref` / `.flatpak` file for the current user. */

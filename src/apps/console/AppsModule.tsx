@@ -20,7 +20,6 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { readRendererMemory, type RendererMemory } from "@/platform/shared/system-commands";
 import { Button } from "@/ui/components/ui/button";
 import {
-  GroupedForm,
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
@@ -123,7 +122,7 @@ export function AppsModule() {
 
   const timings = appTimings();
   return (
-    <GroupedForm>
+    <>
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Run in their own process")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
@@ -182,6 +181,6 @@ export function AppsModule() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
-    </GroupedForm>
+    </>
   );
 }

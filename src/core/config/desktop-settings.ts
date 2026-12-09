@@ -45,6 +45,8 @@ export interface DesktopSettings {
   clockShowDay: boolean;
   clockShowDate: boolean;
   showBatteryPercentage: boolean;
+  /** Sources of `core/system/launcher-sources.ts` switched off. */
+  launcherHiddenSources: string[];
   reduceMotion: boolean;
   /** Animation speed: 2 plays every effect twice as fast, 0.5 twice as slow. */
   animationSpeed: number;
@@ -148,6 +150,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   clockShowDay: false,
   clockShowDate: false,
   showBatteryPercentage: false,
+  launcherHiddenSources: [],
   reduceMotion: false,
   animationSpeed: 1,
   moreTransparency: true,

@@ -7,6 +7,7 @@ export {
   ensurePolkitAgent,
   startPilotiPolkitAgent,
   openAppModule,
+  sendToAppModule,
   tellModulesMoved,
 } from "@/platform/native";
 export type {

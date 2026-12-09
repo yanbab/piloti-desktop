@@ -18,7 +18,6 @@ import {
 } from "@/core/xdg/xdg-badge-count";
 import { Button } from "@/ui/components/ui/button";
 import {
-  GroupedForm,
   GroupedFormExpanderRow,
   GroupedFormGroup,
   GroupedFormRow,
@@ -31,6 +30,8 @@ import {
 } from "@/ui/components/ui/grouped-form";
 import { Switch } from "@/ui/components/ui/switch";
 import { _ } from "@/core/util/i18n";
+import { AppsModule } from "@/apps/console/AppsModule";
+import { DesktopToolsSection } from "@/apps/console/DesktopToolsSection";
 import {
   buildAutostartOverrideDesktopContent,
   mergeAutostartEntries,
@@ -120,10 +121,18 @@ export function AdvancedPane() {
   );
 
   return (
-    <GroupedForm>
+    <>
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("General")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Runtime Engine")}</GroupedFormRowTitle>
+              <GroupedFormRowDescription>
+                {_("Active engine: %s.", compositor ? "engine:native" : "engine:web")}
+              </GroupedFormRowDescription>
+            </GroupedFormRowLabel>
+          </GroupedFormRow>
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Restart Piloti")}</GroupedFormRowTitle>
@@ -232,26 +241,11 @@ export function AdvancedPane() {
         </GroupedFormGroup>
       </GroupedFormSection>
 
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Portals")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          <GroupedFormRow>
-            <PortalTestButtons />
-          </GroupedFormRow>
-        </GroupedFormGroup>
-      </GroupedFormSection>
+      <DesktopToolsSection />
 
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Testing")}</GroupedFormSectionTitle>
+        <GroupedFormSectionTitle>{_("Simulate")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Runtime Engine")}</GroupedFormRowTitle>
-              <GroupedFormRowDescription>
-                {_("Active engine: %s.", compositor ? "engine:native" : "engine:web")}
-              </GroupedFormRowDescription>
-            </GroupedFormRowLabel>
-          </GroupedFormRow>
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Simulated USB Pen Drive")}</GroupedFormRowTitle>
@@ -392,7 +386,16 @@ export function AdvancedPane() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
-    </GroupedForm>
+      <GroupedFormSection>
+        <GroupedFormSectionTitle>{_("Portals")}</GroupedFormSectionTitle>
+        <GroupedFormGroup>
+          <GroupedFormRow>
+            <PortalTestButtons />
+          </GroupedFormRow>
+        </GroupedFormGroup>
+      </GroupedFormSection>
+      <AppsModule />
+    </>
   );
 }
 

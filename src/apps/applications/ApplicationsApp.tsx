@@ -41,6 +41,7 @@ import {
   type SortMode,
 } from "@/apps/applications/data";
 import { FeaturedBanner, FlatpakAppIcon } from "@/apps/applications/FeaturedBanner";
+import { RuntimesSection } from "@/apps/applications/RuntimesSection";
 import { ProgressFooter } from "@/apps/applications/ProgressFooter";
 import { COLLECTION_APPS } from "@/core/data/app-store-collections";
 import { readVfsStateJson, VFS_STATE_PATHS, writeVfsStateJson } from "@/core/state/vfs-state";
@@ -783,7 +784,7 @@ export function ApplicationsApp({
       command: string;
       initialStatus: string;
       run: (
-        pushLine: (line: string, progress: number | null, stream?: "stdout" | "stderr") => void,
+        pushLine: (line: string, progress: number | null, stream?: "stdout" | "stderr", row?: string) => void,
         signal: AbortSignal,
       ) => Promise<{ ok: boolean; canceled?: boolean; error?: string }>;
       onSuccess?: () => Promise<void> | void;
@@ -818,11 +819,16 @@ export function ApplicationsApp({
         rawLine: string,
         progress: number | null,
         stream: "stdout" | "stderr" = "stdout",
+        row?: string,
       ) => {
         const msg = formatFlatpakStatusMessage(rawLine) || rawLine;
         setActiveOp((prev) => {
           if (!prev || prev.id !== id) return prev;
-          const appended = [...prev.logs, nextLog(rawLine, stream)];
+          const at = row ? prev.logs.findIndex((l) => l.row === row) : -1;
+          const appended =
+            at >= 0
+              ? prev.logs.map((l, i) => (i === at ? { ...l, text: rawLine } : l))
+              : [...prev.logs, { ...nextLog(rawLine, stream), row }];
           const logs =
             appended.length > MAX_OPERATION_LOG_LINES
               ? appended.slice(appended.length - MAX_OPERATION_LOG_LINES)
@@ -937,7 +943,7 @@ export function ApplicationsApp({
                 { delayMs: 300, line: `Deploying ${item.appId} (95%)`, progress: 95 },
                 { delayMs: 180, line: `Installation complete.`, progress: 100 },
               ],
-              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
               signal,
             );
           }
@@ -950,7 +956,7 @@ export function ApplicationsApp({
             piloti,
             item.appId,
             remote,
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         },
@@ -1013,7 +1019,7 @@ export function ApplicationsApp({
                 { delayMs: 250, line: `Pruning unused exports…`, progress: 85 },
                 { delayMs: 150, line: `Uninstall complete.`, progress: 100 },
               ],
-              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
               signal,
             );
           }
@@ -1021,7 +1027,7 @@ export function ApplicationsApp({
             installation: item.installation,
             deleteData,
             signal,
-            onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
+            onUpdate: ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
           });
         },
         onSuccess: async () => {
@@ -1086,13 +1092,13 @@ export function ApplicationsApp({
                 { delayMs: 320, line: `Downloading delta (75%)`, progress: 75 },
                 { delayMs: 180, line: `Update complete.`, progress: 100 },
               ],
-              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
               signal,
             );
           }
           return updateFlatpakApp(piloti, appId, {
             signal,
-            onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
+            onUpdate: ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
           });
         },
         onSuccess: async () => {
@@ -1123,13 +1129,13 @@ export function ApplicationsApp({
               { delayMs: 320, line: `Updating 2/2… (75%)`, progress: 75 },
               { delayMs: 180, line: `Update complete.`, progress: 100 },
             ],
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         }
         return updateAllFlatpaks(piloti, {
           signal,
-          onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
+          onUpdate: ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
         });
       },
       onSuccess: async () => {
@@ -1157,13 +1163,13 @@ export function ApplicationsApp({
               { delayMs: 220, line: `Updating appstream data for flathub…`, progress: 50 },
               { delayMs: 200, line: `Update complete.`, progress: 100 },
             ],
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         }
         return refreshFlatpakAppstream(piloti, {
           signal,
-          onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
+          onUpdate: ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
         });
       },
       onSuccess: async () => {
@@ -1192,7 +1198,7 @@ export function ApplicationsApp({
               { delayMs: 220, line: "Checking APT package lists…", progress: 50 },
               { delayMs: 200, line: "All packages are up to date.", progress: 100 },
             ],
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         }
@@ -1224,7 +1230,7 @@ export function ApplicationsApp({
               { delayMs: 320, line: "Upgrading system packages…", progress: 75 },
               { delayMs: 200, line: "Done.", progress: 100 },
             ],
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         }
@@ -1260,12 +1266,10 @@ export function ApplicationsApp({
     [launchApp, notify, systemServices],
   );
 
-  // Handle initial payload (`appstream://...` or `install:flatpak:<path>`).
-  const handledPayloadRef = React.useRef<string | undefined>(undefined);
-  React.useEffect(() => {
-    if (!initialPayload || handledPayloadRef.current === initialPayload) return;
-    handledPayloadRef.current = initialPayload;
-    const parsed = parseFlatpakPayload(initialPayload);
+  // What a link asks for (`appstream://…`, `apt://…`, `install:flatpak:<path>`),
+  // at start or while the window is open.
+  const handlePayload = React.useCallback((payload: string) => {
+    const parsed = parseFlatpakPayload(payload);
     if (!parsed) return;
     if (parsed.kind === "uninstall") {
       setPendingUninstall(parsed.appId);
@@ -1304,13 +1308,16 @@ export function ApplicationsApp({
                 { delayMs: 260, line: `Reading package lists…`, progress: 30 },
                 { delayMs: 280, line: `Setting up ${pkg}…`, progress: 100 },
               ],
-              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
               signal,
             );
           }
-          const res = await installAptPackage(piloti, pkg);
-          if (res.ok) pushLine(`Installed ${pkg}.`, 100, "stdout");
-          return res;
+          return installAptPackage(
+            piloti,
+            pkg,
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
+            signal,
+          );
         },
         onSuccess: async () => {
           if (systemServices) {
@@ -1339,13 +1346,16 @@ export function ApplicationsApp({
                 { delayMs: 260, line: `Unpacking ${name}…`, progress: 45 },
                 { delayMs: 240, line: `Setting up ${name}…`, progress: 100 },
               ],
-              ({ line, progress, stream }) => pushLine(line, progress, stream),
+              ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
               signal,
             );
           }
-          const res = await installDebPackage(piloti, filePath);
-          if (res.ok) pushLine(`Installed ${name}.`, 100, "stdout");
-          return res;
+          return installDebPackage(
+            piloti,
+            filePath,
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
+            signal,
+          );
         },
         onSuccess: async () => {
           if (systemServices) {
@@ -1372,13 +1382,13 @@ export function ApplicationsApp({
               { delayMs: 300, line: `Installing package (80%)`, progress: 80 },
               { delayMs: 180, line: `Installation complete.`, progress: 100 },
             ],
-            ({ line, progress, stream }) => pushLine(line, progress, stream),
+            ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
             signal,
           );
         }
         return installFlatpakFile(piloti, filePath, {
           signal,
-          onUpdate: ({ line, progress, stream }) => pushLine(line, progress, stream),
+          onUpdate: ({ line, progress, stream, row }) => pushLine(line, progress, stream, row),
         });
       },
       onSuccess: async () => {
@@ -1390,7 +1400,13 @@ export function ApplicationsApp({
       successNotify: { summary: _("Installed %s", name), body: filePath },
       errorNotify: { summary: _("Failed to install %s", name), fallbackBody: _("Flatpak file install failed") },
     });
-  }, [initialPayload, piloti, refreshApps, refreshInstalled, refreshUpdatesList, selectItem, startOperation, systemServices]);
+  }, [piloti, refreshApps, refreshInstalled, refreshUpdatesList, selectItem, startOperation, systemServices]);
+  const handledPayloadRef = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (!initialPayload || handledPayloadRef.current === initialPayload) return;
+    handledPayloadRef.current = initialPayload;
+    handlePayload(initialPayload);
+  }, [initialPayload, handlePayload]);
 
   // Menu commands integration (`piloti:app-action` + `publishWindowMenuState`).
   React.useEffect(() => {
@@ -1411,14 +1427,7 @@ export function ApplicationsApp({
       if (!detail?.actionId) return;
       if (detail.windowId && detail.windowId !== windowId) return;
       if (detail.actionId.startsWith("piloti:open-path:")) {
-        const parsed = parseFlatpakPayload(detail.actionId.slice("piloti:open-path:".length));
-        if (parsed?.kind === "app") {
-          setCategory("all");
-          setQuery(parsed.appId);
-          selectItem(`flatpak:${parsed.appId}`);
-        } else if (parsed?.kind === "uninstall") {
-          setPendingUninstall(parsed.appId);
-        }
+        handlePayload(detail.actionId.slice("piloti:open-path:".length));
         return;
       }
       switch (detail.actionId) {
@@ -1449,7 +1458,7 @@ export function ApplicationsApp({
     };
     window.addEventListener("piloti:app-action", onAction);
     return () => window.removeEventListener("piloti:app-action", onAction);
-  }, [handleRefreshCatalog, selectItem, windowId]);
+  }, [handlePayload, handleRefreshCatalog, selectItem, windowId]);
 
   const {
     highlightedId,
@@ -2208,6 +2217,9 @@ export function ApplicationsApp({
                     })}
                   </div>
                 </section>
+              )}
+              {category === "installed" && !mimeFilter && (
+                <RuntimesSection query={query} installed={installedEntries} />
               )}
             </>
           )}

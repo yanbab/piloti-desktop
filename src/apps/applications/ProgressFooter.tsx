@@ -1,6 +1,6 @@
 import * as React from "react";
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "@/ui/components/ui/symbols";
-import { Button } from "@/ui/components/ui/button";
+import { ChevronDownIcon, ChevronUpIcon, } from "@/ui/components/ui/symbols";
+import { SquareIcon } from "lucide-react";
 import { _ } from "@/core/util/i18n";
 import type { ActiveOperation } from "./data";
 
@@ -65,20 +65,14 @@ export const ProgressFooter = React.memo(function ProgressFooter({
     <div className="piloti-apps-progress-footer">
       <div className="piloti-apps-progress-bar-row">
         <div className="piloti-apps-progress-status-group">
+          {/* The program's own words; a heading only while it has none. */}
           <span
             data-status={operation.status}
-            className="piloti-apps-progress-kind"
+            title={operation.statusMessage || undefined}
+            className="piloti-apps-progress-line"
           >
-            {statusHeading(operation)}
+            {operation.statusMessage || statusHeading(operation)}
           </span>
-          {operation.statusMessage && (
-            <span
-              title={operation.statusMessage}
-              className="piloti-apps-progress-line"
-            >
-              {operation.statusMessage}
-            </span>
-          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -130,16 +124,15 @@ export const ProgressFooter = React.memo(function ProgressFooter({
           </button>
 
           {isRunning && (
-            <Button
+            <button
               type="button"
-              size="sm"
-              variant="ghost"
               aria-label={_("Cancel")}
+              title={_("Cancel")}
               onClick={onCancel}
+              className="piloti-apps-progress-stop"
             >
-              <XIcon className="mr-1 size-3" />
-              {_("Cancel")}
-            </Button>
+              <SquareIcon className="size-2.5" fill="currentColor" />
+            </button>
           )}
         </div>
       </div>

@@ -1,5 +1,4 @@
 import { getWorkArea } from "@/core/windows/window-presentation";
-import { parseStoreLink, parseUninstallLink } from "@/core/apps/app-link";
 import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
@@ -28,7 +27,7 @@ import {
   lookupSpatialWindowBounds,
 } from "@/core/windows/spatial-window-bounds";
 import {
-  openAppModule, tellModulesMoved,
+  openAppModule, sendToAppModule, tellModulesMoved,
 } from "@/platform/shared/desktop-integration";
 import { getRunIn } from "@/core/windows/run-mode";
 import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
@@ -1568,21 +1567,27 @@ export function useWindowsValue(
 
       switch (plan.kind) {
         case "focus": {
+          // Applications is told about a link by message, not through the payload read at start.
+          const link = appId === "applications" ? options?.payload : undefined;
           const { patch } = plan;
-          if (patch) {
+          if (patch && !link) {
             setShellWindows((prev) =>
               prev.map((w) => (w.id === plan.windowId ? { ...w, ...patch } : w))
             );
           }
           if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
           focusWindow(plan.windowId);
-          // A running Applications window hears of the link; its payload is only read at start.
-          if (appId === "applications" && (parseStoreLink(options?.payload) || parseUninstallLink(options?.payload))) {
-            window.dispatchEvent(
-              new CustomEvent("piloti:app-action", {
-                detail: { windowId: plan.windowId, actionId: `piloti:open-path:${options!.payload}` },
-              }),
-            );
+          if (link) {
+            const open = combinedWindowsRef.current.find((w) => w.id === plan.windowId);
+            if (resolveAppModuleByUrl(open?.browserUrl)) {
+              void sendToAppModule(piloti, appId, link).catch(() => {});
+            } else {
+              window.dispatchEvent(
+                new CustomEvent("piloti:app-action", {
+                  detail: { windowId: plan.windowId, actionId: `piloti:open-path:${link}` },
+                }),
+              );
+            }
           }
           return;
         }

@@ -49,6 +49,8 @@ import {
   type WidgetLayout,
   type WidgetSize,
 } from "@/apps/monitor/widget-grid";
+import { StorageCard } from "@/ui/components/ui/storage-card";
+import type { StorageUsage } from "@/core/system/storage-usage";
 import { XIcon } from "@/ui/components/ui/symbols";
 import { PilotiBrandIllustration } from "@/ui/components/elements/PilotiLogo";
 
@@ -61,10 +63,10 @@ import { PilotiBrandIllustration } from "@/ui/components/elements/PilotiLogo";
  * app names and icons. It runs in the shell or in its own process.
  */
 
-const TICK_MS = 2000;
-const HISTORY = 30;
+const TICK_MS = 1000;
+const HISTORY = 60;
 /** Proportional memory is read every this many samples. */
-const PSS_EVERY = 5;
+const PSS_EVERY = 10;
 
 type WidgetId = "memory" | "cpu" | "apps";
 const GRID_COLS = 2;
@@ -75,7 +77,7 @@ const WIDGET_SIZES: Record<WidgetId, WidgetSize> = {
   apps: { cols: 2, rows: 1 },
 };
 // The meters' row has a set height (half of a small window); the list takes the rest.
-const METERS_PX = 184;
+const METERS_PX = 212;
 const METERS_HEIGHT = `min(${METERS_PX}px, 50%)`;
 /** The icon theme's name for the "System" line. */
 const COMPUTER_ICON = "computer";
@@ -207,7 +209,6 @@ function Widget({
   titleHidden,
   cell,
   elementRef,
-  footer,
   children,
 }: {
   id: WidgetId;
@@ -215,8 +216,6 @@ function Widget({
   titleHidden?: boolean;
   cell: { col: number; row: number };
   elementRef: (id: WidgetId, el: HTMLElement | null) => void;
-  /** A smaller box under the widget's own, moved with it. */
-  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { listeners, setNodeRef, transform, isDragging } = useDraggable({ id });
@@ -252,7 +251,6 @@ function Widget({
           {!titleHidden && <h2 className={TITLE}>{title}</h2>}
           {children}
         </section>
-        {footer}
       </div>
     </div>
   );
@@ -329,14 +327,14 @@ function swapParts(swap: NonNullable<MemoryBreakdown["swap"]>): StackedBarPart[]
 function SwapBox({ used, total, swap }: { used: number; total: number; swap?: MemoryBreakdown["swap"] }) {
   const parts = swap ? swapParts(swap) : [];
   return (
-    <section data-slot="monitor-widget" aria-label={_("Swap")} className={cn(BOX, "shrink-0 gap-1 px-3 py-2")}>
+    <div aria-label={_("Swap")} role="group" className="mt-auto flex shrink-0 flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className={TITLE}>{_("Swap")}</h2>
         <span className={cn(CAPTION, "truncate")}>{_("%s of %s", formatMb(used), formatMb(total))}</span>
       </div>
       <StackedBar parts={parts} total={total} format={formatMb} className="h-1.5" />
       {parts.filter((part) => part.value > 0).length > 1 && <StackedBarLegend parts={parts} />}
-    </section>
+    </div>
   );
 }
 
@@ -423,7 +421,7 @@ function AppsWidget({
         columns={[
           { id: "name", label: _("Name") },
           { id: "memory", label: _("Memory"), align: "right", width: "96px" },
-          { id: "cpu", label: _("CPU"), align: "right", width: "80px" },
+          { id: "cpu", label: _("Processor"), align: "right", width: "96px" },
         ]}
         sort={sort}
         onSort={(column) => {
@@ -520,6 +518,23 @@ function useAppInfo(host: MonitorHost, runningIds: string): Record<string, Monit
   return info;
 }
 
+/** Read once, when the window opens: measuring folders is not free. */
+function useStorage(host: MonitorHost) {
+  const [usage, setUsage] = React.useState<StorageUsage | null>(null);
+  const [measuring, setMeasuring] = React.useState(true);
+  React.useEffect(() => {
+    let live = true;
+    void host
+      .readStorage((next) => live && setUsage(next))
+      .catch(() => undefined)
+      .finally(() => live && setMeasuring(false));
+    return () => {
+      live = false;
+    };
+  }, [host]);
+  return { usage, measuring };
+}
+
 export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
   const windows = useShellWindows(host);
   const runningIds = Array.from(new Set(windows.map((w) => w.appId))).join(",");
@@ -537,6 +552,7 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
     : clientProcesses;
   const info = useAppInfo(host, runningIds);
   const stats = useSystemStats(host, processes, runningAppIds, info);
+  const storage = useStorage(host);
 
   const quitApp = (appId: string) => {
     for (const w of windows) if (w.appId === appId) host.shell.closeWindow(w.id);
@@ -608,7 +624,7 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
     switch (id) {
       case "cpu":
         return (
-          <Widget key={id} {...props} title={_("CPU")}>
+          <Widget key={id} {...props} title={_("Processor")}>
             <CpuWidget history={stats.cpuHistory} />
           </Widget>
         );
@@ -618,11 +634,9 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
             key={id}
             {...props}
             title={_("Memory")}
-            footer={
-              stats.swapTotalMb > 0 && <SwapBox used={stats.swapUsedMb} total={stats.swapTotalMb} swap={stats.breakdown?.swap} />
-            }
           >
             <MemoryWidget used={stats.memUsedMb} total={stats.memTotalMb} breakdown={stats.breakdown} />
+            {stats.swapTotalMb > 0 && <SwapBox used={stats.swapUsedMb} total={stats.swapTotalMb} swap={stats.breakdown?.swap} />}
           </Widget>
         );
       case "apps":
@@ -661,6 +675,9 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
             {(Object.keys(DEFAULT_LAYOUT) as WidgetId[]).map(renderWidget)}
           </div>
         </DndContext>
+        <div className="p-1.5">
+          <StorageCard {...storage} />
+        </div>
       </div>
     </div>
   );

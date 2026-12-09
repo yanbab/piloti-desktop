@@ -2,7 +2,8 @@ import * as React from "react";
 import { cn } from "@/core/util/utils";
 
 /** Colours of a part: `primary` for the main one, `soft` beside it, `warm` for what is compressed, `faint` for what can be dropped. */
-export type StackedBarTone = "primary" | "soft" | "warm" | "warm-soft" | "faint";
+export type StackedBarTone = "primary" | "soft" | "warm" | "warm-soft" | "faint"
+  | "red" | "orange" | "yellow" | "green" | "teal" | "purple" | "pink" | "gray";
 
 export interface StackedBarPart {
   label: string;
@@ -18,6 +19,14 @@ const TONE: Record<StackedBarTone, string> = {
   warm: "bg-ui-orange",
   "warm-soft": "bg-ui-orange/60",
   faint: "bg-black/15 dark:bg-white/20",
+  red: "bg-red-500",
+  orange: "bg-orange-400",
+  yellow: "bg-yellow-400",
+  green: "bg-green-500",
+  teal: "bg-teal-400",
+  purple: "bg-purple-500",
+  pink: "bg-pink-400",
+  gray: "bg-neutral-400",
 };
 
 /** A bar cut in parts side by side, each with a tooltip. Empty parts take no room. */

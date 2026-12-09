@@ -49,6 +49,8 @@ export interface OperationLogLine {
   id: number;
   text: string;
   stream: "stdout" | "stderr" | "cmd";
+  /** A line the program redraws: the next text for it replaces this one. */
+  row?: string;
 }
 
 export interface ActiveOperation {

@@ -8,4 +8,6 @@ export interface LogsHost {
   setVerbose(verbose: boolean): Promise<void>;
   /** Opens DevTools (the Console), which stays in the shell for now. */
   openDevtools(): void;
+  /** The output of a program; `null` if it failed or there are none (the demo). */
+  run(argv: readonly string[]): Promise<string | null>;
 }

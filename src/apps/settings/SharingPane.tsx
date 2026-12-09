@@ -5,6 +5,7 @@ import {
   readSharingState,
   setLocalHostname,
   setSharingServiceEnabled,
+  SHARING_PROVIDERS,
   type SharingState,
 } from "@/platform/shared/system-commands";
 import { useWindowActions } from "@/ui/context/DesktopStateContext";
@@ -25,6 +26,7 @@ import {
   GroupedFormRow,
   GroupedFormRowControl,
   GroupedFormRowDescription,
+  GroupedFormRowError,
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
@@ -43,7 +45,9 @@ export function SharingPane() {
 
   const [state, setState] = React.useState<SharingState | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  // Services being switched, with the position asked for.
+  const [pending, setPending] = React.useState<Record<string, boolean>>({});
+  const [failures, setFailures] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
 
   const [editHostOpen, setEditHostOpen] = React.useState(false);
@@ -55,6 +59,7 @@ export function SharingPane() {
     try {
       const next = await readSharingState(piloti);
       setState(next);
+      return next;
     } finally {
       setLoading(false);
     }
@@ -92,16 +97,34 @@ export function SharingPane() {
   }, [state, waitingInstall]);
 
   const handleToggle = async (id: string, checked: boolean) => {
-    if (!state || busyId) return;
-    setBusyId(id);
-    setError(null);
-    const err = await setSharingServiceEnabled(piloti, id, checked, state);
-    if (err) {
-      setError(err);
+    if (!state || id in pending) return;
+    setPending((prev) => ({ ...prev, [id]: checked }));
+    setFailures(({ [id]: _gone, ...rest }) => rest);
+    let failure: string | null = null;
+    try {
+      failure = await setSharingServiceEnabled(piloti, id, checked, state);
+      const next = await refresh();
+      // The command can succeed and the service still not follow.
+      if (!failure && next.services.find((s) => s.id === id)?.active !== checked) {
+        failure = checked ? _("The service did not start.") : _("The service did not stop.");
+      }
+    } catch (err) {
+      failure = String(err);
     }
-    await refresh();
-    setBusyId(null);
+    if (failure) setFailures((prev) => ({ ...prev, [id]: failure }));
+    setPending(({ [id]: _done, ...rest }) => rest);
   };
+
+  // The rows are there at once; their state follows.
+  const services =
+    state?.services ??
+    SHARING_PROVIDERS.map((p) => ({
+      ...p,
+      usesPublicDir: Boolean(p.usesPublicDir),
+      installed: false,
+      active: false,
+      address: null,
+    }));
 
   const handleSaveHostname = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,18 +160,17 @@ export function SharingPane() {
         {error && <Banner>{error}</Banner>}
 
         <GroupedFormGroup>
-          {(state?.services ?? []).map((svc) => {
-            const busy = busyId === svc.id;
-            const status = !svc.installed
-              ? "unavailable"
-              : svc.active
-                ? "on"
-                : "off";
-            const statusLabel = !svc.installed
-              ? _("Not installed")
-              : svc.active
-                ? _("On")
-                : _("Off");
+          {services.map((svc) => {
+            const busy = svc.id in pending;
+            const checked = pending[svc.id] ?? svc.active;
+            const status = !state || !svc.installed ? "unavailable" : svc.active ? "on" : "off";
+            const statusLabel = !state
+              ? _("Checking…")
+              : !svc.installed
+                ? _("Not installed")
+                : svc.active
+                  ? _("On")
+                  : _("Off");
 
             return (
               <GroupedFormRow key={svc.id}>
@@ -158,12 +180,13 @@ export function SharingPane() {
                   </GroupedFormRowTitle>
                   <GroupedFormRowDescription>
                     {_(svc.description)}
+                    {failures[svc.id] && <GroupedFormRowError>{failures[svc.id]}</GroupedFormRowError>}
                   </GroupedFormRowDescription>
                 </GroupedFormRowLabel>
                 <GroupedFormRowControl className="flex items-center gap-2">
                   <StatusDot status={status} title={statusLabel} />
                   <Switch
-                    checked={svc.active}
+                    checked={checked}
                     disabled={!svc.installed || busy}
                     onCheckedChange={(checked) => void handleToggle(svc.id, checked)}
                   />
@@ -189,7 +212,9 @@ export function SharingPane() {
                           <GroupedFormRowTitle>{_(svc.title)}</GroupedFormRowTitle>
                           <p className="text-xs opacity-80">{_(svc.description)}</p>
                         </div>
-                        {!svc.installed ? (
+                        {!state ? (
+                          <p className="text-xs opacity-80">{_("Checking…")}</p>
+                        ) : !svc.installed ? (
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-xs opacity-80">{_(svc.installHint)}</p>
                             {svc.aptPackage && (

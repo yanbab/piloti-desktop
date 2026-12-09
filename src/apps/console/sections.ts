@@ -1,24 +1,26 @@
-export type ConsoleSectionId = "tools" | "registry" | "performance";
+export type ConsoleSectionId = "tests" | "data" | "rendering";
 
-export const SECTION_IDS: readonly ConsoleSectionId[] = ["tools", "registry", "performance"];
+export const SECTION_IDS: readonly ConsoleSectionId[] = ["tests", "data", "rendering"];
 
-/** Section ids saved or sent by older versions (Advanced, Infos, State, Apps, Storage). */
+/** Also the section ids saved or sent by older versions. */
 export function resolveConsoleSection(id: string | null | undefined): ConsoleSectionId | null {
   switch (id) {
-    case "tools":
-    case "registry":
-    case "performance":
+    case "tests":
+    case "data":
+    case "rendering":
       return id;
+    case "tools":
     case "advanced":
-      return "tools";
+    case "apps":
+      return "tests";
+    case "registry":
     case "state":
     case "storage":
-      return "registry";
+      return "data";
+    case "performance":
     case "inspector":
-    case "apps":
-      return "performance";
+      return "rendering";
     default:
       return null;
   }
 }
-

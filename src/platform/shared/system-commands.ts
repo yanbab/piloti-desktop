@@ -11,11 +11,13 @@ export { launchDesktopCommand, runText } from "@/platform/native/exec";
 import { commandExists, launchDesktopCommand, x11Environment } from "@/platform/native/exec";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
+export { readStorageUsage } from "@/platform/native/storage-usage";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
 export {
   readSharingState,
   setLocalHostname,
   setSharingServiceEnabled,
+  SHARING_PROVIDERS,
   type SharingContext,
   type SharingProvider,
   type SharingServiceState,
