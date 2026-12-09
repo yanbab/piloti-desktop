@@ -59,6 +59,7 @@ import {
 import {
   clampWindowBounds,
   clampWorkspace,
+  followClientSize,
   resolveWaylandOuterConstraints,
 } from "@/core/windows/window-bounds";
 import { subscribeRenames } from "@/platform/shared/renames";
@@ -716,6 +717,46 @@ export function useWindowsValue(
     updateSettings,
     waylandWindows,
   ]);
+
+  // A client that changes its size hints after mapping (GTK/Qt dialogs that lay
+  // out late, polkit "Details") must not stay clipped in its first frame.
+  const askedSizeRef = React.useRef<Map<string, { width: number; height: number }>>(new Map());
+  React.useEffect(() => {
+    const updates: Array<[string, { width: number; height: number }]> = [];
+    for (const w of waylandWindows) {
+      if (w.parent !== undefined) continue;
+      const meta = waylandMetaRef.current[w.appId];
+      if (!meta || meta.maximized || meta.fullscreen || meta.tiled) continue;
+      const xdgMatch = matchXdgEntryForWaylandWindow(installedXdgAppsRef.current, w.desktopId);
+      const decoMode = windowDecorationModeRef.current;
+      const isCsd =
+        decoMode === "csd" || (decoMode === "auto" && resolveWaylandClientFrame(w, xdgMatch));
+      const asked = resolveWaylandOuterConstraints(w, isCsd, meta.size).defaultSize;
+      const previous = askedSizeRef.current.get(w.appId) ?? null;
+      askedSizeRef.current.set(w.appId, asked);
+      const next = followClientSize(w, isCsd, meta.size, previous ?? asked);
+      if (next) updates.push([w.appId, next]);
+    }
+    for (const id of Array.from(askedSizeRef.current.keys())) {
+      if (!waylandWindows.some((w) => w.appId === id)) askedSizeRef.current.delete(id);
+    }
+    if (updates.length === 0) return;
+    const area = getWorkArea();
+    const dockInset = area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
+    setWaylandMeta((prev) => {
+      const out = { ...prev };
+      for (const [id, size] of updates) {
+        const cur = out[id];
+        if (!cur) continue;
+        const clamped = clampWindowBounds(cur.position, size, screenWidth, screenHeight, {
+          topMargin: 8,
+          bottomInset: dockInset + 8,
+        });
+        out[id] = { ...cur, size: clamped.size, position: clamped.position };
+      }
+      return out;
+    });
+  }, [waylandWindows, screenWidth, screenHeight, setWaylandMeta]);
 
   // Listen to Wayland client window requests (Maximize / Fullscreen)
   React.useEffect(() => {

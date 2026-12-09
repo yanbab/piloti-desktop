@@ -71,10 +71,12 @@ Run `scripts/try.sh --all full`, then:
 11. **Overview:** first opening after login is as quick as the next ones; maximized and minimized windows move straight to their places and back, nothing flies out of the Dock.
 12. **Overview thumbnails:** clicking another desktop zooms from its thumbnail without a side slide; clicking the current one only puts the windows back.
 13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
+14. **Dialogs (GTK/Qt):** `pkexec synaptic` shows the whole "Authenticate" dialog with its buttons (also after opening Details); a Qt dialog with a late layout grows to fit; a dialog you resized by hand keeps its size.
+15. **Dialogs:** a GTK file chooser and a message box stay inside the screen and above the dock when they grow.
 
 ## 3. Suggestions (by domain, at most two)
 
-- **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
+- **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window; remember the size of each dialog per app; centre dialogs on their parent window; a "fit to content" window menu entry for clipped clients.
 - **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
 - **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
 - **Settings:** a search box over all panes; "Reset to defaults" per pane.
