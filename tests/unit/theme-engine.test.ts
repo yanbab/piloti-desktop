@@ -10,6 +10,9 @@ import {
   gtkAccentCss,
   gtk2Rc,
   gtkSettingsIni,
+  compositorThemeConfig,
+  qtPalette,
+  qtPalettePath,
   qtFontString,
   qtStyleFor,
   qtctConf,
@@ -24,6 +27,7 @@ const spec = (over: Partial<ThemeSpec> = {}): ThemeSpec => ({
   ...themeSpecFromSettings({ ...DEFAULT_SETTINGS, accentColor: "green", cursorTheme: "Bibata" }, "dark"),
   ...over,
 });
+import { DEFAULT_ICON_ACCENT_CONFIG, markInheritedAccentIcon, tintIconDataUrl } from "@/core/icons/icon-accent-tint";
 
 describe("theme spec", () => {
   it("follows Piloti's choices only while GNOME sync is on", () => {
@@ -44,12 +48,15 @@ describe("theme spec", () => {
 
 describe("writers", () => {
   it("writes GTK settings.ini keys and keeps the user's", () => {
-    const text = gtkSettingsIni("[Settings]\ngtk-xft-dpi=98304\n", spec({ iconTheme: "Papirus" }));
+    const text = gtkSettingsIni("[Settings]\ngtk-xft-dpi=98304\n", spec({ iconTheme: "Papirus" }), ".config/gtk-3.0");
     expect(text).toContain("gtk-xft-dpi=98304");
-    expect(text).toContain("gtk-application-prefer-dark-theme=1");
+    // GTK 3 gets the variant from the theme name; GTK 4 keeps prefer-dark.
+    expect(text).toContain("gtk-application-prefer-dark-theme=0");
+    expect(text).toContain("gtk-theme-name=Adwaita-dark");
+    expect(gtkSettingsIni("", spec(), ".config/gtk-4.0")).toContain("gtk-application-prefer-dark-theme=1");
     expect(text).toContain("gtk-icon-theme-name=Papirus");
     expect(text).toContain("gtk-cursor-theme-name=Bibata");
-    expect(gtkSettingsIni(text, spec({ iconTheme: "Papirus" }))).toBe(text);
+    expect(gtkSettingsIni(text, spec({ iconTheme: "Papirus" }), ".config/gtk-3.0")).toBe(text);
   });
 
   it("leaves an unchanged file as it is, even without a final newline", () => {
@@ -97,6 +104,38 @@ describe("writers", () => {
   });
 });
 
+describe("accent outside GTK", () => {
+  it("gives Qt a palette with the accent, and takes only its own back", () => {
+    const green = spec();
+    const path = qtPalettePath(green, 6)!;
+    expect(path).toBe(`.config/qt6ct/colors/piloti-${green.accentHex!.slice(1)}-dark.conf`);
+    expect(qtPalette(green, 6).split("\n")[1].split(", ")).toHaveLength(22);
+    expect(qtPalette(green, 5).split("\n")[1].split(", ")).toHaveLength(21);
+    const base = "[Appearance]\ncustom_palette=false\ncolor_scheme_path=/usr/share/qt6ct/colors/airy.conf\n";
+    const on = qtctConf(base, green, true, 6, "/home/u");
+    expect(on).toContain("custom_palette=true");
+    expect(on).toContain(`color_scheme_path=/home/u/${path}`);
+    expect(qtctConf(on, spec({ accentHex: null }), true, 6, "/home/u")).toContain("custom_palette=false");
+    const own = "[Appearance]\ncustom_palette=true\ncolor_scheme_path=/home/u/mine.conf\n";
+    expect(qtctConf(own, green, true, 6, "/home/u")).toContain("color_scheme_path=/home/u/mine.conf");
+    expect(qtPalettePath(spec({ qtStyle: "Kvantum" }), 6)).toBeNull();
+  });
+
+  it("sets accent and cursor in the compositor config, keeping the rest", () => {
+    const base = '{"shell":"/s.js","theme":{"mode":"dark"}}';
+    const text = compositorThemeConfig(base, spec({ accentHex: "#3a944a" }));
+    expect(JSON.parse(text)).toEqual({
+      shell: "/s.js",
+      theme: { mode: "dark", accent_color: "#3a944a", cursor_theme: "Bibata" },
+    });
+    expect(compositorThemeConfig(text, spec({ accentHex: "#3a944a" }))).toBe(text);
+    expect(JSON.parse(compositorThemeConfig(text, spec({ accentHex: null }))).theme.accent_color).toBeUndefined();
+    expect(compositorThemeConfig("not json", spec())).toBe("not json");
+    expect(compositorThemeConfig("", spec())).toBe("");
+    expect(compositorThemeConfig(base, spec({ syncSystem: false }))).toBe(base);
+  });
+});
+
 function fakeHost(gnome: Record<string, string> = {}, adwaita = true) {
   const files = new Map<string, string>();
   const calls = { writes: [] as string[], sets: [] as string[], gets: 0 };
@@ -105,6 +144,7 @@ function fakeHost(gnome: Record<string, string> = {}, adwaita = true) {
     writeText: async (p, t) => (files.set(p, t), calls.writes.push(p), true),
     gsettingsGet: async (s, k) => (calls.gets++, gnome[`${s} ${k}`] ?? null),
     gsettingsSet: async (s, k, v) => (gnome[`${s} ${k}`] = v, calls.sets.push(`${k}=${v}`), true),
+    homeDir: async () => "/home/u",
     adwaitaQtAvailable: async () => adwaita,
   };
   return { host, files, calls, gnome };
@@ -160,7 +200,7 @@ describe("theme applier", () => {
 
 describe("gtk2Rc", () => {
   it("uses Adwaita-dark for the dark scheme and keeps the user's lines", () => {
-    const dark = gtk2Rc('gtk-button-images=1\n', spec({ scheme: "dark", gtkTheme: "Adwaita" }));
+    const dark = gtk2Rc('gtk-button-images=1\n', spec({ scheme: "dark", gtkTheme: "Adwaita-dark" }));
     expect(dark).toContain('gtk-theme-name="Adwaita-dark"');
     expect(dark).toContain("gtk-button-images=1");
     expect(gtk2Rc(dark, spec({ scheme: "light", gtkTheme: "Adwaita" }))).toContain('gtk-theme-name="Adwaita"');
@@ -176,5 +216,18 @@ describe("Qt style plugin probe", () => {
     expect(run.exitCode).toBe(0);
     expect(run.stdout.toString()).toContain("adwaita.so");
     fs.rmSync(dir, { recursive: true });
+  });
+});
+
+describe("Adwaita folders", () => {
+  it("follow the accent, gradient stops included; other Adwaita icons don't", () => {
+    const svg = '<svg><stop stop-color="#62a0ea"/><path d="m0" fill="#438de6"/></svg>';
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    const marked = markInheritedAccentIcon(url, "/usr/share/icons/Adwaita/scalable/places/folder.svg", DEFAULT_ICON_ACCENT_CONFIG)!;
+    const tinted = decodeURIComponent(tintIconDataUrl(marked, "#d56199")!);
+    expect(tinted).toContain(".accent-stop{stop-color:#d56199!important}");
+    expect(tinted).toContain('class="accent-stop"');
+    expect(tinted).toContain('class="accent-darker"');
+    expect(markInheritedAccentIcon(url, "/usr/share/icons/Adwaita/scalable/places/user-trash.svg", DEFAULT_ICON_ACCENT_CONFIG)).toBe(url);
   });
 });
