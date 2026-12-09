@@ -58,6 +58,38 @@ Run `scripts/try.sh --all full`, then:
 11. **Overview:** first opening after login is as quick as the next ones; maximized and minimized windows move straight to their places and back, nothing flies out of the Dock.
 12. **Overview thumbnails:** clicking another desktop zooms from its thumbnail without a side slide; clicking the current one only puts the windows back.
 13. **Terminal (`.deb`):** no empty strip as a tab or with server-side decorations, the first line can be selected; it comes back when one tab is left.
+14. **Live session:** the ISO starts in Light mode with the Piloti theme; files open with a double click; Calamares uses the light Adwaita style and follows dark mode when it is on.
+15. **Settings ▸ Wallpapers:** sections Piloti / My Images / GNOME / Debian, four previews per row, "Show more" expands; picking a picture keeps the Waves in the list and only changes the picture; GNOME and Debian wallpapers from the packages (`gnome-backgrounds`, `desktop-base`) are listed.
+16. **Settings ▸ System:** "Open" on GNOME Settings starts `gnome-control-center`; when it cannot start, the row says so.
+17. **Applications ▸ Discover:** the banner shows the tinted gradient with the blurred icon glow and white text, readable in light and dark; slide changes fade.
+
+## 3. Suggestions (by domain, at most two)
+
+- **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window.
+- **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
+- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
+- **Settings:** a search box over all panes; "Reset to defaults" per pane; wallpaper folders watched for new images; "Rotate automatically" like macOS.
+- **Applications / Discover:** editor's-pick slides with a short text and screenshots; an "Updates" banner with a count; app of the day.
+- **Image / live mode:** a first-run welcome in the live session (language, keyboard, theme); persistence option on the USB stick.
+- **Image / installer / greeter:** Piloti slideshow in Calamares; wallpaper and accent on the greeter.
+- **X11 apps:** a "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.
+- **HiDPI:** auto-pick 200% above 3000 px wide; per-display scale once `setScale` exists.
+- **Folders / Desktop:** "Open With ▸ Other Application…" and "Always open with"; per-folder sort and view memory.
+- **Dock / Launcher / Startup:** dock spinner while an app starts; inline calculator in the Launcher.
+- **Devtools / shell:** export log as issue report; shell `history` with Ctrl+R.
+- **Terminal / Editor / Viewer:** Ctrl+click on paths opens them; Editor auto-save with recovery; Viewer PDF page jump.
+- **Monitor:** memory history graph; pressure warning from `/proc/pressure/memory`.
+- **Menubar / Lock screen:** quick toggles (Wi-Fi, volume); idle auto-lock with dim warning.
+
+## 4. Plan for the open threads
+
+| Thread | Domains | Model / effort |
+|--------|---------|----------------|
+| Shell UI | Alt-Tab, Launcher, Startup notification, plugins | Sonnet 5.5 medium |
+| Window Manager + Tabs + Sessions | | Sonnet 5.5 high |
+| Themes + Design | | Sonnet 5.5 high |
+| Devtools + Piloti shell | | Sonnet 5.5 high |
+| VFS, Portals | | Opus 5.5 high, **user approval required** |
 14. **Dialogs (GTK/Qt):** `pkexec synaptic` shows the whole "Authenticate" dialog with its buttons (also after opening Details); a Qt dialog with a late layout grows to fit; a dialog you resized by hand keeps its size.
 15. **Dialogs:** a GTK file chooser and a message box stay inside the screen and above the dock when they grow.
 1. **Image and installer:** the ISO boots to the splash and greetd auto-login; Calamares installs on an empty disk (UEFI, then BIOS) and reboots into Piloti.
@@ -70,7 +102,6 @@ Run `scripts/try.sh --all full`, then:
 ## 3. Suggestions (one or two per domain)
 
 - **Window Manager / Tabs:** Alt-` same-app cycling; reopen last closed window; remember the size of each dialog per app; centre dialogs on their parent window; a "fit to content" window menu entry for clipped clients.
-- **Animations:** warm up the other lazy panels (lock screen, power dialog) at idle, for the same 300 ms; drag a window onto an Overview thumbnail with a live preview.
 - **Themes:** folder icons of GTK and Qt file managers follow the accent; a "Fix themes" check in Settings (missing Qt or font packages).
 - **WM / Tabs:** reopen last closed window.
 - **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check (missing Qt/font packages).

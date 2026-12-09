@@ -47,12 +47,18 @@ const DESKTOP_TOOLS: readonly {
   pkg: string;
   title: string;
   description: string;
+  /**
+   * Environment for this tool only. GNOME Settings hides its panels and may exit
+   * when XDG_CURRENT_DESKTOP (`Piloti:GNOME` here) is not just `GNOME`.
+   */
+  env?: Record<string, string>;
 }[] = [
   {
     bin: "gnome-control-center",
     pkg: "gnome-control-center",
     title: "GNOME Settings",
     description: "Official GNOME system & GTK configuration",
+    env: { XDG_CURRENT_DESKTOP: "GNOME" },
   },
   {
     bin: "qt6ct",
@@ -115,6 +121,24 @@ export function SystemPane() {
       DESKTOP_TOOLS.map((t) => t.bin),
     ).then((found) => setAvailableTools(found));
   }, [piloti, systemServices]);
+
+  const [failedTools, setFailedTools] = React.useState<ReadonlySet<string>>(() => new Set());
+  const openTool = React.useCallback(
+    (tool: (typeof DESKTOP_TOOLS)[number]) => {
+      setFailedTools((prev) => {
+        if (!prev.has(tool.bin)) return prev;
+        const next = new Set(prev);
+        next.delete(tool.bin);
+        return next;
+      });
+      launchDesktopCommand(piloti, [tool.bin], {
+        extraEnv: tool.env,
+        // The program started and ended with an error: say so instead of nothing.
+        onFailed: () => setFailedTools((prev) => new Set(prev).add(tool.bin)),
+      });
+    },
+    [piloti],
+  );
 
   // After "Install" the package manager runs in another window: re-read when the
   // user comes back and every few seconds meanwhile.
@@ -229,7 +253,9 @@ export function SystemPane() {
                 <GroupedFormRowLabel>
                   <GroupedFormRowTitle>{_(tool.title)}</GroupedFormRowTitle>
                   <GroupedFormRowDescription>
-                    {_(tool.description)}
+                    {failedTools.has(tool.bin)
+                      ? _("Could not start. Run it from a terminal to see the error.")
+                      : _(tool.description)}
                   </GroupedFormRowDescription>
                 </GroupedFormRowLabel>
                 <GroupedFormRowControl>
@@ -237,7 +263,7 @@ export function SystemPane() {
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => void launchDesktopCommand(piloti, [tool.bin])}
+                      onClick={() => openTool(tool)}
                     >
                       {_("Open")}
                     </Button>
