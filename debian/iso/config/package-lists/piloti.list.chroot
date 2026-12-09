@@ -99,7 +99,9 @@ qml6-module-qtquick-templates
 qml6-module-qtqml-workerscript
 qt6ct
 adwaita-qt6
-# Qt 5 apps: Adwaita style, SVG icons (Adwaita/Papirus are SVG), qt5ct platform theme.
+# Qt 5 apps: Wayland platform plugin (without it: "no Qt platform plugin Wayland"), Adwaita style,
+# SVG icons (Adwaita/Papirus are SVG), qt5ct platform theme.
+qtwayland5
 adwaita-qt
 qt5ct
 libqt5svg5
