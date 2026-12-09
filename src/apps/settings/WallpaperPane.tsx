@@ -66,6 +66,8 @@ import {
   buildWallpaperColorCss,
   fileUriToLocalPath,
   localPathToFileUri,
+  WAVES_PICTURE_URI,
+  WAVES_PICTURE_URI_DARK,
   normalizeBackgroundPictureUri,
   parseGnomeBackgroundXml,
   resolveBackgroundRenderSpec,
@@ -138,7 +140,7 @@ function WallpaperThumbnail({
     localPath ? "" : rawUri ?? ""
   );
   // System wallpapers are many and large: load a thumbnail only once visible.
-  const lazy = wp.id.startsWith("system:");
+  const lazy = wp.id.startsWith("system:") || wp.id.startsWith("mine:");
   const [visible, setVisible] = React.useState(!lazy);
   const boxRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
@@ -262,6 +264,64 @@ function WallpaperThumbnail({
   );
 }
 
+/** Pictures Piloti ships (`data/files/usr/share/backgrounds/piloti`). */
+const PILOTI_PICTURES: readonly WallpaperOption[] = [
+  {
+    id: "piloti:waves",
+    name: "Piloti Waves",
+    subtitle: "Piloti",
+    category: "Pictures",
+    backgroundCss: "#0f172a",
+    imageUrl: WAVES_PICTURE_URI,
+    imageUrlDark: WAVES_PICTURE_URI_DARK,
+  },
+];
+
+/** Debian's own artwork (desktop-base, Debian themes); everything else system-wide is GNOME's. */
+const DEBIAN_PATH_RE = /desktop-base|\/debian|\/homeworld|\/futureprototype|\/emerald|\/softwaves|\/lines\b|\/joy\b|\/spacefun/i;
+
+const IMAGES_PER_ROW = 4;
+const MAX_MY_IMAGES = 200;
+
+/** A titled block of previews, four per row, with a "Show more" link past the first row. */
+function WallpaperSection({
+  title,
+  items,
+  action,
+  renderTile,
+  emptyText,
+}: {
+  title: string;
+  items: readonly WallpaperOption[];
+  action?: React.ReactNode;
+  renderTile: (wp: WallpaperOption) => React.ReactNode;
+  emptyText?: string;
+}) {
+  const [expanded, setExpanded] = React.useState(false);
+  if (items.length === 0 && !emptyText && !action) return null;
+  const shown = expanded ? items : items.slice(0, IMAGES_PER_ROW);
+  return (
+    <GroupedFormSection>
+      <div className="flex items-center justify-between gap-2">
+        <GroupedFormSectionTitle>{title}</GroupedFormSectionTitle>
+        <div className="flex items-center gap-1">
+          {action}
+          {items.length > IMAGES_PER_ROW && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? _("Show less") : `${_("Show more")} (${items.length})`}
+            </Button>
+          )}
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <p className="px-1 text-ui-body text-ui-label-secondary">{emptyText}</p>
+      ) : (
+        <div className="grid grid-cols-4 gap-3">{shown.map(renderTile)}</div>
+      )}
+    </GroupedFormSection>
+  );
+}
+
 export function WallpaperPane() {
   const piloti = usePiloti();
   const displays = useDisplays() ?? [];
@@ -270,7 +330,8 @@ export function WallpaperPane() {
   const settings = useDesktopSettings(["accentColor", "customWallpaperColors", "customWallpaperUrl", "gnomeBackground", "wallpaperColorMode", "wallpaperId"]);
   const updateSettings = useUpdateSettings();
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
-  const { realFilesystem } = useCapabilities();
+  const { realFilesystem, systemServices } = useCapabilities();
+  const [imagesRevision, setImagesRevision] = React.useState(0);
   const { xdgUserDirs } = useApps();
   const baseSpec = useResolvedDesktopBackgroundSpec();
   const pluginsCtx = useOptionalPlugins();
@@ -365,6 +426,7 @@ export function WallpaperPane() {
               : settings.gnomeBackground.pictureOptions,
         },
       });
+      setImagesRevision((n) => n + 1);
     },
     [settings.gnomeBackground, updateSettings]
   );
@@ -479,14 +541,67 @@ export function WallpaperPane() {
     return [...fromPlugins, ...builtin];
   }, [pluginsCtx?.pluginWallpapers]);
 
-  const pictureWallpapers = React.useMemo(
+  // Pictures found on this computer: the user's own, and the system's (GNOME, Debian).
+  const [myImages, setMyImages] = React.useState<WallpaperOption[]>([]);
+  const [systemPictures, setSystemPictures] = React.useState<WallpaperOption[]>([]);
+
+  React.useEffect(() => {
+    let active = true;
+    void listFsDir(piloti, picturesDir)
+      .catch(() => [])
+      .then((entries) => {
+        if (!active) return;
+        setMyImages(
+          entries
+            .filter((e) => e.kind === "file" && !e.name.startsWith(".") && IMAGE_FILE_EXT_RE.test(e.name))
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .slice(0, MAX_MY_IMAGES)
+            .map((e) => ({
+              id: `mine:${e.path}`,
+              name: e.name.replace(/\.[^.]+$/, ""),
+              subtitle: _("My Images"),
+              category: "Pictures" as const,
+              backgroundCss: "#0f172a",
+              imageUrl: localPathToFileUri(e.path),
+            })),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [piloti, picturesDir, imagesRevision, realFilesystem]);
+
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let active = true;
+    void listSystemWallpapers(piloti)
+      .catch(() => [] as WallpaperOption[])
+      .then((list) => {
+        if (active) setSystemPictures(list);
+      });
+    return () => {
+      active = false;
+    };
+  }, [piloti, systemServices]);
+
+  const pilotiPictures = React.useMemo<WallpaperOption[]>(
     () => [
-      ...galleryWallpapers.filter(
-        (wp) => wp.category === "Pictures" || Boolean(wp.imageUrl)
-      ),
-      // System wallpapers (Debian, GNOME) are left out until they are tuned.
+      ...PILOTI_PICTURES,
+      ...galleryWallpapers.filter((wp) => wp.category === "Pictures" || Boolean(wp.imageUrl)),
     ],
     [galleryWallpapers]
+  );
+  const gnomePictures = React.useMemo(
+    () => systemPictures.filter((wp) => !DEBIAN_PATH_RE.test(wp.id)),
+    [systemPictures]
+  );
+  const debianPictures = React.useMemo(
+    () => systemPictures.filter((wp) => DEBIAN_PATH_RE.test(wp.id)),
+    [systemPictures]
+  );
+  const pictureWallpapers = React.useMemo(
+    () => [...pilotiPictures, ...myImages, ...systemPictures],
+    [pilotiPictures, myImages, systemPictures]
   );
 
   const activePictureUri =
@@ -605,6 +720,50 @@ export function WallpaperPane() {
     secondaryColorPicker.draft,
   ]);
 
+  // Choosing a picture keeps everything else the wallpaper has (fit, opacity,
+  // colors): only the picture changes, light and dark together.
+  const renderPictureTile = (wp: WallpaperOption) => {
+    const selected =
+      activePictureUri === wp.imageUrl ||
+      (Boolean(wp.imageUrlDark) && activePictureUri === wp.imageUrlDark);
+    const isAdaptive = Boolean(wp.imageUrlDark);
+    const isCatalog = WALLPAPERS.some((c) => c.id === wp.id);
+    return (
+      <button
+        key={wp.id}
+        type="button"
+        title={`${wp.name}${wp.subtitle ? ` — ${wp.subtitle}` : ""}`}
+        aria-label={wp.name}
+        aria-pressed={selected}
+        onClick={() => {
+          updateSettings({
+            wallpaperId: isCatalog ? wp.id : "gnome",
+            customWallpaperUrl: wp.imageUrl ?? "",
+            gnomeBackground: {
+              ...gnomeBg,
+              pictureUri: wp.imageUrl ?? "",
+              pictureUriDark: wp.imageUrlDark ?? wp.imageUrl ?? "",
+              pictureOptions: gnomeBg.pictureOptions === "none" ? "zoom" : gnomeBg.pictureOptions,
+            },
+          });
+        }}
+        className={cn(
+          "group relative overflow-hidden rounded-[8px] transition-all outline-none",
+          selected
+            ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-window"
+            : "opacity-90 hover:opacity-100"
+        )}
+      >
+        <WallpaperThumbnail wp={wp} resolvedTheme={resolvedTheme} accentHex={accentHex} />
+        {isAdaptive && (
+          <span className="pointer-events-none absolute right-1.5 bottom-1.5 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-ui-small font-medium text-white backdrop-blur-xs">
+            <SunMoonIcon className="size-4" />
+          </span>
+        )}
+      </button>
+    );
+  };
+
   useDeviceStripSpec(previewSpec);
 
   return (
@@ -612,76 +771,27 @@ export function WallpaperPane() {
       {/* Scrollable wallpaper pickers below */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <GroupedForm>
-          <GroupedFormSection>
-            <div className="flex items-center justify-between gap-2">
-              <GroupedFormSectionTitle>{_("Pictures")}</GroupedFormSectionTitle>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={openImagePicker}
-              >
+          <WallpaperSection
+            title={_("Piloti")}
+            items={pilotiPictures}
+            renderTile={renderPictureTile}
+          />
+          <WallpaperSection
+            title={_("My Images")}
+            items={[
+              ...(customSelectedPictureOption ? [customSelectedPictureOption] : []),
+              ...myImages,
+            ]}
+            emptyText={_("No images in your Pictures folder")}
+            action={
+              <Button type="button" size="sm" variant="secondary" onClick={openImagePicker}>
                 {_("+ Add image")}
               </Button>
-            </div>
-            <GroupedFormGroup>
-              <div className="grid grid-cols-2 gap-3 p-3.5 sm:grid-cols-3">
-                {[
-                  ...(customSelectedPictureOption
-                    ? [customSelectedPictureOption]
-                    : []),
-                  ...pictureWallpapers,
-                ].map((wp) => {
-                  const selected =
-                    settings.wallpaperId === wp.id ||
-                    activePictureUri === wp.imageUrl ||
-                    (Boolean(wp.imageUrlDark) &&
-                      activePictureUri === wp.imageUrlDark);
-                  const isAdaptive = Boolean(wp.imageUrlDark);
-
-                  return (
-                    <button
-                      key={wp.id}
-                      type="button"
-                      title={`${wp.name}${wp.subtitle ? ` — ${wp.subtitle}` : ""}`}
-                      aria-label={wp.name}
-                      onClick={() => {
-                        updateSettings({
-                          wallpaperId: wp.id.startsWith("custom-picture:") || wp.id.startsWith("system:")
-                            ? "gnome"
-                            : wp.id,
-                          customWallpaperUrl: wp.imageUrl ?? "",
-                          gnomeBackground: {
-                            ...gnomeBg,
-                            pictureUri: wp.imageUrl ?? "",
-                            pictureUriDark: wp.imageUrlDark ?? wp.imageUrl ?? "",
-                            pictureOptions: wp.imageUrl ? "zoom" : "none",
-                          },
-                        });
-                      }}
-                      className={cn(
-                        "group relative overflow-hidden rounded-[8px] transition-all outline-none",
-                        selected
-                          ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-group"
-                          : "opacity-90 hover:opacity-100"
-                      )}
-                    >
-                      <WallpaperThumbnail
-                        wp={wp}
-                        resolvedTheme={resolvedTheme}
-                        accentHex={accentHex}
-                      />
-                      {isAdaptive && (
-                        <span className="pointer-events-none absolute right-1.5 bottom-1.5 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-ui-small font-medium text-white backdrop-blur-xs">
-                          <SunMoonIcon className="size-4" />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </GroupedFormGroup>
-          </GroupedFormSection>
+            }
+            renderTile={renderPictureTile}
+          />
+          <WallpaperSection title={_("GNOME")} items={gnomePictures} renderTile={renderPictureTile} />
+          <WallpaperSection title={_("Debian")} items={debianPictures} renderTile={renderPictureTile} />
 
           <GroupedFormSection>
             <div className="flex items-center justify-between gap-2">
@@ -721,13 +831,13 @@ export function WallpaperPane() {
                 })}
               </div>
             </div>
-            <GroupedFormGroup>
-              <div className="flex flex-wrap gap-3 p-3.5">
+            <div>
+              <div className="flex flex-wrap gap-3">
                 <div
                   className={cn(
                     "group relative size-10 shrink-0 overflow-hidden rounded-full transition-all",
                     isCustomSelected
-                      ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-group"
+                      ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-window"
                       : "opacity-90 hover:opacity-100"
                   )}
                 >
@@ -778,7 +888,7 @@ export function WallpaperPane() {
                       className={cn(
                         "group relative size-10 shrink-0 overflow-hidden rounded-full transition-all outline-none",
                         selected
-                          ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-group"
+                          ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-window"
                           : "opacity-90 hover:opacity-100"
                       )}
                     >
@@ -792,7 +902,7 @@ export function WallpaperPane() {
                   );
                 })}
               </div>
-            </GroupedFormGroup>
+            </div>
           </GroupedFormSection>
 
       <GroupedFormSection>

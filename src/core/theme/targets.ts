@@ -35,10 +35,15 @@ export function gsettingsEntries(spec: ThemeSpec): GSettingsEntry[] {
 
 export const GTK_DIRS = [".config/gtk-4.0", ".config/gtk-3.0"] as const;
 
-/** `[Settings]` keys of GTK's `settings.ini`. */
-export function gtkSettingsEntries(spec: ThemeSpec): [string, string][] {
+/**
+ * `[Settings]` keys of GTK's `settings.ini`. GTK 3 reads `prefer-dark` only at
+ * startup, so with `Adwaita-dark` it stays off: a running app can then go back
+ * to light.
+ */
+export function gtkSettingsEntries(spec: ThemeSpec, dir: (typeof GTK_DIRS)[number]): [string, string][] {
+  const namedDark = dir === ".config/gtk-3.0" && spec.gtkTheme === "Adwaita-dark";
   const entries: [string, string][] = [
-    ["gtk-application-prefer-dark-theme", gtkPreferDark(spec.scheme)],
+    ["gtk-application-prefer-dark-theme", namedDark ? "0" : gtkPreferDark(spec.scheme)],
     ["gtk-theme-name", spec.gtkTheme],
     ["gtk-icon-theme-name", spec.iconTheme],
     ["gtk-cursor-theme-name", spec.cursorTheme],
@@ -47,8 +52,8 @@ export function gtkSettingsEntries(spec: ThemeSpec): [string, string][] {
   return entries.filter(([, value]) => value);
 }
 
-export const gtkSettingsIni = (existing: string, spec: ThemeSpec): string =>
-  upsertIniKeys(existing, gtkSettingsEntries(spec), "Settings");
+export const gtkSettingsIni = (existing: string, spec: ThemeSpec, dir: (typeof GTK_DIRS)[number]): string =>
+  upsertIniKeys(existing, gtkSettingsEntries(spec, dir), "Settings");
 
 // ---- GTK 2 ----------------------------------------------------------------
 
@@ -58,10 +63,9 @@ const RC_END = "# piloti-theme:end";
 
 /** `~/.gtkrc-2.0`: GTK 2 has no dark preference, so dark Adwaita is the `Adwaita-dark` theme. */
 export function gtk2Rc(existing: string, spec: ThemeSpec): string {
-  const theme = spec.scheme === "dark" && spec.gtkTheme === "Adwaita" ? "Adwaita-dark" : spec.gtkTheme;
   const lines: string[] = [];
   const add = (key: string, value: string) => value && lines.push(`${key}="${value}"`);
-  add("gtk-theme-name", theme);
+  add("gtk-theme-name", spec.gtkTheme);
   add("gtk-icon-theme-name", spec.iconTheme);
   add("gtk-cursor-theme-name", spec.cursorTheme);
   add("gtk-font-name", spec.uiFont);
@@ -113,12 +117,98 @@ export function qtFontString(gnomeFont: string, version: QtVersion): string {
   return `"${family},${size},-1,5,${rest}"`;
 }
 
-/** `qtXct.conf`: `[Appearance]` style and icon theme, `[Fonts]` when GNOME's are followed. */
-export function qtctConf(existing: string, spec: ThemeSpec, adwaitaAvailable: boolean, version: QtVersion): string {
+const PALETTE_PREFIX = "piloti-";
+
+/**
+ * Where the palette of the current accent goes, relative to `$HOME`; null when
+ * Qt keeps the style's own colours (default accent, high contrast, own style).
+ * The name changes with the colours, so running apps see a new `qtXct.conf`.
+ */
+export function qtPalettePath(spec: ThemeSpec, version: QtVersion): string | null {
+  if (!spec.accentHex || spec.highContrast || !followsScheme(spec.qtStyle)) return null;
+  return `${QT_CONF[version].dir}/colors/${PALETTE_PREFIX}${spec.accentHex.slice(1)}-${spec.scheme}.conf`;
+}
+
+/**
+ * Adwaita-Qt's colours with the accent as highlight and link. Order of
+ * `QPalette::ColorRole`: WindowText, Button, Light, Midlight, Dark, Mid, Text,
+ * BrightText, ButtonText, Base, Window, Shadow, Highlight, HighlightedText,
+ * Link, LinkVisited, AlternateBase, NoRole, ToolTipBase, ToolTipText,
+ * PlaceholderText, and Accent in Qt 6.
+ */
+export function qtPalette(spec: ThemeSpec, version: QtVersion): string {
+  const accent = spec.accentHex ?? "#3584e4";
+  const [fg, window, light, midlight, dark, mid, text, base, alternate, disabled] =
+    spec.scheme === "dark"
+      ? ["#eeeeec", "#353535", "#5a5a5a", "#464646", "#1b1b1b", "#272727", "#ffffff", "#2d2d2d", "#303030", "#919190"]
+      : ["#2e3436", "#f6f5f4", "#ffffff", "#fbfafa", "#cdc7c2", "#e1dedb", "#000000", "#ffffff", "#f6f5f4", "#929595"];
+  const roles = (foreground: string, textColor: string, highlight: string) =>
+    [
+      foreground, window, light, midlight, dark, mid, textColor, "#ffffff", foreground, base, window, "#000000",
+      highlight, "#ffffff", accent, accent, alternate, "#000000", "#262626", "#ffffff", "#8c8c8c",
+      ...(version === 6 ? [highlight] : []),
+    ].join(", ");
+  return [
+    "[ColorScheme]",
+    `active_colors=${roles(fg, text, accent)}`,
+    `disabled_colors=${roles(disabled, disabled, midlight)}`,
+    `inactive_colors=${roles(fg, text, accent)}`,
+    "",
+  ].join("\n");
+}
+
+/** Sets the accent palette, or takes back Piloti's; a palette the user chose stays. */
+function qtPaletteKeys(existing: string, spec: ThemeSpec, version: QtVersion, home: string): [string, string][] {
+  const current = /^color_scheme_path=(.*)$/m.exec(existing)?.[1] ?? "";
+  const ours = current.includes(`/colors/${PALETTE_PREFIX}`);
+  const custom = /^custom_palette=true$/m.test(existing);
+  if (custom && !ours) return [];
+  const path = qtPalettePath(spec, version);
+  if (path && home) return [["custom_palette", "true"], ["color_scheme_path", `${home}/${path}`]];
+  return custom ? [["custom_palette", "false"]] : [];
+}
+
+/** `qtXct.conf`: `[Appearance]` style, icon theme and accent palette, `[Fonts]` when GNOME's are followed. */
+export function qtctConf(
+  existing: string,
+  spec: ThemeSpec,
+  adwaitaAvailable: boolean,
+  version: QtVersion,
+  home = "",
+): string {
   let text = upsertIniKeys(existing, [["style", qtStyleFor(spec, adwaitaAvailable)]], "Appearance");
+  const palette = qtPaletteKeys(existing, spec, version, home);
+  if (palette.length) text = upsertIniKeys(text, palette, "Appearance");
   if (spec.iconTheme) text = upsertIniKeys(text, [["icon_theme", spec.iconTheme]], "Appearance");
   const fonts: [string, string][] = [];
   if (spec.uiFont) fonts.push(["general", qtFontString(spec.uiFont, version)]);
   if (spec.monoFont) fonts.push(["fixed", qtFontString(spec.monoFont, version)]);
   return fonts.length ? upsertIniKeys(text, fonts, "Fonts") : text;
+}
+
+// ---- Compositor (domicile.json) -------------------------------------------
+
+/**
+ * `theme.accent_color` and `theme.cursor_theme` of the compositor's config:
+ * its settings portal hands the accent to libadwaita and Chromium, and it
+ * draws the pointer. The rest of the file is kept; text that is not a JSON
+ * object (or no file) is left alone, since a bad config stops the session.
+ */
+export function compositorThemeConfig(existing: string, spec: ThemeSpec): string {
+  if (!spec.syncSystem) return existing;
+  let root: unknown;
+  try {
+    root = JSON.parse(existing);
+  } catch {
+    return existing;
+  }
+  if (!root || typeof root !== "object" || Array.isArray(root)) return existing;
+  const config = root as Record<string, unknown>;
+  const theme: Record<string, unknown> = { ...(config.theme as Record<string, unknown> | undefined) };
+  if (spec.accentHex && /^#[0-9a-f]{6}$/i.test(spec.accentHex)) theme.accent_color = spec.accentHex;
+  else delete theme.accent_color;
+  // An object is the user's own theme per mode.
+  if (/^[\w .+-]+$/.test(spec.cursorTheme) && typeof theme.cursor_theme !== "object") theme.cursor_theme = spec.cursorTheme;
+  if (JSON.stringify(theme) === JSON.stringify(config.theme ?? {})) return existing;
+  return `${JSON.stringify({ ...config, theme }, null, 2)}\n`;
 }

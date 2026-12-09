@@ -142,3 +142,16 @@ describe("window-bounds", () => {
   });
 });
 
+
+describe("followClientSize", () => {
+  const { followClientSize } = require("@/core/windows/window-bounds");
+  test("grows a frame below the client minimum", () => {
+    expect(followClientSize({ minWidth: 500, minHeight: 400 }, true, { width: 300, height: 200 }, null)).toEqual({ width: 500, height: 400 });
+  });
+  test("follows a changed size request", () => {
+    expect(followClientSize({ width: 500, height: 420 }, true, { width: 500, height: 300 }, { width: 500, height: 300 })).toEqual({ width: 500, height: 420 });
+  });
+  test("keeps a user-chosen size when the request is unchanged", () => {
+    expect(followClientSize({ width: 500, height: 300 }, true, { width: 700, height: 500 }, { width: 500, height: 300 })).toBeNull();
+  });
+});

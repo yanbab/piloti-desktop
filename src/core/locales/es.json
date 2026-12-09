@@ -1469,4 +1469,9 @@
   "Program": "Programa",
   "User": "Usuario",
   "Sorry, that didn't work. Please try again.": "Lo sentimos, no ha funcionado. Inténtelo de nuevo."
+  "Could not start. Run it from a terminal to see the error.": "No se pudo iniciar. Ejecútelo desde una terminal para ver el error.",
+  "My Images": "Mis imágenes",
+  "No images in your Pictures folder": "No hay imágenes en su carpeta Imágenes",
+  "Piloti Waves": "Olas de Piloti",
+  "Debian": "Debian"
 }
