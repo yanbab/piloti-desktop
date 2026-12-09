@@ -112,6 +112,24 @@ redraws the switcher only, a focus change two window frames and no window
 content, and in a profile of the demo at 4x CPU throttling React's share of a
 switch went from 558 to 394 ms.
 
+## 0c. First opening of the Overview (2026-12-08)
+
+It was slow only the first time because the Overview was `React.lazy`: React 19
+holds what a Suspense fallback reveals for 300 ms. It is now imported directly
+(#118). The lock screen, power dialog, About and on-screen keyboard are still
+lazy and so still pay it once.
+
+VM, three module windows, instrumented builds of the commit before #118 and of
+#118, five shell loads each, alternated; medians in ms, first / second opening.
+
+| click on the desktop dots → | before | after |
+|---|---|---|
+| Overview in the DOM | 315 / 18 | 28 / 21 |
+| second animation frame | 353 / 36 | 44 / 35 |
+
+In the web demo (production build, four windows, three runs) the first opening
+went from 311-358 ms to 15-57 ms.
+
 ## 1. What runs in the main shell process
 
 One renderer, one main thread, for: menubar, dock, launcher, overview, Alt-Tab,
