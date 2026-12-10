@@ -2,6 +2,16 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.15.2 — 2026-12-10
+
+Changes since v0.15.1.
+
+- `e54052b` 0.15.2: Devtools layout, Monitor details, title bar double click
+- `23abf6a` refactor: move debian/ to packaging/{debian,live-iso} and data/files/ to rootfs/
+- `e36aaaf` Logs and DevTools: simpler toolbars, a category menu, boot read once
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.15.1 — 2026-12-10
 
 Changes since v0.15.0.
