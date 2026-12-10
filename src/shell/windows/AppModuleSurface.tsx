@@ -187,28 +187,29 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
   ) : null;
 }
 
-/** A page that never says it has drawn is shown anyway. */
-const MODULE_DRAW_TIMEOUT_MS = 3000;
+/** A page that never says it has drawn is shown anyway (a cold start takes 5 s). */
+const MODULE_DRAW_TIMEOUT_MS = 6000;
 
 /**
- * Whether the module has drawn its first frame. Until then its view stays
- * unseen, so a new tab appears at once instead of part by part (a new window is
+ * Whether the module has drawn its first frame. It has no name until its page
+ * has started: not drawn then either. Until it is, its view stays under a cover
+ * of the window's colour (the engine shows a view's white first page through
+ * `opacity: 0`), so a new tab appears at once instead of part by part (a new window is
  * held back the same way, whole).
  */
 function useModuleDrawn(instance: string | null | undefined): boolean {
-  const [drawn, setDrawn] = React.useState(() => !instance || Boolean(moduleState(instance)?.ready));
+  const [drawn, setDrawn] = React.useState(() => Boolean(instance && moduleState(instance)?.ready));
   React.useEffect(() => {
-    if (!instance) return setDrawn(true);
+    const timer = window.setTimeout(() => setDrawn(true), MODULE_DRAW_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  React.useEffect(() => {
+    if (!instance) return;
     const sync = () => {
       if (moduleState(instance)?.ready) setDrawn(true);
     };
     sync();
-    const timer = window.setTimeout(() => setDrawn(true), MODULE_DRAW_TIMEOUT_MS);
-    const stop = onModuleState(sync);
-    return () => {
-      window.clearTimeout(timer);
-      stop();
-    };
+    return onModuleState(sync);
   }, [instance]);
   return drawn;
 }
@@ -317,8 +318,9 @@ export function AppModuleSurface({
           data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
           window={win.browserWindowId}
           resizing={windowCtx?.resizing ? "" : undefined}
-          className={cn("block h-full w-full", background, !drawn && "opacity-0")}
+          className={cn("block h-full w-full", background)}
         />
+        {!drawn && <div data-module-cover className={cn("absolute inset-0 z-10", background)} />}
         <DropShield instance={moduleInstance(win.browserUrl)} />
         {isCsd && !tabbed && (
           <>
@@ -369,14 +371,17 @@ export function AppModuleSurface({
       <HeaderBar>
         <HeaderBar.Title>{win.title}</HeaderBar.Title>
       </HeaderBar>
-      <webview
-        ref={viewRef}
-        data-module-view={win.id}
+      <div className="relative min-h-0 w-full flex-1">
+        <webview
+          ref={viewRef}
+          data-module-view={win.id}
           data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
-        window={win.browserWindowId}
-        resizing={windowCtx?.resizing ? "" : undefined}
-        className={cn("block min-h-0 w-full flex-1", background, !drawn && "opacity-0")}
-      />
+          window={win.browserWindowId}
+          resizing={windowCtx?.resizing ? "" : undefined}
+          className={cn("block h-full w-full", background)}
+        />
+        {!drawn && <div data-module-cover className={cn("absolute inset-0 z-10", background)} />}
+      </div>
       <DropShield instance={moduleInstance(win.browserUrl)} />
     </div>
   );
