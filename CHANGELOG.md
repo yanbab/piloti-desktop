@@ -2,6 +2,17 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.15.4 — 2026-12-10
+
+Changes since v0.15.3.
+
+- `2a52ae5` docs: the upstream reports are numbered by priority
+- `4b398cd` Start apps in their own systemd scope
+- `60a48b7` Applications: say when the full catalog is downloading or unavailable
+- `11f7d07` Module windows: keep them covered until their app has drawn
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.15.3 — 2026-12-10
 
 Changes since v0.15.2.
