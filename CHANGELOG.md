@@ -2,6 +2,27 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.15.0 — 2026-12-10
+
+Changes since v0.14.0.
+
+Fixes the administrator password prompt (it never registered with polkit, and could not use polkit 127+'s helper socket). Programs run as root, like Synaptic, now follow dark mode. The Dock bounces for apps started from file managers and `xdg-open`. Also: full-height window resize, Alt-` to cycle an app's windows, `export`, `!!` and Ctrl+R in Piloti Shell, log export, and a new Logs table.
+
+- `1bea9ab` Fix the admin password prompt, dark root apps, launch feedback, and open bugs
+- `d123fc8` Logs table with grouping and filters, kernel pauses, new Logs and Devtools icons
+- `4378845` Fix Devtools Rendering freezing the desktop
+- `fd61894` Rework Devtools, Monitor storage, boot logs and app installs
+- `4682c8e` Fix merge leftovers after merging open PRs (#127)
+- `4090232` Install qtwayland5 so Qt 5 apps start on Wayland (#126)
+- `5e4ef4e` Portals.conf, passwordless apt upgrade, file chooser places, own polkit agent (#125)
+- `517cbc5` Polish live mode, Discover banner, Settings wallpapers and GNOME Settings (#122)
+- `a093c7d` Fix cut-off GTK/Qt and portal dialogs (#123)
+- `f457c27` Themes: accent for Qt and the portal, live GTK 3 dark mode, Adwaita folder colours (#120)
+- `cb37611` docs: VM timing of the Overview's first opening (#121)
+- `ec6c3c2` Docs: consolidate BUGS.md (99 to 50 lines) (#119)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.14.0 — 2026-12-08
 
 Changes since v0.13.0.
