@@ -124,10 +124,14 @@ export function WindowManager() {
     if (!win.id.startsWith("browser:") || browserTabsOf(win).length !== 1) return undefined;
     let dock = docksRef.current.get(win.id);
     if (!dock) {
-      dock = createTabDock(win.id, ({ windowId, index }) => {
-        const tabId = win.browserWindowId;
-        if (tabId) moveTabRef.current(win.id, tabId, windowId, index);
-      });
+      dock = createTabDock(
+        win.id,
+        ({ windowId, index }) => {
+          const tabId = win.browserWindowId;
+          if (tabId) moveTabRef.current(win.id, tabId, windowId, index);
+        },
+        win.appId,
+      );
       docksRef.current.set(win.id, dock);
     }
     return dock;

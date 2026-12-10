@@ -20,7 +20,8 @@ import { IsolatedAppFrame } from "@/shell/windows/IsolatedAppFrame";
 import { DEMO_APP_URL_PREFIX, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { followTornTab, TEAR_GRAB_Y } from "@/shell/windows/browser-tab-tear";
 import { BROWSER_TAB_RELOAD_EVENT } from "@/shell/windows/browser-shortcuts";
-import { TAB_DROP_ATTR } from "@/shell/windows/browser-tab-drop";
+import { TAB_APP_ATTR, TAB_DROP_ATTR } from "@/shell/windows/browser-tab-drop";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { SurfaceSlot } from "@/shell/windows/surface-host";
 
 /** A web window's tabs (a single page is one tab). */
@@ -198,16 +199,18 @@ export function BrowserTabsSurface({ win }: { win: DesktopWindowInstance }) {
       pointer,
       (position) => geometryRef.current(newId, { position }),
       grabX,
-      // Dropped on a Browser window's tabs (this one's too): it joins them.
-      win.appId === "browser"
+      // Dropped on another window of the same app: it joins its tabs.
+      !isSingleWindowApp(win.appId)
         ? ({ windowId, index }) => moveRef.current(newId, tabId, windowId, index)
-        : undefined
+        : undefined,
+      win.appId
     );
   };
+  const acceptsTabs = !isSingleWindowApp(win.appId);
   return (
     <div
       ref={containerRef}
-      {...{ [TAB_DROP_ATTR]: win.appId === "browser" ? win.id : undefined }}
+      {...(acceptsTabs ? { [TAB_DROP_ATTR]: win.id, [TAB_APP_ATTR]: win.appId } : {})}
       className="relative flex h-full w-full flex-1 flex-col overflow-hidden"
     >
       <WindowTitlebar

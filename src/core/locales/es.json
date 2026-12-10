@@ -1565,5 +1565,7 @@
   "Saved. Restart the computer to use the new display manager.": "Guardado. Reinicie el equipo para usar el nuevo gestor de pantalla.",
   "Only one display manager is installed.": "Solo hay un gestor de pantalla instalado.",
   "No display manager detected.": "No se detectó ningún gestor de pantalla.",
-  "Switching…": "Cambiando…"
+  "Switching…": "Cambiando…",
+  "%s did not start": "%s no se inició",
+  "No window appeared within 15 seconds.": "No apareció ninguna ventana en 15 segundos."
 }

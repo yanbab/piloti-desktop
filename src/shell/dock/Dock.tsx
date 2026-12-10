@@ -75,6 +75,7 @@ import {
 import { useAltKey } from "@/ui/hooks/use-alt-key";
 import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 import { useDrives } from "@/ui/hooks/use-drives";
+import { subscribeStartupTimeouts } from "@/core/apps/startup-notification";
 import { DockDrives } from "@/shell/dock/DockDrives";
 import type { DriveInfo } from "@/core/ports/hardware";
 import { _ } from "@/core/util/i18n";
@@ -112,7 +113,6 @@ export const Dock = React.memo(function Dock() {
   const {
     installedXdgApps,
     getAppIconUrl,
-    appGridIsSymbolic,
     dockIconsReady,
     xdgUserDirs,
     launchXdgEntry,
@@ -665,6 +665,23 @@ export const Dock = React.memo(function Dock() {
     return [...pinnedDefs, ...extras];
   }, [effectivePinnedIds, launchingApps, resolveAppDefinition, windows]);
 
+  const dockAppsRef = React.useRef(dockApps);
+  dockAppsRef.current = dockApps;
+  React.useEffect(() => {
+    return subscribeStartupTimeouts((appId) => {
+      const cleanId = appId.replace(/\.desktop$/i, "");
+      const app = dockAppsRef.current.find(
+        (a) => a.id === appId || a.id.replace(/\.desktop$/i, "") === cleanId,
+      );
+      const name = app ? _(app.name) : cleanId;
+      pushNotification({
+        appName: name,
+        summary: _("%s did not start").replace("%s", name),
+        body: _("No window appeared within 15 seconds."),
+      });
+    });
+  }, [pushNotification]);
+
   // Reordering pinned apps with dnd-kit: neighbours slide aside with a springy transition,
   // the dragged icon is a DragOverlay that follows the pointer, and drop animates into place.
   const updateSettingsRef = React.useRef(updateSettings);
@@ -880,44 +897,28 @@ export const Dock = React.memo(function Dock() {
             />
           }
         >
-          {/* Launcher Quick Tile (3x3 App Grid from XDG Icon Theme) */}
+          {/* Launcher Quick Tile (always uses the built-in 3x3 App Grid, never XDG-themed) */}
           <DockItem
             label={_("Launcher (Alt+Space)")}
             data-launcher-toggle=""
             onClick={() => setLauncherOpen((open) => !open)}
           >
-            {(() => {
-              const appGridIconUrl = getAppIconUrl("__app_grid__");
-              if (appGridIconUrl) {
-                return (
-                  <img
-                    src={appGridIconUrl}
-                    alt=""
-                    draggable={false}
-                    className={`pointer-events-none size-full shrink-0 object-contain select-none ${appGridIsSymbolic ? "opacity-90 dark:invert" : ""
-                      }`}
-                  />
-                );
-              }
-              return (
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                  className="size-full text-ui-label opacity-85"
-                >
-                  <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                  <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                </svg>
-              );
-            })()}
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              className="size-full text-ui-label opacity-85"
+            >
+              <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
+              <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
+              <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
+              <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
+              <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
+              <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
+              <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
+              <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
+              <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
+            </svg>
           </DockItem>
 
           {/* Pinned, Launching & Running Applications */}
@@ -1010,6 +1011,14 @@ export const Dock = React.memo(function Dock() {
                     className="size-full"
                     glyphClassName="size-[56%]"
                   />
+                  {isLaunching && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-20 flex size-4 items-center justify-center rounded-full bg-ui-window/90 shadow-sm ring-1 ring-ui-label/15"
+                    >
+                      <span className="size-2.5 animate-spin rounded-full border-[1.75px] border-ui-accent border-t-transparent motion-reduce:animate-none" />
+                    </span>
+                  )}
                   {(() => {
                     const badge =
                       xdgBadgeCounts[app.id.toLowerCase()] ??

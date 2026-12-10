@@ -1566,5 +1566,7 @@
   "Saved. Restart the computer to use the new display manager.": "Enregistré. Redémarrez l’ordinateur pour utiliser le nouveau gestionnaire d’affichage.",
   "Only one display manager is installed.": "Un seul gestionnaire d’affichage est installé.",
   "No display manager detected.": "Aucun gestionnaire d’affichage détecté.",
-  "Switching…": "Changement…"
+  "Switching…": "Changement…",
+  "%s did not start": "%s n’a pas démarré",
+  "No window appeared within 15 seconds.": "Aucune fenêtre n’est apparue dans les 15 secondes."
 }

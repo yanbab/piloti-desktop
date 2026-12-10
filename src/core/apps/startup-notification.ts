@@ -14,8 +14,10 @@ export const STARTUP_TIMEOUT_MS = 15_000;
 import { devlog } from "@/core/devlog/devlog";
 
 type Listener = () => void;
+type TimeoutListener = (appId: string) => void;
 
 const listeners = new Set<Listener>();
+const timeoutListeners = new Set<TimeoutListener>();
 const timeouts = new Map<string, ReturnType<typeof setTimeout>>();
 const startedAt = new Map<string, number>();
 let launching: readonly string[] = [];
@@ -37,8 +39,15 @@ export function subscribeLaunchingApps(listener: Listener): () => void {
   };
 }
 
+export function subscribeStartupTimeouts(listener: TimeoutListener): () => void {
+  timeoutListeners.add(listener);
+  return () => {
+    timeoutListeners.delete(listener);
+  };
+}
+
 /** Starts (or restarts) the notification for `appId`; it ends on its own after the timeout. */
-export function beginStartupNotification(appId: string): void {
+export function beginStartupNotification(appId: string, timeoutMs = STARTUP_TIMEOUT_MS): void {
   if (!appId) return;
   devlog("startup", "info", `begin ${appId}`);
   startedAt.set(appId, Date.now());
@@ -46,7 +55,10 @@ export function beginStartupNotification(appId: string): void {
   if (pending) clearTimeout(pending);
   timeouts.set(
     appId,
-    setTimeout(() => endStartupNotification(appId), STARTUP_TIMEOUT_MS)
+    setTimeout(() => {
+      endStartupNotification(appId);
+      for (const listener of timeoutListeners) listener(appId);
+    }, timeoutMs)
   );
   if (!launching.includes(appId)) emit([...launching, appId]);
 }

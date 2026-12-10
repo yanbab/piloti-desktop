@@ -51,14 +51,16 @@ import {
   type WorkspaceSnapshot,
 } from "@/shell/launcher/workspace-snapshots";
 import {
-  floatingBounds,
-  floatingDragPosition,
-  settleFloatingPosition,
-} from "@/core/windows/floating-window";
+  computeLauncherListRoom,
+  computeLauncherOffset,
+  computeResizedListHeight,
+  DEFAULT_LIST_HEIGHT,
+  normalizeSavedListHeight,
+  normalizeSavedOffset,
+  parseTranslateOffset,
+} from "@/shell/launcher/launcher-layout";
 import { settleSurface } from "@/ui/fx/drag-feedback";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
-
-const DEFAULT_LIST_HEIGHT = 360;
 
 /** Height of the menu bar above the floating area. */
 const MENU_BAR_HEIGHT = 30;
@@ -213,8 +215,6 @@ function pickLauncherWindow(w: DesktopWindowInstance): LauncherWindow {
   };
 }
 
-/** Space kept under the launcher's list: its foot and a gap above the screen's edge. */
-const LIST_BOTTOM_MARGIN = 24;
 
 export const Launcher = React.memo(function Launcher() {
   countRender("Launcher");
@@ -1149,28 +1149,12 @@ export const Launcher = React.memo(function Launcher() {
     }
   }, [allValues, firstItemValue, searchQuery, selectedValue]);
 
-  const [listHeight, setListHeight] = React.useState<number>(() => {
-    const saved = readLauncherState().height;
-    if (typeof saved === "number" && Number.isFinite(saved) && saved >= 180) {
-      return saved;
-    }
-    return DEFAULT_LIST_HEIGHT;
-  });
+  const [listHeight, setListHeight] = React.useState<number>(() =>
+    normalizeSavedListHeight(readLauncherState().height),
+  );
 
-  const [popupOffset, setPopupOffset] = React.useState<{ x: number; y: number }>(
-    () => {
-      const saved = readLauncherState().offset;
-      if (
-        saved &&
-        typeof saved.x === "number" &&
-        Number.isFinite(saved.x) &&
-        typeof saved.y === "number" &&
-        Number.isFinite(saved.y)
-      ) {
-        return { x: saved.x, y: saved.y };
-      }
-      return { x: 0, y: 0 };
-    }
+  const [popupOffset, setPopupOffset] = React.useState<{ x: number; y: number }>(() =>
+    normalizeSavedOffset(readLauncherState().offset),
   );
   const searchHeaderRef = React.useRef<HTMLDivElement | null>(null);
   const popupOffsetRef = React.useRef(popupOffset);
@@ -1189,42 +1173,23 @@ export const Launcher = React.memo(function Launcher() {
       // toggle `translate` to measure it: with a transition running, that
       // animates the launcher back to its resting spot and out again.
       const current = popup.getBoundingClientRect();
-      const [tx = 0, ty = 0] = (getComputedStyle(popup).translate || "")
-        .split(/\s+/)
-        .map((v) => Number.parseFloat(v) || 0);
-      const base = {
-        left: current.left - tx,
-        top: current.top - ty,
-        width: current.width,
-        height: current.height,
-      };
-
+      const { x: tx, y: ty } = parseTranslateOffset(getComputedStyle(popup).translate || "");
       const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
       const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-      const bounds = floatingBounds({
-        x: 0,
-        y: MENU_BAR_HEIGHT,
-        width: vw,
-        height: vh - MENU_BAR_HEIGHT,
+      return computeLauncherOffset({
+        baseRect: {
+          left: current.left - tx,
+          top: current.top - ty,
+          width: current.width,
+          height: current.height,
+        },
+        desiredX,
+        desiredY,
+        viewportWidth: vw,
+        viewportHeight: vh,
+        menuBarHeight: MENU_BAR_HEIGHT,
+        phase,
       });
-      const rect = {
-        x: base.left + desiredX,
-        y: base.top + desiredY,
-        width: base.width,
-        height: base.height,
-      };
-      const placed =
-        phase === "drag"
-          ? floatingDragPosition(rect, bounds)
-          : settleFloatingPosition(rect, bounds);
-      let nextX = Math.round(placed.x - base.left);
-      let nextY = Math.round(placed.y - base.top);
-      // Magnetic snap back to the default spot when dropped near it.
-      if (phase === "settle" && Math.abs(nextX) <= 10 && Math.abs(nextY) <= 10) {
-        nextX = 0;
-        nextY = 0;
-      }
-      return { x: nextX, y: nextY };
     },
     []
   );
@@ -1235,17 +1200,47 @@ export const Launcher = React.memo(function Launcher() {
       '[data-slot="dropdown-menu-content"]'
     );
     if (!popup) return;
-    if (popupOffset.x === 0 && popupOffset.y === 0) {
-      popup.style.translate = "";
-      return;
-    }
-    popup.style.translate = `${popupOffset.x}px ${popupOffset.y}px`;
-    const frame = requestAnimationFrame(() => {
-      const placed = placePopupOffset(popup, popupOffset.x, popupOffset.y, "settle");
+
+    const applyOffset = (placed: { x: number; y: number }) => {
       popup.style.translate =
         placed.x || placed.y ? `${placed.x}px ${placed.y}px` : "";
-    });
-    return () => cancelAnimationFrame(frame);
+      if (
+        placed.x !== popupOffsetRef.current.x ||
+        placed.y !== popupOffsetRef.current.y
+      ) {
+        setPopupOffset(placed);
+      }
+    };
+
+    const settleInBounds = () => {
+      const cur = popupOffsetRef.current;
+      if (cur.x === 0 && cur.y === 0) {
+        popup.style.translate = "";
+        return;
+      }
+      const placed = placePopupOffset(popup, cur.x, cur.y, "settle");
+      applyOffset(placed);
+    };
+
+    if (popupOffset.x === 0 && popupOffset.y === 0) {
+      popup.style.translate = "";
+    } else {
+      popup.style.translate = `${popupOffset.x}px ${popupOffset.y}px`;
+    }
+
+    const frame = requestAnimationFrame(settleInBounds);
+    window.addEventListener("resize", settleInBounds);
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => settleInBounds())
+        : null;
+    observer?.observe(popup);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", settleInBounds);
+      observer?.disconnect();
+    };
   }, [placePopupOffset, launcherOpen, listHeight, popupOffset.x, popupOffset.y]);
 
   const handleHeaderDragPointerDown = (
@@ -1294,7 +1289,7 @@ export const Launcher = React.memo(function Launcher() {
   const measureListRoom = React.useCallback(() => {
     const list = listRef.current;
     if (!list) return;
-    setListRoom(Math.max(180, Math.floor(window.innerHeight - list.getBoundingClientRect().top - LIST_BOTTOM_MARGIN)));
+    setListRoom(computeLauncherListRoom(list.getBoundingClientRect().top, window.innerHeight));
   }, []);
   React.useLayoutEffect(() => {
     if (!launcherOpen) return;
@@ -1318,9 +1313,8 @@ export const Launcher = React.memo(function Launcher() {
       listRef.current?.offsetHeight ?? shownListHeight
     );
     const maxAllowed = Number.isFinite(listRoom) ? listRoom : Math.max(240, window.innerHeight - 140);
-    const minAllowed = Math.min(180, startHeight);
     const heightFor = (dy: number) =>
-      Math.min(maxAllowed, Math.max(minAllowed, Math.round(startHeight + dy)));
+      computeResizedListHeight(startHeight, dy, maxAllowed);
 
     startPointerDrag(e, {
       threshold: 0,

@@ -6,8 +6,10 @@ import { createDropIndicator, insertionIndex, insertionOffset } from "@/ui/dnd/l
  * one, an accent line marks the slot it will take and the zone is tinted.
  */
 
-/** A Browser window that takes tabs (set on its tabs container). */
+/** A multi-tab window that takes tabs (set on its tabs container). */
 export const TAB_DROP_ATTR = "data-tab-drop";
+/** The appId of the window accepting tabs (so tabs only merge within the same app). */
+export const TAB_APP_ATTR = "data-tab-app";
 
 export interface TabDropTarget {
   /** The window's id, `browser:<group>`. */
@@ -24,7 +26,12 @@ export interface TabDropTarget {
  * The target under the pointer, topmost window first, skipping window
  * `exclude` (the one being carried).
  */
-export function findTabDropTarget(x: number, y: number, exclude: string): TabDropTarget | null {
+export function findTabDropTarget(
+  x: number,
+  y: number,
+  exclude: string,
+  appId?: string,
+): TabDropTarget | null {
   for (const el of document.elementsFromPoint(x, y)) {
     const frame = el.closest<HTMLElement>("[data-window-id]");
     if (!frame) continue;
@@ -33,6 +40,7 @@ export function findTabDropTarget(x: number, y: number, exclude: string): TabDro
     const windowId = host?.getAttribute(TAB_DROP_ATTR);
     // The first other window under the pointer decides: covered ones don't count.
     if (!host || !windowId) return null;
+    if (appId && host.getAttribute(TAB_APP_ATTR) !== appId) return null;
     const bar = host.querySelector<HTMLElement>('[data-slot="browser-tab-bar"]:not([hidden])');
     const barRect = bar?.getBoundingClientRect();
     if (bar && barRect && barRect.height > 0) {
@@ -48,10 +56,12 @@ export function findTabDropTarget(x: number, y: number, exclude: string): TabDro
         line: { x: insertionOffset(tabs, index, barRect.left + 4), top: barRect.top + 3, height: barRect.height - 6 },
       };
     }
-    // One page: its toolbar takes the tab, after the page it shows.
-    const toolbar = host
-      .querySelector<HTMLElement>('[data-active-tab] [data-slot="header-bar-start"]')
-      ?.parentElement?.getBoundingClientRect();
+    // One tab: its toolbar or window titlebar takes the tab, after the active view.
+    const toolbar =
+      host
+        .querySelector<HTMLElement>('[data-active-tab] [data-slot="header-bar-start"]')
+        ?.parentElement?.getBoundingClientRect() ??
+      frame.querySelector<HTMLElement>('[data-slot="window-titlebar"]')?.getBoundingClientRect();
     if (!toolbar || y < toolbar.top || y > toolbar.bottom + 14) return null;
     return {
       windowId,
@@ -83,7 +93,11 @@ export function createTabDropIndicator() {
  * A window carried by its (only) tab: over another window's tab bar it shows
  * where it would land, and dropped there it joins that window's tabs.
  */
-export function createTabDock(windowId: string, onJoin: (target: { windowId: string; index: number }) => void) {
+export function createTabDock(
+  windowId: string,
+  onJoin: (target: { windowId: string; index: number }) => void,
+  appId?: string,
+) {
   let indicator: ReturnType<typeof createTabDropIndicator> | null = null;
   return {
     pointer(at: { x: number; y: number } | null) {
@@ -93,11 +107,11 @@ export function createTabDock(windowId: string, onJoin: (target: { windowId: str
         return;
       }
       indicator ??= createTabDropIndicator();
-      indicator.show(findTabDropTarget(at.x, at.y, windowId));
+      indicator.show(findTabDropTarget(at.x, at.y, windowId, appId));
     },
     /** True when the window joined another's tabs. */
     drop(at: { x: number; y: number }): boolean {
-      const target = findTabDropTarget(at.x, at.y, windowId);
+      const target = findTabDropTarget(at.x, at.y, windowId, appId);
       if (!target) return false;
       onJoin({ windowId: target.windowId, index: target.index });
       return true;

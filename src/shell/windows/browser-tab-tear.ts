@@ -50,7 +50,9 @@ export function followTornTab(
   /** Where the pointer holds the window, from its left edge. */
   grabX = 80,
   /** Dropped on another window's tabs: the tab joins them at `index`. */
-  onJoin?: (target: { windowId: string; index: number }) => void
+  onJoin?: (target: { windowId: string; index: number }) => void,
+  /** Restricts drop targets to windows of the same app. */
+  appId?: string,
 ): void {
   // Pages are iframes or web views that swallow the pointer: cover them.
   const cover = document.createElement("div");
@@ -134,7 +136,7 @@ export function followTornTab(
         tryLift();
 
         if (indicator) {
-          const next = findTabDropTarget(pointerAt.x, pointerAt.y, windowId);
+          const next = findTabDropTarget(pointerAt.x, pointerAt.y, windowId, appId);
           if (Boolean(next) !== Boolean(target)) showJoining(Boolean(next));
           if (next?.windowId !== target?.windowId) raise(next?.windowId ?? null);
           target = next;
@@ -151,7 +153,7 @@ export function followTornTab(
       indicator?.remove();
       raise(null);
       // The last frame may not have run: look again where the pointer is.
-      const join = onJoin ? findTabDropTarget(pointerAt.x, pointerAt.y, windowId) : null;
+      const join = onJoin ? findTabDropTarget(pointerAt.x, pointerAt.y, windowId, appId) : null;
       if (join && onJoin) {
         onJoin({ windowId: join.windowId, index: join.index });
         return;

@@ -6,6 +6,7 @@ import {
   resetStartupNotifications,
   startupElapsed,
   subscribeLaunchingApps,
+  subscribeStartupTimeouts,
 } from "@/core/apps/startup-notification";
 
 afterEach(resetStartupNotifications);
@@ -38,5 +39,25 @@ describe("startup notification store", () => {
     beginStartupNotification("b");
     endStartupNotification("a");
     expect(getLaunchingApps()).toEqual(["b"]);
+  });
+
+  test("notifies timeout listeners when a launch expires", async () => {
+    const timedOut: string[] = [];
+    const off = subscribeStartupTimeouts((id) => timedOut.push(id));
+    beginStartupNotification("slow-app", 25);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(timedOut).toEqual(["slow-app"]);
+    expect(getLaunchingApps()).toEqual([]);
+    off();
+  });
+
+  test("does not fire timeout if ended before expiry", async () => {
+    const timedOut: string[] = [];
+    const off = subscribeStartupTimeouts((id) => timedOut.push(id));
+    beginStartupNotification("fast-app", 40);
+    endStartupNotification("fast-app");
+    await new Promise((r) => setTimeout(r, 70));
+    expect(timedOut).toEqual([]);
+    off();
   });
 });
