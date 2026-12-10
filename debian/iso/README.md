@@ -2,7 +2,7 @@
 
 Builds a bootable Debian ISO (live system, optional installer) with Piloti
 Desktop, [Domicile](https://domicile-desktop.com/), greetd (Piloti's own
-login screen, autologin on the live system) with the Piloti session, a French Mac keyboard, and your own packages and files.
+login screen, autologin on the live system) with the Piloti session, a US keyboard, and your own packages and files.
 
 It does **not compile anything**. The image is assembled from `.deb` files that
 already exist: Debian's packages, Domicile's apt repository
@@ -77,8 +77,8 @@ layout live-build reads, so your files end up next to the base ones. The
 repository is public: anything in `custom/` you commit is public too. For
 private files, keep them uncommitted and build locally.
 
-Defaults: user `user` / password `live` (live-build's), French locale and
-Paris timezone, `fr` layout with the `mac` variant, hostname `piloti`.
+Defaults: user `user` / password `live` (live-build's), English locale, UTC,
+`us` keyboard layout, hostname `piloti` (change them in `custom/image.conf`).
 The VMware ISO-key swap (`90-mac-iso-swap.hwdb`) is not in the repository:
 put it in `custom/files/etc/udev/hwdb.d/` if you want it.
 

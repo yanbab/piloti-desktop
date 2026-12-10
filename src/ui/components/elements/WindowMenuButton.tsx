@@ -189,6 +189,7 @@ export function WindowMenuItems({
         {maximized ? _("Restore") : _("Maximize")}
       </DropdownMenuItem>
       <DropdownMenuCheckboxItem
+        checkAt="end"
         checked={fullscreen}
         onCheckedChange={run(() => toggleFullscreenWindow(windowId))}
       >
@@ -202,28 +203,37 @@ export function WindowMenuItems({
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuCheckboxItem
+        checkAt="end"
         checked={alwaysOnTop}
         onCheckedChange={run(() => toggleAlwaysOnTopWindow(windowId))}
       >
         {_("Always on Top")}
       </DropdownMenuCheckboxItem>
       <DropdownMenuCheckboxItem
+        checkAt="end"
         checked={pinned}
         onCheckedChange={run(() => togglePinWindow(windowId))}
       >
         {_("Always on Visible Workspace")}
       </DropdownMenuCheckboxItem>
       {visiblePluginItems.length > 0 && <DropdownMenuSeparator />}
-      {visiblePluginItems.map((item) => (
-        <DropdownMenuCheckboxItem
-          key={item.id}
-          checked={item.checked?.(windowId) ?? false}
-          onCheckedChange={run(() => item.onSelect(windowId))}
-        >
-          {/* Plugins register English labels; known ones are translated. */}
-          {_(item.label)}
-        </DropdownMenuCheckboxItem>
-      ))}
+      {visiblePluginItems.map((item) =>
+        // Plugins register English labels; known ones are translated.
+        item.checked ? (
+          <DropdownMenuCheckboxItem
+            key={item.id}
+            checkAt="end"
+            checked={item.checked(windowId)}
+            onCheckedChange={run(() => item.onSelect(windowId))}
+          >
+            {_(item.label)}
+          </DropdownMenuCheckboxItem>
+        ) : (
+          <DropdownMenuItem key={item.id} onClick={run(() => item.onSelect(windowId))}>
+            {_(item.label)}
+          </DropdownMenuItem>
+        ),
+      )}
       <DropdownMenuSeparator />
       <DropdownMenuItem onClick={run(() => closeWindow(windowId))}>
         {_("Close")}

@@ -1,4 +1,5 @@
 /// <reference types="@domicile-desktop/react/elements" />
+import { cn } from "@/core/util/utils";
 import * as React from "react";
 import {
   WEBVIEW_GUEST_FOCUS_EVENT,
@@ -39,7 +40,7 @@ function useModuleOverlay(
   const instance = moduleInstance(url);
   const [regions, setRegions] = React.useState<Rect[] | undefined>();
   const [titlebarHeight, setTitlebarHeight] = React.useState<number | undefined>();
-  const told = React.useRef<boolean | null>(null);
+  const told = React.useRef<string | null>(null);
   React.useEffect(() => {
     told.current = null;
     if (!instance) return;
@@ -50,8 +51,10 @@ function useModuleOverlay(
       const height = state?.titlebarHeight;
       if (typeof height === "number" && height > 0 && height <= 96) setTitlebarHeight(Math.round(height));
       // Told once the module is listening (it has sent a state), and on change.
-      if (state && told.current !== overlaid) {
-        told.current = overlaid;
+      // Again once it has drawn: a message sent while it started can be lost.
+      const telling = `${overlaid}:${Boolean(state?.ready)}`;
+      if (state && told.current !== telling) {
+        told.current = telling;
         sendToModule(piloti, { to: instance, type: "overlay", visible: overlaid });
       }
     };
@@ -184,6 +187,32 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
   ) : null;
 }
 
+/** A page that never says it has drawn is shown anyway. */
+const MODULE_DRAW_TIMEOUT_MS = 3000;
+
+/**
+ * Whether the module has drawn its first frame. Until then its view stays
+ * unseen, so a new tab appears at once instead of part by part (a new window is
+ * held back the same way, whole).
+ */
+function useModuleDrawn(instance: string | null | undefined): boolean {
+  const [drawn, setDrawn] = React.useState(() => !instance || Boolean(moduleState(instance)?.ready));
+  React.useEffect(() => {
+    if (!instance) return setDrawn(true);
+    const sync = () => {
+      if (moduleState(instance)?.ready) setDrawn(true);
+    };
+    sync();
+    const timer = window.setTimeout(() => setDrawn(true), MODULE_DRAW_TIMEOUT_MS);
+    const stop = onModuleState(sync);
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [instance]);
+  return drawn;
+}
+
 /** A Domicile app module window (`domicile open --app <entry.js>`). */
 /**
  * "+" beside the window menu while the tab bar is hidden: a new tab of the
@@ -268,6 +297,9 @@ export function AppModuleSurface({
     return () => view.removeEventListener("domicile-dialog", onDialog);
   }, [isModule, win.browserWindowId]);
   const { regions, titlebarHeight } = useModuleOverlay(win.browserUrl, isCsd && !tabbed);
+  const drawn = useModuleDrawn(moduleInstance(win.browserUrl));
+  // Behind a view still loading: the colour it is about to draw.
+  const background = mod?.id === "terminal" ? "bg-(--ui-terminal-background)" : "bg-ui-window";
   if (mod?.csd) {
     // The module draws its own header. The webview swallows pointer events, so
     // the shell lays window controls and drag strips over the header area:
@@ -277,7 +309,7 @@ export function AppModuleSurface({
     const drag = mod.drag ?? { left: 96, right: 96, height: 36 };
     const controlsHeight = titlebarHeight ?? TITLEBAR_HEIGHT;
     return (
-      <div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-ui-window">
+      <div className={cn("flex h-full w-full flex-1 flex-col overflow-hidden", background)}>
       <div className="relative min-h-0 w-full flex-1 overflow-hidden">
         <webview
           ref={viewRef}
@@ -285,7 +317,7 @@ export function AppModuleSurface({
           data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
           window={win.browserWindowId}
           resizing={windowCtx?.resizing ? "" : undefined}
-          className="block h-full w-full bg-ui-window"
+          className={cn("block h-full w-full", background, !drawn && "opacity-0")}
         />
         <DropShield instance={moduleInstance(win.browserUrl)} />
         {isCsd && !tabbed && (
@@ -333,7 +365,7 @@ export function AppModuleSurface({
     );
   }
   return (
-    <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden bg-ui-window">
+    <div className={cn("relative flex h-full w-full flex-1 flex-col overflow-hidden", background)}>
       <HeaderBar>
         <HeaderBar.Title>{win.title}</HeaderBar.Title>
       </HeaderBar>
@@ -343,7 +375,7 @@ export function AppModuleSurface({
           data-module-instance={moduleInstance(win.browserUrl) ?? undefined}
         window={win.browserWindowId}
         resizing={windowCtx?.resizing ? "" : undefined}
-        className="block min-h-0 w-full flex-1 bg-ui-window"
+        className={cn("block min-h-0 w-full flex-1", background, !drawn && "opacity-0")}
       />
       <DropShield instance={moduleInstance(win.browserUrl)} />
     </div>

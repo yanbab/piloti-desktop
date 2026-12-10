@@ -77,7 +77,7 @@ Recommendation: **A + C**. Write a `portals.conf` shipped in the `.deb`
 (`default=domicile;gtk` with per-interface lines for FileChooser, AppChooser,
 Settings, Print), so the order is deliberate, and keep improving the shell's
 dialogs. Option B only if Domicile cannot expose an interface Piloti needs (ask
-upstream first, reports live in `_docs/domicile-*.md`).
+upstream first, reports live in `_docs/_REPORTS/`).
 
 ### Polkit: our own agent?
 

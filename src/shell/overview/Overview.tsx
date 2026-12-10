@@ -12,6 +12,7 @@ import { computeOverviewWindowLayouts, overviewFrameOf } from "@/shell/overview/
 import { getWorkArea } from "@/core/windows/window-presentation";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
+import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { DesktopBackgroundLayers } from "@/shell/desktop/DesktopBackgroundLayers";
 import { isCloseOnLeft } from "@/ui/components/ui/window";
@@ -269,10 +270,22 @@ function WorkspaceOverview() {
   const cardRefs = React.useRef<Array<HTMLDivElement | null>>([]);
   useFocusTrap(overviewRef, overviewOpen, () => setOverviewOpen(false));
 
+  // The cards (and their icons) travel with their windows: they start on the
+  // window's frame, one frame before they head for their place.
+  const [arrived, setArrived] = React.useState(false);
+  React.useEffect(() => {
+    if (!overviewOpen) return setArrived(false);
+    const frame = requestAnimationFrame(() => setArrived(true));
+    return () => cancelAnimationFrame(frame);
+  }, [overviewOpen]);
+
   const activeWindows = React.useMemo(
     () => windows.filter((w) => w.workspace === settings.activeWorkspace),
     [windows, settings.activeWorkspace]
   );
+
+  const stageFrame = () =>
+    overviewFrameOf(getWorkArea(), { width: window.innerWidth, height: window.innerHeight - 30 });
 
   const layouts = React.useMemo(() => {
     if (typeof window === "undefined") return new Map();
@@ -311,6 +324,8 @@ function WorkspaceOverview() {
           const layout = layouts.get(win.id);
           if (!layout) return null;
           const resolvedIconUrl = win.iconUrl ?? getAppIconUrl(win.appId);
+          // A minimized window comes from nowhere: its card waits in place.
+          const from = arrived || win.minimized ? null : stageFrame()(win);
           return (
             <div
               key={win.id}
@@ -378,10 +393,14 @@ function WorkspaceOverview() {
                 focusWindow(win.id);
               }}
               style={{
-                left: `${layout.targetX}px`,
-                top: `${layout.targetY - 114}px`,
-                width: `${layout.scaledWidth}px`,
-                height: `${layout.scaledHeight}px`,
+                left: `${from?.x ?? layout.targetX}px`,
+                top: `${(from?.y ?? layout.targetY) - 114}px`,
+                width: `${from?.width ?? layout.scaledWidth}px`,
+                height: `${from?.height ?? layout.scaledHeight}px`,
+                // As the window moves (`WindowFrame`).
+                transition: ["left", "top", "width", "height"]
+                  .map((property) => fxTransition(FX_DURATION.scale, "settle", property))
+                  .join(", "),
               }}
               className="group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent outline-none hover-fill:ring-white/85 focus-visible:ring-white select-none"
             >

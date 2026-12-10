@@ -93,7 +93,7 @@ processes of the machine together: 9.8.
 | Q6 | 128 folder watches before polling (was 30); events were already coalesced, link `stat` already capped |
 | Idle CPU | Monitor's memory bars no longer animate on each sample (needs a `.deb` to measure) |
 | E4, unmounting idle windows, blur off in drags | not done: little to gain, or app state would be lost |
-| A8 | draft in `_docs/domicile-alt-tab.md` |
+| A8 | draft in `_docs/_REPORTS/domicile-alt-tab.md` |
 
 VM, same day, instrumented builds of `main` and of this work, five runs each
 alternated, 18 switches per run; median of the runs in ms. The VM had a load of
@@ -375,5 +375,5 @@ Still to do, by value:
    must answer whether the host API is reachable from a worker.
 5. Batched list+stat host call; a render-count test for MenuBar/Dock while
    opening a folder of 5000 files.
-6. Upstream (`_docs/domicile-*.md`): host API in workers, `worker-src` in the
+6. Upstream (`_docs/_REPORTS/`): host API in workers, `worker-src` in the
    shell CSP, per-window renderer CPU stats.

@@ -90,9 +90,9 @@ Paths without a root are under `src/`.
   `git worktree remove`.
 - In the main checkout, others may be editing: read `git diff` first, commit
   explicit paths, never `git add -A`.
-- `_docs/` (local, not in git): `BACKLOG.md` is the only task list (Now, Next,
-  Later); tick items as they work, delete them at release. Upstream reports are
-  `domicile-*.md`; old plans are in `archive/`.
+- `_docs/` (local, not in git): `BUGS.md` is the task list, one section per
+  release; upstream reports are in `_REPORTS/`, old plans and lists in
+  `_ARCHIVES/`.
 
 ## Testing
 

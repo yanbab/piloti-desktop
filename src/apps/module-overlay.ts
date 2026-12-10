@@ -186,3 +186,18 @@ export function watchControlDrags(
     window.removeEventListener("click", onClick, true);
   };
 }
+
+/**
+ * A double click on the page's own title bar: the shell sees it only on the
+ * strips it lays there, so the page reports the others.
+ */
+export function watchTitlebarDoubleClick(zoom: () => void): () => void {
+  const onDouble = (e: MouseEvent) => {
+    if (!(e.target instanceof Element) || e.target.closest(FIELD)) return;
+    const control = e.target.closest(CONTROL);
+    if (control && !control.matches(":disabled")) return;
+    if (e.target.closest(DRAG)) zoom();
+  };
+  window.addEventListener("dblclick", onDouble);
+  return () => window.removeEventListener("dblclick", onDouble);
+}

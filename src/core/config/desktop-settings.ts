@@ -219,7 +219,8 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   desktopIconPositions: {},
   // A getter: the catalog is read from files before the shell starts.
   get pinnedAppIds() {
-    return APP_CATALOG.filter((a) => a.pinnedByDefault).map((a) => a.id);
+    // Settings closes the row.
+    return [...APP_CATALOG.filter((a) => a.pinnedByDefault && a.id !== "settings").map((a) => a.id), "settings"];
   },
   installedWebApps: [],
   savedWindowBounds: {},

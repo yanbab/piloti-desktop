@@ -195,11 +195,9 @@
     outline: none;
     transition: background-color 120ms var(--fx-ease-standard);
   }
-  .piloti-apps-row:not(:first-child) {
+  /* The long, virtual list draws no lines between its rows. */
+  .piloti-apps-row:not(:first-child, .piloti-apps-row-virtual) {
     border-top: 1px solid color-mix(in srgb, var(--ui-separator) 65%, transparent);
-  }
-  .piloti-apps-row[data-first="true"] {
-    border-top: none;
   }
   .piloti-apps-row-virtual {
     box-sizing: border-box;

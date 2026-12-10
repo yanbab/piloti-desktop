@@ -20,7 +20,6 @@ import {
   CameraIcon as LucideCameraIcon,
   CheckIcon as LucideCheckIcon,
   CodeXmlIcon as LucideCodeXmlIcon,
-  PencilRulerIcon as LucidePencilRulerIcon,
   ChevronDownIcon as LucideChevronDownIcon,
   ChevronLeftIcon as LucideChevronLeftIcon,
   ChevronRightIcon as LucideChevronRightIcon,
@@ -99,7 +98,6 @@ function themed(name: SymbolicIconName, fallback: LucideIcon): LucideIcon {
 // No symbolic counterpart in the icon themes.
 export const DiscIcon = LucideDiscIcon;
 export const CodeIcon = LucideCodeXmlIcon;
-export const PencilRulerIcon = LucidePencilRulerIcon;
 
 export const AlertCircleIcon = themed("dialog-error", LucideAlertCircleIcon);
 export const AlertTriangleIcon = themed("dialog-warning", LucideAlertTriangleIcon);

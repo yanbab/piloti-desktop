@@ -283,6 +283,8 @@ export function useGlobalAppMenu({
       const action = (e as CustomEvent<{ action?: string }>).detail?.action;
       if (action === "new-window") handleRef.current("app:new-window");
       else if (action === "new-tab") handleRef.current("app:new-tab");
+      // The double-clicked window is the focused one.
+      else if (action === "zoom") handleRef.current("window:zoom");
     };
     window.addEventListener("piloti:module-window-action", on);
     return () => window.removeEventListener("piloti:module-window-action", on);

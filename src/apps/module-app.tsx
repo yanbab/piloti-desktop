@@ -23,7 +23,7 @@ import {
   hostControlInsets,
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
-import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/apps/module-overlay";
+import { installWindowControlsOverlay, watchControlDrags, watchDragRegions, watchTitlebarDoubleClick } from "@/apps/module-overlay";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { installEditActions, setKeyTyper } from "@/ui/edit/edit-commands";
@@ -138,6 +138,7 @@ export function mountModuleApp(
               module.request({ do: "window-action", action: key === "n" ? "new-window" : "new-tab" });
             });
           }
+          watchTitlebarDoubleClick(() => module.request({ do: "window-action", action: "zoom" }));
           watchControlDrags((on, x, y) => module.request({ do: "drag-window", on, ...(on ? { x, y } : null) }), 5);
           module.onOverlay((next) => {
             visible = next;

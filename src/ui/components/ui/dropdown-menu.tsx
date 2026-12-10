@@ -10,6 +10,7 @@ import { PopupSurfaceScope, usePopupSurfaceState } from "@/ui/hooks/popup-layer"
 import {
   MENU_BADGE_CLASS,
   MENU_CHECK_ITEM_CLASS,
+  MENU_CHECK_END_ITEM_CLASS,
   MENU_ITEM_CLASS,
   MENU_LABEL_CLASS,
   MENU_POPUP_CLASS,
@@ -113,16 +114,20 @@ function DropdownMenuItem({
 function DropdownMenuCheckboxItem({
   className,
   children,
+  checkAt = "start",
   ...props
-}: MenuPrimitive.CheckboxItem.Props) {
+}: MenuPrimitive.CheckboxItem.Props & {
+  /** `end` keeps the label in line with the plain items of the menu. */
+  checkAt?: "start" | "end"
+}) {
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(MENU_CHECK_ITEM_CLASS, className)}
+      className={cn(checkAt === "end" ? MENU_CHECK_END_ITEM_CLASS : MENU_CHECK_ITEM_CLASS, className)}
       closeOnClick
       {...props}
     >
-      <span className="pointer-events-none absolute left-[10px] flex size-3.5 items-center justify-center">
+      <span className={cn("pointer-events-none absolute flex size-3.5 items-center justify-center", checkAt === "end" ? "right-[10px]" : "left-[10px]")}>
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon className="size-3.5" strokeWidth={2.5} />
         </MenuPrimitive.CheckboxItemIndicator>

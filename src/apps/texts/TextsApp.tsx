@@ -36,7 +36,8 @@ import {
 import { tags } from "@lezer/highlight";
 import { markdownDocument } from "@/apps/texts/markdown-preview";
 import { readRecentFiles, recordRecentFile } from "@/core/xdg/recent-files";
-import { ClockIcon, CodeIcon, EyeIcon, FolderOpenIcon, PencilRulerIcon, SaveIcon, SlidersHorizontalIcon, XIcon } from "@/ui/components/ui/symbols";
+import { EllipsisVerticalIcon } from "lucide-react";
+import { ClockIcon, EyeIcon, FolderOpenIcon, SaveIcon, XIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import {
@@ -68,7 +69,6 @@ import { parseIniText } from "@/core/config/ini";
 import { cn } from "@/core/util/utils";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
-import { Segmented } from "@/ui/components/ui/segmented";
 import { TextsInfoPane, type IndentPrefs } from "@/apps/texts/TextsInfoPane";
 import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { clampWidth } from "@/core/text/text-info";
@@ -92,7 +92,7 @@ function getBaseName(path: string): string {
   return idx >= 0 ? norm.slice(idx + 1) : norm;
 }
 
-type EditorViewMode = "code" | "preview" | "design";
+type EditorViewMode = "code" | "preview";
 
 const EDITOR_STATE_KEY = "editor-state";
 
@@ -284,7 +284,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 }) => {
   const host = useTextsHost();
   const previewIframeRef = React.useRef<HTMLIFrameElement | null>(null);
-  const designIframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const viewModeRef = React.useRef<EditorViewMode>("code");
 
   const handlePrint = React.useCallback(() => {
@@ -292,11 +291,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     if (mode === "preview" && previewIframeRef.current?.contentWindow) {
       previewIframeRef.current.contentWindow.focus();
       previewIframeRef.current.contentWindow.print();
-      return;
-    }
-    if (mode === "design" && designIframeRef.current?.contentWindow) {
-      designIframeRef.current.contentWindow.focus();
-      designIframeRef.current.contentWindow.print();
       return;
     }
     window.print();
@@ -488,12 +482,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   );
 
   React.useEffect(() => {
-    if (!isPreviewable && viewMode !== "code") {
-      setViewMode("code");
-    } else if (!isHtmlFile && viewMode === "design") {
-      setViewMode("preview");
-    }
-  }, [isHtmlFile, isPreviewable, viewMode]);
+    if (!isPreviewable && viewMode !== "code") setViewMode("code");
+  }, [isPreviewable, viewMode]);
 
   React.useEffect(() => {
     if (!editingTitle) return;
@@ -802,7 +792,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         setContent(restoredText);
         contentRef.current = restoredText;
         if (persisted?.viewMode) {
-          setViewMode(persisted.viewMode);
+          // Older state may name a view that is gone.
+          setViewMode(persisted.viewMode === "preview" ? "preview" : "code");
         }
         const view = viewRef.current;
         if (view && view.state.doc.toString() !== restoredText) {
@@ -1264,55 +1255,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     return count;
   }, [content, findQuery]);
 
-  const availableModes = React.useMemo<
-    readonly { id: EditorViewMode; label: string; icon: React.ReactNode }[]
-  >(() => {
-    if (!isPreviewable) return [];
-    if (isHtmlFile) {
-      return [
-        { id: "code", label: _("Code"), icon: <CodeIcon className="size-4" /> },
-        { id: "preview", label: _("Preview"), icon: <EyeIcon className="size-4" /> },
-        { id: "design", label: _("Design"), icon: <PencilRulerIcon className="size-4" /> },
-      ];
-    }
-    return [
-      { id: "code", label: _("Code"), icon: <CodeIcon className="size-4" /> },
-      { id: "preview", label: _("Preview"), icon: <EyeIcon className="size-4" /> },
-    ];
-  }, [isHtmlFile, isPreviewable]);
-
-  const designInternalSyncRef = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    if (viewMode !== "design" || !isHtmlFile) return;
-    const iframe = designIframeRef.current;
-    if (!iframe) return;
-    if (designInternalSyncRef.current === content) return;
-
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    const hasDoctype = /^\s*<!doctype\s+html/i.test(content);
-    const initialHtml = content.trim()
-      ? content
-      : "<!DOCTYPE html><html><body><p></p></body></html>";
-    doc.open();
-    doc.write(initialHtml);
-    doc.close();
-
-    if (doc.body) {
-      doc.body.contentEditable = "true";
-      doc.body.style.outline = "none";
-      const onInput = () => {
-        const serialized = `${hasDoctype ? "<!DOCTYPE html>\n" : ""}${doc.documentElement.outerHTML}`;
-        designInternalSyncRef.current = serialized;
-        persistText(serialized);
-      };
-      doc.body.addEventListener("input", onInput);
-      return () => {
-        doc.body?.removeEventListener("input", onInput);
-      };
-    }
-  }, [content, isHtmlFile, persistText, viewMode]);
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
@@ -1429,7 +1371,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                 setEditingTitle(true);
               }}
               className={cn(
-                "flex items-center truncate rounded-ui-control px-2 py-0.5 text-ui-body font-semibold text-ui-label transition-colors",
+                // Untitled, it is part of the title bar: it drags and zooms the window.
+                "flex items-center truncate rounded-ui-control px-2 py-0.5 text-ui-body font-semibold text-ui-label transition-colors disabled:pointer-events-none",
                 filePath &&
                   "hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
               )}
@@ -1460,13 +1403,19 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             }}
             status={findQuery.trim() ? _("%d found", findMatchCount) : undefined}
           />
-          {availableModes.length > 0 && (
-            <Segmented value={viewMode} onChange={setViewMode} options={availableModes} iconOnly />
+          {isPreviewable && (
+            <HeaderButton
+              icon={EyeIcon}
+              label={_("Preview")}
+              aria-pressed={viewMode === "preview"}
+              className={cn(viewMode === "preview" && "bg-black/10 dark:bg-white/15")}
+              onClick={() => setViewMode((mode) => (mode === "preview" ? "code" : "preview"))}
+            />
           )}
           <InfoPaneToggle pane={infoPane} />
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<HeaderButton icon={SlidersHorizontalIcon} label={_("Editor Preferences")} />}
+              render={<HeaderButton icon={EllipsisVerticalIcon} label={_("Editor Preferences")} />}
             />
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={requestNew}>
@@ -1567,14 +1516,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       <div className="flex min-h-0 flex-1">
       {/* Editor Body */}
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        {viewMode === "design" && isHtmlFile ? (
-          <iframe
-            ref={designIframeRef}
-            sandbox="allow-same-origin"
-            title={filePath ? getBaseName(filePath) : _("Design")}
-            className="h-full w-full border-0 bg-white"
-          />
-        ) : viewMode === "preview" ? (
+        {viewMode === "preview" ? (
           isHtmlFile ? (
             <iframe
               ref={previewIframeRef}

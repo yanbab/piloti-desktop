@@ -9,10 +9,10 @@ repo=$(cd "$here/.." && pwd)
 
 # Defaults. Override in debian/iso/custom/image.conf, or with the flags below.
 DISTRIBUTION=trixie            # trixie (Debian 13, stable) or sid (unstable)
-LOCALE=fr_FR.UTF-8
-TIMEZONE=Europe/Paris
-KB_LAYOUT=fr
-KB_VARIANT=mac
+LOCALE=en_US.UTF-8
+TIMEZONE=Etc/UTC
+KB_LAYOUT=us
+KB_VARIANT=
 HOSTNAME=piloti
 INSTALLER=none                 # none (live only) or live (adds the Debian installer)
 MIRROR=http://deb.debian.org/debian/

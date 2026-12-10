@@ -70,8 +70,11 @@ export type ModuleRequest =
    * no press in the page, so the module tells it.
    */
   | { do: "drag-window"; on: boolean; x?: number; y?: number }
-  /** A shortcut of a multi-window app: its File ▸ New Window / New Tab. */
-  | { do: "window-action"; action: "new-window" | "new-tab" };
+  /**
+   * A shortcut of a multi-window app (its File ▸ New Window / New Tab), or a
+   * double click on its title bar (`zoom`).
+   */
+  | { do: "window-action"; action: "new-window" | "new-tab" | "zoom" };
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -223,7 +226,7 @@ export function parseRequestWords(
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
       case "window-action":
-        return request.action === "new-window" || request.action === "new-tab"
+        return request.action === "new-window" || request.action === "new-tab" || request.action === "zoom"
           ? { do: "window-action", action: request.action }
           : null;
       default:

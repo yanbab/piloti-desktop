@@ -1,5 +1,6 @@
 import { watchPopupLayer } from "@/ui/hooks/popup-layer";
 import { runEditCommand } from "@/ui/edit/edit-commands";
+import { redoFileOperation, undoFileOperation } from "@/platform/shared/fs-undo";
 import type { AppDefinition } from "@/core/data/catalog";
 import { AppAboutWindow } from "./AppAboutWindow";
 import * as React from "react";
@@ -444,10 +445,9 @@ export const MenuBar = React.memo(function MenuBar() {
     ].join(" · ")
     : null;
 
-  // The bare desktop shows no menu but Piloti's; its commands stay in the
-  // command search (Help opens for it alone).
+  // With no window focused, the menus are the desktop's.
   const bare = activeAppDef.id === "desktop";
-  const appMenus = bare ? [] : activeAppDef.menus;
+  const appMenus = activeAppDef.menus;
   // Edit, Window and Help come once: the app's own replaces or joins the shell's.
   const isTitle = (title: string, names: string[]) => names.includes(cleanMenuLabel(title).toLowerCase());
   const editNames = ["edit", "édition", "éditer", "editer", "editar", _("Edit").toLowerCase()];
@@ -483,18 +483,26 @@ export const MenuBar = React.memo(function MenuBar() {
       if (nativeAppId) {
         const index = { undo: 0, redo: 1, cut: 3, copy: 4, paste: 5, selectAll: 7 }[command];
         sendShortcut(genericEditItems()[index]![1]);
+      } else if (bare && (command === "copy" || command === "cut" || command === "paste")) {
+        // The desktop's own clipboard: its files, not text.
+        window.dispatchEvent(new CustomEvent(`piloti:desktop-${command}`));
+      } else if (bare && (command === "undo" || command === "redo")) {
+        void (command === "undo" ? undoFileOperation() : redoFileOperation());
       } else if (command === "selectAll") {
         handleMenuAction("edit:select-all");
       } else {
         // Once the menu has closed and given the keyboard back. A module is
         // another page: it runs the command on its own field.
         window.setTimeout(() => {
-          if (moduleWindow) handleMenuAction(`edit:${command}`);
-          else void runEditCommand(command);
+          if (moduleWindow) {
+            // The keys it types go where the shell's focus is: its view, not the menu bar.
+            document.querySelector<HTMLElement>(`webview[data-module-view="${focusedWindowId}"]`)?.focus();
+            handleMenuAction(`edit:${command}`);
+          } else void runEditCommand(command);
         }, 100);
       }
     },
-    [nativeAppId, sendShortcut, handleMenuAction, moduleWindow],
+    [nativeAppId, sendShortcut, handleMenuAction, moduleWindow, focusedWindowId, bare],
   );
 
   const localeTag = getLocale() === "fr" ? "fr-FR" : "en-US";
@@ -751,13 +759,7 @@ export const MenuBar = React.memo(function MenuBar() {
       ref={headerRef}
       className="relative z-[200] flex h-[30px] w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white"
     >
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-0 -z-10 ui-material-hud transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)]",
-          overviewOpen && "opacity-0",
-        )}
-      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 ui-material-hud" />
       {/* Left: System, Active App & Application Menus */}
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear
@@ -956,7 +958,7 @@ export const MenuBar = React.memo(function MenuBar() {
               })}
 
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
-          {!bare && !discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
+          {!discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
             <MenubarMenu>
               <MenubarTrigger>{_("Edit")}</MenubarTrigger>
               <MenubarContent>
@@ -1032,7 +1034,7 @@ export const MenuBar = React.memo(function MenuBar() {
               })}
 
           {/* Universal Window Menu (matches top-left WindowMenuButton + active app window list) */}
-          {!discovered && !bare && (
+          {!discovered && (
             <MenubarMenu>
               <MenubarTrigger>{_("Window")}</MenubarTrigger>
               <MenubarContent>
@@ -1146,8 +1148,8 @@ export const MenuBar = React.memo(function MenuBar() {
             </MenubarMenu>
           )}
 
-          {/* Help Menu. On a discovered menu and on the bare desktop it only shows for the command search. */}
-          {((!discovered && !bare) || helpMenuOpen) && (
+          {/* Help Menu. On a discovered menu it only shows for the command search. */}
+          {(!discovered || helpMenuOpen) && (
             <MenubarMenu
               open={helpMenuOpen}
               onOpenChange={(open) => {

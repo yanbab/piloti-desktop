@@ -42,7 +42,8 @@ Recommends:
  gvfs-fuse,
  pkexec,
  python3-gi,
- x11-xserver-utils
+ x11-xserver-utils,
+ systemd-zram-generator
 Suggests:
  tecla,
  wvkbd,

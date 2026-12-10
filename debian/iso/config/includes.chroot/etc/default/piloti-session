@@ -1,7 +1,0 @@
-# Centralized session I/O priority for Piloti Desktop.
-# Read by /usr/share/piloti-desktop/run-session.sh on session start.
-# Tweak here (takes effect on next login / session restart).
-
-# Best-effort I/O scheduling class (2 = best-effort) and priority (0 = highest, 7 = lowest).
-PILOTI_SESSION_IO_CLASS=2
-PILOTI_SESSION_IO_PRIO=0

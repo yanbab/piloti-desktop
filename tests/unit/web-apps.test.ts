@@ -69,6 +69,7 @@ describe("resolveInitialSettings web defaults and seeding", () => {
       "terminal",
       "applications",
       "calculator",
+      "settings",
     ]);
     expect(nativeFresh.webDefaultsVersion).toBeUndefined();
 

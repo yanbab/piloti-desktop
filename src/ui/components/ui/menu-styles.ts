@@ -9,6 +9,8 @@ export const MENU_ITEM_CLASS = "ui-menu-item"
 
 export const MENU_CHECK_ITEM_CLASS = "ui-menu-item ui-menu-check-item"
 
+export const MENU_CHECK_END_ITEM_CLASS = "ui-menu-item ui-menu-check-item-end"
+
 export const MENU_LABEL_CLASS = "ui-menu-label"
 
 export const MENU_SEPARATOR_CLASS = "ui-menu-separator"

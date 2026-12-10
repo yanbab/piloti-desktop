@@ -162,6 +162,11 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
     },
     [piloti, reload],
   );
+  const selectionRef = React.useRef<readonly string[]>([]);
+  const clipSelection = React.useCallback((mode: "copy" | "cut") => {
+    const paths = [...selectionRef.current];
+    if (paths.length > 0) setVfsClipboard({ mode, paths });
+  }, []);
   React.useEffect(() => {
     const listeners: Record<string, (e: Event) => void> = {
       "piloti:desktop-new-folder": () =>
@@ -177,6 +182,8 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         }
       },
       "piloti:desktop-paste": () => ops.pasteClipboard(),
+      "piloti:desktop-copy": () => clipSelection("copy"),
+      "piloti:desktop-cut": () => clipSelection("cut"),
       "piloti:desktop-open-terminal": () =>
         launchApp("terminal", { payload: desktopDirPath, forceNew: true }),
     };
@@ -186,7 +193,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
         window.removeEventListener(type, fn);
       }
     };
-  }, [desktopDirPath, editCreated, launchApp, ops, piloti]);
+  }, [clipSelection, desktopDirPath, editCreated, launchApp, ops, piloti]);
 
   const updateSettings = useUpdateSettings();
   React.useEffect(() => {
@@ -244,6 +251,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   if (!settings.desktopIconsEnabled) return null;
 
   const selectedItems = items.filter((i) => selectedIdSet.has(i.id));
+  selectionRef.current = selectedItems.map((i) => i.path);
   const trashItems = (list: readonly IconGridItem[]) => {
     setContextMenu(null);
     ops.trashItems(list);

@@ -108,12 +108,6 @@ import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-v
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/ui/components/ui/context-menu";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import {
   InfoPane,
@@ -188,7 +182,6 @@ const FlatpakRow = React.memo(function FlatpakRow({
   selected,
   busy,
   hasUpdate,
-  isFirst,
   style,
   onSelect,
   onInstall,
@@ -200,7 +193,6 @@ const FlatpakRow = React.memo(function FlatpakRow({
   selected: boolean;
   busy: boolean;
   hasUpdate: boolean;
-  isFirst?: boolean;
   style?: React.CSSProperties;
   onSelect: (id: string) => void;
   onInstall: (item: FlatpakCatalogItem) => void;
@@ -209,116 +201,89 @@ const FlatpakRow = React.memo(function FlatpakRow({
   onUninstall: (item: FlatpakCatalogItem) => void;
 }) {
   return (
-    <ContextMenu>
-      <ContextMenuTrigger>
-        <div
-          role="button"
-          tabIndex={0}
-          data-selected={selected ? "true" : undefined}
-          data-first={isFirst ? "true" : undefined}
-          style={style}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(item.id);
-          }}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            if (item.installed) onOpen(item);
-            else onInstall(item);
-          }}
-          onContextMenu={() => onSelect(item.id)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") onSelect(item.id);
-          }}
-          className={`piloti-apps-row${style ? " piloti-apps-row-virtual" : ""}`}
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <FlatpakAppIcon
-              url={item.iconUrl}
-              title={item.title}
-              className="size-10"
-            />
-            <div className="min-w-0">
-              <div className="piloti-apps-row-title">{item.title}</div>
-              <p className="piloti-apps-row-subtitle">{item.subtitle}</p>
-            </div>
-          </div>
-
-          <div
-            className="flex shrink-0 items-center gap-1.5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {hasUpdate && (
-              <button
-                type="button"
-                title={_("Update")}
-                aria-label={_("Update")}
-                disabled={busy}
-                data-tone="accent"
-                onClick={() => onUpdate(item.appId)}
-                className="piloti-apps-icon-btn"
-              >
-                <RefreshCwIcon className="size-3.5" />
-              </button>
-            )}
-            {item.installed ? (
-              <>
-                <button
-                  type="button"
-                  title={_("Uninstall")}
-                  aria-label={_("Uninstall")}
-                  disabled={busy}
-                  data-tone="danger"
-                  onClick={() => onUninstall(item)}
-                  className="piloti-apps-icon-btn"
-                >
-                  <XIcon className="size-3.5" />
-                </button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => onOpen(item)}
-                >
-                  {_("Open")}
-                </Button>
-              </>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy}
-                onClick={() => onInstall(item)}
-              >
-                {_("Install")}
-              </Button>
-            )}
-          </div>
+    <div
+      role="button"
+      tabIndex={0}
+      data-selected={selected ? "true" : undefined}
+      style={style}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(item.id);
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        if (item.installed) onOpen(item);
+        else onInstall(item);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onSelect(item.id);
+      }}
+      className={`piloti-apps-row${style ? " piloti-apps-row-virtual" : ""}`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <FlatpakAppIcon
+          url={item.iconUrl}
+          title={item.title}
+          className="size-10"
+        />
+        <div className="min-w-0">
+          <div className="piloti-apps-row-title">{item.title}</div>
+          <p className="piloti-apps-row-subtitle">{item.subtitle}</p>
         </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent>
+      </div>
+
+      <div
+        className="flex shrink-0 items-center gap-1.5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {hasUpdate && (
+          <button
+            type="button"
+            title={_("Update")}
+            aria-label={_("Update")}
+            disabled={busy}
+            data-tone="accent"
+            onClick={() => onUpdate(item.appId)}
+            className="piloti-apps-icon-btn"
+          >
+            <RefreshCwIcon className="size-3.5" />
+          </button>
+        )}
         {item.installed ? (
           <>
-            <ContextMenuItem onClick={() => onOpen(item)}>
+            <button
+              type="button"
+              title={_("Uninstall")}
+              aria-label={_("Uninstall")}
+              disabled={busy}
+              data-tone="danger"
+              onClick={() => onUninstall(item)}
+              className="piloti-apps-icon-btn"
+            >
+              <XIcon className="size-3.5" />
+            </button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => onOpen(item)}
+            >
               {_("Open")}
-            </ContextMenuItem>
-            {hasUpdate && (
-              <ContextMenuItem onClick={() => onUpdate(item.appId)}>
-                {_("Update")}
-              </ContextMenuItem>
-            )}
-            <ContextMenuItem onClick={() => onUninstall(item)}>
-              {_("Uninstall")}
-            </ContextMenuItem>
+            </Button>
           </>
         ) : (
-          <ContextMenuItem onClick={() => onInstall(item)}>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy}
+            onClick={() => onInstall(item)}
+          >
             {_("Install")}
-          </ContextMenuItem>
+          </Button>
         )}
-      </ContextMenuContent>
-    </ContextMenu>
+      </div>
+    </div>
   );
 });
 
@@ -2187,7 +2152,6 @@ export function ApplicationsApp({
                           selected={selectedId === item.id}
                           busy={isBusy}
                           hasUpdate={updateByAppId.has(item.appId)}
-                          isFirst={vRow.index === 0}
                           style={{
                             position: "absolute",
                             top: 0,
