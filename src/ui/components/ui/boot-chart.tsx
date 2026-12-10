@@ -18,6 +18,27 @@ export function BootEmpty({ children }: { children: React.ReactNode }) {
   return <p className="p-4 text-ui-body text-ui-label-tertiary">{children}</p>;
 }
 
+/** A titled card, the title above it. */
+function BootSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      <span className="px-1 text-ui-body font-semibold">{title}</span>
+      <div className="flex flex-col gap-1.5 rounded-ui-box bg-ui-group p-4">{children}</div>
+    </section>
+  );
+}
+
+/** A name, a bar as long as its share of the longest, and its time. */
+function TimedRow({ name, time, longest }: { name: string; time: number; longest: number }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,14rem)_1fr_4.5rem] items-center gap-3 text-ui-small">
+      <span className="truncate font-mono" title={name}>{name}</span>
+      <span className="h-2 rounded-full bg-ui-accent" style={{ width: `${Math.max(1, (time / longest) * 100)}%` }} />
+      <span className="text-right tabular-nums text-ui-label-secondary">{seconds(time)}</span>
+    </div>
+  );
+}
+
 export function BootChart({
   phases,
   units,
@@ -32,6 +53,7 @@ export function BootChart({
   const total = phases.reduce((sum, p) => sum + p.seconds, 0);
   const parts = phases.map((p) => ({ label: _(PHASES[p.name].label), tone: PHASES[p.name].tone, value: p.seconds }));
   const slowest = Math.max(...units.map((u) => u.seconds), 0.001);
+  const longestGap = Math.max(...gaps.map((g) => g.seconds), 0.001);
   return (
     <div className="min-h-0 flex-1 overflow-auto p-4 select-text">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -52,29 +74,22 @@ export function BootChart({
           </section>
         )}
         {gaps.length > 0 && (
-          <section className="flex flex-col gap-2 rounded-ui-box bg-ui-group p-4 text-ui-small">
-            <span className="text-ui-body font-semibold">{_("Longest kernel pauses")}</span>
+          <BootSection title={_("Longest kernel pauses")}>
             {gaps.map((gap) => (
-              <div key={gap.at} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3">
-                <span className="text-right tabular-nums">{seconds(gap.seconds)}</span>
-                <span className="min-w-0 font-mono">
-                  <span className="block truncate" title={gap.before}>{gap.before}</span>
-                  <span className="block truncate text-ui-label-secondary" title={gap.after}>→ {gap.after}</span>
-                </span>
-              </div>
+              <TimedRow
+                key={gap.at}
+                name={`${gap.before} → ${gap.after}`}
+                time={gap.seconds}
+                longest={longestGap}
+              />
             ))}
-          </section>
+          </BootSection>
         )}
-        <section className="flex flex-col gap-1.5 rounded-ui-box bg-ui-group p-4">
-          <span className="text-ui-body font-semibold">{_("Slowest services")}</span>
+        <BootSection title={_("Slowest services")}>
           {units.map((u) => (
-            <div key={u.unit} className="grid grid-cols-[minmax(0,14rem)_1fr_4.5rem] items-center gap-3 text-ui-small">
-              <span className="truncate font-mono" title={u.unit}>{u.unit}</span>
-              <span className="h-2 rounded-full bg-ui-accent" style={{ width: `${Math.max(1, (u.seconds / slowest) * 100)}%` }} />
-              <span className="text-right tabular-nums text-ui-label-secondary">{seconds(u.seconds)}</span>
-            </div>
+            <TimedRow key={u.unit} name={u.unit} time={u.seconds} longest={slowest} />
           ))}
-        </section>
+        </BootSection>
       </div>
     </div>
   );

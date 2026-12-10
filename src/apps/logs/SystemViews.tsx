@@ -53,8 +53,15 @@ export function useJournal(host: LogsHost, active: boolean, refresh: number): { 
 
 const BOOT = [BOOT_TIME_COMMAND, BOOT_BLAME_COMMAND, FAILED_UNITS_COMMAND, KERNEL_LOG_COMMAND];
 
-export function BootView({ host, refresh }: { host: LogsHost; refresh: number }) {
-  const outputs = useCommands(host, BOOT, refresh);
+/** A boot's times do not change: once read, they are kept while the window lives. */
+const bootRead = new WeakMap<LogsHost, (string | null)[]>();
+
+export function BootView({ host }: { host: LogsHost }) {
+  const kept = bootRead.get(host);
+  const read = useCommands(host, kept ? NOTHING : BOOT, 0);
+  // Not kept until systemd has the times: it may still be starting.
+  if (read?.[0] && read[1]) bootRead.set(host, read);
+  const outputs = kept ?? read;
   const [time, blame, failed, kernel] = outputs ?? [];
   if (!outputs || (!time && !blame)) {
     return (

@@ -87,37 +87,6 @@ export function LogView({ rows, grouped = false, empty }: { rows: readonly LogVi
   );
 }
 
-/** Chips, several on at once; the click says how (see `chipSelection`). */
-export function ChipToggles<T extends string>({
-  options,
-  active,
-  onToggle,
-}: {
-  options: readonly { id: T; label: string }[];
-  active: ReadonlySet<T>;
-  onToggle: (id: T, event: React.MouseEvent) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-1" role="group">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          aria-pressed={active.has(o.id)}
-          onClick={(event) => onToggle(o.id, event)}
-          title={_("Click: only this. Ctrl+click: all but this. Shift+click: add or remove.")}
-          className={cn(
-            "rounded-full px-2 py-0.5 text-ui-small outline-none",
-            active.has(o.id) ? "bg-ui-accent text-white" : "bg-ui-fill-primary text-ui-label-secondary",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The row of search and filters above a log. */
 export function LogToolbar(props: Omit<React.ComponentProps<"div">, "className">) {
   return <div className="flex flex-wrap items-center gap-2 border-b border-ui-separator px-2 py-1" {...props} />;

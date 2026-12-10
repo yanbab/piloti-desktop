@@ -1,14 +1,12 @@
 import * as React from "react";
-import { ScrollTextIcon } from "lucide-react";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { AdvancedPane } from "@/apps/console/AdvancedPane";
 import { PerformanceSection } from "@/apps/console/PerformanceSection";
 import { StateSection } from "@/apps/console/StateSection";
 import { AppContent, AppWindow } from "@/ui/components/elements/app-window";
-import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
+import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { GroupedForm } from "@/ui/components/ui/grouped-form";
 import { Segmented } from "@/ui/components/ui/segmented";
-import { useWindowManager } from "@/ui/context/DesktopStateContext";
 import { resolveConsoleSection, type ConsoleSectionId } from "@/apps/console/sections";
 import { _ } from "@/core/util/i18n";
 import {
@@ -20,7 +18,6 @@ import {
 } from "@/core/state/vfs-state";
 
 export function ConsoleApp({ initialModule }: { initialModule?: string }) {
-  const { launchApp } = useWindowManager();
 
   const [active, setActive] = React.useState<ConsoleSectionId>(() => {
     const fromPayload = resolveConsoleSection(initialModule);
@@ -67,10 +64,6 @@ export function ConsoleApp({ initialModule }: { initialModule?: string }) {
         <HeaderBar.Start>
           <Segmented value={active} options={sections} onChange={setActive} />
         </HeaderBar.Start>
-        <HeaderBar.End>
-          {/* The trace of the shell lives in its own app, out of the shell. */}
-          <HeaderButton icon={ScrollTextIcon} label={_("Logs")} onClick={() => launchApp("logs")} />
-        </HeaderBar.End>
       </HeaderBar>
       <AppContent key={active}>
         <GroupedForm>

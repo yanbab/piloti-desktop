@@ -1,19 +1,20 @@
 import * as React from "react";
-import { CopyIcon, DownloadIcon, EraserIcon, LayersIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
+import { EraserIcon, LayersIcon, RefreshCwIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, type DevlogCategory, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { Segmented } from "@/ui/components/ui/segmented";
 import { SearchField } from "@/ui/components/ui/search-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/components/ui/select";
-import { ChipToggles, LogToolbar, LogView, RecordButton, type LogViewRow } from "@/ui/components/ui/log-view";
+import { LogToolbar, LogView, RecordButton, type LogViewRow } from "@/ui/components/ui/log-view";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { BootView, useJournal } from "@/apps/logs/SystemViews";
 import type { LogsHost } from "@/apps/logs/host";
 import { groupLogRows } from "@/apps/logs/groups";
-import { appendLogEntries, chipSelection, matchesLogRow } from "@/apps/logs/filter";
+import { appendLogEntries, matchesLogRow } from "@/apps/logs/filter";
 
 const ALL_SERVICES = "";
+const ALL_CATEGORIES = "all";
 
 /** How often the shell is asked for new lines while the window is open. */
 const POLL_MS = 1000;
@@ -30,21 +31,19 @@ const CATEGORY_LABELS: Record<DevlogCategory, string> = {
 
 export function LogsApp({ host }: { host: LogsHost }) {
   const [entries, setEntries] = React.useState<DevlogEntry[]>([]);
-  const [categories, setCategories] = React.useState<ReadonlySet<DevlogCategory>>(() => new Set(DEVLOG_CATEGORIES));
+  const [category, setCategory] = React.useState<DevlogCategory | typeof ALL_CATEGORIES>(ALL_CATEGORIES);
   const [text, setText] = React.useState("");
   const [level, setLevel] = React.useState<DevlogLevel>("debug");
   const [service, setService] = React.useState(ALL_SERVICES);
   const [grouped, setGrouped] = React.useState(true);
   const searchRef = React.useRef<HTMLDivElement>(null);
   const [verbose, setVerbose] = React.useState(false);
-  const [paused, setPaused] = React.useState(false);
   const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
   const lastId = React.useRef(0);
   const [source, setSource] = React.useState<"shell" | "journal" | "boot">("shell");
   const [refresh, setRefresh] = React.useState(0);
 
   React.useEffect(() => {
-    if (paused) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
@@ -71,7 +70,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [host, paused]);
+  }, [host]);
 
   const onVerbose = (on: boolean) => {
     setVerbose(on);
@@ -87,9 +86,9 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const shellRows = React.useMemo<LogViewRow[]>(
     () =>
       entries
-        .filter((e) => categories.has(e.category))
+        .filter((e) => category === ALL_CATEGORIES || e.category === category)
         .map((e) => ({ key: String(e.id), ts: e.ts, level: e.level, source: e.category, message: e.message, ms: e.ms })),
-    [entries, categories],
+    [entries, category],
   );
   const sourceRows = source === "journal" ? journal.rows : shellRows;
   const services = React.useMemo(() => {
@@ -109,29 +108,14 @@ export function LogsApp({ host }: { host: LogsHost }) {
     { value: "warn", label: _("Warnings and errors") },
     { value: "error", label: _("Errors only") },
   ];
+  const categoryItems = [
+    { value: ALL_CATEGORIES, label: _("All categories") },
+    ...DEVLOG_CATEGORIES.map((id) => ({ value: id, label: _(CATEGORY_LABELS[id]) })),
+  ];
   const serviceItems = [
     { value: ALL_SERVICES, label: _("All services") },
     ...services.map(([name, count]) => ({ value: name, label: `${name} (${count})` })),
   ];
-
-  const visibleText = () =>
-    rows
-      .map((r) => `${new Date(r.ts).toISOString().slice(11, 23)} ${r.level.toUpperCase().padEnd(5)} ${r.source} ${r.message}${(r.count ?? 1) > 1 ? ` (×${r.count})` : ""}`)
-      .join("\n");
-  const copy = () => void navigator.clipboard?.writeText(visibleText());
-  const [exported, setExported] = React.useState<string>();
-  const exportLog = () => {
-    const name = `piloti-log-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.txt`;
-    void host.save(name, `${visibleText()}\n`).then(
-      () => setExported(_("Saved to Downloads: %s", name)),
-      () => setExported(_("Could not save the log")),
-    );
-  };
-
-  const onChip = (id: DevlogCategory, event: React.MouseEvent) =>
-    setCategories((current) =>
-      chipSelection(DEVLOG_CATEGORIES, current, id, event.shiftKey ? "toggle" : event.ctrlKey || event.metaKey ? "except" : "only"),
-    );
 
   return (
     <div
@@ -156,7 +140,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
           />
         </HeaderBar.Start>
         <HeaderBar.End>
-          {source !== "shell" && (
+          {source === "journal" && (
             <HeaderButton icon={RefreshCwIcon} label={_("Refresh")} onClick={() => setRefresh((n) => n + 1)} />
           )}
           {source === "shell" && (
@@ -166,22 +150,16 @@ export function LogsApp({ host }: { host: LogsHost }) {
                 recording={verbose}
                 onClick={() => onVerbose(!verbose)}
               />
-              <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} aria-pressed={paused} onClick={() => setPaused((p) => !p)} />
               <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
             </>
           )}
           {source !== "boot" && (
-            <>
-              <HeaderButton icon={LayersIcon} label={_("Group same messages")} aria-pressed={grouped} onClick={() => setGrouped((g) => !g)} />
-              <HeaderButton icon={CopyIcon} label={_("Copy visible")} onClick={copy} />
-              <HeaderButton icon={DownloadIcon} label={exported ?? _("Export visible")} onClick={exportLog} />
-            </>
+            <HeaderButton icon={LayersIcon} label={_("Group same messages")} aria-pressed={grouped} onClick={() => setGrouped((g) => !g)} />
           )}
-          <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
         </HeaderBar.End>
       </HeaderBar>
       {source === "boot" ? (
-        <BootView host={host} refresh={refresh} />
+        <BootView host={host} />
       ) : (
         <>
           <LogToolbar ref={searchRef}>
@@ -208,11 +186,16 @@ export function LogsApp({ host }: { host: LogsHost }) {
                 </SelectContent>
               </Select>
             ) : (
-              <ChipToggles
-                options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
-                active={categories}
-                onToggle={onChip}
-              />
+              <Select value={category} onValueChange={setCategory} items={categoryItems}>
+                <SelectTrigger size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  {categoryItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </LogToolbar>
           {/* A table per source and view, each with its own sort and scroll. */}

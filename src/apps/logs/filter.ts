@@ -32,24 +32,3 @@ export function appendLogEntries(
   const all = [...current, ...fresh];
   return all.length > max ? all.slice(-max) : all;
 }
-
-/**
- * The chips on after a click on `id`. A plain click keeps only that chip (all of
- * them again if it was already the only one); Ctrl or Cmd keeps all but that
- * chip (all again if it was already the only one off); Shift adds or removes it.
- */
-export function chipSelection<T extends string>(
-  all: readonly T[],
-  active: ReadonlySet<T>,
-  id: T,
-  mode: "only" | "except" | "toggle",
-): Set<T> {
-  if (mode === "toggle") {
-    const next = new Set(active);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  }
-  const target = new Set(mode === "only" ? [id] : all.filter((c) => c !== id));
-  const same = target.size === active.size && [...target].every((c) => active.has(c));
-  return same ? new Set(all) : target;
-}
