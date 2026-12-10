@@ -23,6 +23,10 @@ export {
   type SharingServiceState,
   type SharingState,
 } from "@/platform/native/sharing";
+export {
+  readDisplayManagerState,
+  setDisplayManager,
+} from "@/platform/native/display-manager";
 
 type Host = Pick<Piloti, "processes">;
 /** What running a program needs: the shell's `piloti`, or an app module's host. */

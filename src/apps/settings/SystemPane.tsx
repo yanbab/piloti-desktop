@@ -5,6 +5,11 @@ import {
   formatRenderingLabel,
   probeComputerInfo,
 } from "@/platform/shared/system-info";
+import {
+  readDisplayManagerState,
+  setDisplayManager,
+} from "@/platform/shared/system-commands";
+import type { DisplayManagerState } from "@/core/system/display-managers";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
@@ -13,6 +18,7 @@ import {
   GroupedFormRow,
   GroupedFormRowControl,
   GroupedFormRowDescription,
+  GroupedFormRowError,
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
@@ -44,6 +50,11 @@ export function SystemPane() {
     getLocalePreference(),
   );
   const [info, setInfo] = React.useState<ComputerInfo | null>(null);
+  const [dmState, setDmState] = React.useState<DisplayManagerState | null>(null);
+  const [dmSaving, setDmSaving] = React.useState(false);
+  const [dmError, setDmError] = React.useState<string | null>(null);
+  const [dmSwitched, setDmSwitched] = React.useState(false);
+
   React.useEffect(() => {
     return subscribeLocale(() => {
       setPreference(getLocalePreference());
@@ -55,10 +66,34 @@ export function SystemPane() {
     void probeComputerInfo(piloti, simulatedHardware).then((res) => {
       if (alive) setInfo(res);
     });
+    void readDisplayManagerState(piloti).then((res) => {
+      if (alive) setDmState(res);
+    });
     return () => {
       alive = false;
     };
   }, [piloti, simulatedHardware]);
+
+  const handleDisplayManagerChange = async (nextId: string) => {
+    if (!dmState || dmSaving || nextId === dmState.currentId) return;
+    const option = dmState.installed.find((opt) => opt.id === nextId);
+    if (!option) return;
+
+    setDmSaving(true);
+    setDmError(null);
+    try {
+      const err = await setDisplayManager(piloti, option);
+      const refreshed = await readDisplayManagerState(piloti);
+      setDmState(refreshed);
+      if (err) {
+        setDmError(err);
+      } else if (refreshed.currentId === option.id) {
+        setDmSwitched(true);
+      }
+    } finally {
+      setDmSaving(false);
+    }
+  };
 
   const systemLocale = getSystemLocale();
   const systemLanguageName =
@@ -122,6 +157,52 @@ export function SystemPane() {
                   <SelectItem value="es">{_("Spanish")}</SelectItem>
                 </SelectContent>
               </Select>
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Display Manager")}</GroupedFormRowTitle>
+              <GroupedFormRowDescription>
+                {dmSwitched
+                  ? _("Saved. Restart the computer to use the new display manager.")
+                  : dmState && dmState.installed.length === 1
+                    ? _("Only one display manager is installed.")
+                    : _("Login screen used at startup. Takes effect on next restart.")}
+              </GroupedFormRowDescription>
+              {dmError && <GroupedFormRowError>{dmError}</GroupedFormRowError>}
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              {dmState === null ? (
+                <span className="text-xs opacity-80">…</span>
+              ) : dmState.installed.length === 0 ? (
+                <span className="text-xs opacity-80">{_("No display manager detected.")}</span>
+              ) : (
+                <Select
+                  value={dmState.currentId ?? ""}
+                  items={dmState.installed.map((dm) => ({
+                    value: dm.id,
+                    label: dm.label,
+                  }))}
+                  disabled={dmSaving || dmState.installed.length < 2}
+                  onValueChange={(val) => {
+                    if (typeof val === "string" && val) {
+                      void handleDisplayManagerChange(val);
+                    }
+                  }}
+                >
+                  <SelectTrigger variant="borderless">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {dmState.installed.map((dm) => (
+                      <SelectItem key={dm.id} value={dm.id}>
+                        {dmSaving && dm.id !== dmState.currentId ? _("Switching…") : dm.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </GroupedFormRowControl>
           </GroupedFormRow>
         </GroupedFormGroup>

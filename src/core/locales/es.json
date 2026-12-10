@@ -1559,5 +1559,11 @@
   "Errors only": "Solo errores",
   "All services": "Todos los servicios",
   "Group same messages": "Agrupar mensajes iguales",
-  "Longest kernel pauses": "Pausas más largas del núcleo"
+  "Longest kernel pauses": "Pausas más largas del núcleo",
+  "Display Manager": "Gestor de pantalla",
+  "Login screen used at startup. Takes effect on next restart.": "Pantalla de inicio de sesión al arrancar. Se aplica tras reiniciar.",
+  "Saved. Restart the computer to use the new display manager.": "Guardado. Reinicie el equipo para usar el nuevo gestor de pantalla.",
+  "Only one display manager is installed.": "Solo hay un gestor de pantalla instalado.",
+  "No display manager detected.": "No se detectó ningún gestor de pantalla.",
+  "Switching…": "Cambiando…"
 }

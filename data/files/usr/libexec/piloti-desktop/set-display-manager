@@ -1,0 +1,101 @@
+#!/bin/sh
+# set-display-manager UNIT BINARY [DEBCONF_PKG]
+# Switches the active Debian display manager for the next boot without
+# interrupting the running session. Settings runs this via pkexec.
+set -eu
+
+[ "$#" -ge 2 ] && [ "$#" -le 3 ] || {
+  echo "usage: set-display-manager UNIT BINARY [DEBCONF_PKG]" >&2
+  exit 2
+}
+
+unit="$1"
+binary="$2"
+pkg="${3:-}"
+
+case "$unit" in
+  ""|*[!A-Za-z0-9_.@-]*|*/*)
+    echo "set-display-manager: invalid unit: $unit" >&2
+    exit 2
+    ;;
+  *.service) ;;
+  *)
+    echo "set-display-manager: unit must end with .service: $unit" >&2
+    exit 2
+    ;;
+esac
+
+case "$binary" in
+  /*) ;;
+  *)
+    echo "set-display-manager: binary must be an absolute path: $binary" >&2
+    exit 2
+    ;;
+esac
+case "$binary" in
+  *[!A-Za-z0-9_./+-]*|*..*)
+    echo "set-display-manager: invalid binary path: $binary" >&2
+    exit 2
+    ;;
+esac
+
+if [ -n "$pkg" ]; then
+  case "$pkg" in
+    *[!a-z0-9.+-]*|-*|.*)
+      echo "set-display-manager: invalid package name: $pkg" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+# pkexec clears the environment: only tests set PILOTI_DM_DEFAULT_FILE.
+default_file="${PILOTI_DM_DEFAULT_FILE:-/etc/X11/default-display-manager}"
+
+if [ "$default_file" = "/etc/X11/default-display-manager" ]; then
+  if [ ! -x "$binary" ]; then
+    echo "set-display-manager: binary not found or not executable: $binary" >&2
+    exit 1
+  fi
+
+  # When switching to Piloti's greetd, ensure greetd is configured for piloti-greeter
+  # if no Piloti config is in place yet (e.g. stock Debian greetd install).
+  if [ "$unit" = "greetd.service" ]; then
+    if [ ! -f /etc/greetd/config.toml ] || ! grep -q "piloti-greeter" /etc/greetd/config.toml 2>/dev/null; then
+      if [ -f /usr/share/piloti-desktop/greetd.toml ]; then
+        mkdir -p /etc/greetd
+        if [ -f /etc/greetd/config.toml ] && [ ! -f /etc/greetd/config.toml.bak ]; then
+          cp /etc/greetd/config.toml /etc/greetd/config.toml.bak || true
+        fi
+        cp /usr/share/piloti-desktop/greetd.toml /etc/greetd/config.toml
+      fi
+    fi
+    if id _greetd >/dev/null 2>&1; then
+      for g in video render input; do
+        getent group "$g" >/dev/null 2>&1 && usermod -aG "$g" _greetd || true
+      done
+    fi
+  fi
+
+  dm_link="/etc/systemd/system/display-manager.service"
+  if [ -L "$dm_link" ] || [ -e "$dm_link" ]; then
+    prev_target=$(readlink -f "$dm_link" 2>/dev/null || true)
+    prev_unit=$(basename "$prev_target" 2>/dev/null || true)
+    if [ -n "$prev_unit" ] && [ "$prev_unit" != "$unit" ]; then
+      systemctl disable "$prev_unit" >/dev/null 2>&1 || true
+    fi
+    rm -f "$dm_link"
+  fi
+
+  systemctl enable --force "$unit"
+fi
+
+mkdir -p "$(dirname "$default_file")"
+printf '%s\n' "$binary" > "$default_file"
+
+if [ "$default_file" = "/etc/X11/default-display-manager" ] && [ -n "$pkg" ]; then
+  if command -v debconf-set-selections >/dev/null 2>&1; then
+    printf '%s shared/default-display-manager select %s\n' "$pkg" "$pkg" \
+      | debconf-set-selections >/dev/null 2>&1 || true
+  fi
+fi
+
