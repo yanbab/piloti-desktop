@@ -93,7 +93,7 @@ processes of the machine together: 9.8.
 | Q6 | 128 folder watches before polling (was 30); events were already coalesced, link `stat` already capped |
 | Idle CPU | Monitor's memory bars no longer animate on each sample (needs a `.deb` to measure) |
 | E4, unmounting idle windows, blur off in drags | not done: little to gain, or app state would be lost |
-| A8 | draft in `_docs/_REPORTS/domicile-alt-tab.md` |
+| A8 | draft in `_docs/_REPORTS/04-domicile-alt-tab.md` |
 
 VM, same day, instrumented builds of `main` and of this work, five runs each
 alternated, 18 switches per run; median of the runs in ms. The VM had a load of
