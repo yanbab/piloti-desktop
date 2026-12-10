@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.15.3 — 2026-12-10
+
+Changes since v0.15.2.
+
+- `4cb565d` Applications: download the Flathub catalog with curl when the page is refused
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.15.2 — 2026-12-10
 
 Changes since v0.15.1.
