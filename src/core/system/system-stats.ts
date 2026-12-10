@@ -196,24 +196,21 @@ function usageOf(prev: SystemSample, next: SystemSample, pids: Iterable<number>)
 }
 
 /**
- * What each app uses: its processes and all their children. A child that is
- * another app's process (a program started from a terminal) counts for that
- * app only. Memory is the proportional size when the sample has it, else the
- * resident size, which counts shared pages once per process. Apps with no live
- * process are left out.
+ * Each app's processes: those of its windows and all their children. A child
+ * that is another app's process (a program started from a terminal) belongs to
+ * that app only. Apps with no live process are left out.
  */
-export function appUsage(
-  prev: SystemSample,
-  next: SystemSample,
+export function appProcessIds(
+  sample: SystemSample,
   appPids: ReadonlyMap<string, readonly number[]>,
-): Map<string, ProcessUsage> {
-  const children = childrenOf(next);
+): Map<string, number[]> {
+  const children = childrenOf(sample);
   const roots = new Set(Array.from(appPids.values()).flat());
   const counted = new Set<number>();
-  const usage = new Map<string, ProcessUsage>();
+  const owned = new Map<string, number[]>();
 
   for (const [appId, pids] of appPids) {
-    const queue = pids.filter((pid) => next.processes.has(pid));
+    const queue = pids.filter((pid) => sample.processes.has(pid));
     const own: number[] = [];
     for (let pid = queue.pop(); pid !== undefined; pid = queue.pop()) {
       if (counted.has(pid)) continue;
@@ -221,9 +218,59 @@ export function appUsage(
       own.push(pid);
       queue.push(...(children.get(pid) ?? []).filter((child) => !roots.has(child)));
     }
-    if (own.length > 0) usage.set(appId, usageOf(prev, next, own));
+    if (own.length > 0) owned.set(appId, own);
   }
-  return usage;
+  return owned;
+}
+
+/**
+ * What each app uses (see `appProcessIds`). Memory is the proportional size when
+ * the sample has it, else the resident size, which counts shared pages once per
+ * process.
+ */
+export function appUsage(
+  prev: SystemSample,
+  next: SystemSample,
+  appPids: ReadonlyMap<string, readonly number[]>,
+): Map<string, ProcessUsage> {
+  return new Map(Array.from(appProcessIds(next, appPids), ([appId, pids]) => [appId, usageOf(prev, next, pids)]));
+}
+
+export interface NamedUsage extends ProcessUsage {
+  /** Unique in its list. */
+  key: string;
+  name: string;
+}
+
+/** Each of these processes on its own. */
+export function processDetails(prev: SystemSample, next: SystemSample, pids: readonly number[]): NamedUsage[] {
+  return pids.map((pid) => ({
+    key: String(pid),
+    name: next.processes.get(pid)!.name,
+    ...usageOf(prev, next, [pid]),
+  }));
+}
+
+/**
+ * The processes not in `counted`, added up by their systemd service or scope,
+ * else by name. Those using nothing (kernel threads) are left out.
+ */
+export function serviceUsage(prev: SystemSample, next: SystemSample, counted: ReadonlySet<number>): NamedUsage[] {
+  const groups = new Map<string, number[]>();
+  for (const [pid, proc] of next.processes) {
+    if (counted.has(pid)) continue;
+    const unit = proc.cgroup
+      ?.split("/")
+      .reverse()
+      .find((part) => /\.(service|scope)$/.test(part));
+    const name = unit?.replace(/\.(service|scope)$/, "") ?? proc.name;
+    const group = groups.get(name);
+    if (group) group.push(pid);
+    else groups.set(name, [pid]);
+  }
+  return Array.from(groups, ([name, pids]) => ({ key: name, name, ...usageOf(prev, next, pids) })).filter(
+    (group) => group.memMb >= 1 || group.cpu >= 0.1,
+  );
 }
 
 // `/proc/<pid>/stat` cuts names at 15 characters.
@@ -264,6 +311,15 @@ export function desktopUsage(
   next: SystemSample,
   appPids: ReadonlyMap<string, readonly number[]>,
 ): ProcessUsage | null {
+  const own = desktopProcessIds(next, appPids);
+  return own && usageOf(prev, next, own);
+}
+
+/** The processes `desktopUsage` adds up. */
+export function desktopProcessIds(
+  next: SystemSample,
+  appPids: ReadonlyMap<string, readonly number[]>,
+): Set<number> | null {
   const root = desktopRoot(next);
   if (root === undefined) return null;
   const children = childrenOf(next);
@@ -288,7 +344,7 @@ export function desktopUsage(
       if (!launched) queue.push(child);
     }
   }
-  return usageOf(prev, next, own);
+  return own;
 }
 
 /** What is used and counted in none of `parts`: the rest of the system. */

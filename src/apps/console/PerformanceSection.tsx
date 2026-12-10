@@ -1,10 +1,9 @@
 import * as React from "react";
+import { ColumnTable } from "@/ui/components/ui/column-table";
 import { _ } from "@/core/util/i18n";
 import { getRenderCounts, resetRenderCounts } from "@/core/util/render-stats";
 import { clearStalls, getStalls } from "@/core/util/stall-monitor";
 import { vfsInspector, type WebVfsPerfStats } from "@/core/ports/vfs-inspector";
-
-import { InspectorJsonCard } from "@/apps/console/InspectorJsonCard";
 
 /** Component renders, and the demo's VFS persistence counters (writes, coalesced flushes, listener fan-out). */
 export function PerformanceSection() {
@@ -40,7 +39,7 @@ export function PerformanceSection() {
     { label: _("Reloads from other windows"), value: stats.reloads },
   ];
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <span className="text-ui-body text-ui-label-secondary">
           {stats && _("Since %s", new Date(stats.startedAt).toLocaleTimeString())}
@@ -60,25 +59,15 @@ export function PerformanceSection() {
           {_("Reset")}
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {tiles.map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-ui-box bg-ui-group px-3.5 py-2.5"
-          >
-            <div className="text-ui-small font-medium text-ui-label-secondary">{stat.label}</div>
-            <div className="mt-0.5 truncate font-mono text-ui-body font-semibold text-ui-label">
-              {stat.value}
-            </div>
-          </div>
-        ))}
-      </div>
-      <InspectorJsonCard
+      {tiles.length > 0 && <ColumnTable rows={tiles.map((t) => [t.label, t.value])} />}
+      <ColumnTable
         title={_("Main thread stalls")}
-        data={[...stalls].reverse().map((s) =>
+        empty={_("None")}
+        head={[_("At"), _("Duration"), _("Details")]}
+        rows={[...stalls].reverse().map((s) => [
+          `${(s.at / 1000).toFixed(1)} s`,
+          `${Math.round(s.duration)} ms`,
           [
-            `${(s.at / 1000).toFixed(1)}s`,
-            `${Math.round(s.duration)} ms`,
             s.kind === "frame"
               ? `script ${Math.round(s.script)}, layout ${Math.round(s.layout)}, ${s.source ?? "no script (rendering)"}`
               : "",
@@ -87,16 +76,14 @@ export function PerformanceSection() {
           ]
             .filter(Boolean)
             .join(" · "),
-        )}
-        themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
-        count={stalls.length}
+        ])}
       />
-      <InspectorJsonCard
+      <ColumnTable
         title={_("Component renders")}
-        data={renders}
-        themeMode={document.documentElement.classList.contains("dark") ? "dark" : "light"}
-        count={Object.keys(renders).length}
+        empty={_("None")}
+        head={[_("Component"), _("Renders")]}
+        rows={Object.entries(renders)}
       />
-    </>
+    </div>
   );
 }

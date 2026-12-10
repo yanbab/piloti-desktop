@@ -4,6 +4,7 @@ import {
   carryPss,
   cpuPercent,
   desktopUsage,
+  serviceUsage,
   parseSystemSample,
   remainingUsage,
 } from "../../src/core/system/system-stats";
@@ -47,6 +48,10 @@ describe("system stats", () => {
     expect(usage.get("term")).toEqual({ cpu: 30, memMb: 2 });
     expect(usage.get("editor")).toEqual({ cpu: 10, memMb: 2 });
     expect(usage.has("gone")).toBe(false);
+  });
+
+  it("adds up what no app owns by name, without a control group", () => {
+    expect(serviceUsage(before, after, new Set([10, 11]))).toEqual([{ key: "editor", name: "editor", cpu: 10, memMb: 2 }]);
   });
 
   it("rejects output without totals", () => {

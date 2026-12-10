@@ -49,7 +49,9 @@ export const APP_MODULES: readonly AppModuleDef[] = [
   {
     id: "monitor",
     dir: `${APPS_ROOT}/monitor`,
-    csd: false,
+    // Its own header, so the coloured background reaches the top.
+    csd: true,
+    drag: { left: 96, right: 96, height: 36 },
     size: { width: 560, height: 520 },
   },
   // DevTools' trace of the shell: reads it over the app contract (`devlog.read`).

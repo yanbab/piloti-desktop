@@ -1,5 +1,6 @@
 "use client"
 
+import { oncePerDoubleClick } from "@/core/util/double-click"
 import { trackDrag } from "@/ui/dnd/drag-session"
 import { FX_DURATION, FX_EASE } from "@/ui/fx/motion"
 import { installPopupPressThrough } from "@/ui/hooks/popup-layer"
@@ -106,6 +107,9 @@ function useWindowContext() {
 // strip above the sidebar, or anything marked with data-window-drag-region.
 const DRAG_REGION =
   '[data-slot="window-titlebar"], [data-slot="toolbar"], [data-slot="ui-sidebar-header"], [data-window-drag-region]'
+
+// One for all windows: a double click lands on one of them.
+const zoomFromDoubleClick = oncePerDoubleClick((zoom: () => void) => zoom())
 
 // Controls inside a drag region that should never start a window drag (text inputs, sliders).
 const STRICT_NO_DRAG =
@@ -1054,7 +1058,7 @@ function Window({
       region?.closest('[data-slot="window"]') === node &&
       !target.closest(DOUBLE_CLICK_NO_ZOOM)
     ) {
-      onZoom()
+      zoomFromDoubleClick(onZoom)
       return true
     }
     return false
@@ -1211,7 +1215,7 @@ function WindowTitlebar({
         const target = event.target as HTMLElement
         if (target.closest(DOUBLE_CLICK_NO_ZOOM)) return
         event.stopPropagation()
-        context?.onZoom?.()
+        if (context?.onZoom) zoomFromDoubleClick(context.onZoom)
       }}
       className={cn(
         "ui-window-titlebar",

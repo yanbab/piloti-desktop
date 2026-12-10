@@ -3,6 +3,7 @@
  * `navigator.windowControlsOverlay` and the `--titlebar-area-*` variables for
  * the page, and the regions that drag the window for the shell.
  */
+import { oncePerDoubleClick } from "@/core/util/double-click";
 import {
   dragRegions,
   titlebarAreaRect,
@@ -192,11 +193,12 @@ export function watchControlDrags(
  * strips it lays there, so the page reports the others.
  */
 export function watchTitlebarDoubleClick(zoom: () => void): () => void {
+  const once = oncePerDoubleClick(zoom);
   const onDouble = (e: MouseEvent) => {
     if (!(e.target instanceof Element) || e.target.closest(FIELD)) return;
     const control = e.target.closest(CONTROL);
     if (control && !control.matches(":disabled")) return;
-    if (e.target.closest(DRAG)) zoom();
+    if (e.target.closest(DRAG)) once();
   };
   window.addEventListener("dblclick", onDouble);
   return () => window.removeEventListener("dblclick", onDouble);

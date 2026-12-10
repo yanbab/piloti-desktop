@@ -6,9 +6,8 @@ import { mountModuleApp } from "@/apps/module-app";
 import type { MonitorHost } from "@/apps/monitor/host";
 import { MonitorApp } from "@/apps/monitor/MonitorApp";
 
-// The shell draws this module's titlebar (`csd: false` in core/data/app-modules.ts).
 export const main = mountModuleApp(
-  { appId: "monitor", title: "Monitor", decorations: "server" },
+  { appId: "monitor", title: "Monitor", decorations: "host" },
   async (module) => {
     const describeApps = createAppDescriber(
       module,
