@@ -14,6 +14,7 @@ export interface UseGlobalShortcutsParams {
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
   altTabStore: { get: () => { open: boolean } };
   cycleAltTab: (dir: 1 | -1) => void;
+  cycleAppWindows: () => void;
   commitAltTab: () => void;
   closeAltTab: () => void;
   switchWorkspace: (delta: -1 | 1) => void;
@@ -39,6 +40,7 @@ const GRABBED_CHORDS = [
   "Alt+space",
   "Alt+Tab",
   "Alt+Shift+Tab",
+  "Alt+grave",
   "Alt+F4",
   "Alt+w",
   "Alt+m",
@@ -78,6 +80,7 @@ export function useGlobalShortcuts({
   setControlPanelOpen,
   altTabStore,
   cycleAltTab,
+  cycleAppWindows,
   commitAltTab,
   closeAltTab,
   switchWorkspace,
@@ -135,6 +138,8 @@ export function useGlobalShortcuts({
       } else if (chord === "Alt+Shift+Tab") {
         piloti.windows.focusShell();
         cycleAltTab(-1);
+      } else if (chord === "Alt+grave") {
+        cycleAppWindows();
       } else if (chord === "Alt+F4" || chord === "Alt+w") {
         if (focusedWindowId) closeWindow(focusedWindowId);
       } else if (chord === "Alt+m") {
@@ -193,6 +198,7 @@ export function useGlobalShortcuts({
     closeWindow,
     commitAltTab,
     cycleAltTab,
+    cycleAppWindows,
     focusedWindowId,
     launchApp,
     lockSession,
@@ -249,6 +255,11 @@ export function useGlobalShortcuts({
         e.preventDefault();
         setOverviewOpen(false);
         cycleAltTab(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (!compositor && e.altKey && e.code === "Backquote") {
+        e.preventDefault();
+        cycleAppWindows();
         return;
       }
       if (altTabStore.get().open) {
@@ -395,6 +406,7 @@ export function useGlobalShortcuts({
     closeWindow,
     commitAltTab,
     cycleAltTab,
+    cycleAppWindows,
     focusedWindowId,
     compositor,
     launchApp,

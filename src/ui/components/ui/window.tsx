@@ -508,6 +508,8 @@ function Window({
     scale: number
     min: WindowSize
     max: WindowSize
+    fullHeight?: { top: number; bottom: number; y: number; height: number }
+    atScreenEdge?: boolean
   } | null>(null)
 
   // The window's top-left corner in its parent's layout, including the
@@ -540,7 +542,25 @@ function Window({
       max.height = Math.min(max.height, start.height + roomTop)
     }
 
+    // Dragging the top or bottom edge to the parent's edge takes the full height.
+    let fullHeight: { top: number; bottom: number; y: number; height: number } | undefined
+    if (parent && (edge === "n" || edge === "s")) {
+      const area = parent.getBoundingClientRect()
+      fullHeight = {
+        top: area.top + insets.top * scale,
+        bottom: area.bottom - insets.bottom * scale,
+        y: corner.y - (rect.top - area.top) / scale + insets.top,
+        height: Math.round(
+          Math.min(
+            maxSize?.height ?? Number.POSITIVE_INFINITY,
+            area.height / scale - insets.top - insets.bottom
+          )
+        ),
+      }
+    }
+
     resize.current = {
+      fullHeight,
       edge,
       pointer: { x: clientX, y: clientY },
       start,
@@ -581,6 +601,12 @@ function Window({
     state.latestCorner = nextCorner
 
     // Mutate the DOM node directly during resize so React doesn't re-render on every pointermove.
+    const full = state.fullHeight
+    // Within a few pixels: the pointer cannot leave the screen.
+    state.atScreenEdge = Boolean(
+      full && (edge === "n" ? clientY <= full.top + 4 : clientY >= full.bottom - 4)
+    )
+
     const node = element.current
     if (node) {
       node.style.width = `${width}px`
@@ -997,7 +1023,13 @@ function Window({
     ) {
       move(finishedDrag.latest)
     }
-    if (
+    if (finishedResize?.atScreenEdge && finishedResize.fullHeight) {
+      const { y, height } = finishedResize.fullHeight
+      setFrame(
+        { width: finishedResize.latestSize.width, height },
+        { x: finishedResize.latestCorner.x, y }
+      )
+    } else if (
       finishedResize &&
       (finishedResize.latestSize.width !== finishedResize.start.width ||
         finishedResize.latestSize.height !== finishedResize.start.height)

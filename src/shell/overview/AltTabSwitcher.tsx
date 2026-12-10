@@ -15,12 +15,14 @@ export function AltTabSwitcher() {
   const {
     altTabStore,
     altTabWindows,
+    mruWindows,
     setAltTabIndex,
     commitAltTab,
     closeAltTab,
   } = useWindowManagerSelector((wm) => ({
     altTabStore: wm.altTabStore,
     altTabWindows: wm.altTabWindows,
+    mruWindows: wm.mruWindows,
     setAltTabIndex: wm.setAltTabIndex,
     commitAltTab: wm.commitAltTab,
     closeAltTab: wm.closeAltTab,
@@ -68,6 +70,7 @@ export function AltTabSwitcher() {
           >
             {altTabWindows.map((win, index) => {
               const selected = index === altTabIndex;
+              const count = mruWindows.filter((w) => w.appId === win.appId).length;
               const resolvedIconUrl =
                 win.iconUrl ?? getAppIconUrl(win.appId);
               return (
@@ -84,7 +87,7 @@ export function AltTabSwitcher() {
                 >
                   <div
                     className={cn(
-                      "flex size-[72px] items-center justify-center rounded-[14px] p-1",
+                      "relative flex size-[72px] items-center justify-center rounded-[14px] p-1",
                       selected
                         ? "bg-black/14 dark:bg-white/16"
                         : "bg-transparent hover-fill:bg-black/6 dark:hover-fill:bg-white/8",
@@ -101,6 +104,11 @@ export function AltTabSwitcher() {
                       className="size-16"
                       glyphClassName="size-8"
                     />
+                    {count > 1 && (
+                      <span className="pointer-events-none absolute right-1 bottom-1 min-w-5 rounded-full bg-ui-accent px-1.5 text-center text-ui-body font-medium text-white tabular-nums">
+                        {count}
+                      </span>
+                    )}
                   </div>
                   {selected && (
                     <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-center text-ui-body font-medium text-ui-label-secondary">

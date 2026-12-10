@@ -14,6 +14,11 @@ export const main = mountModuleApp(
       setVerbose: (verbose) => module.calls.devlog.setVerbose(verbose),
       openDevtools: () => void module.calls.apps.launch("console"),
       run: (argv) => runText({ processes: module.processes }, argv),
+      save: async (name, text) => {
+        // The desktop folder's parent is the home folder.
+        const home = module.host.userDir("DESKTOP").replace(/\/[^/]*$/, "");
+        await module.host.vfs.write(`${home}/Downloads/${name}`, text);
+      },
     };
     return () => <LogsApp host={host} />;
   },

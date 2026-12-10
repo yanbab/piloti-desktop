@@ -1,0 +1,3 @@
+# Piloti: members of the sudo group may switch root's GTK programs (Synaptic)
+# between light and dark with the desktop. The helper takes no other argument.
+%sudo ALL=(root) NOPASSWD: /usr/libexec/piloti-desktop/piloti-root-theme dark, /usr/libexec/piloti-desktop/piloti-root-theme light

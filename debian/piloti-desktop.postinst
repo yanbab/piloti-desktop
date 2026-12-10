@@ -16,14 +16,14 @@ if [ "$1" = "configure" ]; then
   fi
 
   # A broken sudoers drop-in would lock every admin out of sudo: check ours.
-  sudoers=/etc/sudoers.d/piloti-apt
-  if [ -f "$sudoers" ]; then
+  for sudoers in /etc/sudoers.d/piloti-apt /etc/sudoers.d/piloti-theme; do
+    [ -f "$sudoers" ] || continue
     chmod 0440 "$sudoers"
     if command -v visudo >/dev/null 2>&1 && ! visudo -cf "$sudoers" >/dev/null 2>&1; then
       echo "piloti-desktop: $sudoers is not valid sudoers syntax, removing it" >&2
       rm -f "$sudoers"
     fi
-  fi
+  done
 
   # Up to 0.12.1 new users got a French Mac keyboard from this file, whatever
   # the installer chose. Remove it unless the admin edited it.

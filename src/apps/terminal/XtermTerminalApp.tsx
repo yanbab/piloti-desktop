@@ -42,6 +42,7 @@ import {
   parseShellConfig,
   readShellConfig,
   saveAliases,
+  saveEnv,
   saveHistory,
   SHELL_CONFIG,
   SHELL_HISTORY,
@@ -266,6 +267,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     createShellCommands({ vfs: () => appHost.current.vfs, open: (path, kind) => appHost.current.open(path, kind),
       color: true,
       columns: () => termRef.current?.cols ?? 80,
+      onEnv: (env) => {
+        void saveEnv(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), env).catch(() => undefined);
+      },
       onAliases: (aliases) => {
         void saveAliases(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), aliases).catch(() => undefined);
       },
@@ -554,7 +558,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
                   start: (onOutput, onExit) =>
                     startShell(
                       system,
-                      [name.startsWith("~") ? shellCommands.resolve(name) : name, ...args],
+                      shellCommands.withEnvironment([name.startsWith("~") ? shellCommands.resolve(name) : name, ...args]),
                       { cols: term.cols, rows: term.rows },
                       onOutput,
                       onExit,
@@ -577,6 +581,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       repl.start(async () => {
         const config = parseShellConfig(await readShellConfig(vfs, shellCommands.resolve(SHELL_CONFIG)));
         shellCommands.setAliases(config.aliases);
+        shellCommands.setEnv(config.env);
         history.push(...parseHistory(await readShellConfig(vfs, historyPath)));
         if (config.aboutAtStart) await repl.runCommand("about");
         if (initial.dir) await shellCommands.commands.cd(initial.dir).catch(() => undefined);

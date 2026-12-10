@@ -62,6 +62,30 @@ describe("piloti-polkit-agent", () => {
     expect(out.finish).toEqual([[false, true]]);
   });
 
+  it("speaks to the socket-activated helper: user, then cookie", () => {
+    const path = join(mkdtempSync("/tmp/pk-"), "h.socket");
+    const script = `
+import importlib.machinery, importlib.util, json, socket, threading
+loader = importlib.machinery.SourceFileLoader("agent", ${JSON.stringify(AGENT)})
+spec = importlib.util.spec_from_loader("agent", loader)
+agent = importlib.util.module_from_spec(spec); loader.exec_module(agent)
+server = socket.socket(socket.AF_UNIX); server.bind(${JSON.stringify(path)}); server.listen(1)
+heard = []
+def serve():
+    conn = server.accept()[0]; lines = conn.makefile("r")
+    heard.extend([lines.readline().strip(), lines.readline().strip()])
+    conn.sendall(b"SUCCESS\\n"); conn.close()
+threading.Thread(target=serve, daemon=True).start()
+done = threading.Event(); result = []
+auth = agent.Authentication("a1", "COOKIE", ["root"], ${JSON.stringify(path)}, lambda e: None,
+                            lambda ok, cancelled: (result.append(ok), done.set()))
+auth.start(); done.wait(3)
+print(json.dumps([heard, result]))
+`;
+    const run = Bun.spawnSync(["python3", "-I", "-B", "-c", script]);
+    expect(JSON.parse(run.stdout.toString())).toEqual([["root", "COOKIE"], [true]]);
+  });
+
   it("fails when the helper stops without a verdict", () => {
     const out = drive("read cookie\nexit 1", "pass");
     expect(out.finish).toEqual([[false, false]]);

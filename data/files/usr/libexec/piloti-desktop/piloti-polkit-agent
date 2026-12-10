@@ -17,7 +17,8 @@ The shell starts it with pipes and draws the prompt. It speaks JSON lines:
 
 Security design (see docs/PORTALS-POLKIT.md):
   * Runs as the user, never as root. The PAM conversation is done by polkit's own
-    setuid helper (polkit-agent-helper-1), which checks the cookie against polkitd.
+    helper (polkit-agent-helper-1), which checks the cookie against polkitd:
+    started by systemd behind a socket since polkit 127, setuid before.
   * Registers on the system bus for this login session only, and accepts calls
     only from polkitd's current bus name owner: no other process can make the
     shell show a prompt.
@@ -31,6 +32,7 @@ import json
 import os
 import pwd
 import queue
+import socket
 import subprocess
 import sys
 import threading
@@ -40,6 +42,7 @@ HELPERS = (
     "/usr/libexec/polkit-agent-helper-1",
     "/usr/lib/policykit-1/polkit-agent-helper-1",
 )
+HELPER_SOCKET = "/run/polkit/agent-helper.socket"
 OBJECT_PATH = "/org/piloti/PolicyKit1/AuthenticationAgent"
 AGENT_XML = """
 <node><interface name="org.freedesktop.PolicyKit1.AuthenticationAgent">
@@ -64,7 +67,35 @@ def send(event):
         sys.stdout.flush()
 
 
+class SocketHelper:
+    """The socket-activated helper, used like the `Popen` of the setuid one. It
+    reads the user name, then the cookie."""
+
+    def __init__(self, path, user):
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.socket.connect(path)
+        self.stdin = self.socket.makefile("w", buffering=1)
+        self.stdout = self.socket.makefile("r")
+        self.over = False
+        self.stdin.write(user + "\n")
+
+    def poll(self):
+        return 0 if self.over else None
+
+    def kill(self):
+        try:
+            self.socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def wait(self):
+        self.over = True
+        self.socket.close()
+
+
 def find_helper():
+    if os.path.exists(HELPER_SOCKET):
+        return HELPER_SOCKET
     for path in HELPERS:
         if os.access(path, os.X_OK):
             return path
@@ -162,15 +193,18 @@ class Authentication:
     def session(self, user):
         """One run of the helper for `user`. Returns SUCCESS, FAILURE or None."""
         self.answers = queue.Queue()
-        self.process = subprocess.Popen(
-            [self.helper, user],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            bufsize=1,
-            close_fds=True,
-        )
+        if self.helper.endswith(".socket"):
+            self.process = SocketHelper(self.helper, user)
+        else:
+            self.process = subprocess.Popen(
+                [self.helper, user],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+                close_fds=True,
+            )
         process = self.process
         process.stdin.write(self.cookie + "\n")
         process.stdin.flush()
@@ -293,7 +327,7 @@ def main():
         bus.call_sync(
             "org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
             "org.freedesktop.PolicyKit1.Authority", "RegisterAuthenticationAgent",
-            GLib.Variant("((sa{sv})so)",
+            GLib.Variant("((sa{sv})ss)",
                          (("unix-session", {"session-id": GLib.Variant("s", sid)}),
                           os.environ.get("LANG", "C"), OBJECT_PATH)),
             None, Gio.DBusCallFlags.NONE, -1, None)
@@ -330,7 +364,7 @@ def main():
         bus.call_sync(
             "org.freedesktop.PolicyKit1", "/org/freedesktop/PolicyKit1/Authority",
             "org.freedesktop.PolicyKit1.Authority", "UnregisterAuthenticationAgent",
-            GLib.Variant("((sa{sv})o)", (("unix-session", {"session-id": GLib.Variant("s", sid)}), OBJECT_PATH)),
+            GLib.Variant("((sa{sv})s)", (("unix-session", {"session-id": GLib.Variant("s", sid)}), OBJECT_PATH)),
             None, Gio.DBusCallFlags.NONE, -1, None)
     except GLib.Error:
         pass

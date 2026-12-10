@@ -44,3 +44,19 @@ describe("where eval is blocked (Linux)", () => {
     await expect(evaluateWithoutEval("for (const a of []) {}", {})).rejects.toThrow("need eval");
   });
 });
+
+describe("history", () => {
+  const wait = () => new Promise((r) => setTimeout(r, 10));
+
+  test("!! runs the command before, Ctrl+R finds an older one", async () => {
+    const ran: string[] = [];
+    const repl = createRepl({ write: () => {}, scope: () => ({ say: (w: string) => void ran.push(w) }) });
+    repl.start();
+    for (const line of ["say one", "say two", "!!", "\x12one"]) {
+      repl.onData(line);
+      repl.onData("\r");
+      await wait();
+    }
+    expect(ran).toEqual(["one", "two", "two", "one"]);
+  });
+});

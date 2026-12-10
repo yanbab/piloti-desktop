@@ -135,16 +135,6 @@ export function AdvancedPane() {
           </GroupedFormRow>
           <GroupedFormRow>
             <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Restart Piloti")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Button type="button" size="sm" variant="secondary" onClick={() => window.location.reload()}>
-                {_("Restart")}
-              </Button>
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Debug mode")}</GroupedFormRowTitle>
               <GroupedFormRowDescription>
                 {_("Show the desktop as it loads, to profile startup")}

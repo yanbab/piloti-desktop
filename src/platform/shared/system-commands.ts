@@ -207,6 +207,26 @@ export async function typeKeyChord(piloti: Host, chord: string): Promise<void> {
   await piloti.processes.run(["domicile", "key", chord]).catch(() => undefined);
 }
 
+/**
+ * Light or dark for the programs run as root, through the one helper the sudo
+ * group may run without a password. Does nothing where it is not installed.
+ */
+export async function setRootColorScheme(piloti: Runner, scheme: "light" | "dark"): Promise<void> {
+  await piloti.processes
+    .run(["sudo", "-n", "/usr/libexec/piloti-desktop/piloti-root-theme", scheme])
+    .catch(() => undefined);
+}
+
+/**
+ * Stops MATE's polkit agent where systemd autostarted it (its `NotShowIn` does
+ * not stop that here): it would hold the session and Piloti's own be refused.
+ */
+export async function stopForeignPolkitAgent(piloti: Runner): Promise<void> {
+  await piloti.processes
+    .run(["systemctl", "--user", "stop", "app-polkit\\x2dmate\\x2dauthentication\\x2dagent\\x2d1@autostart.service"])
+    .catch(() => undefined);
+}
+
 /** Starts a plugin command's program, without waiting for it. */
 export function spawnProgram(piloti: Piloti, argv: readonly string[]): void {
   void x11Environment(piloti)

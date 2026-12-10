@@ -5,7 +5,8 @@
 // and it survives restarts. Unchecked, the app follows the desktop style.
 
 export function activate(ctx) {
-  const { windows, apps } = ctx.piloti.desktop;
+  const { apps, desktop } = ctx.piloti;
+  const { windows } = desktop;
   const appOf = (windowId) => windows.get(windowId)?.appId;
   const isDark = (windowId) => {
     const appId = appOf(windowId);

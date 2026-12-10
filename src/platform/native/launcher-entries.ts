@@ -5,10 +5,12 @@ import {
   LAUNCHER_ENTRY_INTERFACE,
   parseLauncherEntryUpdate,
 } from "@/core/xdg/launcher-entry";
+import { beginStartupNotification } from "@/core/apps/startup-notification";
+import { GIO_LAUNCHED, launchedAppId } from "@/core/xdg/gio-launch";
 import { signalOf } from "@/platform/native/signal";
 import type { Piloti } from "@/platform/shared/piloti";
 
-/** Hears apps' Dock updates (Unity `LauncherEntry`) until the returned stop. */
+/** Hears apps' Dock updates (Unity `LauncherEntry`) and GIO launches until the returned stop. */
 export function watchLauncherEntries(piloti: Piloti): () => void {
   let stopped = false;
   const stops: Array<() => void> = [];
@@ -46,6 +48,12 @@ export function watchLauncherEntries(piloti: Piloti): () => void {
       if (typeof name === "string" && owner === "") dropLauncherEntries(name);
     },
   );
+
+  // Launches the shell did not make: the same feedback as its own.
+  listen({ bus: Bus.Session, ...GIO_LAUNCHED }, (signal) => {
+    const appId = launchedAppId(signal.body);
+    if (appId) beginStartupNotification(appId);
+  });
 
   return () => {
     stopped = true;

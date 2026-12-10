@@ -1,13 +1,22 @@
 import { DEVLOG_LEVELS, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
 
-/** Lines of `level` and above whose message or source holds `text`. */
+/**
+ * Lines of `level` and above whose message or source holds `text`. A word
+ * `category:api` keeps that source only (a category, or a journal service).
+ */
 export function matchesLogRow(
   row: { level: DevlogLevel; source: string; message: string },
   level: DevlogLevel,
   text: string,
 ): boolean {
   if (DEVLOG_LEVELS.indexOf(row.level) < DEVLOG_LEVELS.indexOf(level)) return false;
-  const needle = text.trim().toLowerCase();
+  const source = row.source.toLowerCase();
+  let needle = text.trim().toLowerCase();
+  const wanted = /(?:^|\s)category:(\S+)/.exec(needle);
+  if (wanted) {
+    if (source !== wanted[1]) return false;
+    needle = needle.replace(wanted[0], " ").trim();
+  }
   return !needle || `${row.source} ${row.message}`.toLowerCase().includes(needle);
 }
 

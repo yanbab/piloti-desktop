@@ -1,6 +1,7 @@
 import { getWorkArea } from "@/core/windows/window-presentation";
 import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
+import { readVfsStateJson, VFS_STATE_PATHS, writeVfsStateJson } from "@/core/state/vfs-state";
 import { logAppLaunch } from "@/core/util/perf-log";
 import * as React from "react";
 import { useDisplays } from "@domicile-desktop/react/displays";
@@ -1284,27 +1285,42 @@ export function useWindowsValue(
   );
 
   /** Pages closed as tabs, newest last, for "Reopen Closed Tab". */
-  const closedTabsRef = React.useRef<string[]>([]);
+  const closedTabsRef = React.useRef<string[] | null>(null);
+  // Read on first use, so Ctrl+Shift+T also works after a restart.
+  const closedTabs = React.useCallback(() => {
+    if (!closedTabsRef.current) {
+      const saved = readVfsStateJson<string[]>(VFS_STATE_PATHS.closedTabs);
+      closedTabsRef.current = Array.isArray(saved) ? saved.filter((url) => typeof url === "string") : [];
+    }
+    return closedTabsRef.current;
+  }, []);
+  const saveClosedTabs = React.useCallback((urls: string[]) => {
+    closedTabsRef.current = urls;
+    writeVfsStateJson(VFS_STATE_PATHS.closedTabs, urls);
+  }, []);
   const browserWindowsRef = React.useRef(browserWindows);
   browserWindowsRef.current = browserWindows;
 
   const reopenClosedBrowserTab = React.useCallback(
     (windowId: string) => {
-      const url = closedTabsRef.current.pop();
-      if (url) openBrowserTab(windowId, url);
+      const urls = closedTabs();
+      const url = urls.at(-1);
+      if (!url) return;
+      saveClosedTabs(urls.slice(0, -1));
+      openBrowserTab(windowId, url);
     },
-    [openBrowserTab]
+    [closedTabs, openBrowserTab, saveClosedTabs]
   );
 
   const closeBrowserTab = React.useCallback(
     (windowId: string, tabId: string) => {
       const closedUrl = browserWindowsRef.current.find((bw) => bw.id === tabId)?.url;
-      if (closedUrl) closedTabsRef.current = [...closedTabsRef.current.slice(-19), closedUrl];
+      if (closedUrl) saveClosedTabs([...closedTabs().slice(-19), closedUrl]);
       const tabs = surfacesOf(frameRootsRef.current[windowId] ?? null);
       if (tabs.length <= 1) closeWindow(windowId);
       else piloti.browser.close(tabId);
     },
-    [closeWindow, piloti.browser]
+    [closeWindow, closedTabs, piloti.browser, saveClosedTabs]
   );
 
   const minimizeWindow = React.useCallback(
@@ -1905,6 +1921,7 @@ export function useWindowsValue(
     altTabWindows,
     openAltTab,
     cycleAltTab,
+    cycleAppWindows,
     commitAltTab,
     closeAltTab,
     resetAltTab,
@@ -1988,6 +2005,7 @@ export function useWindowsValue(
     setControlPanelOpen,
     altTabStore,
     cycleAltTab,
+    cycleAppWindows,
     commitAltTab,
     closeAltTab,
     switchWorkspace,

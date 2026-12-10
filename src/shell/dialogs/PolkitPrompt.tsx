@@ -25,6 +25,14 @@ function PolkitSheet({ request }: { request: PolkitRequest }) {
   const waiting = request.prompt === null;
   const details = Object.entries(request.details).filter(([k]) => k === "program" || k === "command_line" || k === "user");
 
+  // `autoFocus` is skipped while the field is disabled, waiting for polkit's
+  // question: focus it once the question is there.
+  React.useEffect(() => {
+    if (waiting) return;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [waiting]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const field = input.current;

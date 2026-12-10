@@ -18,6 +18,8 @@ export interface ShellCommandOptions {
   columns?: () => number;
   /** Called after `alias` or `unalias` changed the set, to save it. */
   onAliases?: (aliases: ReadonlyMap<string, string>) => void;
+  /** Called after `export` or `unset` changed the variables, to save them. */
+  onEnv?: (env: ReadonlyMap<string, string>) => void;
 }
 
 export const SHELL_COMMAND_HELP = [
@@ -37,6 +39,8 @@ export const SHELL_COMMAND_HELP = [
   "open [path]        open with its application",
   "alias [name=value] list or set aliases (ll, la, less, more)",
   "unalias name...    remove aliases",
+  "export [NAME=value] list or set the variables programs get",
+  "unset name...      remove variables",
 ].join("\n");
 
 
@@ -88,10 +92,12 @@ function parseFlags(command: string, args: string[], allowed: string) {
   return { flags, rest };
 }
 
-export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, columns, onAliases }: ShellCommandOptions) {
+export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, columns, onAliases, onEnv }: ShellCommandOptions) {
   let cwd = home;
   let previous = home;
   const aliases = new Map<string, string>(Object.entries(DEFAULT_ALIASES));
+
+  const env = new Map<string, string>();
 
   const resolve = (path: string) => {
     if (path === "~") return home;
@@ -248,6 +254,19 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
       }
       onAliases?.(aliases);
     },
+    export(...args: string[]) {
+      if (!args.length) return [...env.keys()].sort().map((name) => `export ${name}='${env.get(name)}'`).join("\n");
+      for (const arg of args.map(String)) {
+        const [, name, value] = /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(arg) ?? [];
+        if (!name) throw new Error(`export: ${arg}: expected NAME=value`);
+        env.set(name, value!);
+      }
+      onEnv?.(env);
+    },
+    unset(...names: string[]) {
+      for (const name of need("unset", names)) env.delete(name);
+      onEnv?.(env);
+    },
     async cat(...paths: string[]) {
       const texts: string[] = [];
       for (const path of need("cat", paths)) {
@@ -348,6 +367,14 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
     resolve,
     cwd: () => cwd,
     aliases: aliases as ReadonlyMap<string, string>,
+    /** `argv` run with the exported variables. */
+    withEnvironment: (argv: readonly string[]) =>
+      env.size ? ["env", ...[...env].map(([name, value]) => `${name}=${value}`), ...argv] : [...argv],
+    /** Replaces the variables (those of the config file). */
+    setEnv(next: ReadonlyMap<string, string>) {
+      env.clear();
+      next.forEach((value, name) => env.set(name, value));
+    },
     /** Replaces the aliases (those of the config file). */
     setAliases(next: ReadonlyMap<string, string>) {
       aliases.clear();

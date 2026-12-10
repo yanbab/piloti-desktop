@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readDevlog, resetDevlog } from "@/core/devlog/devlog";
 import { traceApi } from "@/core/devlog/trace-api";
-import { chipSelection } from "@/apps/logs/filter";
+import { chipSelection, matchesLogRow } from "@/apps/logs/filter";
 
 const ALL = ["a", "b", "c"] as const;
 
@@ -38,4 +38,10 @@ describe("traceApi", () => {
     expect(lines.some((l) => l.startsWith('apps.launch("x")'))).toBe(true);
     expect(lines.some((l) => l.startsWith("apps.boom() failed: no"))).toBe(true);
   });
+});
+
+test("category:name in the search keeps that source", () => {
+  const row = { level: "info" as const, source: "api", message: "apps.list" };
+  expect(matchesLogRow(row, "debug", "category:api apps")).toBe(true);
+  expect(matchesLogRow(row, "debug", "category:vfs")).toBe(false);
 });

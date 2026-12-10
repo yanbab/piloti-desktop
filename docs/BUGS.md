@@ -7,29 +7,23 @@ Cost: S = under half a day, M = a day or two, L = several days or upstream (Domi
 
 | Item | Domain | Cost | Value |
 |------|--------|------|-------|
-| `app-dark-mode` plugin fails in a loop: it reads `piloti.desktop.apps`, but `getSetting`/`setSetting` are on `piloti.apps` | Plugins | S | high |
-| Resizing up or down enlarges the window in height, like Windows | Window Manager | S | med |
-| Alt-` cycles the windows of one app; count badge on grouped Alt-Tab entries | Alt-Tab | S | med |
-| Launcher: review positioning and resizing | Shell | S | med |
-| Piloti shell: `export` saved in the ini; `history` with `!!` and Ctrl+R | Piloti shell | S | low |
-| Tab bar: drag a tab out of any app; Ctrl+Shift+T reopens the last closed tab, also after restart | Tabs / Sessions | M | high |
+| Launcher: review positioning and resizing (double-click on the resize grip now resets both; the rest not reviewed) | Shell | S | med |
+| Tab bar: drag a tab out of any app | Tabs / Sessions | M | high |
 | Adwaita CSS window/content background (dark/light) and fewer background colours | Design | M | med |
-| Root apps (Synaptic) stay light in dark mode: needs a privileged helper (user approval) | Themes | M | med |
-| Devtools: export the log, `category:api` search, copy a State file as JSON | Devtools | M | med |
+| Root apps (Synaptic) follow dark mode through `piloti-root-theme`: **to test** on the VM with the `.deb` | Themes | S | med |
 | Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file); Chromium, Firefox and cursor cells in [THEMES.md](./THEMES.md) | Themes | M | high |
-| GTK app menus (mousepad, nautilus) open upwards (**not reproduced** on the VM: needs the output size and toplevel offset Domicile reports); no shadow on them | Window Manager | M | med |
+| GTK app menus open upwards: **not reproduced** on the VM (Domicile 1.3.1; Mousepad and Nautilus menus open downwards, placed as asked). Needs the app, menu and window position; then read "a new popup" in the debug log; no shadow on them | Window Manager | M | med |
 | Adwaita window/content background (dark/light), fewer background colours | Design | M | med |
 | Startup notification: spinner on the dock icon, timeout toast | Startup | M | med |
-| Launches the shell does not make (terminal, `xdg-open`, D-Bus) show no feedback: needs launch tokens from Domicile (`domicile-startup-notification.md`) | Startup | L | med |
-| Apps launched through a portal (synaptic) show a Qt6 dialog, not a Piloti one (Opus, user approval required) | Portals | L | med |
-| Retina: waits for `displays.setScale` from Domicile (see LINUX.md, HiDPI); never `--force-device-scale-factor` (breaks `vmwgfx`) | HiDPI | L | high |
+| Launches the shell does not make: GIO ones bounce in the Dock (**to test** on the VM); terminal commands and D-Bus activation still need launch tokens from Domicile | Startup | L | low |
+| Synaptic showing another toolkit's password dialog: Piloti's polkit agent never registered (wrong D-Bus types) and MATE's held the session; fixed, **to test** with the `.deb` | Portals | S | high |
+| Retina: works by hand in `domicile.json` (see LINUX.md, HiDPI), untested; a Settings control needs `displays.setScale`, or the shell writing a display profile | HiDPI | M | high |
 | Apps with their own tabs also get our browser tabs | Tabs | L | med |
 
 - **GNOME apps:** no icon theme support in Piloti (fall back to high contrast / hicolor); **yelp:** content too small. Both upstream.
 - **Idle CPU:** gpu-process about 6 % at rest (needs a VM measurement).
-- **Devtools Advanced pane:** remove Restart piloti, add GTK Inspector button, drop GNOME settings panes support.
+- **Devtools Advanced pane:** add a GTK Inspector button (which GTK app should it open?).
 - **Editor:** session handling tests (multi-document tabbed window).
-- **Menubar:** global search in menus (to verify).
 - **Theme engine:** fill the Unknown cells of the support table in [THEMES.md](./THEMES.md) (Electron, Firefox); accent for GTK 3 and for running Qt apps; folder colour in GTK and Qt file managers.
 **Upstream / later:** GNOME apps ignore the icon theme (yelp content too small); idle gpu-process about 6 % CPU (measure on the VM).
 

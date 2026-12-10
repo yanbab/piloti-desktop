@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   formatAbout,
   parseHistory,
-  parseShellConfig,
+  parseShellConfig, withEnv,
   serializeHistory,
   withAliases,
   HISTORY_LIMIT,
@@ -51,5 +51,13 @@ describe("piloti shell config", () => {
     expect(out).toContain("box");
     expect(out).toContain("Debian");
     expect(out).toContain("Piloti Desktop 1.2.3");
+  });
+});
+
+describe("exported variables", () => {
+  test("are read from [env] and written beside the aliases", () => {
+    const text = withEnv("[alias]\nll=ls -la\n", new Map([["EDITOR", "vim"]]));
+    expect(parseShellConfig(text).env.get("EDITOR")).toBe("vim");
+    expect(parseShellConfig(text).aliases.get("ll")).toBe("ls -la");
   });
 });

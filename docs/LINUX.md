@@ -21,9 +21,26 @@ cursor hotspot (`drmModeSetCursor2`).
 
 ## HiDPI
 
-No real support yet: it waits for `displays.setScale` from Domicile. Do not use
-`--force-device-scale-factor`: under `ozone-platform=drm` it breaks scanout on
-`vmwgfx` (cropped output, black screen).
+Domicile scales a display from its config, but the shell cannot change it from
+Settings yet (there is no `displays.setScale`). By hand, in
+`~/.config/piloti/domicile.json` (keep the other keys; a broken file stops the
+session):
+
+```json
+{ "output": { "profiles": [{ "name": "hidpi", "displays": [{ "display": "drm-1", "scale": 2 }] }] } }
+```
+
+A profile applies when all the displays it names are plugged in, and again as
+soon as the file is saved. `display` takes the output name or the connector
+(`DP-1`). Not tested on `vmwgfx`. Do not use `--force-device-scale-factor`: under
+`ozone-platform=drm` it breaks scanout there (cropped output, black screen).
+
+## Feedback for launches the shell does not make
+
+The Dock bounces for programs GLib starts from a desktop entry (file managers,
+GTK apps, `xdg-open` through GIO): the shell listens for
+`org.gtk.gio.DesktopAppInfo.Launched`. A command typed in a terminal, a Qt
+app's own launcher or D-Bus activation sends no such signal.
 
 ## Portals
 

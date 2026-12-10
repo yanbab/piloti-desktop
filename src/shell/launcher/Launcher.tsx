@@ -58,6 +58,8 @@ import {
 import { settleSurface } from "@/ui/fx/drag-feedback";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 
+const DEFAULT_LIST_HEIGHT = 360;
+
 /** Height of the menu bar above the floating area. */
 const MENU_BAR_HEIGHT = 30;
 import {
@@ -1152,7 +1154,7 @@ export const Launcher = React.memo(function Launcher() {
     if (typeof saved === "number" && Number.isFinite(saved) && saved >= 180) {
       return saved;
     }
-    return 360;
+    return DEFAULT_LIST_HEIGHT;
   });
 
   const [popupOffset, setPopupOffset] = React.useState<{ x: number; y: number }>(
@@ -1475,6 +1477,12 @@ export const Launcher = React.memo(function Launcher() {
         aria-orientation="horizontal"
         aria-label={_("Resize launcher height")}
         onPointerDown={handleResizePointerDown}
+        onDoubleClick={() => {
+          // Back to the default size and place.
+          setListHeight(DEFAULT_LIST_HEIGHT);
+          setPopupOffset({ x: 0, y: 0 });
+          writeLauncherStatePatch({ height: DEFAULT_LIST_HEIGHT, offset: { x: 0, y: 0 } });
+        }}
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize select-none"
       />
     </Command>

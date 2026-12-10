@@ -79,7 +79,8 @@ export async function evaluateWithoutEval(code: string, scope: Record<string, un
 /** Evaluates a line as an expression, else as statements, with `scope` in reach. */
 export async function evaluateLine(code: string, scope: Record<string, unknown>): Promise<unknown> {
   const typed = code;
-  const names = Object.keys(scope);
+  // `export` is a command, but no JavaScript name.
+  const names = Object.keys(scope).filter((name) => name !== "export");
   const values = names.map((n) => scope[n]);
   if (scope.__loop) code = guardLoops(code);
   let fn: (...values: unknown[]) => Promise<unknown>;
@@ -282,10 +283,13 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
   let interrupted = false;
   let depth = 0;
 
+  /** Ctrl+R: what is searched for, and where in the history it was found. */
+  let search: { query: string; index: number; before: string } | null = null;
+
   // Rows between the start of the prompt and the cursor.
   let cursorRow = 0;
   const redraw = () => {
-    const text = typeof prompt === "function" ? prompt() : prompt;
+    const text = search ? `(reverse-i-search)'${search.query}': ` : typeof prompt === "function" ? prompt() : prompt;
     const textLength = text.replace(/\x1b\[[0-9;]*m/g, "").length;
     const width = columns?.() || Number.MAX_SAFE_INTEGER;
     const length = textLength + line.length;
@@ -466,7 +470,7 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
             .map((w) => w.text),
       });
       const inScope: Record<string, unknown> = names();
-      const keys = Object.keys(inScope);
+      const keys = Object.keys(inScope).filter((name) => name !== "export");
       await new AsyncFunction(...keys, "__sh", guardLoops(body))(...keys.map((k) => inScope[k]), sh);
     } catch (caught) {
       const error = caught instanceof EvalError ? new Error(NEEDS_EVAL) : caught;
@@ -495,8 +499,49 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
     redraw();
   };
 
+  /** Puts the newest command holding the query, from `from` back, on the line. */
+  const find = (from: number) => {
+    for (let i = from; i >= 0; i -= 1) {
+      const at = history[i]!.indexOf(search!.query);
+      if (at === -1) continue;
+      search!.index = i;
+      line = history[i]!;
+      cursor = at;
+      break;
+    }
+    redraw();
+  };
+
+  /** A key while searching; false when it ends the search and is still to be read. */
+  const searchKey = (key: string) => {
+    if (key === "\x12") find(search!.index - 1);
+    else if (key === "\x7f" || key === "\b") {
+      search!.query = search!.query.slice(0, -1);
+      find(history.length - 1);
+    } else if (key >= " " && key !== "\x7f") {
+      search!.query += key;
+      find(search!.index);
+    } else {
+      const cancelled = key === "\x03" || key === "\x07" || key === "\x1b";
+      if (cancelled) line = search!.before;
+      cursor = line.length;
+      search = null;
+      redraw();
+      return cancelled;
+    }
+    return true;
+  };
+
   const run = async () => {
-    const code = line.trim();
+    let code = line.trim();
+    // `!!` as a word is the command before; `!!x` stays JavaScript.
+    const last = history[history.length - 1];
+    if (last !== undefined && /(^|\s)!!(\s|$)/.test(code)) {
+      code = code.replace(/(^|\s)!!(?=\s|$)/g, (_all, space: string) => space + last);
+      line = code;
+      cursor = code.length;
+      redraw();
+    }
     newLine();
     line = "";
     cursor = 0;
@@ -584,7 +629,11 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
           continue;
         }
         tabbed = false;
-        if (key === "\r" || key === "\n") void run();
+        if (search && searchKey(key)) continue;
+        if (key === "\x12") {
+          search = { query: "", index: history.length - 1, before: line };
+          redraw();
+        } else if (key === "\r" || key === "\n") void run();
         else if (key === "\x7f" || key === "\b") {
           if (cursor > 0) {
             line = line.slice(0, cursor - 1) + line.slice(cursor);

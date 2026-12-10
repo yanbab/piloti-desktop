@@ -1,6 +1,7 @@
 import { parsePolkitEvent } from "@/core/polkit/agent-events";
 import { polkitPrompts } from "@/core/polkit/prompt-store";
 import type { Piloti } from "@/platform/shared/piloti";
+import { stopForeignPolkitAgent } from "@/platform/shared/system-commands";
 import { runText } from "./exec";
 
 export const POLKIT_AGENT_PATH = "/usr/libexec/piloti-desktop/piloti-polkit-agent";
@@ -14,6 +15,7 @@ export const POLKIT_AGENT_PATH = "/usr/libexec/piloti-desktop/piloti-polkit-agen
 export async function startPilotiPolkitAgent(piloti: Piloti): Promise<boolean> {
   const present = await runText(piloti, ["sh", "-c", `[ -x ${POLKIT_AGENT_PATH} ] && echo yes`]);
   if (present?.trim() !== "yes") return false;
+  await stopForeignPolkitAgent(piloti);
   const spawned = await piloti.processes.spawn([POLKIT_AGENT_PATH], { stdin: true }).catch(() => null);
   const proc = spawned?.match({ Ok: (p) => p, Err: () => null }) ?? null;
   if (!proc) return false;

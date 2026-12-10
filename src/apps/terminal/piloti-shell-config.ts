@@ -1,6 +1,7 @@
 /**
  * Piloti Shell's own files, in `~/.config/piloti-shell/`:
- * - `piloti-shell.ini`: `[alias]` (name=command) and `[startup]` (`about=true`
+ * - `piloti-shell.ini`: `[alias]` (name=command), `[env]`
+ *   (what `export` set) and `[startup]` (`about=true`
  *   prints `about` when a session starts);
  * - `piloti-shell-history.ini`: `[history]`, the commands typed, oldest first.
  */
@@ -22,6 +23,7 @@ export const DEFAULT_ALIASES: Readonly<Record<string, string>> = {
 
 export interface ShellConfig {
   aliases: Map<string, string>;
+  env: Map<string, string>;
   aboutAtStart: boolean;
 }
 
@@ -30,15 +32,19 @@ export function parseShellConfig(text: string | null): ShellConfig {
   const ini = text ? parseIniText(text) : {};
   const aliases = new Map(Object.entries(ini.alias ?? {}));
   if (!ini.alias) for (const [name, value] of Object.entries(DEFAULT_ALIASES)) aliases.set(name, value);
-  return { aliases, aboutAtStart: /^(true|yes|1|on)$/i.test(ini.startup?.about ?? "") };
+  return { aliases, env: new Map(Object.entries(ini.env ?? {})), aboutAtStart: /^(true|yes|1|on)$/i.test(ini.startup?.about ?? "") };
 }
 
-/** The file's text with `aliases` in `[alias]`; the rest of the file is kept. */
-export function withAliases(text: string | null, aliases: ReadonlyMap<string, string>): string {
+/** The file's text with `entries` as one section; the rest of the file is kept. */
+function withSection(text: string | null, section: string, entries: ReadonlyMap<string, string>): string {
   const ini: IniRecord = text ? parseIniText(text) : { startup: { about: "false" } };
-  ini.alias = Object.fromEntries([...aliases].sort(([a], [b]) => a.localeCompare(b)));
+  ini[section] = Object.fromEntries([...entries].sort(([a], [b]) => a.localeCompare(b)));
   return serializeIniText(ini);
 }
+
+export const withAliases = (text: string | null, aliases: ReadonlyMap<string, string>) =>
+  withSection(text, "alias", aliases);
+export const withEnv = (text: string | null, env: ReadonlyMap<string, string>) => withSection(text, "env", env);
 
 export function parseHistory(text: string | null): string[] {
   const entries = Object.entries((text ? parseIniText(text) : {}).history ?? {});
@@ -63,6 +69,10 @@ export const readShellConfig = async (vfs: Vfs, path: string) => vfs.readText(pa
 
 export async function saveAliases(vfs: Vfs, path: string, aliases: ReadonlyMap<string, string>) {
   await writeFile(vfs, path, withAliases(await readShellConfig(vfs, path), aliases));
+}
+
+export async function saveEnv(vfs: Vfs, path: string, env: ReadonlyMap<string, string>) {
+  await writeFile(vfs, path, withEnv(await readShellConfig(vfs, path), env));
 }
 
 export const saveHistory = (vfs: Vfs, path: string, history: readonly string[]) =>

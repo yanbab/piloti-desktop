@@ -1,5 +1,6 @@
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
+import { setRootColorScheme } from "@/platform/shared/system-commands";
 import { runText } from "./exec";
 import { refreshXresources } from "./xwayland";
 
@@ -53,6 +54,8 @@ function nativeThemeHost(piloti: Piloti): ThemeHost {
 
 const appliers = new WeakMap<object, ThemeApplier>();
 const warned = new Set<string>();
+/** What root's programs were last told, per shell. */
+const rootSchemes = new WeakMap<object, string>();
 
 /**
  * Applies the theme to GTK 3/4, GNOME settings and Qt 5/6 (qt5ct/qt6ct), skipping
@@ -67,6 +70,10 @@ export async function applyTheme(piloti: Piloti, spec: ThemeSpec): Promise<void>
   const { changed, warnings } = await applier.apply(spec);
   // X11 programs started after a light/dark switch read the matching resources.
   if (changed.includes("org.gnome.desktop.interface color-scheme")) await refreshXresources(piloti);
+  if (spec.syncSystem && rootSchemes.get(piloti) !== spec.scheme) {
+    rootSchemes.set(piloti, spec.scheme);
+    void setRootColorScheme(piloti, spec.scheme);
+  }
   for (const warning of warnings) {
     if (warned.has(warning)) continue;
     warned.add(warning);

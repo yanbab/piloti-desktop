@@ -10,6 +10,7 @@ import { listVfsStateFiles } from "@/core/state/vfs-state";
 
 import { JsonTree } from "@/apps/console/JsonTree";
 import { InspectorJsonCard } from "@/apps/console/InspectorJsonCard";
+import { Button } from "@/ui/components/ui/button";
 import { StorageModule, formatByteSize } from "@/apps/console/StorageModule";
 
 /** What a state file holds, as an object when it is JSON or INI; read only once it is opened. */
@@ -63,6 +64,13 @@ function StateFileRow({
       </button>
       {open && (
         <div className="border-t border-ui-separator/60 bg-black/[0.02] p-3 dark:bg-white/[0.02]">
+          {parsed && (
+            <div className="mb-2 flex justify-end">
+              <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard?.writeText(JSON.stringify(parsed, null, 2))}>
+                {_("Copy as JSON")}
+              </Button>
+            </div>
+          )}
           {parsed ? (
             <JsonTree data={parsed} themeMode={themeMode} />
           ) : (

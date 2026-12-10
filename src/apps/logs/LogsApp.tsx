@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CopyIcon, EraserIcon, LayersIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
+import { CopyIcon, DownloadIcon, EraserIcon, LayersIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
 import { DEVLOG_CATEGORIES, type DevlogCategory, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
@@ -114,12 +114,19 @@ export function LogsApp({ host }: { host: LogsHost }) {
     ...services.map(([name, count]) => ({ value: name, label: `${name} (${count})` })),
   ];
 
-  const copy = () =>
-    void navigator.clipboard?.writeText(
-      rows
-        .map((r) => `${new Date(r.ts).toISOString().slice(11, 23)} ${r.level.toUpperCase().padEnd(5)} ${r.source} ${r.message}${(r.count ?? 1) > 1 ? ` (×${r.count})` : ""}`)
-        .join("\n"),
+  const visibleText = () =>
+    rows
+      .map((r) => `${new Date(r.ts).toISOString().slice(11, 23)} ${r.level.toUpperCase().padEnd(5)} ${r.source} ${r.message}${(r.count ?? 1) > 1 ? ` (×${r.count})` : ""}`)
+      .join("\n");
+  const copy = () => void navigator.clipboard?.writeText(visibleText());
+  const [exported, setExported] = React.useState<string>();
+  const exportLog = () => {
+    const name = `piloti-log-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.txt`;
+    void host.save(name, `${visibleText()}\n`).then(
+      () => setExported(_("Saved to Downloads: %s", name)),
+      () => setExported(_("Could not save the log")),
     );
+  };
 
   const onChip = (id: DevlogCategory, event: React.MouseEvent) =>
     setCategories((current) =>
@@ -167,6 +174,7 @@ export function LogsApp({ host }: { host: LogsHost }) {
             <>
               <HeaderButton icon={LayersIcon} label={_("Group same messages")} aria-pressed={grouped} onClick={() => setGrouped((g) => !g)} />
               <HeaderButton icon={CopyIcon} label={_("Copy visible")} onClick={copy} />
+              <HeaderButton icon={DownloadIcon} label={exported ?? _("Export visible")} onClick={exportLog} />
             </>
           )}
           <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
