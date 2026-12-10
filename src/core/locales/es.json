@@ -1567,5 +1567,9 @@
   "No display manager detected.": "No se detectó ningún gestor de pantalla.",
   "Switching…": "Cambiando…",
   "%s did not start": "%s no se inició",
-  "No window appeared within 15 seconds.": "No apareció ninguna ventana en 15 segundos."
+  "No window appeared within 15 seconds.": "No apareció ninguna ventana en 15 segundos.",
+  "Scale": "Escala",
+  "Display Scale": "Escala de pantalla",
+  "200% (HiDPI)": "200 % (HiDPI)",
+  "Demo preview: on Domicile Linux this updates ~/.config/piloti/domicile.json.": "Vista previa: en Domicile Linux esto actualiza ~/.config/piloti/domicile.json."
 }

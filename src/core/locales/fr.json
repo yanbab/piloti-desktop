@@ -1568,5 +1568,9 @@
   "No display manager detected.": "Aucun gestionnaire d’affichage détecté.",
   "Switching…": "Changement…",
   "%s did not start": "%s n’a pas démarré",
-  "No window appeared within 15 seconds.": "Aucune fenêtre n’est apparue dans les 15 secondes."
+  "No window appeared within 15 seconds.": "Aucune fenêtre n’est apparue dans les 15 secondes.",
+  "Scale": "Mise à l’échelle",
+  "Display Scale": "Échelle d’affichage",
+  "200% (HiDPI)": "200 % (HiDPI)",
+  "Demo preview: on Domicile Linux this updates ~/.config/piloti/domicile.json.": "Aperçu démo : sous Domicile Linux, cela met à jour ~/.config/piloti/domicile.json."
 }

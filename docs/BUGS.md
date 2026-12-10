@@ -12,8 +12,8 @@ Status: ✅ Fixed · ⏳ Open
 | ✅ Fixed | Launcher: review positioning and resizing (double-click resets both; resize min height & dynamic re-clamping fixed) | Shell | S | med |
 | ✅ Fixed | Tab bar: drag a tab out of any app (and drop onto same-app windows) | Tabs / Sessions | M | high |
 | ✅ Fixed | Startup notification: spinner on the dock icon, timeout toast | Startup | M | med |
-| ⏳ Open | Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file); Chromium, Firefox and cursor cells in [THEMES.md](./THEMES.md) | Themes | M | high |
-| ⏳ Open | Retina: works by hand in `domicile.json` (see [LINUX.md](./LINUX.md), HiDPI), untested; a Settings control needs `displays.setScale`, or the shell writing a display profile | HiDPI | M | high |
+| ✅ Fixed | Accent colour for GTK 4 (generated `gtk.css`) and Qt (palette file); Chromium, Firefox and cursor cells in [THEMES.md](./THEMES.md) | Themes | M | high |
+| ✅ Fixed | Retina: Settings ▸ Displays scale control writes `output.profiles` to `~/.config/piloti/domicile.json` | HiDPI | M | high |
 | ⏳ Open | Apps with their own tabs also get our browser tabs | Tabs | L | med |
 
 ## 2. VM tests

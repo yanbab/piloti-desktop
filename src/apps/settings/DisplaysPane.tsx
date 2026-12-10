@@ -18,12 +18,29 @@ import {
   useDesktopSettings,
   useUpdateSettings,
 } from "@/ui/context/DesktopStateContext";
+import {
+  DISPLAY_SCALE_OPTIONS,
+  readDisplayScalesFromDomicileConfig,
+  writeDisplayScaleToDomicileConfig,
+} from "@/core/config/display-scale";
+import {
+  DEFAULT_COMPOSITOR_CONFIG,
+  USER_COMPOSITOR_CONFIG,
+} from "@/core/keyboard/keymaps";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/components/ui/select";
 import { _ } from "@/core/util/i18n";
 
 /** What the header and list show for one screen. */
 interface ScreenEntry {
   name: string;
   resolution: string;
+  scale: number;
   kind: "laptop" | "monitor";
 }
 
@@ -31,6 +48,7 @@ interface ScreenEntry {
 const DEMO_EXTERNAL_SCREEN: ScreenEntry = {
   name: "Studio Display",
   resolution: "2560 × 1440",
+  scale: 2,
   kind: "monitor",
 };
 
@@ -42,15 +60,71 @@ export function DisplaysPane() {
   const { systemServices } = useCapabilities();
   const { pushNotification } = useSystemBackends();
   const [addingVirtual, setAddingVirtual] = React.useState(false);
+  const [savedScales, setSavedScales] = React.useState<Record<string, number>>({});
+  const [savingScaleFor, setSavingScaleFor] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let alive = true;
+    void piloti.vfs
+      .readText(USER_COMPOSITOR_CONFIG)
+      .then((text) => {
+        if (alive && text !== null) setSavedScales(readDisplayScalesFromDomicileConfig(text));
+      })
+      .catch(() => {
+        // User may not have a custom domicile.json yet; fall back to live display scale.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [piloti, systemServices]);
 
   const screens: ScreenEntry[] = [
     ...displays.map((d, idx) => ({
       name: d.name,
       resolution: `${d.modeWidth || d.width} × ${d.modeHeight || d.height}`,
+      scale: savedScales[d.name] ?? d.scale ?? 1,
       kind: (idx === 0 ? "laptop" : "monitor") as ScreenEntry["kind"],
     })),
-    ...(systemServices ? [] : [DEMO_EXTERNAL_SCREEN]),
+    ...(systemServices
+      ? []
+      : [
+          {
+            ...DEMO_EXTERNAL_SCREEN,
+            scale: savedScales[DEMO_EXTERNAL_SCREEN.name] ?? DEMO_EXTERNAL_SCREEN.scale,
+          },
+        ]),
   ];
+
+  const handleScaleChange = async (displayName: string, nextScale: number) => {
+    setSavedScales((prev) => ({ ...prev, [displayName]: nextScale }));
+    if (!systemServices) {
+      pushNotification({
+        appName: _("Displays"),
+        summary: `${displayName} · ${Math.round(nextScale * 100)}%`,
+        body: _("Demo preview: on Domicile Linux this updates ~/.config/piloti/domicile.json."),
+      });
+      return;
+    }
+
+    setSavingScaleFor(displayName);
+    try {
+      const existing =
+        (await piloti.vfs.readText(USER_COMPOSITOR_CONFIG).catch(() => null)) ??
+        (await piloti.vfs.readText(DEFAULT_COMPOSITOR_CONFIG).catch(() => null)) ??
+        "{}\n";
+      const nextText = writeDisplayScaleToDomicileConfig(existing, displayName, nextScale);
+      await piloti.vfs.write(USER_COMPOSITOR_CONFIG, nextText);
+    } catch {
+      pushNotification({
+        appName: _("Displays"),
+        summary: _("Display Scale"),
+        body: _("Could not read or write ~/.config/piloti/domicile.json."),
+      });
+    } finally {
+      setSavingScaleFor(null);
+    }
+  };
 
   const handleAddVirtualDisplay = async () => {
     if (!systemServices) {
@@ -109,7 +183,32 @@ export function DisplaysPane() {
                   {d.name}
                 </GroupedFormRowTitle>
               </GroupedFormRowLabel>
-              <GroupedFormRowControl>
+              <GroupedFormRowControl className="flex items-center gap-2">
+                <Select
+                  value={String(d.scale)}
+                  items={DISPLAY_SCALE_OPTIONS.map((opt) => ({
+                    value: String(opt.value),
+                    label: _(opt.label),
+                  }))}
+                  disabled={savingScaleFor === d.name}
+                  onValueChange={(val) => {
+                    const num = Number(val);
+                    if (Number.isFinite(num) && num > 0 && num !== d.scale) {
+                      void handleScaleChange(d.name, num);
+                    }
+                  }}
+                >
+                  <SelectTrigger variant="borderless" aria-label={`${_("Scale")} (${d.name})`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DISPLAY_SCALE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={String(opt.value)}>
+                        {_(opt.label)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <span className="rounded-full bg-ui-accent/15 px-2.5 py-0.5 text-ui-small font-semibold text-ui-accent">
                   {idx === 0 ? _("Primary Output") : _("Extended")}
                 </span>
