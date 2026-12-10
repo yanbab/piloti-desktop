@@ -10,6 +10,7 @@ export {
   ensureFlathubRemote,
   formatFlatpakStatusMessage,
   getPopularFlathubApps,
+  hasFullFlathubCatalog,
   loadPopularFlathubHits,
   installFlatpakApp,
   listAptUpdates,

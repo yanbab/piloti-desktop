@@ -87,5 +87,18 @@ describe("Flathub full catalog cache", () => {
     expect(apps.find((a) => a.appId === "org.example.Two")?.installed).toBe(true);
     expect(apps.find((a) => a.appId === "org.example.Two")?.mainCategories).toEqual(["game"]);
   });
-});
 
+  // Runs after the test above: three apps are already in memory.
+  it("never saves a catalog with a page missing", async () => {
+    const { piloti, written } = makeMockPiloti();
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const page = (JSON.parse(String(init?.body ?? "{}")) as { page?: number }).page ?? 1;
+      if (page > 1) return new Response("", { status: 500 });
+      return new Response(JSON.stringify({ totalPages: 2, hits: [{ app_id: "org.example.Four", name: "Four" }] }));
+    }) as unknown as typeof fetch;
+
+    expect(await syncFlathubCatalog(piloti, { force: true })).toEqual({ updated: false, count: 3 });
+    expect(written.size).toBe(0);
+    expect(getPopularFlathubApps()).toHaveLength(3);
+  });
+});

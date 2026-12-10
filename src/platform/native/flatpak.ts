@@ -370,13 +370,17 @@ export async function syncFlathubCatalog(
     }
 
     const allRaw: unknown[] = [...first.hits];
+    let complete = true;
     const totalPages = Math.min(
       typeof first.totalPages === "number" ? first.totalPages : 1,
       FLATHUB_MAX_PAGES
     );
 
     for (let start = 2; start <= totalPages; start += 3) {
-      if (opts?.signal?.aborted) break;
+      if (opts?.signal?.aborted) {
+        complete = false;
+        break;
+      }
       const batch: Promise<{ hits?: unknown[] } | null>[] = [];
       for (let p = start; p < start + 3 && p <= totalPages; p++) {
         batch.push(fetchPage(p));
@@ -385,6 +389,8 @@ export async function syncFlathubCatalog(
       for (const pageData of pages) {
         if (pageData && Array.isArray(pageData.hits)) {
           allRaw.push(...pageData.hits);
+        } else {
+          complete = false;
         }
       }
     }
@@ -392,6 +398,15 @@ export async function syncFlathubCatalog(
     const compact = compactFlathubHits(allRaw);
     if (compact.length === 0) {
       return { updated: false, count: popularHits.length };
+    }
+
+    // A page missing (failed, or the app closed): show it if it is more than what
+    // there is, but never save it, so the next start downloads again.
+    if (!complete) {
+      if (compact.length <= popularHits.length) return { updated: false, count: popularHits.length };
+      popularHits = compact;
+      catalogFromUserCache = false;
+      return { updated: true, count: compact.length };
     }
 
     const now = Date.now();
@@ -417,6 +432,11 @@ export async function syncFlathubCatalog(
     inFlightCatalogSync = null;
   });
   return inFlightCatalogSync;
+}
+
+/** Whether the whole catalog is here: searching it needs no request. */
+export function hasFullFlathubCatalog(): boolean {
+  return catalogFromUserCache && popularHits.length >= MIN_FULL_CATALOG_COUNT;
 }
 
 export function getPopularFlathubApps(

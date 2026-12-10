@@ -90,6 +90,7 @@ import {
   refreshFlatpakAppstream,
   runAptUpdateAndFlatpakRefresh,
   runAptUpgrade,
+  hasFullFlathubCatalog,
   searchFlatpaks,
   setFlatpakPermissionOverride,
   syncFlathubCatalog,
@@ -498,7 +499,8 @@ export function ApplicationsApp({
   // Debounced Flathub / flatpak CLI search.
   React.useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
+    // With the whole catalog here, the list below already holds every match.
+    if (!trimmed || hasFullFlathubCatalog()) {
       setSearchResults(null);
       return;
     }
@@ -519,7 +521,7 @@ export function ApplicationsApp({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [demoInstalledIds, installedEntries, piloti, query, systemServices]);
+  }, [catalogSyncVersion, demoInstalledIds, installedEntries, piloti, popularLoaded, query, systemServices]);
 
   const installedSet = React.useMemo(
     () =>
@@ -599,6 +601,18 @@ export function ApplicationsApp({
     }));
   }, [catalogSyncVersion, installedEntries, installedSet, popularLoaded, searchResults]);
 
+  // Matched once, for both the list and the sidebar's counts.
+  const matchingItems = React.useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return catalogItems;
+    return catalogItems.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.appId.toLowerCase().includes(q),
+    );
+  }, [catalogItems, query]);
+
   const filteredItems = React.useMemo(() => {
     if (mimeFilter) {
       return mimeFilter.apps.map((entry) => {
@@ -619,14 +633,7 @@ export function ApplicationsApp({
         } satisfies FlatpakCatalogItem;
       });
     }
-    const q = query.trim().toLowerCase();
-    const matchesQuery = (item: FlatpakCatalogItem) =>
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.subtitle.toLowerCase().includes(q) ||
-      item.appId.toLowerCase().includes(q);
-
-    const list = catalogItems.filter((item) => {
+    const list = matchingItems.filter((item) => {
       if (category === "installed" && !item.installed) return false;
       if (category === "gnome-apps" && !GNOME_IDS.has(item.appId)) return false;
       if (category === "kde-apps" && !KDE_IDS.has(item.appId)) return false;
@@ -641,7 +648,7 @@ export function ApplicationsApp({
       ) {
         return false;
       }
-      return matchesQuery(item);
+      return true;
     });
 
     if (sortMode === "popularity") {
@@ -660,32 +667,23 @@ export function ApplicationsApp({
       }
       return a.title.localeCompare(b.title);
     });
-  }, [catalogItems, category, installedSet, mimeFilter, query, sortMode]);
+  }, [category, installedSet, matchingItems, mimeFilter, sortMode]);
 
   const queryCounts = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matching = q
-      ? catalogItems.filter(
-          (item) =>
-            item.title.toLowerCase().includes(q) ||
-            item.subtitle.toLowerCase().includes(q) ||
-            item.appId.toLowerCase().includes(q),
-        )
-      : catalogItems;
     const byCategory = new Map<string, number>();
     let installedCount = 0;
-    for (const item of matching) {
+    for (const item of matchingItems) {
       if (item.installed) installedCount++;
       byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
       if (GNOME_IDS.has(item.appId)) byCategory.set("gnome-apps", (byCategory.get("gnome-apps") ?? 0) + 1);
       if (KDE_IDS.has(item.appId)) byCategory.set("kde-apps", (byCategory.get("kde-apps") ?? 0) + 1);
     }
     return {
-      all: matching.length,
+      all: matchingItems.length,
       installed: installedCount,
       byCategory,
     };
-  }, [catalogItems, query]);
+  }, [matchingItems]);
 
   const discoverSections = React.useMemo(() => {
     const withIcons = catalogItems.filter((item) => Boolean(item.iconUrl));
