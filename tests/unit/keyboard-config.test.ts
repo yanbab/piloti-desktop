@@ -72,7 +72,7 @@ describe("keymaps of the compositor config", () => {
 });
 
 describe("system-keyboard.py", () => {
-  const share = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop");
+  const share = path.resolve(import.meta.dir, "../../rootfs/usr/share/piloti-desktop");
   const seed = (system: string) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-kb-"));
     const [from, out] = [path.join(dir, "keyboard"), path.join(dir, "domicile.json")];
@@ -105,7 +105,7 @@ describe("system keyboard from Settings", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-kb-"));
     const file = path.join(dir, "keyboard");
     fs.writeFileSync(file, '# kept\nXKBMODEL="pc105"\nXKBLAYOUT="us"\n');
-    const script = path.resolve(import.meta.dir, "../../data/files/usr/libexec/piloti-desktop/set-keyboard");
+    const script = path.resolve(import.meta.dir, "../../rootfs/usr/libexec/piloti-desktop/set-keyboard");
     const run = (...args: string[]) =>
       spawnSync("sh", [script, ...args], { env: { ...process.env, PILOTI_KEYBOARD_FILE: file } }).status;
     expect(isSystemKeyboard(fs.readFileSync(file, "utf8"), wanted)).toBe(false);
@@ -119,7 +119,7 @@ describe("system keyboard from Settings", () => {
 });
 
 // The startup repair compiles with libxkbcommon: Linux only.
-const SCRIPT = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop/check-keyboard.py");
+const SCRIPT = path.resolve(import.meta.dir, "../../rootfs/usr/share/piloti-desktop/check-keyboard.py");
 const hasXkb =
   spawnSync("python3", ["-c", "import ctypes; ctypes.CDLL('libxkbcommon.so.0')"]).status === 0;
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { aptAdminCommand, aptAdminScript } from "@/core/apt/apt-privilege";
 
-const sudoers = readFileSync("data/files/etc/sudoers.d/piloti-apt", "utf8")
+const sudoers = readFileSync("rootfs/etc/sudoers.d/piloti-apt", "utf8")
   .split("\n")
   .find((l) => l.startsWith("%sudo"))!;
 

@@ -11,11 +11,11 @@ import {
 
 const HELPER = path.resolve(
   import.meta.dir,
-  "../../data/files/usr/libexec/piloti-desktop/set-display-manager",
+  "../../rootfs/usr/libexec/piloti-desktop/set-display-manager",
 );
 const POLICY = path.resolve(
   import.meta.dir,
-  "../../data/files/usr/share/polkit-1/actions/org.piloti.desktop.display-manager.policy",
+  "../../rootfs/usr/share/polkit-1/actions/org.piloti.desktop.display-manager.policy",
 );
 
 describe("display managers", () => {

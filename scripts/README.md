@@ -14,7 +14,7 @@ npm run release -- patch --notes summary.md   # add a summary paragraph to the n
 ```
 
 On `main`, clean and up to date with origin: bumps `package.json`, `package-lock.json`,
-`debian/changelog` and `CHANGELOG.md` (commits since the last tag), builds the `.deb`,
+`packaging/debian/changelog` and `CHANGELOG.md` (commits since the last tag), builds the `.deb`,
 commits `Release vX.Y.Z`, tags, pushes `main` and the tag, and runs `gh release create`
 with the `.deb`. `--no-build` skips the `.deb`, `--no-push` stops after the local tag,
 `--watch` follows the workflow runs below until they end.
@@ -110,10 +110,10 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 | Script | Run | What it does |
 |---|---|---|
 | `build-apt-repo.sh` | `bash scripts/build-apt-repo.sh _site/apt` | Builds the signed static APT repository from release `.deb` assets for GitHub Pages. |
-| `build-deb.mjs` | `npm run build:deb` | `.deb` from `data/files/`, `dist/shell.js` and `debian/`. Flags: `--skip-build`, `--stage-only`, `--stage-dir <dir>`, `--out <file.deb>`. Works on macOS and Linux. |
+| `build-deb.mjs` | `npm run build:deb` | `.deb` from `rootfs/`, `dist/shell.js` and `packaging/debian/`. Flags: `--skip-build`, `--stage-only`, `--stage-dir <dir>`, `--out <file.deb>`. Works on macOS and Linux. |
 | `generate-gschemas.ts` | `npm run generate:gschemas` | GSettings schema from the settings table. Run after changing `core/config/piloti-settings-ini.ts` (a test checks). |
-| `generate-piloti-icons.mjs` | `npm run generate:icons` | Icons and default tree, after changing `data/files/`. |
-| `data-files.mjs` | (imported) | Lists `data/files/` for the web demo (`__fs/`). Used by `vite.config.ts`. |
+| `generate-piloti-icons.mjs` | `npm run generate:icons` | Icons and default tree, after changing `rootfs/`. |
+| `data-files.mjs` | (imported) | Lists `rootfs/` for the web demo (`__fs/`). Used by `vite.config.ts`. |
 | `release.mjs` | `npm run release` | See Release above. |
 | `version.mjs` | (imported) | Build version: `package.json`'s, then `-N` for the commits since the tag. `PILOTI_REVISION` overrides N. |
 

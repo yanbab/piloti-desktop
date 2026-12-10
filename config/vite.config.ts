@@ -11,7 +11,7 @@ import { DATA_FILES_DIR, indexDataFiles } from "../scripts/data-files.mjs";
 const ROOT = path.resolve(__dirname, "..");
 
 /**
- * Serves `data/files` as `__fs/` (with `__fs/index.json`, as HTTP has no
+ * Serves `rootfs` as `__fs/` (with `__fs/index.json`, as HTTP has no
  * folder listing): live from the dev server, copied into the web build. The
  * demo reads its files there, and the landing page links to its icons.
  */

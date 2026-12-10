@@ -5,9 +5,9 @@
  */
 import type { PluginModule } from "./loader";
 // @ts-expect-error Plugins are plain JavaScript.
-import * as appDarkMode from "../../../data/files/usr/share/piloti/plugins/app-dark-mode/index.js";
+import * as appDarkMode from "../../../rootfs/usr/share/piloti/plugins/app-dark-mode/index.js";
 // @ts-expect-error Plugins are plain JavaScript.
-import * as pictureInPicture from "../../../data/files/usr/share/piloti/plugins/picture-in-picture/index.js";
+import * as pictureInPicture from "../../../rootfs/usr/share/piloti/plugins/picture-in-picture/index.js";
 
 export const BUNDLED_PLUGINS: Record<string, PluginModule> = {
   "app-dark-mode": appDarkMode,

@@ -1,5 +1,5 @@
 /**
- * The files shipped with Piloti (`data/files`), as the browser demo sees them.
+ * The files shipped with Piloti (`rootfs`), as the browser demo sees them.
  * They are served as plain files under `__fs/` (also used by the landing page).
  * The shell waits for /home/user (what a new demo starts with) and /etc; system
  * files (/usr) are fetched when first read, then kept in memory, read-only.

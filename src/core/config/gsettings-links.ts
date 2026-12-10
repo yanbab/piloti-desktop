@@ -2,7 +2,7 @@ import type { SettingChange, SettingsBackend } from "@/core/ports/settings";
 import type { GVariantKind } from "./gvariant";
 import { parseIniText } from "./ini";
 
-/** Where the links are listed (shipped from `data/files`). */
+/** Where the links are listed (shipped from `rootfs`). */
 export const GSETTINGS_LINKS_PATH = "/usr/share/piloti/gsettings-links.ini";
 
 export interface GSettingsLink {

@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const AGENT = join(process.cwd(), "data/files/usr/libexec/piloti-desktop/piloti-polkit-agent");
+const AGENT = join(process.cwd(), "rootfs/usr/libexec/piloti-desktop/piloti-polkit-agent");
 
 /** Runs the agent's Authentication class against a fake polkit-agent-helper-1. */
 function drive(helperBody: string, steps: string): { events: Record<string, unknown>[]; finish: unknown[] } {

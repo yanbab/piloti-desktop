@@ -5,7 +5,7 @@ import { shouldIncludeDataFile } from "../../scripts/build-deb.mjs";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
 const SYSTEM = "usr/share/piloti/plugins";
-const schema = fs.readFileSync(path.join(ROOT, "data/files/usr/share/glib-2.0/schemas/org.piloti.desktop.gschema.xml"), "utf8");
+const schema = fs.readFileSync(path.join(ROOT, "rootfs/usr/share/glib-2.0/schemas/org.piloti.desktop.gschema.xml"), "utf8");
 
 describe("bundled plugins", () => {
   // Home files are not packaged: a plugin enabled by default must be a system one.
@@ -15,7 +15,7 @@ describe("bundled plugins", () => {
     expect(ids.length).toBeGreaterThan(0);
     for (const id of ids) {
       const manifest = `${SYSTEM}/${id}/manifest.json`;
-      expect(fs.existsSync(path.join(ROOT, "data/files", manifest)), manifest).toBe(true);
+      expect(fs.existsSync(path.join(ROOT, "rootfs", manifest)), manifest).toBe(true);
       expect(shouldIncludeDataFile(manifest)).toBe(true);
     }
   });
@@ -28,8 +28,8 @@ describe("shipped plugin scripts", () => {
   const CTX_WINDOWS = ["setPresentation", "getPresentation", "addMenuItem"];
   const scripts = ["usr/share/piloti/plugins", "home/user/.config/piloti/plugins"].flatMap((dir) =>
     fs
-      .readdirSync(path.join(ROOT, "data/files", dir), { withFileTypes: true })
-      .filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, "data/files", dir, e.name, "index.js")))
+      .readdirSync(path.join(ROOT, "rootfs", dir), { withFileTypes: true })
+      .filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, "rootfs", dir, e.name, "index.js")))
       .map((e) => `${dir}/${e.name}/index.js`),
   );
 
@@ -37,7 +37,7 @@ describe("shipped plugin scripts", () => {
 
   for (const script of scripts) {
     test(script, () => {
-      const src = fs.readFileSync(path.join(ROOT, "data/files", script), "utf8");
+      const src = fs.readFileSync(path.join(ROOT, "rootfs", script), "utf8");
       for (const [, member] of src.matchAll(/\bctx\.(\w+)/g)) expect(CTX, member).toContain(member!);
       for (const [, member] of src.matchAll(/\bctx\.windows\.(\w+)/g)) expect(CTX_WINDOWS, member).toContain(member!);
     });

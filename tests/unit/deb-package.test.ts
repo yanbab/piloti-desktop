@@ -11,7 +11,7 @@ import {
   stagePackageRoot,
 } from "../../scripts/build-deb.mjs";
 
-describe("Debian packaging (data/files -> .deb)", () => {
+describe("Debian packaging (rootfs -> .deb)", () => {
   test("includes Piloti system files and excludes Web-VFS / conflicting Debian package files", () => {
     expect(shouldIncludeDataFile("usr/bin/piloti")).toBe(true);
     expect(shouldIncludeDataFile("usr/bin/piloti-session")).toBe(true);

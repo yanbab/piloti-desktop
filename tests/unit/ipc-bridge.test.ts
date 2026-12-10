@@ -7,7 +7,7 @@ import path from "node:path";
 
 const BRIDGE_PATH = path.resolve(
   import.meta.dir,
-  "../../data/files/usr/share/piloti-desktop/piloti-ipc-bridge.py",
+  "../../rootfs/usr/share/piloti-desktop/piloti-ipc-bridge.py",
 );
 
 const align = (n: number, b: number) => (n + b - 1) & ~(b - 1);

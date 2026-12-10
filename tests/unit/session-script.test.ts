@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { LOG_OUT } from "@/platform/shared/system-commands";
 
-const SCRIPT = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop/run-session.sh");
+const SCRIPT = path.resolve(import.meta.dir, "../../rootfs/usr/share/piloti-desktop/run-session.sh");
 
 const run = (command: string, input = "") =>
   spawnSync("sh", [SCRIPT, "sh", "-c", command], { input, encoding: "utf8" });

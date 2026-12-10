@@ -4,9 +4,9 @@ import { chromium } from 'playwright'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
-const out = 'debian/iso/config/includes.chroot/etc/calamares/branding/piloti'
+const out = 'packaging/live-iso/config/includes.chroot/etc/calamares/branding/piloti'
 const uri = (f, t = 'image/svg+xml') => `data:${t};base64,${readFileSync(f).toString('base64')}`
-const wall = uri('data/files/usr/share/backgrounds/piloti/piloti-waves-d.svg')
+const wall = uri('rootfs/usr/share/backgrounds/piloti/piloti-waves-d.svg')
 const logo = uri(`${out}/logo.svg`)
 const icon = n => uri(`docs/assets/icons/${n}.svg`)
 const css = `*{margin:0;box-sizing:border-box}body{font-family:'Adwaita Sans',Cantarell,'DejaVu Sans',sans-serif;color:#fff;

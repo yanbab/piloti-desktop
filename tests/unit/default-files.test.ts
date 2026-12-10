@@ -6,7 +6,7 @@ import { indexDataFiles } from "../../scripts/data-files.mjs";
 // @ts-expect-error -- plain build script
 import { REPO_ROOT, stagePackageRoot } from "../../scripts/build-deb.mjs";
 
-const live = path.join(REPO_ROOT, "image", "config", "includes.chroot");
+const live = path.join(REPO_ROOT, "packaging", "live-iso", "config", "includes.chroot");
 
 function walk(dir: string, prefix = ""): string[] {
   if (!fs.existsSync(dir)) return [];
@@ -17,7 +17,7 @@ function walk(dir: string, prefix = ""): string[] {
 }
 
 describe("default files have one source", () => {
-  it("no path is both in data/files and in the live image", () => {
+  it("no path is both in rootfs and in the live image", () => {
     const shipped = new Set<string>(indexDataFiles().files);
     const both = walk(live).filter((p) => p !== "/.gitkeep" && shipped.has(p));
     expect(both).toEqual([]);
@@ -29,7 +29,7 @@ describe("default files have one source", () => {
     fs.writeFileSync(shell, "//");
     const root = path.join(stage, "root");
     stagePackageRoot({ stageDir: root, shellBundlePath: shell, greeterBundlePath: null });
-    for (const name of fs.readdirSync(path.join(REPO_ROOT, "data/files/home/user/Templates"))) {
+    for (const name of fs.readdirSync(path.join(REPO_ROOT, "rootfs/home/user/Templates"))) {
       expect(fs.existsSync(path.join(root, "etc/skel/Templates", name))).toBe(true);
     }
     expect(fs.existsSync(path.join(root, "etc/skel/.config/piloti/domicile.json"))).toBe(false);

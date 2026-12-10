@@ -264,7 +264,7 @@ function WallpaperThumbnail({
   );
 }
 
-/** Pictures Piloti ships (`data/files/usr/share/backgrounds/piloti`). */
+/** Pictures Piloti ships (`rootfs/usr/share/backgrounds/piloti`). */
 const PILOTI_PICTURES: readonly WallpaperOption[] = [
   {
     id: "piloti:waves",

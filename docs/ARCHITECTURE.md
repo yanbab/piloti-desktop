@@ -70,11 +70,11 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 | Shell state | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
 
 - **Default files, one source.** Whatever a normal install needs (including
-  `etc/skel/` for new users) lives in `data/files/`: the `.deb` stages it
+  `etc/skel/` for new users) lives in `rootfs/`: the `.deb` stages it
   (`usr/` and `etc/`) and the web demo serves it as `__fs/`. `home/user/` there
   is the demo's seed only; its `Templates/` is also staged into `etc/skel/`.
   Only what the live ISO or installer needs (Calamares, live autologin, quiet
-  boot) goes in `debian/iso/config/includes.chroot/`. A path never lives in both
+  boot) goes in `packaging/live-iso/config/includes.chroot/`. A path never lives in both
   (`tests/unit/default-files.test.ts` checks).
 - **One cache** (TanStack Query) for file reads; one watch per path, shared.
   The shell's own file operations update open views at once.
@@ -133,7 +133,7 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 
 ## Built-in apps
 
-- Described by `core/data/files/usr/share/applications/piloti-*.desktop`
+- Described by `core/rootfs/usr/share/applications/piloti-*.desktop`
   (`X-Piloti-*` keys), read at start by `platform/shared/app-catalog.ts`.
 - `core/data/catalog.ts` holds their menus. Clicks arrive as `piloti:app-action`
   events; apps publish menu state with `publishWindowMenuState`.

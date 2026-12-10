@@ -28,7 +28,7 @@ Bun may not be on PATH: use `~/.bun/bin/bun`.
 
 After changing:
 
-- `data/files/` (icons, default tree): `npm run generate:icons`.
+- `rootfs/` (icons, default tree): `npm run generate:icons`.
 - the settings table (`core/config/piloti-settings-ini.ts`) or its defaults:
   `npm run generate:gschemas` (a test checks).
 - the shell API: update `docs/API.md`.

@@ -54,4 +54,4 @@ export function gschemaDefaults(defaults: DesktopSettings): DesktopSettings {
   return { ...defaults, computerModel: "pc", pinnedAppIds: [] };
 }
 
-export const PILOTI_GSCHEMA_FILE = "data/files/usr/share/glib-2.0/schemas/org.piloti.desktop.gschema.xml";
+export const PILOTI_GSCHEMA_FILE = "rootfs/usr/share/glib-2.0/schemas/org.piloti.desktop.gschema.xml";

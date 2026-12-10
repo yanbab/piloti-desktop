@@ -5,7 +5,7 @@ import { toGVariant } from "@/core/config/gvariant";
 import { desktopSchemaKeys } from "@/core/config/piloti-settings-ini";
 import { memorySettingsBackend } from "@/core/state/settings";
 
-const links = parseGSettingsLinks(readFileSync("data/files/usr/share/piloti/gsettings-links.ini", "utf8"));
+const links = parseGSettingsLinks(readFileSync("rootfs/usr/share/piloti/gsettings-links.ini", "utf8"));
 const IFACE = "org.piloti.desktop.interface";
 const GNOME = "org.gnome.desktop.interface";
 const toggle = { schema: "org.piloti.desktop.system", key: "sync-gnome-settings" };

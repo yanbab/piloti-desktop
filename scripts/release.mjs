@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const HELP = `Usage: npm run release -- <X.Y.Z|patch|minor|major> [options]
 
 Run on main, clean and up to date with origin. Bumps package.json, package-lock.json,
-debian/changelog and CHANGELOG.md, builds the .deb, commits "Release vX.Y.Z", tags,
+packaging/debian/changelog and CHANGELOG.md, builds the .deb, commits "Release vX.Y.Z", tags,
 pushes main and the tag, and runs "gh release create" with the .deb.
 
 GitHub then builds, with nothing more to do here:
@@ -132,7 +132,7 @@ const debEntry = `piloti-desktop (${version}-1) unstable; urgency=medium
  -- yanbab <yanbab@gmail.com>  ${rfc2822}
 
 `;
-write("debian/changelog", debEntry + read("debian/changelog"));
+write("packaging/debian/changelog", debEntry + read("packaging/debian/changelog"));
 const changelog = read("CHANGELOG.md");
 const at = changelog.search(/^## /m);
 const entry = `## ${version} — ${iso}\n\n${notes}\n\n`;
@@ -144,7 +144,7 @@ if (!noBuild) {
   show("npm", ["run", "build:deb"]);
   if (!fs.existsSync(path.join(ROOT, deb))) die(`${deb} was not built`);
 }
-show("git", ["add", "package.json", "package-lock.json", "debian/changelog", "CHANGELOG.md"]);
+show("git", ["add", "package.json", "package-lock.json", "packaging/debian/changelog", "CHANGELOG.md"]);
 show("git", ["commit", "-m", `Release ${tag}`]);
 show("git", ["tag", "-a", tag, "-m", `Release ${tag}`]);
 if (noPush) {

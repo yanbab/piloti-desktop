@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build a Debian live image (ISO) with Piloti Desktop, using live-build.
 # Needs root, a Debian host (or Docker: --docker), ~15 GB free disk.
-# See debian/iso/README.md.
+# See packaging/live-iso/README.md.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-repo=$(cd "$here/.." && pwd)
+repo=$(cd "$here/../.." && pwd)
 
-# Defaults. Override in debian/iso/custom/image.conf, or with the flags below.
+# Defaults. Override in packaging/live-iso/custom/image.conf, or with the flags below.
 DISTRIBUTION=trixie            # trixie (Debian 13, stable) or sid (unstable)
 LOCALE=en_US.UTF-8
 TIMEZONE=Etc/UTC
@@ -32,14 +32,14 @@ args=("$@")
 
 usage() {
   cat <<USAGE
-Usage: debian/iso/build-image.sh [options]
+Usage: packaging/live-iso/build-image.sh [options]
   --check                 do not build: bootstrap a minimal system of the suite and
                           check that the .deb and the package lists install (minutes)
   --distribution SUITE    trixie (default) or sid
   --installer none|live   live adds the Debian installer to the ISO
   --release TAG|latest    piloti-desktop release to download (default: latest)
   --piloti-deb FILE       use this .deb, no download
-  --output DIR            where the ISO goes (default: debian/iso/output)
+  --output DIR            where the ISO goes (default: packaging/live-iso/output)
   --docker                run all this in a debian:trixie container (--privileged)
   -h, --help
 USAGE
@@ -73,7 +73,7 @@ if [ "$USE_DOCKER" = 1 ]; then
   # Re-run this script, without --docker, inside a Debian container. Paths given
   # with --piloti-deb/--output must be under the repository to be visible there.
   exec docker run --rm --privileged -v "$repo:/work" -w /work debian:trixie \
-    bash debian/iso/build-image.sh $(printf '%q ' "${args[@]}" | sed 's/--docker//')
+    bash packaging/live-iso/build-image.sh $(printf '%q ' "${args[@]}" | sed 's/--docker//')
 fi
 
 if [ "$(id -u)" != 0 ]; then
@@ -109,7 +109,7 @@ fetch_piloti_deb() {
   local dest=$1 api json url
   if [ -n "$PILOTI_DEB" ]; then cp "$PILOTI_DEB" "$dest/"; return; fi
   if compgen -G "$here/custom/debs/piloti-desktop_*.deb" >/dev/null; then
-    echo "using the piloti-desktop .deb from debian/iso/custom/debs"; return
+    echo "using the piloti-desktop .deb from packaging/live-iso/custom/debs"; return
   fi
   if [ "$RELEASE" = latest ]; then api="https://api.github.com/repos/$PILOTI_REPO/releases/latest"
   else api="https://api.github.com/repos/$PILOTI_REPO/releases/tags/$RELEASE"; fi
@@ -121,7 +121,7 @@ fetch_piloti_deb() {
   echo "got ${url##*/}"
 }
 
-# Packages from debian/iso/custom/packages.list, comments stripped.
+# Packages from packaging/live-iso/custom/packages.list, comments stripped.
 custom_packages() {
   [ -f "$here/custom/packages.list" ] && sed 's/#.*//; /^[[:space:]]*$/d' "$here/custom/packages.list" || true
 }
@@ -170,7 +170,7 @@ for hook in "$here"/custom/hooks/*; do
   case "$name" in *.hook.chroot|*.hook.binary) ;; *) name="$name.hook.chroot" ;; esac
   install -m 0755 "$hook" "$build/config/hooks/live/$name"
 done
-{ echo "# from debian/iso/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
+{ echo "# from packaging/live-iso/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
 # Debian installer files (preseed.cfg, ...), used with --installer live.
 if [ -d "$here/custom/installer" ]; then
   mkdir -p "$build/config/includes.installer"
@@ -187,7 +187,7 @@ cp "$build/config/archives/domicile.key.chroot" "$build/config/archives/domicile
 echo "deb $DOMICILE_APT $DOMICILE_SUITE main" > "$build/config/archives/domicile.list.chroot"
 cp "$build/config/archives/domicile.list.chroot" "$build/config/archives/domicile.list.binary"
 
-# The .deb files: piloti-desktop, then yours (debian/iso/custom/debs).
+# The .deb files: piloti-desktop, then yours (packaging/live-iso/custom/debs).
 fetch_piloti_deb "$build/config/packages.chroot"
 find "$here/custom/debs" -name '*.deb' -exec cp {} "$build/config/packages.chroot/" \;
 

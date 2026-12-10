@@ -42,7 +42,7 @@ describe("shipped files", () => {
     }
   });
 
-  it("indexes data/files", () => {
+  it("indexes rootfs", () => {
     const index = indexDataFiles();
     expect(index.dirs).toContain("/usr/share/applications");
     expect(index.files.some((f: string) => f.endsWith(".DS_Store"))).toBe(false);

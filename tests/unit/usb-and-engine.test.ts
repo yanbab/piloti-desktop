@@ -105,7 +105,7 @@ describe("Simulated USB pen drive, Engine override & Folders rename", () => {
 
     const pilotiThemePath = join(
       process.cwd(),
-      "data/files/usr/share/icons/Piloti/index.theme"
+      "rootfs/usr/share/icons/Piloti/index.theme"
     );
     const themeIni = readFileSync(pilotiThemePath, "utf-8");
     expect(themeIni).toContain("Inherits=Papirus,Adwaita,hicolor");
@@ -114,7 +114,7 @@ describe("Simulated USB pen drive, Engine override & Folders rename", () => {
       existsSync(
         join(
           process.cwd(),
-          "data/files/usr/share/icons/Papirus/64x64/devices/drive-removable-media-usb.svg"
+          "rootfs/usr/share/icons/Papirus/64x64/devices/drive-removable-media-usb.svg"
         )
       )
     ).toBe(true);

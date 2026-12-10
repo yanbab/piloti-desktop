@@ -144,7 +144,7 @@ describe("Display Manager / greetd greeter backend", () => {
     await new Promise<void>((resolve) => server.listen(sockPath, resolve));
     const helperPath = path.resolve(
       process.cwd(),
-      "data/files/usr/libexec/piloti-desktop/piloti-greetd-client"
+      "rootfs/usr/libexec/piloti-desktop/piloti-greetd-client"
     );
 
     const runClient = (payload: unknown) =>

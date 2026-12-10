@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Builds a Debian binary package (`piloti-desktop_<version>_all.deb`) from
- * `data/files/` + `dist/shell.js` + `debian/` metadata.
+ * `rootfs/` + `dist/shell.js` + `packaging/debian/` metadata.
  *
  * Uses `dpkg-deb --root-owner-group` when installed, and falls back to a
  * standards-compliant pure-Node `ar` + POSIX `ustar` `.tar.gz` packager so
@@ -23,7 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..");
 
 /**
- * Returns true if a file relative to `data/files/` belongs in the Debian package
+ * Returns true if a file relative to `rootfs/` belongs in the Debian package
  * root filesystem (excluding Web-VFS-only files and paths owned by other Debian packages).
  */
 export function shouldIncludeDataFile(relPath) {
@@ -86,8 +86,8 @@ function readPackageJson(repoRoot = REPO_ROOT) {
 }
 
 /**
- * Stages the Debian package filesystem tree into `stageDir` from `data/files/`,
- * `dist/shell.js`, and `debian/{copyright,changelog}`.
+ * Stages the Debian package filesystem tree into `stageDir` from `rootfs/`,
+ * `dist/shell.js`, and `packaging/debian/{copyright,changelog}`.
  */
 export function stagePackageRoot({
   repoRoot = REPO_ROOT,
@@ -101,7 +101,7 @@ export function stagePackageRoot({
   }
   const pkg = readPackageJson(repoRoot);
   const pkgVersion = version || pkg.version || "0.9.0";
-  const dataFilesRoot = path.join(repoRoot, "data", "files");
+  const dataFilesRoot = path.join(repoRoot, "rootfs");
 
   if (!fs.existsSync(shellBundlePath)) {
     throw new Error(
@@ -131,7 +131,7 @@ export function stagePackageRoot({
     stagedFiles.push({ rel, mode, size: content.length });
   }
 
-  // New users get the demo home's Templates too: one copy, in data/files/home.
+  // New users get the demo home's Templates too: one copy, in rootfs/home.
   for (const { rel, full } of walkFiles(path.join(dataFilesRoot, "home", "user", "Templates"))) {
     const skelRel = `etc/skel/Templates/${rel}`;
     const dst = path.join(stageDir, skelRel);
@@ -218,7 +218,7 @@ export function stagePackageRoot({
 
   // Install Debian docs (copyright + compressed changelog)
   const docDirRel = "usr/share/doc/piloti-desktop";
-  const copyrightSrc = path.join(repoRoot, "debian", "copyright");
+  const copyrightSrc = path.join(repoRoot, "packaging", "debian", "copyright");
   if (fs.existsSync(copyrightSrc)) {
     const rel = `${docDirRel}/copyright`;
     const dst = path.join(stageDir, rel);
@@ -228,7 +228,7 @@ export function stagePackageRoot({
     stagedFiles.push({ rel, mode: 0o644, size: bytes.length });
   }
 
-  const changelogSrc = path.join(repoRoot, "debian", "changelog");
+  const changelogSrc = path.join(repoRoot, "packaging", "debian", "changelog");
   if (fs.existsSync(changelogSrc)) {
     const rel = `${docDirRel}/changelog.Debian.gz`;
     const dst = path.join(stageDir, rel);
@@ -319,7 +319,7 @@ ${shots}
 function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
   const pkg = readPackageJson(repoRoot);
   const srcControl = fs.readFileSync(
-    path.join(repoRoot, "debian", "control"),
+    path.join(repoRoot, "packaging", "debian", "control"),
     "utf8"
   );
   const maintainer =
@@ -389,7 +389,7 @@ function writeDebianMeta(stageDir, { version, files, repoRoot }) {
 
   // Maintainer scripts (strip #DEBHELPER# token when building directly)
   for (const scriptName of ["postinst", "postrm"]) {
-    const src = path.join(repoRoot, "debian", `piloti-desktop.${scriptName}`);
+    const src = path.join(repoRoot, "packaging", "debian", `piloti-desktop.${scriptName}`);
     if (!fs.existsSync(src)) continue;
     const cleaned = fs
       .readFileSync(src, "utf8")

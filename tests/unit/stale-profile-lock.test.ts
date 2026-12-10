@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const SCRIPT = path.resolve(import.meta.dir, "../../data/files/usr/share/piloti-desktop/clear-stale-lock.sh");
+const SCRIPT = path.resolve(import.meta.dir, "../../rootfs/usr/share/piloti-desktop/clear-stale-lock.sh");
 const LINKS = ["SingletonCookie", "SingletonLock", "SingletonSocket"];
 
 /** Runs the script on a state directory whose profiles are locked by `owners`. */

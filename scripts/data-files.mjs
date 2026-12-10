@@ -1,11 +1,11 @@
-// What ships in data/files, for the browser demo: it is served as `__fs/`
+// What ships in rootfs, for the browser demo: it is served as `__fs/`
 // (by the dev server, and copied into the web build), with an index because
 // HTTP has no folder listing.
 import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-export const DATA_FILES_DIR = path.join(ROOT, "data", "files");
+export const DATA_FILES_DIR = path.join(ROOT, "rootfs");
 
 /** `{ dirs, files, sizes }`: every folder, file, and byte size (`/usr/bin/piloti`). */
 export function indexDataFiles(root = DATA_FILES_DIR) {

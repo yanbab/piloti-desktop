@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** The icon themes shipped with the web demo, read straight from data/files. */
-export const DATA_FILES_ROOT = path.resolve(import.meta.dir, "../../data/files");
+/** The icon themes shipped with the web demo, read straight from rootfs. */
+export const DATA_FILES_ROOT = path.resolve(import.meta.dir, "../../rootfs");
 
 const ok = <T>(v: T) => ({ match: ({ Ok }: { Ok: (x: T) => unknown }) => Ok(v) });
 const err = () => ({ match: ({ Err }: { Err: (e: string) => unknown }) => Err("ENOENT") });
@@ -17,7 +17,7 @@ export function readDataFile(vfsPath: string): string | undefined {
   return p && fs.existsSync(p) && fs.statSync(p).isFile() ? fs.readFileSync(p, "utf8") : undefined;
 }
 
-/** An `XdgFileReader` over data/files (cast with `as never` at call sites). */
+/** An `XdgFileReader` over rootfs (cast with `as never` at call sites). */
 export const diskIconReader = {
   readDir: async (dir: string) => {
     const p = diskPath(dir);
@@ -35,7 +35,7 @@ export const diskIconReader = {
   },
 };
 
-/** Every file under a data/files directory, as VFS paths. */
+/** Every file under a rootfs directory, as VFS paths. */
 export function listDataFiles(vfsDir: string): string[] {
   const root = diskPath(vfsDir);
   if (!root || !fs.existsSync(root)) return [];

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const DATA_FILES_DIR = path.join(ROOT, "data", "files");
+const DATA_FILES_DIR = path.join(ROOT, "rootfs");
 const ICONS_PILOTI_DIR = path.join(DATA_FILES_DIR, "usr", "share", "icons", "Piloti");
 
 function hexRgb(hex) {

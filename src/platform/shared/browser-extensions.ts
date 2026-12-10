@@ -43,7 +43,7 @@ export const RECOMMENDED_EXTENSIONS: readonly RecommendedExtension[] = [
   },
 ];
 
-/** Sample unpacked Manifest V3 extension shipped with Piloti (`data/files/usr/share/piloti/extensions`). */
+/** Sample unpacked Manifest V3 extension shipped with Piloti (`rootfs/usr/share/piloti/extensions`). */
 export const SAMPLE_LOCAL_EXTENSION = {
   name: "Piloti Demo Extension",
   path: "/usr/share/piloti/extensions/piloti-demo",

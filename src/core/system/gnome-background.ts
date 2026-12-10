@@ -32,7 +32,7 @@ export const DEFAULT_GNOME_BACKGROUND: GnomeBackgroundSettings = {
   pictureOpacity: 100,
 };
 
-/** Piloti's own wallpaper, shipped in `data/files/usr/share/backgrounds/piloti`. */
+/** Piloti's own wallpaper, shipped in `rootfs/usr/share/backgrounds/piloti`. */
 export const WAVES_PICTURE_URI = "file:///usr/share/backgrounds/piloti/piloti-waves-l.svg";
 export const WAVES_PICTURE_URI_DARK = "file:///usr/share/backgrounds/piloti/piloti-waves-d.svg";
 
