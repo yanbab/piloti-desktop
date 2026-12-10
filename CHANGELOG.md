@@ -2,6 +2,20 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.15.1 — 2026-12-10
+
+Changes since v0.15.0.
+
+- `f5a7e0f` Fix 0.15.1 bugs: menu paste, title bar and window menu, overview, desktop menus, system tuning
+- `0cdd509` feat: top 5 suggestions (Alt-` reverse & reopen window, Open With Other/Always, Fix Themes check, Overview live preview, Terminal Ctrl+click)
+- `e0274f2` fix: display scale control in Settings Displays and THEMES.md updates
+- `6668efe` fix: launcher sizing, universal tab drag-out, startup spinner/toast, unthemed dock icon
+- `7cfc650` feat: add system display manager selection and configuration settings
+- `e4b1bb0` App Store: never cache a partial Flathub catalog, search it locally
+- `6e7e41e` Fix 0.15.0 bugs: copy and paste, wallpaper and startup fades, Piloti icons, quiet boot
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.15.0 — 2026-12-10
 
 Changes since v0.14.0.
