@@ -5,6 +5,7 @@ import {
   getCachedXresourcesFile,
 } from "./xwayland";
 import { getEngine } from "@/core/ports/engine";
+import { inAppScope } from "@/core/apps/app-scope";
 import {
   beginStartupNotification,
   endStartupNotification,
@@ -103,6 +104,8 @@ export function launchDesktopCommand(
 
   const isBrowserMock = !getEngine().capabilities.systemServices;
 
+  const command = isBrowserMock ? argv : inAppScope(argv);
+
   const spawnWithEnv = (resolvedEnv?: Record<string, string>) => {
     const mergedEnv =
       resolvedEnv || options?.extraEnv
@@ -115,7 +118,7 @@ export function launchDesktopCommand(
       (mergedEnv && Object.keys(mergedEnv).length > 0)
     ) {
       piloti.processes
-        .spawn(argv, {
+        .spawn(command, {
           cwd: options?.cwd,
           env: mergedEnv,
         })
@@ -139,17 +142,17 @@ export function launchDesktopCommand(
             },
             Err: () => {
               if (onFailed) onFailed();
-              else piloti.processes.launch(argv);
+              else piloti.processes.launch(command);
             },
           });
         })
         .catch(() => {
-          piloti.processes.launch(argv);
+          piloti.processes.launch(command);
         });
       return;
     }
 
-    piloti.processes.launch(argv);
+    piloti.processes.launch(command);
   };
 
   if (isBrowserMock || options?.extraEnv?.DISPLAY) {

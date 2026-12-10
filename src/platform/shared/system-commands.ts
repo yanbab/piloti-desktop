@@ -4,6 +4,7 @@
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
 import type { SystemKeyboard } from "@/core/keyboard/system-keyboard";
+import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
 import type { Piloti } from "@/platform/shared/piloti";
 
@@ -246,7 +247,7 @@ export function spawnProgram(piloti: Piloti, argv: readonly string[]): void {
 /** A line of `sh`, as typed in Piloti Shell. */
 /** Opens a file or folder with its default application, as any program would. */
 export function openWithDefaultApp(piloti: Runner, path: string): void {
-  void piloti.processes.run(["xdg-open", path]).catch(() => undefined);
+  void piloti.processes.run(inAppScope(["xdg-open", path])).catch(() => undefined);
 }
 
 export function runShellLine(piloti: Runner, line: string) {
