@@ -33,7 +33,7 @@ hide() { # hide <package> <entry file>: divert it, then write it back with NoDis
   echo "hidden: $f"
 }
 if dpkg -s domicile >/dev/null 2>&1; then
-  for f in $(dpkg -L domicile | grep '^/usr/share/applications/.*\.desktop$'); do hide "$f"; done
+  for f in $(dpkg -L domicile | grep -E '^/usr/share/(applications|wayland-sessions)/.*\.desktop$'); do hide "$f"; done
 fi
 for f in /usr/share/applications/vim.desktop /usr/share/applications/gvim.desktop; do hide "$f"; done
 exit 0

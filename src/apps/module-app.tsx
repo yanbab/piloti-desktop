@@ -26,7 +26,9 @@ import {
 import { installWindowControlsOverlay, watchControlDrags, watchDragRegions } from "@/apps/module-overlay";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
-import { installEditActions } from "@/ui/edit/edit-commands";
+import { installEditActions, setKeyTyper } from "@/ui/edit/edit-commands";
+import { TextEditHost } from "@/ui/edit/TextEditHost";
+import { typeKeyChord } from "@/platform/shared/system-commands";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
 
@@ -154,6 +156,7 @@ export function mountModuleApp(
         document.title = _(options.title);
         const render = await setup({ ...module, files });
         installEditActions(module.instance);
+        setKeyTyper((chord) => typeKeyChord(domicile, chord));
         setApp({
           render,
           drawn: () => module.publish({ ready: true }),
@@ -183,6 +186,7 @@ export function mountModuleApp(
         <div key={locale} className="flex h-screen flex-col overflow-hidden">
           <Drawn onDrawn={app.drawn} />
           {app.render()}
+          <TextEditHost />
           {/* `title` attributes drawn as tooltips, as in the shell. */}
           <GlobalTitleTooltip />
         </div>

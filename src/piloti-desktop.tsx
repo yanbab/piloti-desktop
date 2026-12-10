@@ -7,11 +7,15 @@ import { startStallMonitor } from "./core/util/stall-monitor";
 import { startBootPhase } from "./core/util/perf-log";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 import "./ui/styles/globals.css";
-import { hideForBoot, revealAfterFirstFrame } from "./ui/fx/boot-fade";
+import { ensureBlackBackdrop, hideForBoot, revealAfterFirstFrame } from "./ui/fx/boot-fade";
+import { setKeyTyper } from "./ui/edit/edit-commands";
+import { typeKeyChord } from "./platform/shared/system-commands";
 import { nativeEngine, setEngine } from "./core/ports/engine";
 import type { Vfs } from "./core/ports/vfs";
 
 setEngine(nativeEngine);
+// Black as soon as the styles are in: they paint the window grey otherwise.
+ensureBlackBackdrop();
 
 /**
  * Entry of the native shell. The VFS root must be the real `$HOME`, and VFS
@@ -108,16 +112,15 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
 }
 
 export const Shell: ShellModule = (root, piloti) => {
-  // No white page while the desktop boots: `globals.css` paints the window
-  // colour behind every page, and the wallpaper only comes with the first
-  // render. Transparent shows the compositor's own background instead.
-  for (const element of [document.documentElement, document.body, root]) {
-    element.style.backgroundColor = "transparent";
-  }
+  // Black until the wallpaper: `globals.css` paints the window colour behind
+  // every page, and `hideForBoot` below puts black over it.
+  root.style.backgroundColor = "transparent";
   // Log from the first line, so a start that hangs still leaves its trace.
   installConsoleCapture();
   attachConsoleDiskSink(createShellLogWriter(piloti));
   startStallMonitor();
   hideForBoot(root);
+  // Cut, copy and paste from menus are typed: the page may not read the clipboard.
+  setKeyTyper((chord) => typeKeyChord(piloti, chord));
   void boot(root, profileStartup(piloti));
 };

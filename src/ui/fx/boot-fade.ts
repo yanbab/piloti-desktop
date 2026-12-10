@@ -6,7 +6,20 @@ import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 
 const fade = () => fxTransition(FX_DURATION.fade, "fade", "opacity");
 
-function ensureBlackBackdrop(): void {
+/** A desktop whose wallpaper never comes still shows. */
+const WALLPAPER_WAIT_MS = 2000;
+
+let markReady = () => {};
+const wallpaperReady = new Promise<void>((resolve) => {
+  markReady = resolve;
+});
+
+/** The wallpaper can be drawn: the desktop may fade in with it. */
+export function markWallpaperReady(): void {
+  markReady();
+}
+
+export function ensureBlackBackdrop(): void {
   if (typeof document === "undefined") return;
   document.documentElement.style.backgroundColor = "#000000";
   if (document.body) document.body.style.backgroundColor = "#000000";
@@ -22,11 +35,14 @@ export function hideForBoot(root: HTMLElement): void {
 /** After the first render has been drawn: fade in. */
 export function revealAfterFirstFrame(root: HTMLElement): void {
   ensureBlackBackdrop();
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      root.style.transition = fade();
-      root.style.opacity = "";
-    }),
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, WALLPAPER_WAIT_MS));
+  void Promise.race([wallpaperReady, timeout]).then(() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        root.style.transition = fade();
+        root.style.opacity = "";
+      }),
+    ),
   );
 }
 

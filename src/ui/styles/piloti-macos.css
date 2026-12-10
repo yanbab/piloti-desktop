@@ -124,7 +124,6 @@
   --grouped-form-inset: 20px;
   --grouped-form-radius: var(--ui-radius-control);
   --grouped-form-row-inset: 10px;
-  --grouped-form-separator: rgb(0 0 0 / 0.08);
   /* 680px of rows (Settings opens at sidebar + 680px); wider windows
      center the view, the headerbar title stays put. */
   max-width: 680px;
@@ -134,7 +133,6 @@
 }
 
 :root[data-interface-theme="piloti"].dark [data-slot="grouped-form"] {
-  --grouped-form-separator: rgb(255 255 255 / 0.08);
 }
 
 :root[data-interface-theme="piloti"] [data-slot="grouped-form-section"] {
@@ -172,16 +170,10 @@
   border-top-width: 0;
 }
 
-/* Rows are split by a full-width line; no outline around the list. */
-:root[data-interface-theme="piloti"] [data-slot="grouped-form-row"]:not(:first-child)::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--grouped-form-separator);
-  pointer-events: none;
+/* No lines between rows, no outline around the list. Accordion rows too. */
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div,
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div > * {
+  border-width: 0;
 }
 
 :root[data-interface-theme="piloti"] [data-slot="grouped-form-row"]:has([data-slot="grouped-form-row-description"]) {

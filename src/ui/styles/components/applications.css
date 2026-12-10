@@ -307,7 +307,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--ui-font-small);
+    font-size: var(--ui-font-body);
     font-variant-numeric: tabular-nums;
     color: var(--ui-label-secondary);
   }
@@ -397,6 +397,13 @@
     background-color: rgb(255 255 255 / 0.03);
   }
 
+  .piloti-apps-progress-resize {
+    height: 0.375rem;
+    flex-shrink: 0;
+    cursor: row-resize;
+    touch-action: none;
+  }
+
   .piloti-apps-progress-details-meta {
     display: flex;
     align-items: center;
@@ -410,11 +417,10 @@
   }
 
   .piloti-apps-progress-logs {
-    max-height: 12.5rem;
     overflow: auto;
     padding: 0.5rem 1rem 0.625rem;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: var(--ui-font-caption);
+    font-size: var(--ui-font-small);
     line-height: 1.45;
     user-select: text;
   }

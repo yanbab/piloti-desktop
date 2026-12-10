@@ -23,6 +23,7 @@ import {
 import {
   GroupedForm,
   GroupedFormGroup,
+  GroupedFormLoading,
   GroupedFormRow,
   GroupedFormRowControl,
   GroupedFormRowDescription,
@@ -158,6 +159,7 @@ export function SharingPane() {
 
       <GroupedFormSection>
         {error && <Banner>{error}</Banner>}
+        {!state && <GroupedFormLoading>{_("Checking sharing services…")}</GroupedFormLoading>}
 
         <GroupedFormGroup>
           {services.map((svc) => {
@@ -183,9 +185,11 @@ export function SharingPane() {
                     {failures[svc.id] && <GroupedFormRowError>{failures[svc.id]}</GroupedFormRowError>}
                   </GroupedFormRowDescription>
                 </GroupedFormRowLabel>
-                <GroupedFormRowControl className="flex items-center gap-2">
+                {/* No switches until their state is known: they would be seen moving. */}
+                <GroupedFormRowControl className={cn("flex items-center gap-2", !state && "invisible")}>
                   <StatusDot status={status} title={statusLabel} />
                   <Switch
+                    key={state ? "known" : "unknown"}
                     checked={checked}
                     disabled={!svc.installed || busy}
                     onCheckedChange={(checked) => void handleToggle(svc.id, checked)}

@@ -336,10 +336,6 @@ export function ApplicationsApp({
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [sortMode, setSortMode] = React.useState<SortMode>("popularity");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
-  const [alwaysShowStatusbar, setAlwaysShowStatusbar] = React.useState<boolean>(() => {
-    const saved = readVfsStateJson<{ alwaysShowStatusbar?: boolean }>(VFS_STATE_PATHS.appStoreMeta);
-    return Boolean(saved?.alwaysShowStatusbar);
-  });
   const [deleteDataChoice, setDeleteDataChoice] = React.useState<boolean>(() => {
     const saved = readVfsStateJson<{ deleteDataOnUninstall?: boolean }>(VFS_STATE_PATHS.appStoreMeta);
     return Boolean(saved?.deleteDataOnUninstall);
@@ -1416,10 +1412,10 @@ export function ApplicationsApp({
       "applications:sort-name": { checked: sortMode === "name" },
       "applications:sort-newest": { checked: sortMode === "newest" },
       "applications:sort-updated": { checked: sortMode === "updated" },
-      "applications:toggle-statusbar": { checked: alwaysShowStatusbar },
+      "applications:toggle-progress": { checked: progressExpanded },
       "applications:refresh": { disabled: isBusy },
     });
-  }, [alwaysShowStatusbar, isBusy, sortMode, windowId]);
+  }, [isBusy, progressExpanded, sortMode, windowId]);
 
   React.useEffect(() => {
     const onAction = (e: Event) => {
@@ -1443,13 +1439,8 @@ export function ApplicationsApp({
         case "applications:sort-updated":
           setSortMode("updated");
           break;
-        case "applications:toggle-statusbar":
-          setAlwaysShowStatusbar((prev) => {
-            const next = !prev;
-            const saved = readVfsStateJson<Record<string, unknown>>(VFS_STATE_PATHS.appStoreMeta) ?? {};
-            writeVfsStateJson(VFS_STATE_PATHS.appStoreMeta, { ...saved, alwaysShowStatusbar: next });
-            return next;
-          });
+        case "applications:toggle-progress":
+          setProgressExpanded((prev) => !prev);
           break;
         case "applications:refresh":
           handleRefreshCatalog();
@@ -1770,7 +1761,6 @@ export function ApplicationsApp({
         <>
           <ProgressFooter
             operation={activeOp}
-            alwaysShow={alwaysShowStatusbar}
             expanded={progressExpanded}
             onToggleExpanded={() => setProgressExpanded((prev) => !prev)}
             onCancel={handleCancelOperation}

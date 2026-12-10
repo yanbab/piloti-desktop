@@ -366,7 +366,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Sort by Name", actionId: "applications:sort-name", checked: false },
         { label: "Sort by Newest", actionId: "applications:sort-newest", checked: false },
         { label: "Sort by New Versions", actionId: "applications:sort-updated", checked: false, separatorAfter: true },
-        { label: "Always Show Statusbar", actionId: "applications:toggle-statusbar", checked: false, separatorAfter: true },
+        { label: "Toggle Progress Details", actionId: "applications:toggle-progress", checked: false, separatorAfter: true },
         { label: "Refresh Software Catalog", actionId: "applications:refresh", separatorAfter: true },
         { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
       ],

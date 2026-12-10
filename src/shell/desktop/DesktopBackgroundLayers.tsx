@@ -6,6 +6,7 @@ import {
   type BackgroundRenderSpec,
 } from "@/core/system/gnome-background";
 import type { WallpaperOption } from "@/core/data/catalog";
+import { markWallpaperReady } from "@/ui/fx/boot-fade";
 
 /**
  * Resolves the active `BackgroundRenderSpec`, honoring any still
@@ -59,6 +60,9 @@ type Frame = { key: string; spec: BackgroundRenderSpec; shown: boolean };
 
 const FADE_MS = 320;
 
+/** Once a wallpaper has been drawn, a new view of it (lock screen) starts with it. */
+let wallpaperShown = false;
+
 const frameKey = (spec: BackgroundRenderSpec) =>
   JSON.stringify([spec.baseCss, spec.overlayCss, spec.pictureLayer]);
 
@@ -108,14 +112,25 @@ export function DesktopBackgroundLayers({
   const active = spec ?? effectiveSpec;
   const activeKey = frameKey(active);
 
-  const [frames, setFrames] = React.useState<Frame[]>(() => [{ key: activeKey, spec: active, shown: true }]);
+  const pending = Boolean(active.pending);
+  // At the start nothing is drawn until the picture can be: black, then the wallpaper.
+  const [frames, setFrames] = React.useState<Frame[]>(() =>
+    entrance && !debugMode && !wallpaperShown && (pending || pictureUrl(active))
+      ? []
+      : [{ key: activeKey, spec: active, shown: true }],
+  );
 
   React.useEffect(() => {
     let cancelled = false;
     let timer = 0;
     let raf = 0;
+    if (pending) return;
     const show = () => {
       if (cancelled) return;
+      if (entrance) {
+        wallpaperShown = true;
+        markWallpaperReady();
+      }
       setFrames((prev) => {
         if (prev[prev.length - 1]?.key === activeKey) return prev;
         return [...prev, { key: activeKey, spec: active, shown: false }].slice(-3);
@@ -151,7 +166,7 @@ export function DesktopBackgroundLayers({
     };
     // `active` follows `activeKey`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey]);
+  }, [activeKey, pending]);
 
   const [mounted, setMounted] = React.useState(!entrance || debugMode);
 

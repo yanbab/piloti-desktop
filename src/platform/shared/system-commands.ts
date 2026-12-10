@@ -203,7 +203,7 @@ export function killAppProcesses(piloti: Host, app: AppProcess): void {
 }
 
 /** Types a chord (`ctrl+shift+t`) into whatever has the keyboard, as real input. */
-export async function typeKeyChord(piloti: Host, chord: string): Promise<void> {
+export async function typeKeyChord(piloti: Runner, chord: string): Promise<void> {
   await piloti.processes.run(["domicile", "key", chord]).catch(() => undefined);
 }
 

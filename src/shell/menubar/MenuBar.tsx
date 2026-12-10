@@ -1,4 +1,5 @@
 import { watchPopupLayer } from "@/ui/hooks/popup-layer";
+import { runEditCommand } from "@/ui/edit/edit-commands";
 import type { AppDefinition } from "@/core/data/catalog";
 import { AppAboutWindow } from "./AppAboutWindow";
 import * as React from "react";
@@ -484,11 +485,13 @@ export const MenuBar = React.memo(function MenuBar() {
         sendShortcut(genericEditItems()[index]![1]);
       } else if (command === "selectAll") {
         handleMenuAction("edit:select-all");
-      } else if (moduleWindow) {
-        // A module is another page: it runs the command on its own field.
-        handleMenuAction(`edit:${command}`);
       } else {
-        document.execCommand?.(command);
+        // Once the menu has closed and given the keyboard back. A module is
+        // another page: it runs the command on its own field.
+        window.setTimeout(() => {
+          if (moduleWindow) handleMenuAction(`edit:${command}`);
+          else void runEditCommand(command);
+        }, 100);
       }
     },
     [nativeAppId, sendShortcut, handleMenuAction, moduleWindow],

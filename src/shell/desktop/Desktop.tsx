@@ -100,6 +100,7 @@ import { listFsTemplates } from "@/platform/shared/fs-bridge";
 import { useVfsQuery } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { fadeRoot } from "@/ui/fx/boot-fade";
+import { TextEditHost } from "@/ui/edit/TextEditHost";
 import { FX_DURATION } from "@/ui/fx/motion";
 
 const NO_TEMPLATES: WebVfsEntry[] = [];
@@ -214,6 +215,8 @@ function DesktopSurface() {
       }}
       className="relative flex h-dvh w-screen flex-col overflow-hidden select-none"
     >
+      <TextEditHost />
+
       {/* GNOME Spec / Curated Background Layers */}
       <DesktopBackgroundLayers />
 

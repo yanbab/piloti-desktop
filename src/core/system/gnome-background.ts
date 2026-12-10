@@ -386,12 +386,15 @@ export function buildWallpaperColorCss(
   const lighter = mixHexColor(r, g, b, 255, 255, 255, 0.22);
   const darker = mixHexColor(r, g, b, 0, 0, 0, 0.26);
   if (mode === "linear") {
-    return `linear-gradient(145deg, ${lighter} 0%, ${hex} 52%, ${darker} 100%)`;
+    return `linear-gradient(180deg, ${lighter} 0%, ${hex} 52%, ${darker} 100%)`;
   }
-  return `radial-gradient(circle at 50% 45%, ${lighter} 0%, ${hex} 58%, ${darker} 100%)`;
+  // A wide glow rising from the bottom edge.
+  return `radial-gradient(150% 130% at 50% 100%, ${lighter} 0%, ${hex} 50%, ${darker} 100%)`;
 }
 
 export interface BackgroundRenderSpec {
+  /** The picture is still being read: keep showing what was there. */
+  pending?: boolean;
   baseCss: string;
   overlayCss?: string;
   pictureLayer?: {

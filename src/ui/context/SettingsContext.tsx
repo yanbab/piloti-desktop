@@ -956,20 +956,27 @@ export function useSettingsValue(options?: {
         }
       }
 
-      if (cancelled || !blob) {
-        if (!cancelled) finishBg("empty");
+      if (cancelled) return;
+      if (!blob) {
+        finishBg("empty");
+        setResolvedLocalPicture({ raw: activePictureUri, blobUrl: "" });
         return;
       }
       const nextUrl = URL.createObjectURL(blob);
-      if (activeBlobUrlRef.current) {
-        URL.revokeObjectURL(activeBlobUrlRef.current);
-      }
+      // The old picture is on screen until the new one has faded over it.
+      const previousUrl = activeBlobUrlRef.current;
+      if (previousUrl) window.setTimeout(() => URL.revokeObjectURL(previousUrl), 5000);
       activeBlobUrlRef.current = nextUrl;
       setResolvedLocalPicture({ raw: activePictureUri, blobUrl: nextUrl });
       finishBg(`${Math.round(blob.size / 1024)} KB`);
     };
 
-    void loadLocal();
+    void loadLocal().catch((error) => {
+      if (cancelled) return;
+      console.warn("wallpaper:", error);
+      finishBg("failed");
+      setResolvedLocalPicture({ raw: activePictureUri, blobUrl: "" });
+    });
 
     return () => {
       cancelled = true;
@@ -1006,9 +1013,12 @@ export function useSettingsValue(options?: {
       : activeWallpaper;
   }, [activeWallpaper, settings.accentColor]);
 
+  const picturePending = isLocalPictureUri && resolvedLocalPicture.raw !== activePictureUri;
+
   const backgroundSpec = React.useMemo(
-    () =>
-      resolveBackgroundRenderSpec({
+    () => ({
+      pending: picturePending,
+      ...resolveBackgroundRenderSpec({
         wallpaperId: settings.wallpaperId,
         customWallpaperUrl:
           settings.customWallpaperUrl || resolvedActiveWallpaper?.imageUrl || "",
@@ -1023,7 +1033,9 @@ export function useSettingsValue(options?: {
             : resolvedActiveWallpaper?.imageUrl) ||
           "",
       }),
+    }),
     [
+      picturePending,
       resolvedActiveWallpaper,
       resolvedPictureSrc,
       resolvedTheme,

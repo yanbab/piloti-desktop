@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDownIcon, ChevronRightIcon } from "@/ui/components/ui/symbols";
+import { ChevronDownIcon, RefreshCwIcon, ChevronRightIcon } from "@/ui/components/ui/symbols";
 
 import { cn } from "@/core/util/utils"
 
@@ -231,6 +231,16 @@ function GroupedFormAccordion({
   )
 }
 
+/** Above a list whose values are still being read. */
+function GroupedFormLoading({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="status" className="flex items-center gap-2 px-1 text-ui-small text-ui-label-secondary">
+      <RefreshCwIcon className="size-3.5 animate-spin" />
+      {children}
+    </div>
+  )
+}
+
 /** What went wrong, under a row's description. */
 function GroupedFormRowError({ children }: { children: React.ReactNode }) {
   return <span role="alert" className="block text-ui-red">{children}</span>
@@ -242,6 +252,7 @@ export {
   GroupedFormAccordion,
   GroupedFormExpanderRow,
   GroupedFormGroup,
+  GroupedFormLoading,
   GroupedFormRow,
   GroupedFormRowControl,
   GroupedFormRowDescription,

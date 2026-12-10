@@ -272,6 +272,8 @@ export async function discoverGreeterSessions(
       const items = dirRes.match({ Ok: (l) => l, Err: () => [] });
       for (const item of items) {
         if (!item.name.endsWith(".desktop")) continue;
+        // The compositor's own session: Piloti's session is how to run it.
+        if (/^domicile.*\.desktop$/i.test(item.name)) continue;
         const textRes = await piloti.files.readText(`${dir}/${item.name}`);
         const text = textRes.match({ Ok: (t) => t, Err: () => null });
         if (!text) continue;

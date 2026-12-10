@@ -67,6 +67,12 @@ for f in boot/grub/grub.cfg boot/grub/config.cfg; do
   printf 'set timeout_style=menu\nset timeout=%s\n' "$TIMEOUT" >> "$f"
 done
 
+# live-build's GRUB menu plays a tune when it appears: keep it silent.
+for f in boot/grub/*.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e '/^[ \t]*play[ \t]/d' -e '/^[ \t]*insmod[ \t][ \t]*play[ \t]*$/d' "$f"
+done
+
 # --- isolinux (BIOS) -----------------------------------------------------------
 # Copy the first label (the live system) three times, with a debug append line.
 iso_entry() { # <file> <label> <title> <extra kernel options> [keep: leave the silent options]

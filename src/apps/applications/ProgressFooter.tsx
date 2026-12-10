@@ -2,7 +2,18 @@ import * as React from "react";
 import { ChevronDownIcon, ChevronUpIcon, } from "@/ui/components/ui/symbols";
 import { SquareIcon } from "lucide-react";
 import { _ } from "@/core/util/i18n";
+import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import type { ActiveOperation } from "./data";
+
+/** A per-viewer preference, like the widths of the side panels. */
+const LOG_HEIGHT_KEY = "piloti.panel.applications-log";
+
+const clampLogHeight = (height: number) => Math.max(80, Math.min(window.innerHeight * 0.7, height));
+
+function readLogHeight(): number {
+  const stored = Number(window.localStorage.getItem(LOG_HEIGHT_KEY));
+  return stored > 0 ? clampLogHeight(stored) : 200;
+}
 
 function statusHeading(op: ActiveOperation): string {
   if (op.status === "error") return _("Failed");
@@ -26,33 +37,75 @@ function statusHeading(op: ActiveOperation): string {
  */
 export const ProgressFooter = React.memo(function ProgressFooter({
   operation,
-  alwaysShow = false,
   expanded,
   onToggleExpanded,
   onCancel,
 }: {
   operation: ActiveOperation | null;
-  alwaysShow?: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
   onCancel: () => void;
 }) {
   const logRef = React.useRef<HTMLDivElement | null>(null);
+  const [logHeight, setLogHeight] = React.useState(readLogHeight);
+  const resize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !logRef.current) return;
+    e.preventDefault();
+    const start = logRef.current.getBoundingClientRect().height;
+    let height = start;
+    startPointerDrag(e, {
+      threshold: 0,
+      captureElement: e.currentTarget,
+      onMove: (_ev, { dy }) => {
+        height = clampLogHeight(start - dy);
+        setLogHeight(height);
+      },
+      onEnd: () => window.localStorage.setItem(LOG_HEIGHT_KEY, String(Math.round(height))),
+    });
+  };
 
   React.useEffect(() => {
     if (!expanded || !logRef.current) return;
     logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [expanded, operation?.logs.length]);
 
+  const details = expanded && (
+    <div id="applications-progress-details" className="piloti-apps-progress-details">
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={_("Resize")}
+        data-window-no-drag
+        className="piloti-apps-progress-resize"
+        onPointerDown={resize}
+      />
+      <div ref={logRef} className="piloti-apps-progress-logs" style={{ height: logHeight }}>
+        {operation?.logs.map((entry) => (
+          <div key={entry.id} data-stream={entry.stream} className="piloti-apps-log-line">
+            {entry.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   if (!operation) {
-    if (!alwaysShow) return null;
+    if (!expanded) return null;
     return (
       <div className="piloti-apps-progress-footer">
         <div className="piloti-apps-progress-bar-row">
-          <div className="piloti-apps-progress-status-group">
-            <span className="piloti-apps-progress-kind">{_("Ready")}</span>
-          </div>
+          <span className="piloti-apps-progress-line">{_("Ready")}</span>
+          <button
+            type="button"
+            aria-label={_("Hide progress details")}
+            title={_("Hide progress details")}
+            onClick={onToggleExpanded}
+            className="piloti-apps-progress-trigger"
+          >
+            <ChevronDownIcon className="size-3.5" />
+          </button>
         </div>
+        {details}
       </div>
     );
   }
@@ -137,24 +190,7 @@ export const ProgressFooter = React.memo(function ProgressFooter({
         </div>
       </div>
 
-      {expanded && (
-        <div
-          id="applications-progress-details"
-          className="piloti-apps-progress-details"
-        >
-          <div ref={logRef} className="piloti-apps-progress-logs">
-            {operation.logs.map((entry) => (
-              <div
-                key={entry.id}
-                data-stream={entry.stream}
-                className="piloti-apps-log-line"
-              >
-                {entry.text}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {details}
     </div>
   );
 });

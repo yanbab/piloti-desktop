@@ -1,5 +1,5 @@
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { readClipboardText, writeClipboardText } from "@/ui/edit/edit-commands";
+import { readClipboardText, runEditCommand, writeClipboardText } from "@/ui/edit/edit-commands";
 import { runShellLine, setExecutable } from "@/platform/shared/system-commands";
 import * as React from "react";
 import { Terminal } from "@xterm/xterm";
@@ -212,8 +212,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       if (command === "copy" || command === "cut") copySelection();
       else if (command === "paste") pasteClipboard();
     };
-    window.addEventListener("piloti:terminal-edit", onEdit);
-    return () => window.removeEventListener("piloti:terminal-edit", onEdit);
+    // Sent to the terminal that had the focus, not to every one open.
+    const host = hostRef.current;
+    host?.addEventListener("piloti:terminal-edit", onEdit);
+    return () => host?.removeEventListener("piloti:terminal-edit", onEdit);
   }, [copySelection, pasteClipboard]);
 
   const runSearch = React.useCallback(
@@ -693,7 +695,15 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
             {_("Copy")}
             <ContextMenuShortcut>Ctrl+Shift+C</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem onClick={pasteClipboard}>
+          <ContextMenuItem
+            onClick={() => {
+              // After the menu closed: the terminal must hold the keyboard.
+              window.setTimeout(() => {
+                termRef.current?.focus();
+                void runEditCommand("paste");
+              }, 80);
+            }}
+          >
             {_("Paste")}
             <ContextMenuShortcut>Ctrl+Shift+V</ContextMenuShortcut>
           </ContextMenuItem>

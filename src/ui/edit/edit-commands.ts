@@ -1,9 +1,10 @@
 /**
  * Edit menu commands that work in any web view of Domicile: a text field, a
- * CodeMirror editor or any editable region. Chromium's `execCommand("paste")`
- * and the async clipboard are often refused in a shell or module page, so
- * every step has a fallback. CodeMirror's own history is driven by the app. Menus take the focus, so the field is the one
- * that had it before.
+ * CodeMirror editor, a terminal or any editable region. Chromium's
+ * `execCommand("paste")` and the async clipboard are often refused in a shell or
+ * module page, so on Linux cut, copy and paste are typed as real keys (see
+ * `setKeyTyper`). CodeMirror's own history is driven by the app. Menus take the
+ * focus, so the field is the one that had it before.
  */
 
 export type EditCommand = "undo" | "redo" | "cut" | "copy" | "paste";
@@ -22,11 +23,27 @@ const MENUS = '[role="menu"], [role="menubar"], [data-slot="menubar"], [data-slo
 
 let lastField: HTMLElement | null = null;
 
+/** Types a chord ("ctrl+v") into whatever holds the keyboard. */
+let typeChord: ((chord: string) => Promise<void>) | null = null;
+
+/** Set by the native entry points: a typed Ctrl+V is a paste the page can't be refused. */
+export function setKeyTyper(typer: (chord: string) => Promise<void>): void {
+  typeChord = typer;
+}
+
+export const hasKeyTyper = () => typeChord !== null;
+
+const CHORDS = { cut: "ctrl+x", copy: "ctrl+c", paste: "ctrl+v" } as const;
+/** A terminal's: plain Ctrl+C belongs to the program, and it cannot cut. */
+const TERMINAL_CHORDS = { cut: "ctrl+shift+c", copy: "ctrl+shift+c", paste: "ctrl+shift+v" } as const;
+
+export const isTextField = (element: Element) => element.matches(FIELD);
 /** Remembers the last text field that had focus (call once per page). */
 export function trackEditTarget(): () => void {
   const onFocus = (e: FocusEvent) => {
     const target = e.target instanceof Element ? e.target : null;
-    if (target && !target.closest(MENUS) && target.matches(FIELD)) lastField = target as HTMLElement;
+    // A web view takes typed keys too.
+    if (target && !target.closest(MENUS) && target.matches(`${FIELD}, webview`)) lastField = target as HTMLElement;
   };
   document.addEventListener("focusin", onFocus, true);
   return () => document.removeEventListener("focusin", onFocus, true);
@@ -81,23 +98,32 @@ function selectedText(field: HTMLElement): string {
 /** Runs `command` on the field that had focus, or on the page selection (copy). */
 export async function runEditCommand(command: EditCommand): Promise<void> {
   const field = lastField?.isConnected ? lastField : null;
+  const selection = window.getSelection()?.toString() ?? "";
   if (!field) {
-    if (command === "copy") await writeClipboardText(window.getSelection()?.toString() ?? "");
+    if (command === "copy") await writeClipboardText(selection);
+    return;
+  }
+  // Text selected outside the field (a log, a message) is what Copy is for.
+  if (command === "copy" && selection && !field.contains(window.getSelection()?.anchorNode ?? null) && !selectedText(field)) {
+    await writeClipboardText(selection);
     return;
   }
   field.focus({ preventScroll: true });
+  const terminal = field.classList.contains("xterm-helper-textarea");
+  if (command === "undo" || command === "redo") {
+    if (!terminal) document.execCommand(command);
+    return;
+  }
+  if (typeChord) {
+    await typeChord((terminal ? TERMINAL_CHORDS : CHORDS)[command]);
+    return;
+  }
   // A terminal owns its selection and its input: it answers itself.
-  if (field.classList.contains("xterm-helper-textarea")) {
-    window.dispatchEvent(new CustomEvent("piloti:terminal-edit", { detail: { command } }));
+  if (terminal) {
+    field.dispatchEvent(new CustomEvent("piloti:terminal-edit", { bubbles: true, detail: { command } }));
     return;
   }
   switch (command) {
-    case "undo":
-      document.execCommand("undo");
-      return;
-    case "redo":
-      document.execCommand("redo");
-      return;
     case "copy":
       await writeClipboardText(selectedText(field));
       return;
@@ -112,6 +138,29 @@ export async function runEditCommand(command: EditCommand): Promise<void> {
     case "paste":
       insertText(field, await readClipboardText());
   }
+}
+
+/**
+ * Super+C, X and V on a text field or terminal, where keys can be typed. They
+ * are typed once Super is up, or it would be part of the chord.
+ */
+export function installSuperClipboardKeys(): () => void {
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!typeChord || e.defaultPrevented || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    const command = ({ c: "copy", x: "cut", v: "paste" } as const)[e.key.toLowerCase() as "c" | "x" | "v"];
+    const target = e.target instanceof Element ? e.target : null;
+    if (!command || !target?.matches(FIELD)) return;
+    e.preventDefault();
+    const release = (up: KeyboardEvent) => {
+      if (up.metaKey) return;
+      window.removeEventListener("keyup", release, true);
+      lastField = target as HTMLElement;
+      void runEditCommand(command);
+    };
+    window.addEventListener("keyup", release, true);
+  };
+  window.addEventListener("keydown", onKeyDown);
+  return () => window.removeEventListener("keydown", onKeyDown);
 }
 
 /** Handles `edit:*` actions the shell sends to a module window. */

@@ -157,7 +157,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   windowDecorationMode: "auto",
   windowButtonLayout: ":close",
   showWindowMenu: true,
-  iconTheme: "Adwaita",
+  iconTheme: "Piloti",
   gtkTheme: "",
   qtStyle: "",
   cursorTheme: "",

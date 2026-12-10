@@ -30,6 +30,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { listInstalledThemes, type InstalledThemes } from "@/core/xdg/xdg-themes";
 import { hostFiles } from "@/core/files/host-files";
+import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
 import { buildXdgIconThemeIndex, loadXdgIconDataUrl, lookupXdgIconPath } from "@/core/xdg/xdg-icon-theme";
 import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import { ACCENT_COLORS } from "@/core/data/catalog";
@@ -351,6 +352,14 @@ export function AppearancePane() {
   );
 }
 
+/** A theme's picture: still image, or the resting frame of an animated icon. */
+function ThemePicture({ url, className }: { url: string; className: string }) {
+  if (isLottieIconUrl(url)) {
+    return <LottieIcon src={url} animateOnHover={false} className={cn("shrink-0", className)} />;
+  }
+  return <img src={url} alt="" draggable={false} className={cn("shrink-0 object-contain", className)} />;
+}
+
 const SYSTEM_DEFAULT = "__system__";
 const BUILTIN_ICON_THEMES = ["Piloti", "Adwaita"];
 const BUILTIN_GTK_THEMES = ["Adwaita", "Adwaita-dark"];
@@ -397,7 +406,7 @@ function ThemeRow({
             {icons && value && icons[value] ? (
               <SelectValue>
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <img src={icons[value]} alt="" draggable={false} className="size-5 shrink-0 object-contain" />
+                  <ThemePicture url={icons[value]} className="size-5" />
                   <span className="truncate">{value}</span>
                 </span>
               </SelectValue>
@@ -416,7 +425,7 @@ function ThemeRow({
               <SelectItem key={name} value={name}>
                 {icons && (
                   icons[name]
-                    ? <img src={icons[name]} alt="" draggable={false} className="size-6 shrink-0 object-contain" />
+                    ? <ThemePicture url={icons[name]} className="size-6" />
                     : <span className="size-6 shrink-0" />
                 )}
                 {name}
@@ -440,7 +449,7 @@ function useThemeFolderIcons(names: readonly string[]): Record<string, string> {
     let cancelled = false;
     const files = hostFiles(piloti);
     void Promise.all(
-      names.filter((name) => name !== "Piloti").map(async (name) => {
+      names.map(async (name) => {
         try {
           const index = await buildXdgIconThemeIndex(files, [name]);
           const path = lookupXdgIconPath(index, ["folder", "inode-directory"], 24, 1);
@@ -490,7 +499,7 @@ function IconThemeRow() {
       names={names}
       icons={icons}
       allowDefault={false}
-      onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Adwaita" })}
+      onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
     />
   );
 }
