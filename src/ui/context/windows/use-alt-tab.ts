@@ -140,14 +140,15 @@ export function useAltTab({
     [focusWindow, resetAltTab, store],
   );
 
-  // Alt+`: the focused app's oldest window comes forward, so repeated presses
-  // go round all of them.
-  const cycleAppWindows = React.useCallback(() => {
+  // Alt+` (or Alt+Shift+`): cycles through the focused app's windows.
+  const cycleAppWindows = React.useCallback((direction: 1 | -1 = 1) => {
     const [current, ...rest] = listsRef.current.mruWindows;
-    const oldest = current && rest.filter((w) => w.appId === current.appId).at(-1);
-    if (!oldest) return;
+    if (!current) return;
+    const siblings = rest.filter((w) => w.appId === current.appId);
+    const target = direction === -1 ? siblings[0] : siblings.at(-1);
+    if (!target) return;
     resetAltTab();
-    focusWindow(oldest.id);
+    focusWindow(target.id);
   }, [focusWindow, resetAltTab]);
 
   const closeAltTab = resetAltTab;

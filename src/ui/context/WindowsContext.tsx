@@ -1124,10 +1124,32 @@ export function useWindowsValue(
     });
   }, [piloti.windows]);
 
+  const closedWindowsRef = React.useRef<Array<{
+    appId: string;
+    payload?: string;
+    browserUrl?: string;
+    extraUrls?: string[];
+    waylandAppId?: string;
+  }>>([]);
+
   const closeWindow = React.useCallback(
     (windowId: string) => {
       console.info("[Piloti] closeWindow", windowId);
       markWindowReady(windowId);
+      const targetWin = combinedWindowsRef.current.find((w) => w.id === windowId);
+      if (targetWin && !targetWin.waylandAppId) {
+        const tabs = targetWin.browserTabs ?? [];
+        const urls = tabs.map((t) => t.url).filter((u): u is string => Boolean(u));
+        closedWindowsRef.current = [
+          ...closedWindowsRef.current.slice(-9),
+          {
+            appId: targetWin.appId,
+            payload: targetWin.payload,
+            browserUrl: targetWin.browserUrl ?? urls[0],
+            extraUrls: urls.length > 1 ? urls.slice(1) : undefined,
+          },
+        ];
+      }
       if (windowId.startsWith("wayland:")) {
         const rawId = windowId.slice("wayland:".length);
         piloti.windows.close(rawId);
@@ -1302,12 +1324,13 @@ export function useWindowsValue(
   browserWindowsRef.current = browserWindows;
 
   const reopenClosedBrowserTab = React.useCallback(
-    (windowId: string) => {
+    (windowId: string): boolean => {
       const urls = closedTabs();
       const url = urls.at(-1);
-      if (!url) return;
+      if (!url) return false;
       saveClosedTabs(urls.slice(0, -1));
       openBrowserTab(windowId, url);
+      return true;
     },
     [closedTabs, openBrowserTab, saveClosedTabs]
   );
@@ -1701,6 +1724,17 @@ export function useWindowsValue(
 
   launchAppRef.current = launchApp;
 
+  const reopenLastClosedWindow = React.useCallback((): boolean => {
+    const last = closedWindowsRef.current.pop();
+    if (!last) return false;
+    launchApp(last.appId, {
+      forceNew: true,
+      ...(last.payload ? { payload: last.payload } : {}),
+      ...(last.browserUrl ? { url: last.browserUrl } : {}),
+    });
+    return true;
+  }, [launchApp]);
+
   const openWebUrl = React.useCallback(
     (
       rawUrl: string,
@@ -2016,6 +2050,7 @@ export function useWindowsValue(
     launchApp,
     closeWindow,
     reopenClosedBrowserTab,
+    reopenLastClosedWindow,
     toggleMinimizeWindow,
     toggleMaximizeWindow,
     toggleFullscreenWindow,
@@ -2127,6 +2162,7 @@ export function useWindowsValue(
       moveBrowserTab,
       pinBrowserTab,
       reopenClosedBrowserTab,
+      reopenLastClosedWindow,
       focusWindow,
       closeWindow,
       forceQuitApp,
@@ -2204,6 +2240,7 @@ export function useWindowsValue(
       moveBrowserTab,
       pinBrowserTab,
       reopenClosedBrowserTab,
+      reopenLastClosedWindow,
       subscribeClientWindowRequest,
       tileWindow,
       toggleOverview,

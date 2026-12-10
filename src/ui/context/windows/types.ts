@@ -56,7 +56,8 @@ export interface WindowsContextValue {
   moveBrowserTab: (fromWindowId: string, tabId: string, toWindowId: string, index: number) => void;
   pinBrowserTab: (windowId: string, tabId: string, pinned: boolean) => void;
   /** Opens the tab closed last again, in this window. */
-  reopenClosedBrowserTab: (windowId: string) => void;
+  reopenClosedBrowserTab: (windowId: string) => boolean;
+  reopenLastClosedWindow: () => boolean;
   focusWindow: (windowId: string) => void;
   closeWindow: (windowId: string) => void;
   forceQuitApp: (appId: string) => void;

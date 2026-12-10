@@ -62,6 +62,12 @@ function OverviewWorkspacesBar({
             const active = settings.activeWorkspace === ws;
             const wsWins = windows.filter((w) => w.workspace === ws && !w.minimized);
             const dropActive = draggingWindowId !== null && hoveredTarget === ws;
+            const draggedWin = draggingWindowId
+              ? windows.find((w) => w.id === draggingWindowId)
+              : undefined;
+            const previewWin =
+              dropActive && draggedWin && draggedWin.workspace !== ws ? draggedWin : null;
+            const previewList = previewWin ? [...wsWins, previewWin] : wsWins;
 
             return (
               <div
@@ -117,7 +123,12 @@ function OverviewWorkspacesBar({
                   )}
                 >
                   <DesktopBackgroundLayers entrance={false} />
-                  {wsWins.map((w) => {
+                  {previewList.map((w) => {
+                    const isPreview = previewWin?.id === w.id;
+                    const isLeaving =
+                      draggingWindowId === w.id &&
+                      hoveredTarget !== null &&
+                      hoveredTarget !== ws;
                     const leftPct = Math.max(0, Math.min(82, (w.position.x / screenW) * 100));
                     const topPct = Math.max(6, Math.min(80, (w.position.y / screenH) * 100));
                     const widthPct = Math.max(
@@ -137,7 +148,13 @@ function OverviewWorkspacesBar({
                           width: `${widthPct}%`,
                           height: `${heightPct}%`,
                         }}
-                        className="pointer-events-none absolute rounded-[2px] border border-ui-hud-dark-border bg-ui-hud-dark shadow-xs"
+                        className={cn(
+                          "pointer-events-none absolute rounded-[2px] border shadow-xs transition-opacity duration-150",
+                          isPreview
+                            ? "border-white/90 bg-ui-accent/70 ring-1 ring-ui-accent"
+                            : "border-ui-hud-dark-border bg-ui-hud-dark",
+                          isLeaving && "opacity-35",
+                        )}
                       />
                     );
                   })}
@@ -190,13 +207,32 @@ function OverviewWorkspacesBar({
             })
           }
           className={cn(
-            "flex h-[68px] w-[114px] shrink-0 items-center justify-center rounded-[8px] bg-black/15 text-ui-label ring-1 ring-black/15 outline-none dark:bg-white/15 dark:text-white/90 dark:ring-white/20",
+            "relative flex h-[68px] w-[114px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-black/15 text-ui-label ring-1 ring-black/15 outline-none dark:bg-white/15 dark:text-white/90 dark:ring-white/20",
             draggingWindowId &&
               hoveredTarget === "new" &&
-              "bg-ui-accent/80 ring-2 ring-white"
+              "bg-ui-accent/35 ring-2 ring-ui-accent"
           )}
         >
-          <PlusIcon className="size-6" />
+          {draggingWindowId && hoveredTarget === "new" && (() => {
+            const dragged = windows.find((w) => w.id === draggingWindowId);
+            if (!dragged) return null;
+            const leftPct = Math.max(0, Math.min(82, (dragged.position.x / screenW) * 100));
+            const topPct = Math.max(6, Math.min(80, (dragged.position.y / screenH) * 100));
+            const widthPct = Math.max(12, Math.min(100 - leftPct, (dragged.size.width / screenW) * 100));
+            const heightPct = Math.max(14, Math.min(92 - topPct, (dragged.size.height / screenH) * 100));
+            return (
+              <span
+                style={{
+                  left: `${leftPct}%`,
+                  top: `${topPct}%`,
+                  width: `${widthPct}%`,
+                  height: `${heightPct}%`,
+                }}
+                className="pointer-events-none absolute rounded-[2px] border border-white/90 bg-ui-accent/70 shadow-xs"
+              />
+            );
+          })()}
+          <PlusIcon className="relative z-10 size-6" />
         </button>
       </div>
     </div>

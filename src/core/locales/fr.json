@@ -1572,5 +1572,18 @@
   "Scale": "Mise à l’échelle",
   "Display Scale": "Échelle d’affichage",
   "200% (HiDPI)": "200 % (HiDPI)",
-  "Demo preview: on Domicile Linux this updates ~/.config/piloti/domicile.json.": "Aperçu démo : sous Domicile Linux, cela met à jour ~/.config/piloti/domicile.json."
+  "Demo preview: on Domicile Linux this updates ~/.config/piloti/domicile.json.": "Aperçu démo : sous Domicile Linux, cela met à jour ~/.config/piloti/domicile.json.",
+  "Cycle app windows": "Basculer entre les fenêtres de l’app",
+  "Reopen closed window": "Rouvrir la dernière fenêtre fermée",
+  "Other Application…": "Autre application…",
+  "Filter applications…": "Filtrer les applications…",
+  "No matching applications.": "Aucune application correspondante.",
+  "Always open with this application": "Toujours ouvrir avec cette application",
+  "Theme Packages": "Paquets de thème",
+  "Check for Qt, Adwaita, and X11 theme packages.": "Vérifier les paquets de thème Qt, Adwaita et X11.",
+  "All theme packages are installed.": "Tous les paquets de thème sont installés.",
+  "Missing:": "Manquants :",
+  "Fix Themes": "Réparer les thèmes",
+  "Checking…": "Vérification…",
+  "Check": "Vérifier"
 }

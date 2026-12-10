@@ -20,21 +20,23 @@ Status: ✅ Fixed · ⏳ Open
 
 Run `scripts/try.sh --all full` — last run: **10/12 passed**.
 
-## 3. Suggestions
+## 3. Suggestions, ranked by cost vs value
 
-- **Window Manager / Tabs:** `Alt-\`` same-app cycling; reopen last closed window; remember dialog sizes per app, center on parent, and "Fit to content" menu item for clipped clients.
-- **Animations:** warm up lazy panels (lock screen, power dialog) at idle; drag a window onto an Overview thumbnail with a live preview.
-- **Themes:** recolor Adwaita folders from the accent; a "Fix themes" check in Settings (missing Qt or font packages).
-- **Settings:** search box over all panes; "Reset to defaults" per pane; watch wallpaper folders for new images; rotate automatically.
-- **Applications / Discover:** editor's-pick slides with short text and screenshots; "Updates" banner with count; app of the day.
-- **Image / Installer / Greeter:** first-run welcome in the live session (language, keyboard, theme) and USB persistence; Piloti slideshow in Calamares; wallpaper and accent on the greeter.
-- **X11 apps:** "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing.
-- **HiDPI:** auto-pick 200% above 3000 px wide; per-display scale once `setScale` exists.
-- **Folders / Desktop:** "Open With ▸ Other Application…" and "Always open with"; per-folder sort and view memory.
-- **Dock / Launcher / Startup:** dock spinner while an app starts; inline calculator in the Launcher.
-- **Devtools / Shell:** export log as issue report; shell `history` with `Ctrl+R`.
-- **Terminal / Editor / Viewer:** `Ctrl+click` on paths opens them; Editor auto-save with recovery; Viewer PDF page jump.
-- **Monitor:** memory history graph; pressure warning from `/proc/pressure/memory`.
-- **Portals / Polkit:** draw the admin prompt in its own app module; shared `FolderBrowser` pane (Computer, Network, Trash, create-folder) in the file chooser; fingerprint/smart-card messages and 5-minute grace period.
-- **Updates:** PackageKit instead of `pkexec apt` for installs, with progress and per-action polkit rules.
-- **Menubar / Lock screen:** quick toggles (Wi-Fi, volume); idle auto-lock with dim warning.
+| Status | Item | Domain | Cost | Value |
+|--------|------|--------|------|-------|
+| ✅ Done | Window cycling (`Alt-\``) within same app; reopen last closed window | WM / Tabs | S | high |
+| ✅ Done | Folders: "Open With ▸ Other Application…" and "Always open with" | Folders | S | med |
+| ✅ Done | Themes: recolor Adwaita folders from accent; "Fix themes" check in Settings | Themes | M | high |
+| ✅ Done | Drag a window onto an Overview thumbnail with a live preview | Overview | M | med |
+| ✅ Done | Terminal `Ctrl+click` paths and urls | Apps | S | high |
+| ⏳ Idea | Settings: search box over all panes; "Reset to defaults" per pane | Settings | S | med |
+| ⏳ Idea | X11: "Running X11 apps" list in Monitor; notice when `xwayland-satellite` is missing | X11 | S | med |
+| ⏳ Idea | Monitor: memory history graph; pressure warning from `/proc/pressure/memory` | Monitor | M | high |
+| ⏳ Idea | Applications / Discover: editor's-pick slides, "Updates" count banner, app of the day | Discover | M | med |
+| ⏳ Idea | Dialogs: remember size per app, center on parent, "Fit to content" menu item | WM | M | med |
+| ⏳ Idea | Settings: watch wallpaper folders for new images; rotate automatically | Settings | M | med |
+| ⏳ Idea | Image / Greeter: first-run welcome in live session; Calamares slideshow; wallpaper & accent on greeter | Image / Greeter | M | med |
+| ⏳ Idea | Portals / Polkit: isolated admin prompt module; shared `FolderBrowser` in file chooser; fingerprint & 5-min grace | Portals / Polkit | L | high |
+| ⏳ Idea | Updates: PackageKit instead of `pkexec apt` with progress & per-action polkit rules | Updates | L | med |
+| ⏳ Idea | Warm up lazy panels (lock screen, power dialog) at idle | Animations | S | med |
+| ⏳ Idea | HiDPI: auto-pick 200% scale above 3000 px width | HiDPI | S | med |

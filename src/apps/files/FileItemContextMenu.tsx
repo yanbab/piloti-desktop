@@ -25,7 +25,9 @@ import {
   type MimeAppOption,
   type MimeAppsConfig,
   resolveAppsForMime,
+  setDefaultMimeApp,
 } from "@/core/xdg/xdg-mimeapps";
+import { OpenWithDialog } from "@/ui/components/elements/OpenWithDialog";
 
 export interface FileItemContextMenuState {
   item: IconGridItem;
@@ -203,6 +205,13 @@ export function FileItemContextMenu({
     };
   }, [piloti, runCandidate]);
 
+  const [otherAppTarget, setOtherAppTarget] = React.useState<{
+    item: IconGridItem;
+    mime: string;
+  } | null>(null);
+  const [selectedOtherAppId, setSelectedOtherAppId] = React.useState<string>("");
+  const [alwaysOpenWith, setAlwaysOpenWith] = React.useState(false);
+
   React.useEffect(() => {
     if (!menu) return;
     let cancelled = false;
@@ -214,7 +223,70 @@ export function FileItemContextMenu({
     };
   }, [piloti, realFilesystem, menu]);
 
-  if (!menu) return null;
+  const allOtherAppOptions = React.useMemo<MimeAppOption[]>(() => {
+    const seen = new Set<string>();
+    const options: MimeAppOption[] = [];
+    for (const app of APP_CATALOG) {
+      const desktopId = `${app.id}.desktop`;
+      if (seen.has(desktopId)) continue;
+      seen.add(desktopId);
+      options.push({
+        desktopId,
+        appId: app.id,
+        builtinAppId: app.id,
+        label: app.name,
+        isDefault: false,
+      });
+    }
+    for (const xdg of installedXdgApps) {
+      const desktopId = xdg.desktopId || `${xdg.appId}.desktop`;
+      if (seen.has(desktopId)) continue;
+      seen.add(desktopId);
+      options.push({
+        desktopId,
+        appId: xdg.appId,
+        label: xdg.name,
+        entry: xdg,
+        isDefault: false,
+      });
+    }
+    return options.sort((a, b) => a.label.localeCompare(b.label));
+  }, [installedXdgApps]);
+
+  const handleConfirmOtherApp = async () => {
+    if (!otherAppTarget || !onOpenWithApp) return;
+    const chosen = allOtherAppOptions.find((o) => o.desktopId === selectedOtherAppId);
+    if (!chosen) return;
+    if (alwaysOpenWith) {
+      try {
+        await setDefaultMimeApp(piloti, otherAppTarget.mime, chosen.desktopId);
+      } catch {
+        // Best-effort persistence; still open the file.
+      }
+    }
+    const targetItem = otherAppTarget.item;
+    setOtherAppTarget(null);
+    onOpenWithApp(targetItem, chosen);
+  };
+
+  if (!menu && !otherAppTarget) return null;
+
+  const otherAppDialog = otherAppTarget && (
+    <OpenWithDialog
+      itemName={otherAppTarget.item.name}
+      mime={otherAppTarget.mime}
+      options={allOtherAppOptions}
+      selectedId={selectedOtherAppId}
+      onSelectId={setSelectedOtherAppId}
+      alwaysOpenWith={alwaysOpenWith}
+      onAlwaysOpenWithChange={setAlwaysOpenWith}
+      getAppIconUrl={getAppIconUrl}
+      onConfirm={() => void handleConfirmOtherApp()}
+      onClose={() => setOtherAppTarget(null)}
+    />
+  );
+
+  if (!menu) return otherAppDialog;
 
   const effectiveContext: FileContextMenuKind = isTrash ? "trash" : context;
   const targetItems =
@@ -478,7 +550,7 @@ export function FileItemContextMenu({
               </button>
             )}
 
-            {isSingle && onOpenWithApp && openWithApps.length > 0 && (
+            {isSingle && onOpenWithApp && (openWithApps.length > 0 || menu.item.kind !== "directory") && (
               <ContextSubmenu label={_("Open With")} className={itemBtnClass}>
                 {openWithApps.map((appOpt, index) => {
                   const catApp = APP_CATALOG.find(
@@ -515,6 +587,25 @@ export function FileItemContextMenu({
                     </React.Fragment>
                   );
                 })}
+                {openWithApps.length > 0 && <div className={MENU_SEPARATOR_CLASS} />}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = menu.item;
+                    const mime = inferMimeType(
+                      target.name,
+                      target.kind === "directory" ? "directory" : "file",
+                    );
+                    setSelectedOtherAppId(openWithApps[0]?.desktopId ?? allOtherAppOptions[0]?.desktopId ?? "");
+                    setAlwaysOpenWith(false);
+                    onClose();
+                    setOtherAppTarget({ item: target, mime });
+                  }}
+                  className={itemBtnClass}
+                >
+                  <span className="truncate">{_("Other Application…")}</span>
+                </button>
               </ContextSubmenu>
             )}
 
@@ -669,7 +760,10 @@ export function FileItemContextMenu({
     </div>
   );
 
-  return typeof document !== "undefined"
-    ? createPortal(content, document.body)
-    : content;
+  return (
+    <>
+      {typeof document !== "undefined" ? createPortal(content, document.body) : content}
+      {otherAppDialog}
+    </>
+  );
 }

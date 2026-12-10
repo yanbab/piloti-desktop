@@ -1,3 +1,4 @@
+import { getEngine } from "@/core/ports/engine";
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
 import { setRootColorScheme } from "@/platform/shared/system-commands";
@@ -79,4 +80,65 @@ export async function applyTheme(piloti: Piloti, spec: ThemeSpec): Promise<void>
     warned.add(warning);
     console.warn(`[theme] ${warning}`);
   }
+}
+
+export const THEME_REQUIRED_PACKAGES: readonly string[] = [
+  "qt5ct",
+  "qt6ct",
+  "adwaita-qt",
+  "adwaita-qt6",
+  "libqt5svg5",
+  "qt6-svg-plugins",
+  "adwaita-icon-theme-legacy",
+  "xfonts-terminus",
+];
+
+/** Checks whether the Debian theme integration packages (Qt, Adwaita, X11 fonts) are installed. */
+export async function probeThemeHealth(
+  piloti: Pick<Piloti, "processes">,
+): Promise<{ missing: string[] }> {
+  if (!getEngine().capabilities.systemServices) return { missing: [] };
+  const res = await piloti.processes.run([
+    "dpkg-query",
+    "-W",
+    "-f=${Package}\\t${db:Status-Abbrev}\\n",
+    ...THEME_REQUIRED_PACKAGES,
+  ]);
+  const installed = new Set<string>();
+  res.match({
+    Ok: (ran) => {
+      for (const line of (ran.stdout ?? "").split("\n")) {
+        const [pkg, status] = line.split("\t");
+        if (pkg && status && status.trim().startsWith("ii")) {
+          installed.add(pkg.trim());
+        }
+      }
+    },
+    Err: () => {},
+  });
+  return {
+    missing: THEME_REQUIRED_PACKAGES.filter((pkg) => !installed.has(pkg)),
+  };
+}
+
+/** Installs missing Debian theme integration packages via `pkexec apt-get`. */
+export async function installMissingThemePackages(
+  piloti: Pick<Piloti, "processes">,
+  packages: readonly string[],
+): Promise<string | null> {
+  if (!getEngine().capabilities.systemServices || packages.length === 0) return null;
+  const safe = packages.filter((p) => THEME_REQUIRED_PACKAGES.includes(p));
+  if (safe.length === 0) return null;
+  const res = await piloti.processes.run([
+    "pkexec",
+    "apt-get",
+    "install",
+    "-y",
+    "--",
+    ...safe,
+  ]);
+  return res.match({
+    Ok: (ran) => (ran.code === 0 ? null : (ran.stderr || ran.stdout || `Exited with code ${ran.code}`).trim()),
+    Err: (err) => err.message || "Could not install theme packages.",
+  });
 }

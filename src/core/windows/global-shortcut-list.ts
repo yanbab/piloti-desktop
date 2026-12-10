@@ -9,6 +9,8 @@ export const GLOBAL_SHORTCUTS: readonly { title: string; items: readonly (readon
       ["Open the launcher", "Alt+Space"],
       ["Search menus", "Meta+K"],
       ["Switch windows", "Alt+Tab"],
+      ["Cycle app windows", "Alt+`"],
+      ["Reopen closed window", "Alt+Shift+T"],
       ["Switch windows backwards", "Alt+Shift+Tab"],
       ["Switch windows of the same app", "Alt+`"],
       ["Overview", "Meta+Up", "F3"],

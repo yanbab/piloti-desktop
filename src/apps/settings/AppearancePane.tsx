@@ -9,6 +9,7 @@ import {
   GroupedFormRow,
   GroupedFormRowControl,
   GroupedFormRowDescription,
+  GroupedFormRowError,
   GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
@@ -26,6 +27,11 @@ import { Segmented } from "@/ui/components/ui/segmented";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import {
+  installMissingThemePackages,
+  probeThemeHealth,
+} from "@/platform/shared/system-commands";
+import { Button } from "@/ui/components/ui/button";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { listInstalledThemes, type InstalledThemes } from "@/core/xdg/xdg-themes";
@@ -545,6 +551,7 @@ function AdvancedSection() {
               names={installed?.cursors ?? []}
               onChange={(cursorTheme) => updateSettings({ cursorTheme })}
             />
+            <ThemeHealthRow />
         </>)}
       </>
   );
@@ -552,6 +559,66 @@ function AdvancedSection() {
 
 /** Slow to fast; the middle is normal speed. */
 const ANIMATION_SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.5, 2];
+
+function ThemeHealthRow() {
+  const piloti = usePiloti();
+  const { systemServices } = useCapabilities();
+  const [checking, setChecking] = React.useState(false);
+  const [installing, setInstalling] = React.useState(false);
+  const [missing, setMissing] = React.useState<string[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const check = async () => {
+    setChecking(true);
+    setError(null);
+    try {
+      const res = await probeThemeHealth(piloti);
+      setMissing(res.missing);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const fix = async () => {
+    if (!missing || missing.length === 0) return;
+    setInstalling(true);
+    setError(null);
+    try {
+      const err = await installMissingThemePackages(piloti, missing);
+      if (err) setError(err);
+      const res = await probeThemeHealth(piloti);
+      setMissing(res.missing);
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <GroupedFormRow>
+      <GroupedFormRowLabel>
+        <GroupedFormRowTitle>{_("Theme Packages")}</GroupedFormRowTitle>
+        <GroupedFormRowDescription>
+          {missing === null
+            ? _("Check for Qt, Adwaita, and X11 theme packages.")
+            : missing.length === 0
+              ? _("All theme packages are installed.")
+              : `${_("Missing:")} ${missing.join(", ")}`}
+        </GroupedFormRowDescription>
+        {error && <GroupedFormRowError>{error}</GroupedFormRowError>}
+      </GroupedFormRowLabel>
+      <GroupedFormRowControl className="flex items-center gap-2">
+        {missing && missing.length > 0 && systemServices && (
+          <Button size="sm" disabled={installing} onClick={() => void fix()}>
+            {installing ? _("Installing…") : _("Fix Themes")}
+          </Button>
+        )}
+        <Button size="sm" variant="secondary" disabled={checking || installing} onClick={() => void check()}>
+          {checking ? _("Checking…") : _("Check")}
+        </Button>
+      </GroupedFormRowControl>
+    </GroupedFormRow>
+  );
+}
 
 function AnimationSpeedRow({ speed, disabled }: { speed: number; disabled: boolean }) {
   const updateSettings = useUpdateSettings();

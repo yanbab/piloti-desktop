@@ -14,7 +14,7 @@ export interface UseGlobalShortcutsParams {
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
   altTabStore: { get: () => { open: boolean } };
   cycleAltTab: (dir: 1 | -1) => void;
-  cycleAppWindows: () => void;
+  cycleAppWindows: (direction?: 1 | -1) => void;
   commitAltTab: () => void;
   closeAltTab: () => void;
   switchWorkspace: (delta: -1 | 1) => void;
@@ -27,7 +27,8 @@ export interface UseGlobalShortcutsParams {
     options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean },
   ) => void;
   closeWindow: (id: string) => void;
-  reopenClosedBrowserTab: (windowId: string) => void;
+  reopenClosedBrowserTab: (windowId: string) => boolean;
+  reopenLastClosedWindow: () => boolean;
   toggleMinimizeWindow: (id: string) => void;
   toggleMaximizeWindow: (id: string) => void;
   toggleFullscreenWindow: (id: string) => void;
@@ -41,6 +42,9 @@ const GRABBED_CHORDS = [
   "Alt+Tab",
   "Alt+Shift+Tab",
   "Alt+grave",
+  "Alt+Shift+grave",
+  "Alt+Shift+T",
+  "Alt+Shift+t",
   "Alt+F4",
   "Alt+w",
   "Alt+m",
@@ -91,6 +95,7 @@ export function useGlobalShortcuts({
   launchApp,
   closeWindow,
   reopenClosedBrowserTab,
+  reopenLastClosedWindow,
   toggleMinimizeWindow,
   toggleMaximizeWindow,
   toggleFullscreenWindow,
@@ -139,7 +144,11 @@ export function useGlobalShortcuts({
         piloti.windows.focusShell();
         cycleAltTab(-1);
       } else if (chord === "Alt+grave") {
-        cycleAppWindows();
+        cycleAppWindows(1);
+      } else if (chord === "Alt+Shift+grave") {
+        cycleAppWindows(-1);
+      } else if (chord === "Alt+Shift+T" || chord === "Alt+Shift+t") {
+        reopenLastClosedWindow();
       } else if (chord === "Alt+F4" || chord === "Alt+w") {
         if (focusedWindowId) closeWindow(focusedWindowId);
       } else if (chord === "Alt+m") {
@@ -205,6 +214,7 @@ export function useGlobalShortcuts({
     locked,
     moveWindowByWorkspaceDelta,
     piloti,
+    reopenLastClosedWindow,
     setLauncherOpen,
     switchToWorkspace,
     switchWorkspace,
@@ -259,7 +269,7 @@ export function useGlobalShortcuts({
       }
       if (!compositor && e.altKey && e.code === "Backquote") {
         e.preventDefault();
-        cycleAppWindows();
+        cycleAppWindows(e.shiftKey ? -1 : 1);
         return;
       }
       if (altTabStore.get().open) {
@@ -318,18 +328,21 @@ export function useGlobalShortcuts({
           }
         }
       }
-      // Browser pages handle it themselves (and prevent it); this covers app tabs.
       if (
         !e.defaultPrevented &&
         (e.ctrlKey || e.metaKey) &&
         e.shiftKey &&
         !e.altKey &&
-        e.key.toLowerCase() === "t" &&
-        focusedWindowId?.startsWith("browser:")
+        e.key.toLowerCase() === "t"
       ) {
-        e.preventDefault();
-        reopenClosedBrowserTab(focusedWindowId);
-        return;
+        if (focusedWindowId?.startsWith("browser:") && reopenClosedBrowserTab(focusedWindowId)) {
+          e.preventDefault();
+          return;
+        }
+        if (reopenLastClosedWindow()) {
+          e.preventDefault();
+          return;
+        }
       }
       if (e.altKey && e.key === ",") {
         e.preventDefault();
@@ -414,6 +427,7 @@ export function useGlobalShortcuts({
     locked,
     moveWindowByWorkspaceDelta,
     reopenClosedBrowserTab,
+    reopenLastClosedWindow,
     overviewOpen,
     setControlPanelOpen,
     setLauncherOpen,

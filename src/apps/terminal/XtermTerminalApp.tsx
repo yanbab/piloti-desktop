@@ -25,8 +25,8 @@ import {
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import {
   clampTerminalFontSize,
+  findLinksInLine,
   findTerminalMatches,
-  findUrlsInLine,
   stepTerminalMatch,
   type TerminalSearchMatch,
 } from "@/apps/terminal/terminal-utils";
@@ -400,7 +400,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     const linkProvider = term.registerLinkProvider({
       provideLinks(bufferLineNumber, callback) {
         const lineText = term.buffer.active.getLine(bufferLineNumber - 1)?.translateToString(true) ?? "";
-        const found = findUrlsInLine(lineText);
+        const found = findLinksInLine(lineText);
         if (found.length === 0) {
           callback(undefined);
           return;
@@ -411,11 +411,17 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
               start: { x: link.startCol, y: bufferLineNumber },
               end: { x: link.endCol, y: bufferLineNumber },
             },
-            text: link.url,
-            activate(_event, text) {
-              const opener = appHost.current.openUrl;
-              if (opener) opener(text);
-              else appHost.current.launch("browser", text);
+            text: link.text,
+            activate(event, text) {
+              if (!event.ctrlKey && !event.metaKey) return;
+              if (link.kind === "url") {
+                const opener = appHost.current.openUrl;
+                if (opener) opener(text);
+                else appHost.current.launch("browser", text);
+                return;
+              }
+              const targetPath = text.startsWith("~/") ? text.slice(2) : text;
+              appHost.current.open(targetPath, targetPath.endsWith("/") ? "directory" : "file");
             },
           })),
         );

@@ -73,7 +73,17 @@ export interface LinkRange {
   url: string;
 }
 
+export interface TerminalLinkRange {
+  /** 1-based start column in xterm buffer coordinates. */
+  startCol: number;
+  /** 1-based inclusive end column in xterm buffer coordinates. */
+  endCol: number;
+  text: string;
+  kind: "url" | "path";
+}
+
 const URL_PATTERN = /https?:\/\/[^\s<>"'`]+/gi;
+const PATH_PATTERN = /(?:^|[\s"'(=:])((?:~\/|\.\.?\/|\/)[A-Za-z0-9._+@~/-]+)/g;
 const TRAILING_PUNCT = /[.,;:!?]$/;
 
 function hasExtraCloser(url: string, open: string, close: string): boolean {
@@ -86,26 +96,63 @@ function hasExtraCloser(url: string, open: string, close: string): boolean {
   return balance < 0;
 }
 
-/** Detects `http://` / `https://` URLs on a line and trims trailing punctuation. */
-export function findUrlsInLine(lineText: string): LinkRange[] {
-  const links: LinkRange[] = [];
+function trimTrailing(raw: string): string {
+  let out = raw;
+  while (
+    out.length > 0 &&
+    (TRAILING_PUNCT.test(out) || hasExtraCloser(out, "(", ")") || hasExtraCloser(out, "[", "]"))
+  ) {
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
+/** Detects `http(s)://` URLs and filesystem paths (`/...`, `~/...`, `./...`, `../...`) on a line. */
+export function findLinksInLine(lineText: string): TerminalLinkRange[] {
+  const links: TerminalLinkRange[] = [];
+  const occupied: Array<{ start: number; end: number }> = [];
+
   URL_PATTERN.lastIndex = 0;
   for (const match of lineText.matchAll(URL_PATTERN)) {
     const startIdx = match.index ?? 0;
-    let url = match[0];
-    while (
-      url.length > 0 &&
-      (TRAILING_PUNCT.test(url) || hasExtraCloser(url, "(", ")") || hasExtraCloser(url, "[", "]"))
-    ) {
-      url = url.slice(0, -1);
-    }
+    const url = trimTrailing(match[0]);
     if (!/^https?:\/\/[^/\s]+/i.test(url)) continue;
+    const endIdx = startIdx + url.length;
+    occupied.push({ start: startIdx, end: endIdx });
     links.push({
       startCol: startIdx + 1,
-      endCol: startIdx + url.length,
-      url,
+      endCol: endIdx,
+      text: url,
+      kind: "url",
     });
   }
-  return links;
+
+  PATH_PATTERN.lastIndex = 0;
+  for (const match of lineText.matchAll(PATH_PATTERN)) {
+    const full = match[0];
+    const captured = match[1] ?? "";
+    const startIdx = (match.index ?? 0) + (full.length - captured.length);
+    // Strip optional :line(:col) suffix (e.g. src/app.ts:42:10) and trailing punctuation.
+    let pathText = trimTrailing(captured).replace(/:\d+(?::\d+)?$/, "");
+    if (pathText.length < 2) continue;
+    const endIdx = startIdx + pathText.length;
+    if (occupied.some((r) => startIdx < r.end && endIdx > r.start)) continue;
+    occupied.push({ start: startIdx, end: endIdx });
+    links.push({
+      startCol: startIdx + 1,
+      endCol: endIdx,
+      text: pathText,
+      kind: "path",
+    });
+  }
+
+  return links.sort((a, b) => a.startCol - b.startCol);
+}
+
+/** Detects `http://` / `https://` URLs on a line and trims trailing punctuation. */
+export function findUrlsInLine(lineText: string): LinkRange[] {
+  return findLinksInLine(lineText)
+    .filter((l) => l.kind === "url")
+    .map((l) => ({ startCol: l.startCol, endCol: l.endCol, url: l.text }));
 }
 
