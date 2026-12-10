@@ -1589,5 +1589,7 @@
   "Missing:": "Faltan:",
   "Fix Themes": "Reparar temas",
   "Checking…": "Comprobando…",
-  "Check": "Comprobar"
+  "Check": "Comprobar",
+  "Downloading the full catalog…": "Descargando el catálogo completo…",
+  "Full catalog unavailable, showing popular apps": "Catálogo completo no disponible, se muestran las apps populares"
 }

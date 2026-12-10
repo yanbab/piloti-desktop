@@ -152,6 +152,11 @@ export function HeaderHeading({ className, ...props }: React.ComponentProps<"h2"
   );
 }
 
+/** A short, quiet line beside the heading. */
+export function HeaderNote(props: Omit<React.ComponentProps<"span">, "className">) {
+  return <span role="status" className="truncate text-ui-small text-ui-label-secondary" {...props} />;
+}
+
 /**
  * The look of a header bar's icon button for a plain `<button>` (one wrapped
  * in a menu or that keeps the header's tint): `HeaderButton`'s size, hover,

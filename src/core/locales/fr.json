@@ -1590,5 +1590,7 @@
   "Missing:": "Manquants :",
   "Fix Themes": "Réparer les thèmes",
   "Checking…": "Vérification…",
-  "Check": "Vérifier"
+  "Check": "Vérifier",
+  "Downloading the full catalog…": "Téléchargement du catalogue complet…",
+  "Full catalog unavailable, showing popular apps": "Catalogue complet indisponible, applications populaires affichées"
 }

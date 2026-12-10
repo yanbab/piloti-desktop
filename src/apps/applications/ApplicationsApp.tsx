@@ -103,7 +103,7 @@ import {
   type FlatpakUpdateEntry,
 } from "@/platform/shared/flatpak";
 import { usePiloti } from "@/platform/shared/piloti";
-import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
+import { HeaderBar, HeaderHeading, HeaderNote } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { Button } from "@/ui/components/ui/button";
 import { Checkbox } from "@/ui/components/ui/checkbox";
@@ -323,6 +323,8 @@ export function ApplicationsApp({
 
   const [popularLoaded, setPopularLoaded] = React.useState(false);
   const [catalogSyncVersion, setCatalogSyncVersion] = React.useState(0);
+  /** While the full catalog is not there: the list is the short one. */
+  const [catalogState, setCatalogState] = React.useState<"downloading" | "failed" | null>(null);
   const [flatpakCaps, setFlatpakCaps] = React.useState<FlatpakCapabilities>(INITIAL_FLATPAK_CAPS);
   const [installedEntries, setInstalledEntries] = React.useState<FlatpakAppEntry[]>([]);
   const [searchResults, setSearchResults] = React.useState<FlatpakAppEntry[] | null>(null);
@@ -389,11 +391,15 @@ export function ApplicationsApp({
     void loadPopularFlathubHits(piloti).then(() => {
       if (!alive) return;
       setPopularLoaded(true);
+      setCatalogState(hasFullFlathubCatalog() ? null : "downloading");
       void syncFlathubCatalog(piloti, { signal: controller.signal })
         .then((res) => {
           if (alive && res.updated) setCatalogSyncVersion((v) => v + 1);
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .then(() => {
+          if (alive) setCatalogState(hasFullFlathubCatalog() ? null : "failed");
+        });
     });
     return () => {
       alive = false;
@@ -1507,6 +1513,13 @@ export function ApplicationsApp({
               <HeaderHeading>
                 {_(CATEGORY_LABELS[category])}
               </HeaderHeading>
+              {catalogState && (
+                <HeaderNote>
+                  {catalogState === "downloading"
+                    ? _("Downloading the full catalog…")
+                    : _("Full catalog unavailable, showing popular apps")}
+                </HeaderNote>
+              )}
               {isBusy && (
                 <Loader2Icon
                   className="size-4 animate-spin opacity-70"
