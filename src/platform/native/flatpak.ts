@@ -342,7 +342,7 @@ export async function loadPopularFlathubHits(piloti: Pick<Piloti, "files">): Pro
  * when the cache is missing, incomplete, or older than 24 hours.
  */
 export async function syncFlathubCatalog(
-  piloti: Pick<Piloti, "files">,
+  piloti: Pick<Piloti, "files"> & Partial<Pick<Piloti, "processes">>,
   opts?: { force?: boolean; signal?: AbortSignal }
 ): Promise<{ updated: boolean; count: number }> {
   if (
@@ -357,7 +357,7 @@ export async function syncFlathubCatalog(
 
   const run = async (): Promise<{ updated: boolean; count: number }> => {
     const fetchPage = (page: number) =>
-      fetchFlathubJson<{ hits?: unknown[]; totalPages?: number }>("/search", {
+      fetchFlathubJson<{ hits?: unknown[]; totalPages?: number }>(piloti, "/search", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ query: "", hits_per_page: FLATHUB_PAGE_SIZE, page }),
@@ -456,7 +456,12 @@ export function getPopularFlathubApps(
   }));
 }
 
+/**
+ * Flathub's API sends no CORS headers for the desktop's pages, so on Linux the
+ * page's `fetch` is refused: `curl` asks instead (`piloti` given).
+ */
 async function fetchFlathubJson<T>(
+  piloti: { processes?: Pick<Piloti["processes"], "run"> },
   pathAndQuery: string,
   init?: RequestInit
 ): Promise<T | null> {
@@ -476,7 +481,19 @@ async function fetchFlathubJson<T>(
       // try next endpoint
     }
   }
-  return null;
+  if (!piloti.processes || init?.signal?.aborted) return null;
+  const argv = ["curl", "-sf", "--max-time", "30"];
+  for (const [name, value] of Object.entries((init?.headers ?? {}) as Record<string, string>)) {
+    argv.push("-H", `${name}: ${value}`);
+  }
+  if (typeof init?.body === "string") argv.push("--data-raw", init.body);
+  argv.push(`https://flathub.org/api/v2${pathAndQuery}`);
+  try {
+    const out = await runText({ processes: piloti.processes }, argv);
+    return out ? (JSON.parse(out) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function searchFlatpaks(
@@ -505,7 +522,7 @@ export async function searchFlatpaks(
       icon?: string;
       main_categories?: string[] | string;
     }>;
-  }>("/search", {
+  }>(piloti, "/search", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ query: clean, hits_per_page: 20 }),
@@ -1042,7 +1059,7 @@ export async function getFlatpakAppDetails(
   if (!details.homepage) {
     const appstream = await fetchFlathubJson<{
       urls?: { homepage?: string };
-    }>(`/appstream/${encodeURIComponent(appId)}`);
+    }>(piloti, `/appstream/${encodeURIComponent(appId)}`);
     if (appstream?.urls?.homepage) {
       details.homepage = appstream.urls.homepage;
     }

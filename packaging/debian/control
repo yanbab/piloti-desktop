@@ -16,6 +16,7 @@ Depends:
  hicolor-icon-theme,
  papirus-icon-theme,
  libarchive-tools,
+ curl,
  libglib2.0-bin,
  qt6ct,
  adwaita-qt6,

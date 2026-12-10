@@ -101,4 +101,26 @@ describe("Flathub full catalog cache", () => {
     expect(written.size).toBe(0);
     expect(getPopularFlathubApps()).toHaveLength(3);
   });
+
+  it("asks through curl when the page's fetch is refused", async () => {
+    const { piloti } = makeMockPiloti();
+    globalThis.fetch = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const commands: string[][] = [];
+    const hits = ["A", "B", "C", "D"].map((name) => ({ app_id: `org.example.${name}`, name }));
+    Object.assign(piloti, {
+      processes: {
+        run: async (argv: string[]) => {
+          commands.push(argv);
+          const stdout = JSON.stringify({ totalPages: 1, hits });
+          return { match: ({ Ok }: { Ok: (v: unknown) => unknown }) => Ok({ code: 0, stdout }) };
+        },
+      },
+    });
+
+    expect(await syncFlathubCatalog(piloti, { force: true })).toEqual({ updated: true, count: 4 });
+    expect(commands[0]![0]).toBe("curl");
+    expect(commands[0]!.at(-1)).toBe("https://flathub.org/api/v2/search");
+  });
 });
