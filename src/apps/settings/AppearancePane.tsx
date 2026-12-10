@@ -27,13 +27,9 @@ import { Segmented } from "@/ui/components/ui/segmented";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
-import {
-  installMissingThemePackages,
-  probeThemeHealth,
-} from "@/platform/shared/system-commands";
-import { Button } from "@/ui/components/ui/button";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
+import { iconThemeFamilies, iconThemeFamily } from "@/core/xdg/icon-theme-variants";
 import { listInstalledThemes, type InstalledThemes } from "@/core/xdg/xdg-themes";
 import { hostFiles } from "@/core/files/host-files";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
@@ -45,19 +41,12 @@ import { cn } from "@/core/util/utils";
 import { useThrottledColor } from "./use-throttled-color";
 
 export function AppearancePane() {
-  const settings = useDesktopSettings(["accentColor", "customAccentHex", "desktopIconAlign", "desktopIconsEnabled", "fileActivationMode", "highContrast", "interfaceTheme", "moreTransparency", "reduceMotion", "animationSpeed", "showWindowMenu", "themeMode", "windowButtonLayout"]);
+  const settings = useDesktopSettings(["accentColor", "customAccentHex", "desktopIconAlign", "desktopIconsEnabled", "fileActivationMode", "highContrast", "moreTransparency", "reduceMotion", "animatedIcons", "coloredIcons", "animationSpeed", "showWindowMenu", "themeMode", "windowButtonLayout"]);
   const updateSettings = useUpdateSettings();
   const accentColorPicker = useThrottledColor(
     settings.customAccentHex || "#3584e4",
     (hex) => updateSettings({ customAccentHex: hex })
   );
-  const pluginsCtx = useOptionalPlugins();
-  const themePlugins = React.useMemo(
-    () => (pluginsCtx?.plugins ?? []).filter((p) => p.kind === "theme"),
-    [pluginsCtx?.plugins]
-  );
-  const activeInterfaceTheme = settings.interfaceTheme || "piloti";
-
   const layoutRaw = (settings.windowButtonLayout ?? ":close").trim();
   // GNOME writes e.g. "appmenu:close": only Close tells the side.
   const isLeftPlacement = isCloseOnLeft(layoutRaw);
@@ -85,24 +74,6 @@ export function AppearancePane() {
     <GroupedForm>
       <GroupedFormSection>
         <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Theme")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Segmented
-                value={activeInterfaceTheme}
-                onChange={(theme) => updateSettings({ interfaceTheme: theme })}
-                options={[
-                  { id: "piloti", label: _("Piloti") },
-                  { id: "adwaita", label: "Adwaita" },
-                  { id: "cupertino", label: "Cupertino" },
-                  ...themePlugins.map((p) => ({ id: p.id, label: p.name })),
-                ]}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Style")}</GroupedFormRowTitle>
@@ -182,6 +153,7 @@ export function AppearancePane() {
             </GroupedFormRowControl>
           </GroupedFormRow>
 
+          <IconThemeRow />
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("High Contrast")}</GroupedFormRowTitle>
@@ -195,7 +167,6 @@ export function AppearancePane() {
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
-          <IconThemeRow />
           <AdvancedSection />
         </GroupedFormGroup>
       </GroupedFormSection>
@@ -319,6 +290,30 @@ export function AppearancePane() {
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Effects")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Animated Icons")}</GroupedFormRowTitle>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch
+                checked={settings.animatedIcons}
+                onCheckedChange={(checked) => updateSettings({ animatedIcons: Boolean(checked) })}
+              />
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Colored Icons")}</GroupedFormRowTitle>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch
+                checked={settings.coloredIcons}
+                onCheckedChange={(checked) => updateSettings({ coloredIcons: Boolean(checked) })}
+              />
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Reduce Transparency")}</GroupedFormRowTitle>
@@ -497,12 +492,13 @@ function IconThemeRow() {
     () => [...new Set([...BUILTIN_ICON_THEMES, ...(installed?.icons ?? []), settings.iconTheme].filter(Boolean))],
     [installed, settings.iconTheme],
   );
-  const icons = useThemeFolderIcons(names);
+  const families = React.useMemo(() => iconThemeFamilies(names), [names]);
+  const icons = useThemeFolderIcons(families);
   return (
     <ThemeRow
       title={_("Icon Theme")}
-      value={settings.iconTheme}
-      names={names}
+      value={iconThemeFamily(settings.iconTheme, names)}
+      names={families}
       icons={icons}
       allowDefault={false}
       onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
@@ -533,6 +529,7 @@ function AdvancedSection() {
       <>
         <GroupedFormExpanderRow title={_("Advanced")} expanded={open} onToggle={() => setOpen((o) => !o)} />
         {open && (<>
+            <PilotiStyleRow />
             <ThemeRow
               title={_("GTK Theme")}
               value={settings.gtkTheme}
@@ -551,74 +548,51 @@ function AdvancedSection() {
               names={installed?.cursors ?? []}
               onChange={(cursorTheme) => updateSettings({ cursorTheme })}
             />
-            <ThemeHealthRow />
         </>)}
       </>
   );
 }
 
-/** Slow to fast; the middle is normal speed. */
-const ANIMATION_SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.5, 2];
-
-function ThemeHealthRow() {
-  const piloti = usePiloti();
-  const { systemServices } = useCapabilities();
-  const [checking, setChecking] = React.useState(false);
-  const [installing, setInstalling] = React.useState(false);
-  const [missing, setMissing] = React.useState<string[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-
-  const check = async () => {
-    setChecking(true);
-    setError(null);
-    try {
-      const res = await probeThemeHealth(piloti);
-      setMissing(res.missing);
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const fix = async () => {
-    if (!missing || missing.length === 0) return;
-    setInstalling(true);
-    setError(null);
-    try {
-      const err = await installMissingThemePackages(piloti, missing);
-      if (err) setError(err);
-      const res = await probeThemeHealth(piloti);
-      setMissing(res.missing);
-    } finally {
-      setInstalling(false);
-    }
-  };
-
+/** The look of Piloti's own interface; plugins may add theirs. */
+function PilotiStyleRow() {
+  const { interfaceTheme } = useDesktopSettings(["interfaceTheme"]);
+  const updateSettings = useUpdateSettings();
+  const pluginsCtx = useOptionalPlugins();
+  const items = [
+    { value: "piloti", label: "Piloti" },
+    { value: "adwaita", label: "Adwaita" },
+    { value: "cupertino", label: "Cupertino" },
+    ...(pluginsCtx?.plugins ?? []).filter((p) => p.kind === "theme").map((p) => ({ value: p.id, label: p.name })),
+  ];
   return (
     <GroupedFormRow>
       <GroupedFormRowLabel>
-        <GroupedFormRowTitle>{_("Theme Packages")}</GroupedFormRowTitle>
-        <GroupedFormRowDescription>
-          {missing === null
-            ? _("Check for Qt, Adwaita, and X11 theme packages.")
-            : missing.length === 0
-              ? _("All theme packages are installed.")
-              : `${_("Missing:")} ${missing.join(", ")}`}
-        </GroupedFormRowDescription>
-        {error && <GroupedFormRowError>{error}</GroupedFormRowError>}
+        <GroupedFormRowTitle>{_("Piloti Style")}</GroupedFormRowTitle>
       </GroupedFormRowLabel>
-      <GroupedFormRowControl className="flex items-center gap-2">
-        {missing && missing.length > 0 && systemServices && (
-          <Button size="sm" disabled={installing} onClick={() => void fix()}>
-            {installing ? _("Installing…") : _("Fix Themes")}
-          </Button>
-        )}
-        <Button size="sm" variant="secondary" disabled={checking || installing} onClick={() => void check()}>
-          {checking ? _("Checking…") : _("Check")}
-        </Button>
+      <GroupedFormRowControl>
+        <Select
+          value={interfaceTheme || "adwaita"}
+          items={items}
+          onValueChange={(next) => next != null && updateSettings({ interfaceTheme: String(next) })}
+        >
+          <SelectTrigger variant="borderless" aria-label={_("Piloti Style")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </GroupedFormRowControl>
     </GroupedFormRow>
   );
 }
+
+/** Slow to fast; the middle is normal speed. */
+const ANIMATION_SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.5, 2];
 
 function AnimationSpeedRow({ speed, disabled }: { speed: number; disabled: boolean }) {
   const updateSettings = useUpdateSettings();

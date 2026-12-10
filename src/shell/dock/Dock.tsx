@@ -76,6 +76,7 @@ import { useAltKey } from "@/ui/hooks/use-alt-key";
 import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 import { useDrives } from "@/ui/hooks/use-drives";
 import { subscribeStartupTimeouts } from "@/core/apps/startup-notification";
+import { DockMenuFiles } from "@/shell/dock/DockMenuFiles";
 import { DockDrives } from "@/shell/dock/DockDrives";
 import type { DriveInfo } from "@/core/ports/hardware";
 import { _ } from "@/core/util/i18n";
@@ -922,7 +923,7 @@ export const Dock = React.memo(function Dock() {
           </DockItem>
 
           {/* Pinned, Launching & Running Applications */}
-          {dockApps.map((app) => {
+          {dockApps.map((app, index) => {
             const appWins = windows.filter((w) => w.appId === app.id);
             const readyWins = appWins.filter((w) => w.ready !== false);
             const hasUnreadyWin = appWins.some((w) => w.ready === false);
@@ -1029,7 +1030,7 @@ export const Dock = React.memo(function Dock() {
                     return (
                       <span
                         aria-label={`${badge.count} updates`}
-                        className="pointer-events-none absolute -top-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ui-label)_16%,var(--ui-window))] px-1.5 text-ui-caption leading-none font-semibold text-ui-label shadow-sm ring-1 ring-ui-label/20 tabular-nums"
+                        className="pointer-events-none absolute -top-1 -right-1 z-20 flex h-4 min-w-4 items-center justify-center rounded-full bg-ui-accent px-1.5 text-ui-caption leading-none font-semibold text-white shadow-sm ring-1 ring-black/10 tabular-nums"
                       >
                         {badge.count > 99 ? "99+" : badge.count}
                       </span>
@@ -1038,12 +1039,20 @@ export const Dock = React.memo(function Dock() {
                 </div>
               </DockItem>
             );
-            return isPinned ? (
-              <SortableDockTile key={app.id} id={app.id}>
-                {renderTile}
-              </SortableDockTile>
-            ) : (
-              renderTile(null)
+            if (isPinned) {
+              return (
+                <SortableDockTile key={app.id} id={app.id}>
+                  {renderTile}
+                </SortableDockTile>
+              );
+            }
+            // Apps that run without being kept in the Dock stand apart.
+            const first = index > 0 && settings.pinnedAppIds.includes(dockApps[index - 1]!.id);
+            return (
+              <React.Fragment key={app.id}>
+                {first && <DockSeparator />}
+                {renderTile(null)}
+              </React.Fragment>
             );
           })}
 
@@ -1168,6 +1177,13 @@ export const Dock = React.memo(function Dock() {
         >
           {contextTarget.kind === "folder" ? (
             <>
+              <DockMenuFiles path={contextTarget.path} />
+              <ContextMenuItem
+                onClick={() => removeFolderFromDock(contextTarget.path)}
+              >
+                {_("Remove from Dock")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
               <ContextMenuItem
                 onClick={() =>
                   launchApp("nautilus", {
@@ -1176,13 +1192,7 @@ export const Dock = React.memo(function Dock() {
                   })
                 }
               >
-                {_("Open in Folders")}
-              </ContextMenuItem>
-              <ContextMenuSeparator />
-              <ContextMenuItem
-                onClick={() => removeFolderFromDock(contextTarget.path)}
-              >
-                {_("Remove from Dock")}
+                {_("Open “%s”", dockFolderLabel(contextTarget.path))}
               </ContextMenuItem>
             </>
           ) : contextApp ? (
@@ -1309,15 +1319,16 @@ export const Dock = React.memo(function Dock() {
             </>
           ) : contextTarget.kind === "trash" ? (
             <>
-              <ContextMenuItem onClick={handleOpenTrash}>
-                {_("Open Trash")}
-              </ContextMenuItem>
-              <ContextMenuSeparator />
+              <DockMenuFiles path={WEB_VFS_TRASH} />
               <ContextMenuItem
                 disabled={trashEmpty}
                 onClick={() => setConfirmEmptyTrash(true)}
               >
                 {_("Empty Trash")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem onClick={handleOpenTrash}>
+                {_("Open “%s”", _("Trash"))}
               </ContextMenuItem>
             </>
           ) : contextTarget.kind === "drive" && drives.some((d) => d.id === contextTarget.id) ? (
@@ -1325,9 +1336,10 @@ export const Dock = React.memo(function Dock() {
               .filter((d) => d.id === contextTarget.id)
               .map((drive) => (
                 <React.Fragment key={drive.id}>
-                  <ContextMenuItem onClick={() => handleOpenDrive(drive)}>{_("Open")}</ContextMenuItem>
-                  <ContextMenuSeparator />
+                  {drive.mountPath && <DockMenuFiles path={drive.mountPath} />}
                   <ContextMenuItem onClick={() => ejectDrive(drive)}>{_("Eject")}</ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onClick={() => handleOpenDrive(drive)}>{_("Open “%s”", drive.label)}</ContextMenuItem>
                 </React.Fragment>
               ))
           ) : (

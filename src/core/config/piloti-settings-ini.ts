@@ -29,6 +29,8 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.interface", "cursor-theme", "cursorTheme", "string"],
   ["org.piloti.desktop.interface", "alternate-list-rows", "alternateListRows", "boolean"],
   ["org.piloti.desktop.interface", "reduce-motion", "reduceMotion", "boolean"],
+  ["org.piloti.desktop.interface", "animated-icons", "animatedIcons", "boolean"],
+  ["org.piloti.desktop.interface", "colored-icons", "coloredIcons", "boolean"],
   ["org.piloti.desktop.interface", "animation-speed", "animationSpeed", "number"],
   ["org.piloti.desktop.interface", "more-transparency", "moreTransparency", "boolean"],
 

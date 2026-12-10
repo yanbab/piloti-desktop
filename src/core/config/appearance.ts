@@ -6,8 +6,10 @@ import type { CssFontStyle, DesktopSettings } from "@/core/config/desktop-settin
 import { ACCENT_COLORS } from "@/core/data/catalog";
 
 export function applyInterface(root: HTMLElement, settings: DesktopSettings, reducedMotion: boolean): void {
-  root.dataset.interfaceTheme = settings.interfaceTheme || "piloti";
+  root.dataset.interfaceTheme = settings.interfaceTheme || "adwaita";
   root.dataset.reducedMotion = reducedMotion ? "true" : "false";
+  root.dataset.animatedIcons = settings.animatedIcons === false ? "false" : "true";
+  root.dataset.coloredIcons = settings.coloredIcons === false ? "false" : "true";
   root.dataset.moreTransparency = settings.moreTransparency ? "true" : "false";
   root.dataset.alternateRows = settings.alternateListRows ? "true" : "false";
 }

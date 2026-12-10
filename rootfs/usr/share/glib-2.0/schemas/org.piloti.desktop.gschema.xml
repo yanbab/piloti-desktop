@@ -3,7 +3,7 @@
 <schemalist>
   <schema id="org.piloti.desktop.interface" path="/org/piloti/desktop/interface/">
     <key name="interface-theme" type="s">
-      <default>'piloti'</default>
+      <default>'adwaita'</default>
     </key>
     <key name="color-scheme" type="s">
       <default>'system'</default>
@@ -34,6 +34,12 @@
     </key>
     <key name="reduce-motion" type="b">
       <default>false</default>
+    </key>
+    <key name="animated-icons" type="b">
+      <default>true</default>
+    </key>
+    <key name="colored-icons" type="b">
+      <default>true</default>
     </key>
     <key name="animation-speed" type="d">
       <default>1.0</default>

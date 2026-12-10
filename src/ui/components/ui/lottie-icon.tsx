@@ -145,7 +145,8 @@ function decodeLottieDataUrl(src: string): Record<string, unknown> | null {
 
 function isReducedMotionActive(): boolean {
   if (typeof document !== "undefined") {
-    if (document.documentElement.dataset.reducedMotion === "true") return true;
+    const { reducedMotion, animatedIcons } = document.documentElement.dataset;
+    if (reducedMotion === "true" || animatedIcons === "false") return true;
   }
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;

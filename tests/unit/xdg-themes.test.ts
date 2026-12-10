@@ -42,6 +42,7 @@ describe("installed themes", () => {
             "Yaru-dark": { "index.theme": "[Icon Theme]\nInherits=Yaru" },
             Bibata: { "index.theme": "[Icon Theme]", cursors: {} },
             Both: { "index.theme": "[Icon Theme]\nDirectories=scalable", cursors: {}, scalable: {} },
+            "Adwaita-green": { "index.theme": "[Icon Theme]\nHidden=true\nInherits=Adwaita" },
             hicolor: { "index.theme": "[Icon Theme]\nDirectories=16x16", "16x16": {} },
             NoIndex: { "16x16": {} },
           },
@@ -52,6 +53,7 @@ describe("installed themes", () => {
     expect(await listInstalledThemes(files)).toEqual({
       gtk: ["Orchis"],
       icons: ["Both", "Papirus", "Yaru-dark"],
+      hiddenIcons: ["Adwaita-green"],
       cursors: ["Bibata", "Both"],
       qt: ["adwaita", "kvantum"],
     });

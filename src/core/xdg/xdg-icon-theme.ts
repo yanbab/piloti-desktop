@@ -637,8 +637,14 @@ function lookupXdgIconPath(
   if (candidateNames.length === 0) return undefined;
 
   // Per XDG Icon Theme Spec, search every candidate name within each theme
-  // before falling back to inherited themes, `hicolor`, or pixmaps.
-  for (const themeId of index.themeOrder) {
+  // before falling back to inherited themes, `hicolor`, or pixmaps. One
+  // exception: `AdwaitaLegacy` holds the old GNOME app icons, so it comes after
+  // `hicolor`, where GNOME's apps install their current ones.
+  const legacyLast = [
+    ...index.themeOrder.filter((id) => id !== "AdwaitaLegacy"),
+    ...index.themeOrder.filter((id) => id === "AdwaitaLegacy"),
+  ];
+  for (const themeId of legacyLast) {
     for (const name of candidateNames) {
       const hit = lookupSingleIconInTheme(index, themeId, name, size, scale);
       if (hit && !hit.includes("/symbolic/") && !hit.endsWith("-symbolic.svg")) {

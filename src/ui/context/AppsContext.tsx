@@ -1,6 +1,7 @@
 import { hostFiles } from "@/core/files/host-files";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
+import { useIconThemeVariant } from "@/ui/hooks/use-icon-theme-variant";
 import { usePiloti } from "@/platform/shared/piloti";
 import { watchIconTheme } from "@domicile-desktop/sdk/icon-theme";
 import {
@@ -363,9 +364,14 @@ export function useAppsValue(
 
   const [portalIconTheme, setPortalIconTheme] = React.useState<string>("Adwaita");
   // The icon theme follows Settings (XDG), whatever the interface theme.
+  const iconVariant = useIconThemeVariant(
+    settings.iconTheme,
+    settingsCtx.resolvedTheme === "dark",
+    settings.accentColor,
+  );
   const activeIconTheme =
-    settings.iconTheme
-      ? settings.iconTheme
+    iconVariant
+      ? iconVariant
       : gnomeIconThemeOverride &&
             gnomeIconThemeOverride !== "Papirus" &&
             gnomeIconThemeOverride !== "Adwaita"
@@ -890,7 +896,7 @@ export function useAppsValue(
 
   // Only icons with accent markers change; the others come back as is.
   const tintedAppIconsMap = React.useMemo(() => {
-    const cacheKey = `${activeAccentHex}\0${JSON.stringify(iconAccentConfig)}`;
+    const cacheKey = `${settings.coloredIcons}\0${activeAccentHex}\0${JSON.stringify(iconAccentConfig)}`;
     if (tintCacheRef.current.key !== cacheKey) {
       tintCacheRef.current = { key: cacheKey, map: new Map() };
     }
@@ -899,21 +905,23 @@ export function useAppsValue(
     for (const [k, url] of Object.entries(appIconsMap)) {
       let tinted = cache.get(url);
       if (tinted === undefined) {
-        tinted = tintIconDataUrl(url, activeAccentHex, iconAccentConfig) ?? url;
+        tinted = (settings.coloredIcons && tintIconDataUrl(url, activeAccentHex, iconAccentConfig)) || url;
         cache.set(url, tinted);
       }
       out[k] = tinted;
     }
     return out;
-  }, [activeAccentHex, appIconsMap, iconAccentConfig]);
+  }, [activeAccentHex, appIconsMap, iconAccentConfig, settings.coloredIcons]);
 
   const tintedInstalledXdgApps = React.useMemo(
     () =>
       installedXdgApps.map((entry) => {
-        const iconUrl = tintIconDataUrl(entry.iconUrl, activeAccentHex, iconAccentConfig);
+        const iconUrl = settings.coloredIcons
+          ? tintIconDataUrl(entry.iconUrl, activeAccentHex, iconAccentConfig)
+          : entry.iconUrl;
         return iconUrl === entry.iconUrl ? entry : { ...entry, iconUrl };
       }),
-    [activeAccentHex, installedXdgApps, iconAccentConfig]
+    [activeAccentHex, installedXdgApps, iconAccentConfig, settings.coloredIcons]
   );
 
   const getAppIconUrl = React.useCallback(

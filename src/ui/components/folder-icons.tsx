@@ -1,5 +1,6 @@
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import * as React from "react";
+import { useIconAccent } from "@/ui/hooks/use-icon-accent";
 import type { AccentColorId } from "@/core/data/catalog";
 
 export interface FolderShadePair {
@@ -370,7 +371,7 @@ export const DynamicFolderIcon: React.FC<DynamicFolderIconProps> = ({
   pathOrName,
   className,
 }) => {
-  const shades = getFolderShades(accentColor);
+  const shades = getFolderShades(useIconAccent(accentColor));
   const resolvedBadge = badge ?? inferFolderBadge(pathOrName);
 
   return (
@@ -421,10 +422,11 @@ export const DynamicFolderIcon: React.FC<DynamicFolderIconProps> = ({
 
 /** A special folder's badge alone, laid over a folder drawn on the same 64px grid. */
 export function FolderBadge({ badge, accentColor, opened }: { badge: FolderBadgeKind; accentColor?: AccentColorId; opened?: boolean }) {
+  const { emblem } = getFolderShades(useIconAccent(accentColor));
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" data-folder-badge={badge} className="pointer-events-none absolute inset-0 size-full">
       <g
-        fill={getFolderShades(accentColor).emblem}
+        fill={emblem}
         style={{ transform: opened ? "translateY(3px)" : "none", transition: FOLDER_OPEN_TRANSITION }}
       >
         {renderFolderBadgeGlyph(badge)}
@@ -450,7 +452,7 @@ export const DynamicFileIcon: React.FC<DynamicFileIconProps> = ({
   isEmpty,
   className,
 }) => {
-  const shades = getFolderShades(accentColor);
+  const shades = getFolderShades(useIconAccent(accentColor));
   const resolvedBadge = badge ?? inferFileBadge(name, iconCandidates, isEmpty);
 
   return (

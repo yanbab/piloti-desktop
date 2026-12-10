@@ -28,11 +28,6 @@ export {
   readDisplayManagerState,
   setDisplayManager,
 } from "@/platform/native/display-manager";
-export {
-  installMissingThemePackages,
-  probeThemeHealth,
-  THEME_REQUIRED_PACKAGES,
-} from "@/platform/native/theme";
 
 type Host = Pick<Piloti, "processes">;
 /** What running a program needs: the shell's `piloti`, or an app module's host. */

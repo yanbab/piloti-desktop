@@ -48,6 +48,10 @@ export interface DesktopSettings {
   /** Sources of `core/system/launcher-sources.ts` switched off. */
   launcherHiddenSources: string[];
   reduceMotion: boolean;
+  /** Folders, the Trash and other animated icons move. */
+  animatedIcons: boolean;
+  /** Icons that can, take the accent color. */
+  coloredIcons: boolean;
   /** Animation speed: 2 plays every effect twice as fast, 0.5 twice as slow. */
   animationSpeed: number;
   moreTransparency: boolean;
@@ -130,7 +134,7 @@ export interface DesktopSettings {
 }
 
 export const DEFAULT_SETTINGS: DesktopSettings = {
-  interfaceTheme: "piloti",
+  interfaceTheme: "adwaita",
   themeMode: "system",
   accentColor: "teal",
   customAccentHex: "",
@@ -152,6 +156,8 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   showBatteryPercentage: false,
   launcherHiddenSources: [],
   reduceMotion: false,
+  animatedIcons: true,
+  coloredIcons: true,
   animationSpeed: 1,
   moreTransparency: true,
   windowDecorationMode: "auto",

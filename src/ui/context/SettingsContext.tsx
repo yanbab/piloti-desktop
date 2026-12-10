@@ -69,6 +69,7 @@ import {
   applyTheme,
 } from "@/platform/shared/desktop-integration";
 import { themeSpecFromSettings } from "@/core/theme";
+import { useIconThemeVariant } from "@/ui/hooks/use-icon-theme-variant";
 import { hardware } from "@/platform/shared/hardware";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
 import { startBootPhase } from "@/core/util/perf-log";
@@ -785,7 +786,7 @@ export function useSettingsValue(options?: {
 
   React.useLayoutEffect(() => {
     applyInterface(document.documentElement, settingsRef.current, reducedMotion);
-  }, [reducedMotion, settings.interfaceTheme, settings.moreTransparency]);
+  }, [reducedMotion, settings.interfaceTheme, settings.moreTransparency, settings.animatedIcons, settings.coloredIcons]);
 
   React.useLayoutEffect(() => {
     applyFonts(document.documentElement, settingsRef.current);
@@ -839,13 +840,15 @@ export function useSettingsValue(options?: {
     piloti.theme,
   ]);
 
+  const iconVariant = useIconThemeVariant(settings.iconTheme, resolvedTheme === "dark", settings.accentColor);
+
   // GTK 3/4, GNOME, Chromium "use GTK" and Qt 5/6 read their own config: one
   // debounced trigger hands them the whole look (`core/theme`), which skips
   // whatever is already current.
   React.useEffect(() => {
     if (!systemServices) return;
     const t = setTimeout(() => {
-      void applyTheme(piloti, themeSpecFromSettings(settingsRef.current, resolvedTheme));
+      void applyTheme(piloti, themeSpecFromSettings({ ...settingsRef.current, iconTheme: iconVariant }, resolvedTheme));
     }, 300);
     return () => clearTimeout(t);
   }, [
@@ -855,7 +858,7 @@ export function useSettingsValue(options?: {
     settings.highContrast,
     settings.qtStyle,
     settings.gtkTheme,
-    settings.iconTheme,
+    iconVariant,
     settings.cursorTheme,
     settings.accentColor,
     settings.customAccentHex,

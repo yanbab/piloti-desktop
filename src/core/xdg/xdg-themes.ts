@@ -7,6 +7,8 @@ import { XDG_ICON_BASE_DIRS, type XdgFileReader } from "./xdg-basedir";
 export interface InstalledThemes {
   gtk: string[];
   icons: string[];
+  /** Icon themes not to pick, such as the colors of Adwaita-colors: used as variants. */
+  hiddenIcons: string[];
   cursors: string[];
   qt: string[];
 }
@@ -39,12 +41,12 @@ function qtStyleName(file: string): string | null {
 }
 
 /** An icon theme lists directories or inherits another (Yaru-dark only inherits Yaru). */
-const isIconTheme = (index: string) =>
-  !/^Hidden=true/m.test(index) && (/^Directories=\S/m.test(index) || /^Inherits=\S/m.test(index));
+const hasIcons = (index: string) => /^Directories=\S/m.test(index) || /^Inherits=\S/m.test(index);
 
 export async function listInstalledThemes(files: XdgFileReader): Promise<InstalledThemes> {
   const gtk = new Set<string>();
   const icons = new Set<string>();
+  const hiddenIcons = new Set<string>();
   const cursors = new Set<string>();
   const qt = new Set<string>();
 
@@ -71,7 +73,9 @@ export async function listInstalledThemes(files: XdgFileReader): Promise<Install
           if (!text.trim()) return;
           const inside = await subdirs(files, `${base}/${name}`);
           if (inside.some((d) => d.name === "cursors")) cursors.add(name);
-          if (!HIDDEN_ICON_THEMES.has(name) && isIconTheme(text)) icons.add(name);
+          if (!HIDDEN_ICON_THEMES.has(name) && hasIcons(text)) {
+            (/^Hidden=true/m.test(text) ? hiddenIcons : icons).add(name);
+          }
         }),
       );
     }),
@@ -93,5 +97,5 @@ export async function listInstalledThemes(files: XdgFileReader): Promise<Install
   ]);
 
   const sorted = (set: Set<string>) => Array.from(set).sort((a, b) => a.localeCompare(b));
-  return { gtk: sorted(gtk), icons: sorted(icons), cursors: sorted(cursors), qt: sorted(qt) };
+  return { gtk: sorted(gtk), icons: sorted(icons), hiddenIcons: sorted(hiddenIcons), cursors: sorted(cursors), qt: sorted(qt) };
 }

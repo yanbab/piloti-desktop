@@ -47,7 +47,7 @@ export function resolveUiAccentHex(
     custom && /^#[0-9a-fA-F]{6}$/.test(custom)
       ? custom
       : interfaceTheme === "adwaita" ? accent.adwaitaHex : accent.hex;
-  return (interfaceTheme || "piloti") === "piloti" ? softenAccentHex(hex) : hex;
+  return (interfaceTheme || "adwaita") === "piloti" ? softenAccentHex(hex) : hex;
 }
 
 /** The CSS `color-mix(in srgb, accent 70%, rgb(170 170 178))` of `--ui-accent-soft`. */
