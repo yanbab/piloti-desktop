@@ -64,9 +64,9 @@ export function ConsoleApp({ initialModule }: { initialModule?: string }) {
   return (
     <AppWindow>
       <HeaderBar>
-        <HeaderBar.Title interactive>
+        <HeaderBar.Start>
           <Segmented value={active} options={sections} onChange={setActive} />
-        </HeaderBar.Title>
+        </HeaderBar.Start>
         <HeaderBar.End>
           {/* The trace of the shell lives in its own app, out of the shell. */}
           <HeaderButton icon={ScrollTextIcon} label={_("Logs")} onClick={() => launchApp("logs")} />

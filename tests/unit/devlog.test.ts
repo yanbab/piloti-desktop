@@ -4,7 +4,7 @@ import { activeVfsWatchers, loggedVfs, resetActiveVfsWatchers, vfsWatchInfo } fr
 import { traceApi } from "@/core/devlog/trace-api";
 import { runShellCall } from "@/core/ports/shell-calls";
 import type { Vfs } from "@/core/ports/vfs";
-import { appendLogEntries, matchesLogFilter } from "@/apps/logs/filter";
+import { appendLogEntries, matchesLogRow } from "@/apps/logs/filter";
 
 beforeEach(() => {
   resetDevlog();
@@ -110,13 +110,11 @@ describe("api calls", () => {
 
 describe("logs filter", () => {
   const entry = { id: 1, ts: 0, category: "vfs", level: "info", message: "write /Home/a.txt" } as const;
-  const all = new Set(["vfs", "api"] as const);
-
-  test("by category, level and text", () => {
-    expect(matchesLogFilter(entry, { categories: all, level: "info", text: "a.txt" })).toBe(true);
-    expect(matchesLogFilter(entry, { categories: new Set(["api"]), level: "info", text: "" })).toBe(false);
-    expect(matchesLogFilter(entry, { categories: all, level: "warn", text: "" })).toBe(false);
-    expect(matchesLogFilter(entry, { categories: all, level: "debug", text: "nope" })).toBe(false);
+  test("by level and text", () => {
+    const row = { level: "info" as const, source: "vfs", message: "read /a.txt" };
+    expect(matchesLogRow(row, "info", "A.txt")).toBe(true);
+    expect(matchesLogRow(row, "warn", "")).toBe(false);
+    expect(matchesLogRow(row, "debug", "nope")).toBe(false);
   });
 
   test("appends only newer lines, bounded", () => {

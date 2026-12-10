@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseBlame, parseBootTime, parseDuration, parseFailedUnits, parseJournal } from "@/core/system/journal";
+import { parseBlame, parseBootTime, parseDuration, parseFailedUnits, parseJournal, parseKernelGaps } from "@/core/system/journal";
 
 describe("journal", () => {
   test("reads warnings and errors, skipping bytes and cut lines", () => {
@@ -26,4 +26,13 @@ describe("journal", () => {
     ]);
     expect(parseFailedUnits("foo.service loaded failed failed Foo\n")).toEqual(["foo.service"]);
   });
+});
+
+test("kernel gaps, longest first", () => {
+  const line = (us: number, MESSAGE: string) => JSON.stringify({ __MONOTONIC_TIMESTAMP: String(us), MESSAGE });
+  const out = [line(0, "a"), line(100_000, "b"), line(2_100_000, "c"), line(2_110_000, "d"), line(90_000_000, "late")].join("\n");
+  expect(parseKernelGaps(out)).toEqual([
+    { at: 0.1, seconds: 2, before: "b", after: "c" },
+    { at: 0, seconds: 0.1, before: "a", after: "b" },
+  ]);
 });

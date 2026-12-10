@@ -57,7 +57,7 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     id: "logs",
     dir: `${APPS_ROOT}/logs`,
     csd: true,
-    drag: { left: 96, right: 260, height: 36 },
+    drag: { left: 300, right: 260, height: 36 },
     size: { width: 760, height: 480 },
   },
   // No toolbar: a strip along the top holds the controls and moves the window.

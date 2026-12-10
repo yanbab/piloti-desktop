@@ -1,18 +1,14 @@
-import { DEVLOG_LEVELS, type DevlogCategory, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
+import { DEVLOG_LEVELS, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
 
-export interface LogFilter {
-  categories: ReadonlySet<DevlogCategory>;
-  /** Lines of this level and above. */
-  level: DevlogLevel;
-  /** Lower case; matched in the message and the category. */
-  text: string;
-}
-
-export function matchesLogFilter(entry: DevlogEntry, filter: LogFilter): boolean {
-  if (!filter.categories.has(entry.category)) return false;
-  if (DEVLOG_LEVELS.indexOf(entry.level) < DEVLOG_LEVELS.indexOf(filter.level)) return false;
-  const text = filter.text.trim().toLowerCase();
-  return !text || entry.message.toLowerCase().includes(text) || entry.category.includes(text);
+/** Lines of `level` and above whose message or source holds `text`. */
+export function matchesLogRow(
+  row: { level: DevlogLevel; source: string; message: string },
+  level: DevlogLevel,
+  text: string,
+): boolean {
+  if (DEVLOG_LEVELS.indexOf(row.level) < DEVLOG_LEVELS.indexOf(level)) return false;
+  const needle = text.trim().toLowerCase();
+  return !needle || `${row.source} ${row.message}`.toLowerCase().includes(needle);
 }
 
 /** Keeps the newest `max` lines; `next` follows `current` (ids only grow). */

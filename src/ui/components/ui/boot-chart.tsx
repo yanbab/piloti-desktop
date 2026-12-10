@@ -1,6 +1,6 @@
 /** What the boot spent its time on: its phases, then the slowest services. */
 import * as React from "react";
-import type { BootPhaseName } from "@/core/system/journal";
+import type { BootPhaseName, KernelGap } from "@/core/system/journal";
 import { _ } from "@/core/util/i18n";
 import { StackedBar, StackedBarLegend, type StackedBarTone } from "@/ui/components/ui/stacked-bar";
 
@@ -22,10 +22,12 @@ export function BootChart({
   phases,
   units,
   failed: broken,
+  gaps,
 }: {
   phases: readonly { name: BootPhaseName; seconds: number }[];
   units: readonly { unit: string; seconds: number }[];
   failed: readonly string[];
+  gaps: readonly KernelGap[];
 }) {
   const total = phases.reduce((sum, p) => sum + p.seconds, 0);
   const parts = phases.map((p) => ({ label: _(PHASES[p.name].label), tone: PHASES[p.name].tone, value: p.seconds }));
@@ -46,6 +48,20 @@ export function BootChart({
             <span className="font-semibold text-ui-red">{_("Failed services")}</span>
             {broken.map((unit) => (
               <span key={unit} className="font-mono text-ui-small">{unit}</span>
+            ))}
+          </section>
+        )}
+        {gaps.length > 0 && (
+          <section className="flex flex-col gap-2 rounded-ui-box bg-ui-group p-4 text-ui-small">
+            <span className="text-ui-body font-semibold">{_("Longest kernel pauses")}</span>
+            {gaps.map((gap) => (
+              <div key={gap.at} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3">
+                <span className="text-right tabular-nums">{seconds(gap.seconds)}</span>
+                <span className="min-w-0 font-mono">
+                  <span className="block truncate" title={gap.before}>{gap.before}</span>
+                  <span className="block truncate text-ui-label-secondary" title={gap.after}>→ {gap.after}</span>
+                </span>
+              </div>
             ))}
           </section>
         )}

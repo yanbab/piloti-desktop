@@ -1542,5 +1542,16 @@
   "The service did not stop.": "Le service ne s’est pas arrêté.",
   "Runtimes": "Environnements d’exécution",
   "Used by 1 app": "Utilisé par 1 application",
-  "Used by %d apps": "Utilisé par %d applications"
+  "Used by %d apps": "Utilisé par %d applications",
+  "Time": "Heure",
+  "Service": "Service",
+  "Message": "Message",
+  "Count": "Nombre",
+  "Duration": "Durée",
+  "All levels": "Tous les niveaux",
+  "Warnings and errors": "Avertissements et erreurs",
+  "Errors only": "Erreurs seulement",
+  "All services": "Tous les services",
+  "Group same messages": "Regrouper les messages identiques",
+  "Longest kernel pauses": "Plus longues pauses du noyau"
 }

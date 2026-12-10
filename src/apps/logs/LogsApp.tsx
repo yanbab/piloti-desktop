@@ -1,15 +1,19 @@
 import * as React from "react";
-import { CopyIcon, EraserIcon, ListPlusIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
-import { DEVLOG_CATEGORIES, formatDevlogLine, type DevlogCategory, type DevlogEntry } from "@/core/devlog/devlog";
+import { CopyIcon, EraserIcon, LayersIcon, PauseIcon, PlayIcon, RefreshCwIcon, WrenchIcon } from "lucide-react";
+import { DEVLOG_CATEGORIES, type DevlogCategory, type DevlogEntry, type DevlogLevel } from "@/core/devlog/devlog";
 import { _ } from "@/core/util/i18n";
 import { HeaderBar, HeaderButton } from "@/ui/components/elements/header-bar";
 import { Segmented } from "@/ui/components/ui/segmented";
-import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { ChipToggles, LogView } from "@/ui/components/ui/log-view";
+import { SearchField } from "@/ui/components/ui/search-field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/components/ui/select";
+import { ChipToggles, LogToolbar, LogView, RecordButton, type LogViewRow } from "@/ui/components/ui/log-view";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { BootView, JournalView } from "@/apps/logs/SystemViews";
+import { BootView, useJournal } from "@/apps/logs/SystemViews";
 import type { LogsHost } from "@/apps/logs/host";
-import { appendLogEntries, chipSelection, matchesLogFilter } from "@/apps/logs/filter";
+import { groupLogRows } from "@/apps/logs/groups";
+import { appendLogEntries, chipSelection, matchesLogRow } from "@/apps/logs/filter";
+
+const ALL_SERVICES = "";
 
 /** How often the shell is asked for new lines while the window is open. */
 const POLL_MS = 1000;
@@ -28,7 +32,10 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const [entries, setEntries] = React.useState<DevlogEntry[]>([]);
   const [categories, setCategories] = React.useState<ReadonlySet<DevlogCategory>>(() => new Set(DEVLOG_CATEGORIES));
   const [text, setText] = React.useState("");
-  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [level, setLevel] = React.useState<DevlogLevel>("debug");
+  const [service, setService] = React.useState(ALL_SERVICES);
+  const [grouped, setGrouped] = React.useState(true);
+  const searchRef = React.useRef<HTMLDivElement>(null);
   const [verbose, setVerbose] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [watch, setWatch] = React.useState<{ count: number; paths: string[] } | undefined>();
@@ -76,21 +83,43 @@ export function LogsApp({ host }: { host: LogsHost }) {
   const errorCount = React.useMemo(() => entries.filter((e) => e.level === "error").length, [entries]);
   useWindowTitle(errorCount > 0 ? _("Logs (%s errors)", errorCount) : null);
 
-  const filter = React.useMemo(() => ({ categories, level: "debug" as const, text }), [categories, text]);
-  const rows = React.useMemo(
+  const journal = useJournal(host, source === "journal", refresh);
+  const shellRows = React.useMemo<LogViewRow[]>(
     () =>
       entries
-        .filter((e) => matchesLogFilter(e, filter))
-        .map((e) => ({
-          id: e.id,
-          time: new Date(e.ts).toLocaleTimeString(undefined, { hour12: false }),
-          level: e.level,
-          category: e.category,
-          message: e.message,
-          ms: e.ms,
-        })),
-    [entries, filter],
+        .filter((e) => categories.has(e.category))
+        .map((e) => ({ key: String(e.id), ts: e.ts, level: e.level, source: e.category, message: e.message, ms: e.ms })),
+    [entries, categories],
   );
+  const sourceRows = source === "journal" ? journal.rows : shellRows;
+  const services = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of journal.rows) counts.set(row.source, (counts.get(row.source) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }, [journal.rows]);
+  const rows = React.useMemo(() => {
+    const matching = sourceRows.filter(
+      (r) => (source !== "journal" || !service || r.source === service) && matchesLogRow(r, level, text),
+    );
+    return grouped ? groupLogRows(matching) : matching;
+  }, [sourceRows, source, service, level, text, grouped]);
+
+  const levels = [
+    { value: "debug", label: _("All levels") },
+    { value: "warn", label: _("Warnings and errors") },
+    { value: "error", label: _("Errors only") },
+  ];
+  const serviceItems = [
+    { value: ALL_SERVICES, label: _("All services") },
+    ...services.map(([name, count]) => ({ value: name, label: `${name} (${count})` })),
+  ];
+
+  const copy = () =>
+    void navigator.clipboard?.writeText(
+      rows
+        .map((r) => `${new Date(r.ts).toISOString().slice(11, 23)} ${r.level.toUpperCase().padEnd(5)} ${r.source} ${r.message}${(r.count ?? 1) > 1 ? ` (×${r.count})` : ""}`)
+        .join("\n"),
+    );
 
   const onChip = (id: DevlogCategory, event: React.MouseEvent) =>
     setCategories((current) =>
@@ -98,9 +127,17 @@ export function LogsApp({ host }: { host: LogsHost }) {
     );
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden">
+    <div
+      className="flex h-full w-full flex-col overflow-hidden"
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+          e.preventDefault();
+          searchRef.current?.querySelector("input")?.focus();
+        }
+      }}
+    >
       <HeaderBar>
-        <HeaderBar.Title interactive>
+        <HeaderBar.Start>
           <Segmented
             value={source}
             onChange={setSource}
@@ -110,44 +147,73 @@ export function LogsApp({ host }: { host: LogsHost }) {
               { id: "boot", label: _("Boot") },
             ]}
           />
-        </HeaderBar.Title>
+        </HeaderBar.Start>
         <HeaderBar.End>
-          {source !== "boot" && <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} query={text} onQueryChange={setText} placeholder={_("Search")} />}
           {source !== "shell" && (
             <HeaderButton icon={RefreshCwIcon} label={_("Refresh")} onClick={() => setRefresh((n) => n + 1)} />
           )}
           {source === "shell" && (
             <>
-          <HeaderButton
-            icon={ListPlusIcon}
-            label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
-            aria-pressed={verbose}
-            onClick={() => onVerbose(!verbose)}
-          />
-          <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} aria-pressed={paused} onClick={() => setPaused((p) => !p)} />
-          <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
-          <HeaderButton
-            icon={CopyIcon}
-            label={_("Copy visible")}
-            onClick={() => void navigator.clipboard?.writeText(entries.filter((e) => matchesLogFilter(e, filter)).map(formatDevlogLine).join("\n"))}
-          />
+              <RecordButton
+                label={watch ? `${_("Verbose")} (${_("Watchers")}: ${watch.count})` : _("Verbose")}
+                recording={verbose}
+                onClick={() => onVerbose(!verbose)}
+              />
+              <HeaderButton icon={paused ? PlayIcon : PauseIcon} label={paused ? _("Resume") : _("Pause")} aria-pressed={paused} onClick={() => setPaused((p) => !p)} />
+              <HeaderButton icon={EraserIcon} label={_("Clear")} onClick={() => setEntries([])} />
+            </>
+          )}
+          {source !== "boot" && (
+            <>
+              <HeaderButton icon={LayersIcon} label={_("Group same messages")} aria-pressed={grouped} onClick={() => setGrouped((g) => !g)} />
+              <HeaderButton icon={CopyIcon} label={_("Copy visible")} onClick={copy} />
             </>
           )}
           <HeaderButton icon={WrenchIcon} label={_("DevTools")} onClick={host.openDevtools} />
         </HeaderBar.End>
       </HeaderBar>
-      {source === "journal" && <JournalView host={host} query={text} refresh={refresh} />}
-      {source === "boot" && <BootView host={host} refresh={refresh} />}
-      {source === "shell" && (
+      {source === "boot" ? (
+        <BootView host={host} refresh={refresh} />
+      ) : (
         <>
-      <div className="px-2 py-1">
-        <ChipToggles
-          options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
-          active={categories}
-          onToggle={onChip}
-        />
-      </div>
-      <LogView rows={rows} empty={_("Nothing logged yet.")} />
+          <LogToolbar ref={searchRef}>
+            <SearchField value={text} onChange={(e) => setText(e.target.value)} placeholder={_("Search")} className="w-48" />
+            <Select value={level} onValueChange={setLevel} items={levels}>
+              <SelectTrigger size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                {levels.map((l) => (
+                  <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {source === "journal" ? (
+              <Select value={service} onValueChange={setService} items={serviceItems}>
+                <SelectTrigger size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start" className="max-h-80 overflow-auto">
+                  {serviceItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <ChipToggles
+                options={DEVLOG_CATEGORIES.map((id) => ({ id, label: _(CATEGORY_LABELS[id]) }))}
+                active={categories}
+                onToggle={onChip}
+              />
+            )}
+          </LogToolbar>
+          {/* A table per source and view, each with its own sort and scroll. */}
+          <LogView
+            key={`${source}-${grouped}`}
+            rows={rows}
+            grouped={grouped}
+            empty={source === "journal" ? journal.empty : _("Nothing logged yet.")}
+          />
         </>
       )}
     </div>

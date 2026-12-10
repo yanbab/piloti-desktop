@@ -1,8 +1,12 @@
 /** Reading `journalctl` and `systemd-analyze`: the commands and their output. */
 
 export const JOURNAL_COMMAND = [
-  "journalctl", "-b", "-p", "warning", "-n", "400", "-o", "json", "--no-pager",
+  "journalctl", "-b", "-p", "warning", "-n", "3000", "-o", "json", "--no-pager",
   "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER",
+] as const;
+/** The kernel's own messages (as `dmesg`, which a plain user may not read). */
+export const KERNEL_LOG_COMMAND = [
+  "journalctl", "-k", "-b", "-o", "json", "--no-pager", "--output-fields=MESSAGE",
 ] as const;
 export const BOOT_TIME_COMMAND = ["env", "LC_ALL=C", "systemd-analyze", "time"] as const;
 export const BOOT_BLAME_COMMAND = ["env", "LC_ALL=C", "systemd-analyze", "blame", "--no-pager"] as const;
@@ -68,3 +72,35 @@ export function parseBlame(out: string, count = 15): { unit: string; seconds: nu
 
 export const parseFailedUnits = (out: string): string[] =>
   out.split("\n").map((l) => l.trim().split(/\s+/)[0] ?? "").filter(Boolean);
+
+export interface KernelGap {
+  /** Seconds since the kernel started, when the silence began. */
+  at: number;
+  /** How long the kernel logged nothing. */
+  seconds: number;
+  /** The message before the silence, and the one that ended it. */
+  before: string;
+  after: string;
+}
+
+/** The longest silences of the kernel log while booting: where the time went. */
+export function parseKernelGaps(out: string, count = 8, until = 60): KernelGap[] {
+  const gaps: KernelGap[] = [];
+  let last: { at: number; message: string } | undefined;
+  for (const raw of out.split("\n")) {
+    if (!raw.startsWith("{")) continue;
+    try {
+      const entry = JSON.parse(raw) as Record<string, unknown>;
+      const at = Number(entry.__MONOTONIC_TIMESTAMP) / 1e6;
+      if (typeof entry.MESSAGE !== "string" || !Number.isFinite(at)) continue;
+      if (at > until) break;
+      if (last && at - last.at >= 0.05) {
+        gaps.push({ at: last.at, seconds: at - last.at, before: last.message, after: entry.MESSAGE });
+      }
+      last = { at, message: entry.MESSAGE };
+    } catch {
+      // a line cut short
+    }
+  }
+  return gaps.sort((a, b) => b.seconds - a.seconds).slice(0, count);
+}

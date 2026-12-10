@@ -1,13 +1,21 @@
 import * as React from "react";
+import { CircleDotIcon } from "lucide-react";
+import { HeaderButton } from "@/ui/components/elements/header-bar";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
+import { DataTable, type DataTableColumn } from "@/ui/components/ui/data-table";
 
 export interface LogViewRow {
-  id: number;
-  time: string;
+  /** Unique among the rows; stays the same while the row does. */
+  key: string;
+  /** Milliseconds since 1970 (the newest one, for a group). */
+  ts: number;
   level: "debug" | "info" | "warn" | "error";
-  category: string;
+  /** The service or category that wrote it. */
+  source: string;
   message: string;
+  /** How many times, when same messages are grouped. */
+  count?: number;
   /** How long it took, when it is an operation. */
   ms?: number;
 }
@@ -19,38 +27,63 @@ const LEVEL_CLASS: Record<LogViewRow["level"], string> = {
   error: "text-ui-red",
 };
 
-/**
- * A log: one line per row, monospaced, following the newest line while the
- * reader is at the bottom (scrolling up stops it, until they come back).
- */
-export function LogView({ rows, empty }: { rows: readonly LogViewRow[]; empty: string }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const following = React.useRef(true);
-  const onScroll = () => {
-    const el = ref.current;
-    if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-  };
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (el && following.current) el.scrollTop = el.scrollHeight;
-  }, [rows]);
+const time = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour12: false });
+
+/** A log as a table: time, source, message, and how often or how long. */
+export function LogView({ rows, grouped = false, empty }: { rows: readonly LogViewRow[]; grouped?: boolean; empty: string }) {
+  const columns = React.useMemo<DataTableColumn<LogViewRow>[]>(
+    () => [
+      {
+        id: "time",
+        label: _("Time"),
+        width: "6rem",
+        value: (r) => r.ts,
+        cell: (r) => <span className="tabular-nums text-ui-label-tertiary">{time(r.ts)}</span>,
+      },
+      {
+        id: "source",
+        label: _("Service"),
+        width: "8rem",
+        value: (r) => r.source,
+        cell: (r) => <span className="text-ui-label-secondary">{r.source}</span>,
+      },
+      {
+        id: "message",
+        label: _("Message"),
+        width: "minmax(0, 1fr)",
+        value: (r) => r.message,
+        cell: (r) => <span className="font-mono">{r.message}</span>,
+      },
+      grouped
+        ? {
+            id: "count",
+            label: _("Count"),
+            width: "4.5rem",
+            align: "right",
+            value: (r) => r.count ?? 1,
+            cell: (r) => ((r.count ?? 1) > 1 ? `×${r.count}` : ""),
+          }
+        : {
+            id: "ms",
+            label: _("Duration"),
+            width: "5.5rem",
+            align: "right",
+            value: (r) => r.ms ?? -1,
+            cell: (r) => (r.ms === undefined ? "" : `${r.ms} ms`),
+          },
+    ],
+    [grouped],
+  );
   return (
-    <div
-      ref={ref}
-      onScroll={onScroll}
-      data-slot="log-view"
-      className="min-h-0 flex-1 select-text overflow-auto bg-ui-window p-2 font-mono text-ui-small leading-5"
-    >
-      {rows.length === 0 && <p className="p-2 text-ui-label-tertiary">{empty}</p>}
-      {rows.map((row) => (
-        <div key={row.id} className={cn("flex gap-2 whitespace-pre-wrap break-all", LEVEL_CLASS[row.level])}>
-          <span className="shrink-0 text-ui-label-tertiary">{row.time}</span>
-          <span className="w-14 shrink-0 text-ui-label-secondary">{row.category}</span>
-          <span className="min-w-0 flex-1">{row.message}</span>
-          {row.ms !== undefined && <span className="shrink-0 text-ui-label-tertiary">{row.ms} ms</span>}
-        </div>
-      ))}
-    </div>
+    <DataTable
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.key}
+      rowClassName={(r) => LEVEL_CLASS[r.level]}
+      defaultSort={{ by: "time", dir: "asc" }}
+      follow
+      empty={empty}
+    />
   );
 }
 
@@ -82,5 +115,23 @@ export function ChipToggles<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** The row of search and filters above a log. */
+export function LogToolbar(props: Omit<React.ComponentProps<"div">, "className">) {
+  return <div className="flex flex-wrap items-center gap-2 border-b border-ui-separator px-2 py-1" {...props} />;
+}
+
+/** A header toggle for recording more: red while it records. */
+export function RecordButton({ recording, label, onClick }: { recording: boolean; label: string; onClick: () => void }) {
+  return (
+    <HeaderButton
+      icon={CircleDotIcon}
+      label={label}
+      aria-pressed={recording}
+      className={recording ? "text-ui-red" : undefined}
+      onClick={onClick}
+    />
   );
 }

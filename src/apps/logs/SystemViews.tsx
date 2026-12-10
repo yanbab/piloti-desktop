@@ -6,13 +6,15 @@ import {
   BOOT_TIME_COMMAND,
   FAILED_UNITS_COMMAND,
   JOURNAL_COMMAND,
+  KERNEL_LOG_COMMAND,
   parseBlame,
   parseBootTime,
   parseFailedUnits,
   parseJournal,
+  parseKernelGaps,
 } from "@/core/system/journal";
 import { _ } from "@/core/util/i18n";
-import { LogView } from "@/ui/components/ui/log-view";
+import type { LogViewRow } from "@/ui/components/ui/log-view";
 import { BootChart, BootEmpty } from "@/ui/components/ui/boot-chart";
 
 /** The output of each command, `null` for one that failed; `undefined` while reading. */
@@ -31,34 +33,29 @@ function useCommands(host: LogsHost, commands: readonly (readonly string[])[], r
 }
 
 const JOURNAL = [JOURNAL_COMMAND];
+const NOTHING: readonly (readonly string[])[] = [];
 
-export function JournalView({ host, query, refresh }: { host: LogsHost; query: string; refresh: number }) {
-  const outputs = useCommands(host, JOURNAL, refresh);
-  const rows = React.useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return parseJournal(outputs?.[0] ?? "")
-      .filter((l) => !needle || `${l.source} ${l.message}`.toLowerCase().includes(needle))
-      .map((l) => ({
-        id: l.id,
-        time: new Date(l.ts).toLocaleTimeString(undefined, { hour12: false }),
-        level: l.level,
-        category: l.source,
-        message: l.message,
-      }));
-  }, [outputs, query]);
-  const empty = !outputs
+/** This boot's warnings and errors; reads nothing while `active` is false. */
+export function useJournal(host: LogsHost, active: boolean, refresh: number): { rows: LogViewRow[]; empty: string } {
+  const outputs = useCommands(host, active ? JOURNAL : NOTHING, refresh);
+  const rows = React.useMemo(
+    () =>
+      parseJournal(outputs?.[0] ?? "").map(({ id, ...line }) => ({ ...line, key: String(id) })),
+    [outputs],
+  );
+  const empty = !outputs?.length
     ? _("Reading…")
     : outputs[0] === null
       ? _("The system journal can only be read on Linux.")
       : _("No warnings since this computer started.");
-  return <LogView rows={rows} empty={empty} />;
+  return { rows, empty };
 }
 
-const BOOT = [BOOT_TIME_COMMAND, BOOT_BLAME_COMMAND, FAILED_UNITS_COMMAND];
+const BOOT = [BOOT_TIME_COMMAND, BOOT_BLAME_COMMAND, FAILED_UNITS_COMMAND, KERNEL_LOG_COMMAND];
 
 export function BootView({ host, refresh }: { host: LogsHost; refresh: number }) {
   const outputs = useCommands(host, BOOT, refresh);
-  const [time, blame, failed] = outputs ?? [];
+  const [time, blame, failed, kernel] = outputs ?? [];
   if (!outputs || (!time && !blame)) {
     return (
       <BootEmpty>
@@ -67,6 +64,11 @@ export function BootView({ host, refresh }: { host: LogsHost; refresh: number })
     );
   }
   return (
-    <BootChart phases={parseBootTime(time ?? "")} units={parseBlame(blame ?? "")} failed={parseFailedUnits(failed ?? "")} />
+    <BootChart
+      phases={parseBootTime(time ?? "")}
+      units={parseBlame(blame ?? "")}
+      failed={parseFailedUnits(failed ?? "")}
+      gaps={parseKernelGaps(kernel ?? "")}
+    />
   );
 }

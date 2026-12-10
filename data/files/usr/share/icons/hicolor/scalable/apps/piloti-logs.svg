@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" version="1.1">
+ <!-- Piloti Logs: an outlined scroll. -->
+ <rect style="opacity:0.2" width="56" height="56" x="4" y="5" rx="12" ry="12"/>
+ <rect style="fill:#26727a" width="56" height="56" x="4" y="4" rx="12" ry="12"/>
+ <path style="fill:#ffffff;opacity:0.15" d="M 16 4 C 9.352 4 4 9.352 4 16 L 4 17 C 4 10.352 9.352 5 16 5 L 48 5 C 54.648 5 60 10.352 60 17 L 60 16 C 60 9.352 54.648 4 48 4 Z"/>
+ <g transform="translate(32 32) scale(1.6) translate(-12 -12)" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>
+ </g>
+</svg>
