@@ -11,7 +11,7 @@ import {
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/components/ui/select";
-import { Slider } from "@/ui/components/ui/slider";
+import { VolumeControl, type LevelSource } from "@/ui/components/ui/volume-control";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -22,51 +22,33 @@ import { listSoundThemes, type SoundThemeInfo } from "@/core/system/sound-theme"
 import type { AudioState } from "@/core/ports/hardware";
 import { _ } from "@/core/util/i18n";
 
-/** A volume that is sent when the slider is let go. */
-function VolumeRow({
-  title,
-  value,
-  max,
-  muted,
-  onCommit,
-  onMute,
-}: {
-  title: string;
-  value: number;
-  max: number;
-  muted?: boolean;
-  onCommit: (value: number) => void;
-  onMute?: (muted: boolean) => void;
-}) {
-  const [dragged, setDragged] = React.useState<number>();
-  const shown = Math.min(max, dragged ?? value);
-  const first = (v: number | readonly number[]) => (typeof v === "number" ? v : v[0]!);
+function VolumeRow({ title, ...control }: { title: string } & Omit<React.ComponentProps<typeof VolumeControl>, "label">) {
   return (
     <GroupedFormRow>
       <GroupedFormRowLabel>
         <GroupedFormRowTitle>{title}</GroupedFormRowTitle>
       </GroupedFormRowLabel>
-      <GroupedFormRowControl className="gap-3">
-        <div className="w-40">
-          <Slider
-            aria-label={title}
-            disabled={muted}
-            min={0}
-            max={max}
-            step={1}
-            value={[shown]}
-            onValueChange={(v) => setDragged(first(v))}
-            onValueCommitted={(v) => {
-              setDragged(undefined);
-              onCommit(first(v));
-            }}
-          />
-        </div>
-        <GroupedFormRowDescription>{`${shown} %`}</GroupedFormRowDescription>
-        {onMute && <Switch aria-label={_("Sound on")} checked={!muted} onCheckedChange={(on) => onMute(!on)} />}
+      <GroupedFormRowControl>
+        <VolumeControl label={title} {...control} />
       </GroupedFormRowControl>
     </GroupedFormRow>
   );
+}
+
+/** Meters the output and the apps playing, and hands each level to its bar. */
+function useLevels(ids: string): LevelSource {
+  const piloti = usePiloti();
+  const listeners = React.useRef(new Map<string, (level: number) => void>());
+  React.useEffect(() => {
+    if (!ids) return;
+    return hardware().audio.levels(piloti, ids.split("\n"), (levels) => {
+      listeners.current.forEach((listener, id) => listener(levels.get(id) ?? 0));
+    });
+  }, [piloti, ids]);
+  return React.useCallback((id, onLevel) => {
+    listeners.current.set(id, onLevel);
+    return () => void listeners.current.delete(id);
+  }, []);
 }
 
 function ChoiceRow({
@@ -125,6 +107,8 @@ export function SoundPane() {
   const volume = audio?.volume ?? settings.volume;
   const muted = audio?.muted ?? settings.muted;
   const max = settings.soundOverAmplification ? 150 : 100;
+  const output = audio?.sinks.find((sink) => sink.active)?.id;
+  const source = useLevels([...(output ? [output] : []), ...(audio?.streams.map((stream) => stream.id) ?? [])].join("\n"));
   const setOutput = (next: number, mute: boolean) => {
     updateSettings({ volume: next, muted: mute });
     void hardware().audio.set(piloti, next, mute);
@@ -153,24 +137,10 @@ export function SoundPane() {
             value={volume}
             max={max}
             muted={muted}
-            onCommit={(next) => setOutput(next, muted)}
+            level={output ? { id: output, source } : undefined}
+            onChange={(next) => setOutput(next, muted)}
             onMute={(mute) => setOutput(volume, mute)}
           />
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Over-Amplification")}</GroupedFormRowTitle>
-              <GroupedFormRowDescription>{_("Allows more than 100%, with some distortion.")}</GroupedFormRowDescription>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.soundOverAmplification}
-                onCheckedChange={(on) => {
-                  updateSettings({ soundOverAmplification: Boolean(on) });
-                  if (!on && volume > 100) setOutput(100, muted);
-                }}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
 
@@ -185,7 +155,8 @@ export function SoundPane() {
                 value={stream.volume}
                 max={max}
                 muted={stream.muted}
-                onCommit={(next) => void hardware().audio.setStream(piloti, stream.id, next, stream.muted)}
+                level={{ id: stream.id, source }}
+                onChange={(next) => void hardware().audio.setStream(piloti, stream.id, next, stream.muted)}
                 onMute={(mute) => void hardware().audio.setStream(piloti, stream.id, stream.volume, mute)}
               />
             ))
@@ -224,9 +195,9 @@ export function SoundPane() {
             title={_("System Sounds Volume")}
             value={settings.soundEffectsVolume}
             max={100}
-            muted={!settings.eventSounds}
+            disabled={!settings.eventSounds}
+            onChange={(soundEffectsVolume) => updateSettings({ soundEffectsVolume })}
             onCommit={(soundEffectsVolume) => {
-              updateSettings({ soundEffectsVolume });
               playEventSound(piloti, "volume-pop", { ...settings, volume, muted, soundEffectsVolume });
             }}
           />

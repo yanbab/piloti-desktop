@@ -216,7 +216,7 @@ export const MenuBar = React.memo(function MenuBar() {
   const captureActivity = useCaptureActivity();
   const { statusItems } = usePlugins();
   const { compositor } = useCapabilities();
-  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "clock24Hour", "clockShowDate", "clockShowDay", "clockShowSeconds", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "volume", "wifiEnabled", "workspaceCount"]);
+  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "clock24Hour", "clockShowDate", "clockShowDay", "clockShowSeconds", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "soundOverAmplification", "volume", "wifiEnabled", "workspaceCount"]);
   const updateSettings = useUpdateSettings();
   // The compositor starts on its first keymap: put back the chosen one.
   React.useEffect(() => {
@@ -1390,7 +1390,7 @@ export const MenuBar = React.memo(function MenuBar() {
               if (e.deltaY === 0) return;
               e.preventDefault();
               const step = e.deltaY < 0 ? 5 : -5;
-              const next = Math.max(0, Math.min(100, settings.volume + step));
+              const next = Math.max(0, Math.min(settings.soundOverAmplification ? 150 : 100, settings.volume + step));
               updateSettings({ volume: next, muted: next === 0 });
             }}
             className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-none rounded-l-ui-control pl-2.5 pr-3 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"

@@ -11,6 +11,7 @@ import {
   type WifiDevice,
   type WifiNetwork as LibWifiNetwork,
 } from "@domicile-desktop/system-network/wifi";
+import { EVENT_SOUND_CLIENT } from "@/core/system/sound-theme";
 import { soundServer, type SoundServer } from "@domicile-desktop/system-audio/sound-server";
 import {
   connect as connectBluetooth,
@@ -59,7 +60,7 @@ export function watchSystemAudio(
         description: d.description,
         active: d === def,
       })),
-      streams: audio.playback.map((s) => ({
+      streams: audio.playback.filter((s) => s.application !== EVENT_SOUND_CLIENT).map((s) => ({
         id: s.id,
         name: s.application || s.title || s.id,
         volume: percent(s.volume),
@@ -67,6 +68,28 @@ export function watchSystemAudio(
       })),
     });
   });
+}
+
+/** Meters these outputs and streams, until stopped. */
+export function watchSystemAudioLevels(
+  piloti: Piloti,
+  ids: readonly string[],
+  onLevels: (levels: ReadonlyMap<string, number>) => void,
+): () => void {
+  const { server } = soundFor(piloti);
+  const meters = server.meters(onLevels);
+  const stop = server.watch((audio) => {
+    meters.meter(
+      new Map(ids.flatMap((id) => {
+        const meter = audio.meters.get(id);
+        return meter ? [[id, meter] as const] : [];
+      })),
+    );
+  });
+  return () => {
+    stop();
+    meters.stop();
+  };
 }
 
 /** Sets the default output's volume (0 to 100) and mute. */

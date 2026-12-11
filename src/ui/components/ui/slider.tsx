@@ -15,11 +15,14 @@ function Slider<Value extends number | readonly number[]>({
   variant = "default",
   size = "default",
   icon,
+  mark,
   ...props
 }: SliderPrimitive.Root.Props<Value> & {
   variant?: "default" | "capsule"
   size?: "default" | "sm"
   icon?: React.ReactNode
+  /** A value to show a tick at, e.g. 100 on a volume that goes beyond. */
+  mark?: number
 }) {
   const _values = Array.isArray(value)
     ? value
@@ -92,6 +95,18 @@ function Slider<Value extends number | readonly number[]>({
             </span>
           )}
         </SliderPrimitive.Track>
+        {mark !== undefined && (
+          // Where the thumb's middle is at that value: it is 20px wide.
+          <span
+            aria-hidden
+            data-slot="slider-mark"
+            style={{ insetInlineStart: `calc(10px + (100% - 20px) * ${(mark - min) / span})` }}
+            className={cn(
+              "pointer-events-none absolute top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/30 dark:bg-white/40",
+              isCapsule ? "h-5" : "h-3"
+            )}
+          />
+        )}
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"

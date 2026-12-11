@@ -63,7 +63,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     [portalRequests]
   );
   const { systemServices } = useCapabilities();
-  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "volume", "wifiEnabled"]);
+  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "soundOverAmplification", "volume", "wifiEnabled"]);
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
   const {
@@ -230,7 +230,8 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
               icon={<SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-3.5" />}
               className="flex-1"
               min={0}
-              max={100}
+              max={settings.soundOverAmplification ? 150 : 100}
+              mark={settings.soundOverAmplification ? 100 : undefined}
               value={[settings.muted ? 0 : settings.volume]}
               onValueChange={(val) => {
                 const next = Array.isArray(val) ? val[0] : val;

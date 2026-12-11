@@ -91,6 +91,8 @@ export interface Hardware {
   };
   audio: {
     watch(piloti: Piloti, onChange: (audio: AudioState) => void): Stop;
+    /** The loudness of these outputs and streams (by id), 0 to 1, while watched. */
+    levels(piloti: Piloti, ids: readonly string[], onLevels: (levels: ReadonlyMap<string, number>) => void): Stop;
     set(piloti: Piloti, volume: number, muted: boolean): Promise<void>;
     setDefaultSink(piloti: Piloti, sinkName: string): Promise<void>;
     setStream(piloti: Piloti, id: string, volume: number, muted: boolean): Promise<void>;

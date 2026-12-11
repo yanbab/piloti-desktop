@@ -20,7 +20,7 @@ export const webHardware: Hardware = {
     read: async () => null,
     watch: (_piloti, onChange) => subscribeWebBattery(onChange),
   },
-  audio: { watch: never, set: nothing, setDefaultSink: nothing, setStream: nothing },
+  audio: { watch: never, levels: never, set: nothing, setDefaultSink: nothing, setStream: nothing },
   brightness: { watch: never, set: nothing },
   powerProfile: { watch: never, set: nothing },
   wifi: { watch: never, setEnabled: nothing, scan: nothing, connect: async () => "connected" },

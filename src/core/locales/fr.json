@@ -1612,5 +1612,7 @@
   "Group": "Groupe",
   "Separate CPU group for apps": "Groupe processeur séparé pour les applications",
   "Keeps the desktop responsive under load. Applies to apps opened from now on.": "Garde le bureau réactif quand la machine est chargée. S’applique aux applications ouvertes désormais.",
-  "Wait": "Attente"
+  "Wait": "Attente",
+  "Mute": "Couper le son",
+  "Unmute": "Rétablir le son"
 }

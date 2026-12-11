@@ -47,7 +47,7 @@ import { cn } from "@/core/util/utils";
 export function SystemPane() {
   const piloti = usePiloti();
   const { simulatedHardware } = useCapabilities();
-  const { appScopes } = useDesktopSettings(["appScopes"]);
+  const { appScopes, soundOverAmplification, volume } = useDesktopSettings(["appScopes", "soundOverAmplification", "volume"]);
   const updateSettings = useUpdateSettings();
 
   const [preference, setPreference] = React.useState<LocalePreference>(() =>
@@ -207,6 +207,29 @@ export function SystemPane() {
                   </SelectContent>
                 </Select>
               )}
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+        </GroupedFormGroup>
+      </GroupedFormSection>
+
+      <GroupedFormSection>
+        <GroupedFormSectionTitle>{_("Sound")}</GroupedFormSectionTitle>
+        <GroupedFormGroup>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Over-Amplification")}</GroupedFormRowTitle>
+              <GroupedFormRowDescription>{_("Allows more than 100%, with some distortion.")}</GroupedFormRowDescription>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch
+                checked={soundOverAmplification}
+                onCheckedChange={(on) => {
+                  updateSettings({
+                    soundOverAmplification: Boolean(on),
+                    ...(!on && volume > 100 ? { volume: 100 } : {}),
+                  });
+                }}
+              />
             </GroupedFormRowControl>
           </GroupedFormRow>
         </GroupedFormGroup>

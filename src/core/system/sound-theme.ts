@@ -35,3 +35,6 @@ export async function listSoundThemes(files: XdgFileReader): Promise<SoundThemeI
   }
   return [...found].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** The sound server's name for our own event sounds, so they aren't listed among the apps. */
+export const EVENT_SOUND_CLIENT = "piloti-event-sound";

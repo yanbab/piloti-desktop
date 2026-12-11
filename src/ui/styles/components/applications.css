@@ -305,6 +305,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--font-ui-mono);
     font-size: var(--ui-font-body);
     font-variant-numeric: tabular-nums;
     color: var(--ui-label-secondary);
