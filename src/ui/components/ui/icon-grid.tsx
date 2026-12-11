@@ -70,7 +70,7 @@ import {
 } from "@/core/files/desktop-icons";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { EMBLEM_META, loadEmblemsMap, subscribeEmblems, type EmblemId } from "@/platform/shared/emblems";
+import { EMBLEM_META, loadEmblemsMap, subscribeEmblems, toGnomeEmblemName, type EmblemId } from "@/platform/shared/emblems";
 import { importFsFiles } from "@/platform/shared/fs-bridge";
 import { recordCreated } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -154,6 +154,22 @@ interface MarqueeState {
 const outsideWindow = (pt: { x: number; y: number }) =>
   pt.x < 0 || pt.y < 0 || pt.x >= window.innerWidth || pt.y >= window.innerHeight;
 
+/** Theme names of the emblems drawn on icons. */
+const THEME_EMBLEMS = ["emblem-favorite", "emblem-important", "emblem-symbolic-link", "emblem-unreadable"];
+
+/** A theme's emblem on a small disc, as Nautilus draws them. */
+function ThemeEmblem({ url, size, label }: { url: string; size: number; label?: string }) {
+  return (
+    <span
+      aria-label={label}
+      style={{ width: `${size}px`, height: `${size}px` }}
+      className="flex items-center justify-center rounded-full bg-neutral-200 dark:bg-neutral-600"
+    >
+      <img src={url} alt="" draggable={false} className="size-4/5 object-contain" />
+    </span>
+  );
+}
+
 export function IconGrid({
   items,
   mode = "spatial",
@@ -185,7 +201,8 @@ export function IconGrid({
   const host = useFilesHost();
   const settings = host.useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
   const { realFilesystem } = useCapabilities();
-  const { getAppIconUrl, xdgUserDirs } = host.useApps();
+  const { getAppIconUrl, ensureWaylandIcons, xdgUserDirs } = host.useApps();
+  React.useEffect(() => ensureWaylandIcons(THEME_EMBLEMS), [ensureWaylandIcons]);
   const { windows } = host.useWindows();
   const openFolderPaths = useOpenFolderPaths();
   const openFilePaths = React.useMemo(() => {
@@ -1307,7 +1324,7 @@ export function IconGrid({
                   />
                 );
               }}</LazyThumbnail>
-              {item.isSymlink && (
+              {item.isSymlink && !getAppIconUrl("emblem-symbolic-link") && (
                 <span
                   aria-hidden
                   title={item.isBrokenSymlink ? _("Broken symbolic link") : _("Symbolic link")}
@@ -1357,10 +1374,17 @@ export function IconGrid({
                   )}
                 </div>
               )}
-              {item.path && (emblemsMap[item.path] ?? []).length > 0 && (
+              {item.path && ((emblemsMap[item.path] ?? []).length > 0 || item.isSymlink) && (
                 <div
-                  className="pointer-events-none absolute -top-1 -right-1 z-10 flex flex-col items-center"
+                  className="pointer-events-none absolute -top-1 -right-2 z-10 flex flex-col items-center gap-0.5"
                 >
+                  {[
+                    item.isSymlink && "emblem-symbolic-link",
+                    item.isBrokenSymlink && "emblem-unreadable",
+                  ].map((name) => {
+                    const url = name && getAppIconUrl(name);
+                    return url ? <ThemeEmblem key={name} url={url} size={emblemSize} /> : null;
+                  })}
                   {(emblemsMap[item.path] ?? [])
                     .map((emblemId, emblemIdx) => {
                       const meta = EMBLEM_META[emblemId];
@@ -1376,6 +1400,11 @@ export function IconGrid({
                             : emblemId === "work"
                               ? BriefcaseIcon
                               : TagIcon;
+                      // The icon theme's emblem, as other file managers draw it.
+                      const themed = getAppIconUrl(toGnomeEmblemName(emblemId));
+                      if (themed) {
+                        return <ThemeEmblem key={emblemId} url={themed} size={emblemSize} label={meta.label} />;
+                      }
                       return (
                         <span
                           key={emblemId}

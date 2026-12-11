@@ -22,6 +22,9 @@ export function entryVisual(entry: WebVfsEntry) {
   if (Array.isArray(place) && place.length > 0) {
     return { iconName: "folder" as const, iconCandidates: place as readonly string[] };
   }
+  if (entry.isBrokenSymlink) {
+    return { iconName: "notes" as const, iconCandidates: ["inode-symlink", "text-x-generic"] };
+  }
   return inferFileVisual(entry.name, entry.kind, getVfsContentType(entry), {
     isEmpty: isVfsEntryEmpty(entry),
   });

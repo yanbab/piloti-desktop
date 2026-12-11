@@ -1,4 +1,5 @@
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
+import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 
 export type IconGridMode = "spatial" | "flow";
 
@@ -410,7 +411,33 @@ export function sortDesktopItems<
   });
 }
 
+/** Types whose generic icon is the script one (`/usr/share/mime/generic-icons`). */
+const SCRIPT_TYPES = new Set([
+  "application/json", "application/x-shellscript", "application/x-yaml", "application/toml",
+  "application/sql", "application/javascript", "text/javascript", "text/x-python",
+]);
+
+/** A file's icon: its type's own names (`text-x-python`), then the family's. */
 export function inferFileVisual(
+  name: string,
+  fileType: "file" | "directory",
+  contentType?: string,
+  options?: { isEmpty?: boolean }
+): {
+  iconName: AppSymbolName;
+  iconCandidates: readonly string[];
+} {
+  const visual = familyVisual(name, fileType, contentType, options);
+  if (fileType === "directory" || options?.isEmpty) return visual;
+  const mime = contentType?.split(";")[0]?.trim().toLowerCase() || inferMimeType(name, fileType);
+  if (mime === "application/octet-stream") return visual;
+  // Ogg files are told apart by content elsewhere; Vorbis is the usual one.
+  const aliases = mime === "audio/ogg" ? ["audio-x-vorbis+ogg"] : [];
+  const own = [mime.replace("/", "-"), ...aliases, ...(SCRIPT_TYPES.has(mime) ? ["text-x-script"] : [])];
+  return { ...visual, iconCandidates: [...new Set([...own, ...visual.iconCandidates])] };
+}
+
+function familyVisual(
   name: string,
   fileType: "file" | "directory",
   contentType?: string,
@@ -511,7 +538,7 @@ export function inferFileVisual(
       iconCandidates: ["video-x-generic", "gnome-mime-video", "text-x-generic"],
     };
   }
-  if (/\.(mp3|wav|flac|m4a|ogg|aac)$/.test(lower)) {
+  if (/\.(mp3|wav|flac|m4a|ogg|oga|opus|aac)$/.test(lower)) {
     return {
       iconName: "sparkles",
       iconCandidates: ["audio-x-generic", "gnome-mime-audio", "text-x-generic"],

@@ -170,7 +170,7 @@ describe("desktop-icons spatial grid helpers", () => {
     expect(emptyTxt.iconCandidates).toContain("text-x-generic");
 
     const nonEmptyTxt = inferFileVisual("notes.txt", "file", "text/plain", { isEmpty: false });
-    expect(nonEmptyTxt.iconCandidates[0]).toBe("text-x-generic");
+    expect(nonEmptyTxt.iconCandidates.slice(0, 2)).toEqual(["text-plain", "text-x-generic"]);
 
     const zeroMime = inferFileVisual("README", "file", "application/x-zerosize");
     expect(zeroMime.iconCandidates[0]).toBe("application-x-zerosize");

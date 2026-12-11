@@ -178,9 +178,7 @@ describe("web-vfs", () => {
     );
     expect(audio.metadata?.["standard::content-type"]).toBe("audio/webm");
     expect(getVfsContentType(audio)).toBe("audio/webm");
-    expect(inferFileVisual(audio.name, audio.kind, getVfsContentType(audio)).iconCandidates[0]).toBe(
-      "audio-x-generic"
-    );
+    expect(inferFileVisual(audio.name, audio.kind, getVfsContentType(audio)).iconCandidates).toContain("audio-x-generic");
 
     const video = writeVfsTextFile(
       `${WEB_VFS_HOME}/Desktop/Screencast.webm`,
@@ -196,9 +194,7 @@ describe("web-vfs", () => {
     expect(getVfsImageThumbnailUrl(video.name, video.content, video.metadata)).toBe(
       "data:image/jpeg;base64,/9j/4AAQ"
     );
-    expect(inferFileVisual(video.name, video.kind, getVfsContentType(video)).iconCandidates[0]).toBe(
-      "video-x-generic"
-    );
+    expect(inferFileVisual(video.name, video.kind, getVfsContentType(video)).iconCandidates).toContain("video-x-generic");
   });
 
   it("tracks VFS file accessCount across opens", () => {

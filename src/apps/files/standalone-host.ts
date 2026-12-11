@@ -33,6 +33,40 @@ import {
 import { discoverXdgUserDirs, type XdgUserDir } from "@/core/xdg/xdg-user-dirs";
 import type { FilesActions, FilesApps, FilesHost, FilesNotify } from "@/ui/components/files-host";
 
+const BLANK_ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/%3E";
+
+/**
+ * The icons of the current look, so a new window has them at once and reads the
+ * theme only when the theme, accent or mode changed. In the page's storage,
+ * which it can read before its first paint (a settings file arrives too late).
+ */
+const ICON_CACHE_KEY = "piloti.folders.icon-cache";
+
+interface IconCache {
+  installed: string[];
+  theme: string;
+  accent?: string;
+  /** `null`: the theme has no such icon. */
+  icons: [string, string | null][];
+}
+
+function readIconCache(): IconCache | null {
+  try {
+    const cache = JSON.parse(localStorage.getItem(ICON_CACHE_KEY) ?? "null") as IconCache | null;
+    return Array.isArray(cache?.installed) && Array.isArray(cache.icons) ? cache : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeIconCache(cache: IconCache): void {
+  try {
+    localStorage.setItem(ICON_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Full or unavailable: the next window reads the theme first.
+  }
+}
+
 type IconFiles = Parameters<typeof buildXdgIconThemeIndex>[0];
 type UserDirFiles = Parameters<typeof discoverXdgUserDirs>[0];
 
@@ -96,8 +130,9 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
   void discoverXdgUserDirs(port.files).then((xdgUserDirs) => apps.set({ ...apps.get(), xdgUserDirs }));
 
   // Icons as the shell draws them: the theme's folder for this mode and accent,
-  // read again when one of those changes.
-  let installed: readonly string[] = [];
+  // read again only when one of those changes.
+  const cached = readIconCache();
+  let installed: readonly string[] = cached?.installed ?? [];
   const dark = () =>
     typeof document !== "undefined"
       ? document.documentElement.classList.contains("dark")
@@ -112,12 +147,35 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
   let look = iconLook();
   let index: ReturnType<typeof buildXdgIconThemeIndex> | null = null;
   let icons = new Map<string, string | null>();
+  // The icons of the look before, shown until the new ones are read.
+  let previous = new Map<string, string | null>();
+  const pending = new Set<string>();
+  const fresh = cached?.theme === look.theme && cached.accent === look.accent;
+  if (fresh) icons = new Map(cached.icons);
+  let saving: ReturnType<typeof setTimeout> | undefined;
+  const saveSoon = () => {
+    clearTimeout(saving);
+    saving = setTimeout(() => {
+      const drawn = [...icons].filter(([name]) => !pending.has(name));
+      writeIconCache({ installed: [...installed], theme: look.theme, accent: look.accent, icons: drawn });
+    }, 500);
+  };
   const loadIcon = (name: string) => {
     if (icons.has(name)) return;
     const cache = icons;
-    const { theme, accent } = look;
     cache.set(name, null);
+    pending.add(name);
+    const done = () => {
+      if (cache !== icons) return;
+      pending.delete(name);
+      apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
+      saveSoon();
+    };
     void (async () => {
+      // Only once the theme's variants are known: no icons of another look first.
+      await ready;
+      if (cache !== icons) return;
+      const { theme, accent } = look;
       const themes = await (index ??= buildXdgIconThemeIndex(port.files, appIconThemes({ iconTheme: theme })));
       const path = lookupXdgIconPath(themes, name, 64, 1);
       if (!path) return;
@@ -126,30 +184,43 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       if (accent) url = tintIconDataUrl(url, accent, config);
       if (!url || cache !== icons) return;
       cache.set(name, url);
-      apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
-    })().catch(() => undefined);
+    })().catch(() => undefined).finally(done);
   };
   const lookChanged = () => {
     const next = iconLook();
     if (next.theme === look.theme && next.accent === look.accent) return;
     look = next;
     index = null;
+    previous = new Map([...previous, ...[...icons].filter(([, url]) => url)]);
     icons = new Map();
+    pending.clear();
     apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
   };
-  void listInstalledThemes(port.files)
-    .then((themes) => {
-      installed = [...themes.icons, ...themes.hiddenIcons];
-      lookChanged();
-    })
-    .catch(() => undefined);
-  settings.subscribe(lookChanged);
+  const listThemes = () =>
+    listInstalledThemes(port.files)
+      .then((themes) => {
+        installed = [...themes.icons, ...themes.hiddenIcons];
+        lookChanged();
+      })
+      .catch(() => undefined);
+  const ready = fresh ? Promise.resolve() : listThemes();
+  let chosen = settings.get().iconTheme;
+  settings.subscribe(() => {
+    // Another theme may have been installed since the last listing.
+    if (settings.get().iconTheme !== chosen) {
+      chosen = settings.get().iconTheme;
+      void listThemes();
+    }
+    lookChanged();
+  });
   if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
     new MutationObserver(lookChanged).observe(document.documentElement, { attributeFilter: ["class"] });
   }
   const getAppIconUrl = (name: string | undefined) => {
     if (!name) return undefined;
     if (!icons.has(name)) loadIcon(name);
+    // Blank while it is read, so no drawn stand-in flashes before the theme's icon.
+    if (pending.has(name)) return previous.get(name) ?? BLANK_ICON;
     return icons.get(name) ?? undefined;
   };
   const ensureWaylandIcons = (ids: readonly string[]) => ids.forEach(loadIcon);

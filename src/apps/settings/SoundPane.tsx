@@ -82,12 +82,12 @@ function ChoiceRow({
 }) {
   return (
     <GroupedFormRow>
-      <GroupedFormRowLabel>
+      <GroupedFormRowLabel className="shrink-0">
         <GroupedFormRowTitle>{title}</GroupedFormRowTitle>
       </GroupedFormRowLabel>
-      <GroupedFormRowControl>
+      <GroupedFormRowControl className="min-w-0">
         <Select value={value} items={[...items]} onValueChange={(next) => next != null && onChange(String(next))}>
-          <SelectTrigger variant="borderless" aria-label={title}>
+          <SelectTrigger variant="borderless" aria-label={title} className="max-w-72 min-w-0 *:data-[slot=select-value]:truncate">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

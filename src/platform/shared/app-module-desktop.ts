@@ -62,9 +62,12 @@ export async function openDesktopSettings(
     },
     /** Calls `onChange` when a desktop setting changes. Returns stop. */
     watch(onChange: (settings: DesktopSettings) => void): () => void {
+      // Each watcher remembers what it was told: the page and its app both watch.
+      let seen = raw;
       const apply = (next: string | null) => {
-        if (next === raw) return;
         raw = next;
+        if (next === seen) return;
+        seen = next;
         onChange(desktopSettingsFrom(raw));
       };
       return backend
