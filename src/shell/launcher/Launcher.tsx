@@ -75,6 +75,7 @@ const MAX_RECENT_LAUNCHES = 6;
 const MAX_QUERY_HISTORY = 20;
 
 interface LauncherPersistedState {
+  width?: number;
   queryHistory?: string[];
   recentLaunches?: string[];
   height?: number;
@@ -87,6 +88,8 @@ function readLauncherState(): LauncherPersistedState {
   );
   return fromVfs && typeof fromVfs === "object" ? fromVfs : {};
 }
+
+const MIN_WIDTH = 312;
 
 function writeLauncherStatePatch(patch: Partial<LauncherPersistedState>): void {
   try {
@@ -432,8 +435,10 @@ export const Launcher = React.memo(function Launcher() {
     [searchQuery]
   );
 
+  // While it fades out the launcher keeps what it showed.
+  const shownSections = React.useRef<{ heading: string; items: PaletteEntry[] }[]>([]);
   const sections = React.useMemo(() => {
-    if (!launcherOpen) return [];
+    if (!launcherOpen) return shownSections.current;
     const out: { heading: string; items: PaletteEntry[] }[] = [];
 
     if (mathResult && searches("calculator")) {
@@ -1068,6 +1073,7 @@ export const Launcher = React.memo(function Launcher() {
       });
     }
 
+    shownSections.current = out;
     return out;
   }, [
     launcherOpen,
@@ -1153,6 +1159,9 @@ export const Launcher = React.memo(function Launcher() {
     normalizeSavedListHeight(readLauncherState().height),
   );
 
+  const [width, setWidth] = React.useState<number>(() =>
+    Math.max(MIN_WIDTH, readLauncherState().width ?? MIN_WIDTH),
+  );
   const [popupOffset, setPopupOffset] = React.useState<{ x: number; y: number }>(() =>
     normalizeSavedOffset(readLauncherState().offset),
   );
@@ -1243,6 +1252,24 @@ export const Launcher = React.memo(function Launcher() {
     };
   }, [placePopupOffset, launcherOpen, listHeight, popupOffset.x, popupOffset.y]);
 
+  React.useLayoutEffect(() => {
+    const popup = searchHeaderRef.current?.closest<HTMLElement>('[data-slot="dropdown-menu-content"]');
+    if (popup) popup.style.width = `${Math.min(width, window.innerWidth - 16)}px`;
+  }, [width, launcherOpen]);
+
+  // Any press elsewhere closes it, also one the menu never hears (a floating
+  // video, a window's surface).
+  React.useEffect(() => {
+    if (!launcherOpen) return;
+    const onPress = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-menu="launcher"], [data-launcher-toggle], [data-menubar-nav="launcher"]')) return;
+      setLauncherOpen(false);
+    };
+    window.addEventListener("pointerdown", onPress, true);
+    return () => window.removeEventListener("pointerdown", onPress, true);
+  }, [launcherOpen, setLauncherOpen]);
+
   const handleHeaderDragPointerDown = (
     e: React.PointerEvent<HTMLDivElement>
   ) => {
@@ -1302,6 +1329,38 @@ export const Launcher = React.memo(function Launcher() {
     };
   }, [launcherOpen, popupOffset.x, popupOffset.y, measureListRoom]);
   const shownListHeight = Math.min(listHeight, listRoom);
+
+  /** A side or corner pulled: `side` -1 is the left, 1 the right. The popup hangs by its right edge. */
+  const handleSidePointerDown = (side: -1 | 1, corner: boolean) => (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startWidth = width;
+    const startOffset = popupOffsetRef.current;
+    const startHeight = listRef.current?.offsetHeight ?? shownListHeight;
+    const maxHeight = Number.isFinite(listRoom) ? listRoom : Math.max(240, window.innerHeight - 140);
+    const next = (dx: number) => {
+      const w = Math.round(Math.min(window.innerWidth - 16, Math.max(MIN_WIDTH, startWidth + side * dx)));
+      return { w, offset: { x: startOffset.x + (side > 0 ? w - startWidth : 0), y: startOffset.y } };
+    };
+    startPointerDrag(e, {
+      threshold: 0,
+      onMove: (_ev, { dx, dy }) => {
+        const { w, offset } = next(dx);
+        setWidth(w);
+        setPopupOffset(offset);
+        if (corner) setListHeight(computeResizedListHeight(startHeight, dy, maxHeight));
+      },
+      onEnd: (_ev, { dx, dy, moved }) => {
+        if (!moved) return;
+        const { w, offset } = next(dx);
+        writeLauncherStatePatch({
+          width: w,
+          offset,
+          ...(corner ? { height: computeResizedListHeight(startHeight, dy, maxHeight) } : {}),
+        });
+      },
+    });
+  };
 
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -1420,13 +1479,18 @@ export const Launcher = React.memo(function Launcher() {
             setHistoryIndex(-1);
             setSearchQuery(val);
           }}
+          onClear={() => {
+            setHistoryIndex(-1);
+            setSearchQuery("");
+            inputRef.current?.focus();
+          }}
           completion={activeCompletionItem?.label}
           onAcceptCompletion={setSearchQuery}
         />
       </div>
       <CommandList
         ref={listRef}
-        style={{ maxHeight: `${shownListHeight}px` }}
+        style={{ height: `${shownListHeight}px`, maxHeight: `${shownListHeight}px` }}
       >
         {sections.length === 0 ? (
           <div className="py-6 text-center text-ui-body text-ui-label-secondary">
@@ -1475,10 +1539,28 @@ export const Launcher = React.memo(function Launcher() {
           // Back to the default size and place.
           setListHeight(DEFAULT_LIST_HEIGHT);
           setPopupOffset({ x: 0, y: 0 });
-          writeLauncherStatePatch({ height: DEFAULT_LIST_HEIGHT, offset: { x: 0, y: 0 } });
+          setWidth(MIN_WIDTH);
+          writeLauncherStatePatch({ height: DEFAULT_LIST_HEIGHT, width: MIN_WIDTH, offset: { x: 0, y: 0 } });
         }}
         className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize select-none"
       />
+      {([-1, 1] as const).map((side) => (
+        <React.Fragment key={side}>
+          <div
+            aria-hidden
+            onPointerDown={handleSidePointerDown(side, false)}
+            className={cn("absolute inset-y-0 w-1.5 cursor-ew-resize select-none", side < 0 ? "left-0" : "right-0")}
+          />
+          <div
+            aria-hidden
+            onPointerDown={handleSidePointerDown(side, true)}
+            className={cn(
+              "absolute bottom-0 size-3 select-none",
+              side < 0 ? "left-0 cursor-nesw-resize" : "right-0 cursor-nwse-resize",
+            )}
+          />
+        </React.Fragment>
+      ))}
     </Command>
   );
 });

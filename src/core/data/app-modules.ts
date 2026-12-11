@@ -52,7 +52,7 @@ export const APP_MODULES: readonly AppModuleDef[] = [
     // Its own header, so the coloured background reaches the top.
     csd: true,
     drag: { left: 96, right: 96, height: 36 },
-    size: { width: 560, height: 520 },
+    size: { width: 600, height: 700 },
   },
   // DevTools' trace of the shell: reads it over the app contract (`devlog.read`).
   {

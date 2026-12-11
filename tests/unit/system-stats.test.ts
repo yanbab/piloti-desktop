@@ -3,7 +3,7 @@ import {
   appUsage,
   carryPss,
   cpuPercent,
-  desktopUsage,
+  appProcessIds, desktopUsage,
   serviceUsage,
   parseSystemSample,
   remainingUsage,
@@ -92,6 +92,22 @@ function session(ticks: number, extra: string[] = []) {
     ]),
   )!;
 }
+
+describe("an app in a scope of its own", () => {
+  const scope = "/user.slice/user@1000.service/app.slice/app-flatpak-org.gnome.Calendar-1.scope";
+  const processes = new Map([
+    [1, { ppid: 0, name: "bwrap", ticks: 0, rssKb: 1, cgroup: scope }],
+    [2, { ppid: 1, name: "gnome-calendar", ticks: 0, rssKb: 1, cgroup: scope }],
+    [3, { ppid: 0, name: "xdg-dbus-proxy", ticks: 0, rssKb: 1, cgroup: scope }],
+    [4, { ppid: 0, name: "other", ticks: 0, rssKb: 1, cgroup: "/user.slice/session-2.scope" }],
+  ]);
+
+  it("includes the sandbox around its window's process", () => {
+    const sample = { processes } as unknown as Parameters<typeof appProcessIds>[0];
+    const owned = appProcessIds(sample, new Map([["calendar", [2]]]));
+    expect(owned.get("calendar")?.sort()).toEqual([1, 2, 3]);
+  });
+});
 
 describe("desktop usage", () => {
   // Counted: 11 domicile, 12 engine, 13 compositor, 14 dconf, 15 Xwayland, 18 the

@@ -248,6 +248,9 @@
     <key name="muted" type="b">
       <default>false</default>
     </key>
+    <key name="app-scopes" type="b">
+      <default>true</default>
+    </key>
     <key name="brightness" type="d">
       <default>95.0</default>
     </key>

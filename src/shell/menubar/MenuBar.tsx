@@ -1352,7 +1352,7 @@ export const MenuBar = React.memo(function MenuBar() {
         >
           <DropdownMenuTrigger
             data-menubar-nav="launcher"
-            aria-label={`${_("Launcher")} (Alt+Space)`}
+            aria-label={`${_("Launcher")} (Super)`}
             className="flex h-full shrink-0 cursor-default items-center rounded-ui-control px-2 outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
             <SymbolicIcon name="view-app-grid" fallback={LayoutGridIcon} className="size-4 text-ui-label/90 dark:text-white/90" />

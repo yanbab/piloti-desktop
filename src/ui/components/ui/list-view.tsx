@@ -115,17 +115,23 @@ function ListViewHeader<K extends string>({
 function ListViewRow({
   className,
   selected = false,
+  plain = false,
   ...props
-}: React.ComponentProps<"tr"> & { selected?: boolean }) {
+}: React.ComponentProps<"tr"> & {
+  selected?: boolean
+  /** As in Folders' list: no line between rows, nothing on hover. */
+  plain?: boolean
+}) {
   return (
     <tr
       data-slot="list-view-row"
       data-selected={selected || undefined}
       className={cn(
-        "group cursor-default border-b border-ui-separator/40 transition-colors",
+        "group cursor-default transition-colors",
+        !plain && "border-b border-ui-separator/40",
         selected
           ? "bg-ui-accent/20 text-ui-label"
-          : "hover-fill:bg-black/4 dark:hover-fill:bg-white/5",
+          : !plain && "hover-fill:bg-black/4 dark:hover-fill:bg-white/5",
         className
       )}
       {...props}

@@ -678,7 +678,7 @@ export const Dock = React.memo(function Dock() {
       pushNotification({
         appName: name,
         summary: _("%s did not start").replace("%s", name),
-        body: _("No window appeared within 15 seconds."),
+        body: _("No window appeared within 20 seconds."),
       });
     });
   }, [pushNotification]);
@@ -900,7 +900,7 @@ export const Dock = React.memo(function Dock() {
         >
           {/* Launcher Quick Tile (always uses the built-in 3x3 App Grid, never XDG-themed) */}
           <DockItem
-            label={_("Launcher (Alt+Space)")}
+            label={_("Launcher (Super)")}
             data-launcher-toggle=""
             onClick={() => setLauncherOpen((open) => !open)}
           >

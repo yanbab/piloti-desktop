@@ -73,6 +73,7 @@ import { useIconThemeVariant } from "@/ui/hooks/use-icon-theme-variant";
 import { hardware } from "@/platform/shared/hardware";
 import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
 import { startBootPhase } from "@/core/util/perf-log";
+import { setAppScopes } from "@/core/apps/app-scope";
 import { applyColors, applyFonts, applyInterface, resolveTheme } from "@/core/config/appearance";
 import { subscribeLocale } from "@/core/util/i18n";
 import type { DesktopIconAlign } from "@/core/files/desktop-icons";
@@ -819,6 +820,8 @@ export function useSettingsValue(options?: {
     const timer = window.setInterval(updateTime, 60_000);
     return () => window.clearInterval(timer);
   }, [systemServices, settings.themeMode]);
+
+  React.useEffect(() => setAppScopes(settings.appScopes), [settings.appScopes]);
 
   const resolvedTheme = resolveTheme(
     settings.themeMode,

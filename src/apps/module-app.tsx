@@ -3,6 +3,7 @@
  * followed as they change, the app's host, and its window chrome. A module's
  * `main.tsx` says what to draw.
  */
+import { setAppScopes } from "@/core/apps/app-scope";
 import "@/ui/styles/globals.css";
 import { mount } from "@domicile-desktop/react/mount";
 import { useAppDomicile } from "@domicile-desktop/react/domicile-provider";
@@ -107,6 +108,7 @@ export function mountModuleApp(
           });
         });
         let settings = module.desktop.current();
+        setAppScopes(settings.appScopes);
         applyLook(settings, files);
         let visible = true;
         const host = options.decorations === "host";
@@ -149,6 +151,7 @@ export function mountModuleApp(
         setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
         module.desktop.watch((next) => {
           applyLook((settings = next), files);
+          setAppScopes(next.appScopes);
           wco?.set(geometry());
           setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
         });

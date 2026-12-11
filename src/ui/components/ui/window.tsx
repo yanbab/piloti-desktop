@@ -17,6 +17,9 @@ type WindowSize = { width: number; height: number }
 
 type WindowInsets = { top?: number; right?: number; bottom?: number; left?: number }
 
+/** Where a window would go: a half, the whole screen, or its width at full height. */
+export type SnapPreview = "left" | "right" | "full" | { left: number; width: number }
+
 type ResizeEdge = "n" | "e" | "s" | "w" | "ne" | "se" | "sw" | "nw"
 
 type WindowHandle = {
@@ -317,7 +320,7 @@ function Window({
   maximized?: boolean
   maximizeInsets?: WindowInsets
   buttonLayout?: string
-  onSnapPreviewChange?: (zone: "left" | "right" | "full" | null) => void
+  onSnapPreviewChange?: (zone: SnapPreview | null) => void
   onSnapCommit?: (zone: "left" | "right" | "full") => void
   /** The pointer while the window is carried; null when the drag ends. */
   onDragPointer?: (pointer: { x: number; y: number } | null) => void
@@ -607,9 +610,14 @@ function Window({
     // Mutate the DOM node directly during resize so React doesn't re-render on every pointermove.
     const full = state.fullHeight
     // Within a few pixels: the pointer cannot leave the screen.
+    const wasAtScreenEdge = state.atScreenEdge
     state.atScreenEdge = Boolean(
       full && (edge === "n" ? clientY <= full.top + 4 : clientY >= full.bottom - 4)
     )
+    // The same preview as for a window moved to an edge: here, the full height.
+    if (state.atScreenEdge !== wasAtScreenEdge) {
+      onSnapPreviewChange?.(state.atScreenEdge ? { left: nextCorner.x, width } : null)
+    }
 
     const node = element.current
     if (node) {
@@ -1028,6 +1036,7 @@ function Window({
       move(finishedDrag.latest)
     }
     if (finishedResize?.atScreenEdge && finishedResize.fullHeight) {
+      onSnapPreviewChange?.(null)
       const { y, height } = finishedResize.fullHeight
       setFrame(
         { width: finishedResize.latestSize.width, height },

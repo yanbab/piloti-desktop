@@ -27,6 +27,8 @@ export interface SystemSample {
   /** Finer `/proc/meminfo` figures and compressed memory; absent in older samples. */
   mem?: MemoryDetail;
   processes: Map<number, ProcessSample>;
+  /** Per control group, the share of the last 10 s its processes waited for a CPU, 0 to 100. */
+  cpuWait?: Map<string, number>;
   /** The process that read the sample: a descendant of the desktop it runs in. */
   selfPid?: number;
 }
@@ -69,6 +71,7 @@ export function parseSystemSample(raw: string): SystemSample | null {
   const cgroups: [number, string][] = [];
   const pss: [number, number][] = [];
   let selfPid: number | undefined;
+  const cpuWait = new Map<string, number>();
 
   for (const line of raw.split("\n")) {
     if (/^\d+$/.test(line)) {
@@ -99,6 +102,10 @@ export function parseSystemSample(raw: string): SystemSample | null {
       zram.seen = true;
     } else if (/^\d+ \(/.test(line)) {
       stats.push(line);
+    } else if (line.startsWith("psi ")) {
+      // `psi some avg10=… avg60=… avg300=… total=… <cgroup>`
+      const found = /^psi some avg10=([\d.]+) \S+ \S+ \S+ (.*)$/.exec(line);
+      if (found) cpuWait.set(found[2]!, Number(found[1]));
     } else if (line.startsWith("self ")) {
       selfPid = Number(line.slice(5));
     } else if (line.startsWith("/proc/")) {
@@ -152,6 +159,7 @@ export function parseSystemSample(raw: string): SystemSample | null {
           zramUsedKb: Math.round(zram.used),
         },
         processes,
+        ...(cpuWait.size ? { cpuWait } : {}),
         ...(selfPid ? { selfPid } : {}),
       }
     : null;
@@ -171,6 +179,9 @@ export function cpuPercent(prev: SystemSample, next: SystemSample): number {
   if (total <= 0) return 0;
   return Math.min(100, Math.max(0, (1 - (next.cpuIdle - prev.cpuIdle) / total) * 100));
 }
+
+/** A systemd scope made for one launched app. */
+const APP_SCOPE = /\/app\.slice\/(?:.*\/)?[^/]*\.scope$/;
 
 function childrenOf(sample: SystemSample): Map<number, number[]> {
   const children = new Map<number, number[]>();
@@ -196,7 +207,8 @@ function usageOf(prev: SystemSample, next: SystemSample, pids: Iterable<number>)
 }
 
 /**
- * Each app's processes: those of its windows and all their children. A child
+ * Each app's processes: those of its windows, all their children, and the rest
+ * of the app's own systemd scope (a Flatpak's sandbox sits above it). A child
  * that is another app's process (a program started from a terminal) belongs to
  * that app only. Apps with no live process are left out.
  */
@@ -211,6 +223,14 @@ export function appProcessIds(
 
   for (const [appId, pids] of appPids) {
     const queue = pids.filter((pid) => sample.processes.has(pid));
+    const scopes = new Set(
+      queue.map((pid) => sample.processes.get(pid)!.cgroup).filter((group) => group && APP_SCOPE.test(group)),
+    );
+    if (scopes.size > 0) {
+      for (const [pid, proc] of sample.processes) {
+        if (scopes.has(proc.cgroup) && !roots.has(pid)) queue.push(pid);
+      }
+    }
     const own: number[] = [];
     for (let pid = queue.pop(); pid !== undefined; pid = queue.pop()) {
       if (counted.has(pid)) continue;
@@ -240,6 +260,34 @@ export interface NamedUsage extends ProcessUsage {
   /** Unique in its list. */
   key: string;
   name: string;
+}
+
+/**
+ * The CPU group a process is in: `apps` for a launched app's own scope,
+ * `session` for the desktop's login session (see `app-scope.ts`).
+ */
+export type ProcessGroup = "apps" | "session" | "system";
+
+export function processGroup(cgroup: string | undefined): ProcessGroup | undefined {
+  if (!cgroup) return undefined;
+  if (/\/app\.slice\//.test(cgroup)) return "apps";
+  return /\/session-[^/]*\.scope/.test(cgroup) ? "session" : "system";
+}
+
+/** These processes added up by name, with how many share it. */
+export function usageByName(prev: SystemSample, next: SystemSample, pids: Iterable<number>): NamedUsage[] {
+  const groups = new Map<string, number[]>();
+  for (const pid of pids) {
+    const { name } = next.processes.get(pid)!;
+    const group = groups.get(name);
+    if (group) group.push(pid);
+    else groups.set(name, [pid]);
+  }
+  return Array.from(groups, ([name, list]) => ({
+    key: name,
+    name: list.length > 1 ? `${name} × ${list.length}` : name,
+    ...usageOf(prev, next, list),
+  }));
 }
 
 /** Each of these processes on its own. */
@@ -323,7 +371,7 @@ export function desktopProcessIds(
   const root = desktopRoot(next);
   if (root === undefined) return null;
   const children = childrenOf(next);
-  const apps = new Set(Array.from(appPids.values()).flat());
+  const apps = new Set([...appPids.values(), ...appProcessIds(next, appPids).values()].flat());
   const sessionTty = next.processes.get(root)!.tty;
   const own = new Set<number>();
   const queue = [root];

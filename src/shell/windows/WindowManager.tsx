@@ -41,6 +41,7 @@ import {
   WindowContextProvider,
   type WindowContextValue,
   type WindowHandle,
+  type SnapPreview,
   WindowMain,
   type WindowResizeEdge,
 } from "@/ui/components/ui/window";
@@ -470,7 +471,7 @@ export function WindowManager() {
 
   const [modifierGrabActive, setModifierGrabActive] = React.useState(false);
   const [snapPreview, setSnapPreview] = React.useState<
-    "left" | "right" | "full" | null
+    SnapPreview | null
   >(null);
 
   React.useEffect(() => {
@@ -866,6 +867,7 @@ export function WindowManager() {
           aria-hidden="true"
           style={{
             bottom: `${bottomDockClearance + 6}px`,
+            ...(typeof snapPreview === "object" ? snapPreview : null),
           }}
           className={cn(
             "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-settle)]",

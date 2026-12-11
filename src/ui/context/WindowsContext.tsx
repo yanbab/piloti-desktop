@@ -1,3 +1,4 @@
+import { STARTUP_TIMEOUT_MS } from "@/core/apps/startup-notification";
 import { getWorkArea } from "@/core/windows/window-presentation";
 import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
@@ -1186,7 +1187,7 @@ export function useWindowsValue(
         pendingModuleTabsRef.current.push({
           group: windowId.slice("browser:".length),
           moduleId,
-          until: Date.now() + 15_000,
+          until: Date.now() + STARTUP_TIMEOUT_MS,
         });
         piloti.browser.openApp(demoAppModuleUrl(moduleId), {
           id: mod.appId ?? mod.id,
@@ -1198,7 +1199,7 @@ export function useWindowsValue(
         group: windowId.slice("browser:".length),
         moduleId,
         // A module starts as a process of its own: give it time.
-        until: Date.now() + 15_000,
+        until: Date.now() + STARTUP_TIMEOUT_MS,
       });
       void openAppModule(piloti, moduleId)
         .catch(() => false)

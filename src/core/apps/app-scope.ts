@@ -8,4 +8,12 @@ const IN_APP_SCOPE =
   '[ -S "$XDG_RUNTIME_DIR/systemd/private" ] && command -v systemd-run >/dev/null && ' +
   'exec systemd-run --user --scope --quiet --collect --slice=app.slice -- "$@"; exec "$@"';
 
-export const inAppScope = (argv: readonly string[]): string[] => ["sh", "-c", IN_APP_SCOPE, "sh", ...argv];
+let enabled = true;
+
+/** Settings ▸ System can turn it off, to compare. */
+export function setAppScopes(next: boolean): void {
+  enabled = next;
+}
+
+export const inAppScope = (argv: readonly string[]): string[] =>
+  enabled ? ["sh", "-c", IN_APP_SCOPE, "sh", ...argv] : [...argv];

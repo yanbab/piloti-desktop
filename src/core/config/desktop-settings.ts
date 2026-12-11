@@ -91,6 +91,8 @@ export interface DesktopSettings {
   volume: number;
   muted: boolean;
   /** XDG sound theme of the event sounds. */
+  /** Apps start in a systemd scope of their own (`app-scope.ts`). */
+  appScopes: boolean;
   soundTheme: string;
   eventSounds: boolean;
   /** 0 to 100, of the output volume. */
@@ -196,6 +198,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   gtkFontRgbaOrder: "rgb",
   volume: 78,
   muted: false,
+  appScopes: true,
   soundTheme: "freedesktop",
   eventSounds: true,
   soundEffectsVolume: 100,

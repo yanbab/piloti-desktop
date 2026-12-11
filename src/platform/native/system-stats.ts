@@ -18,6 +18,8 @@ const SAMPLE_SCRIPT = [
   // Processes come and go while `cat` runs: missing ones are not an error.
   "cat /proc/[0-9]*/stat 2>/dev/null",
   "grep -sH '^0::' /proc/[0-9]*/cgroup",
+  // How long each group's processes waited for a CPU.
+  "cat /proc/[0-9]*/cgroup 2>/dev/null | sed -n 's/^0:://p' | sort -u | while IFS= read -r g; do read -r some < \"/sys/fs/cgroup$g/cpu.pressure\" 2>/dev/null && printf 'psi %s %s\\n' \"$some\" \"$g\"; done",
   // The kernel walks each process's pages for this: only when asked (`$1`).
   "[ -z \"$1\" ] || grep -sH '^Pss:' /proc/[0-9]*/smaps_rollup",
   "true",

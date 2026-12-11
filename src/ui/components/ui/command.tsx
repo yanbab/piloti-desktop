@@ -2,8 +2,9 @@
 
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
-import { CheckIcon, SearchIcon } from "@/ui/components/ui/symbols";
+import { CheckIcon, SearchIcon, XIcon } from "@/ui/components/ui/symbols";
 
+import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"
 import { InlineCompletionInput } from "@/ui/components/ui/inline-completion-input"
 
@@ -97,6 +98,7 @@ function CommandInput({
   completion,
   completionHint,
   onAcceptCompletion,
+  onClear,
   value,
   ref,
   ...props
@@ -104,6 +106,8 @@ function CommandInput({
   completion?: string
   completionHint?: string
   onAcceptCompletion?: (completed: string) => void
+  /** Shows a clear button while there is text. */
+  onClear?: () => void
 }) {
   return (
     <div data-slot="command-input-wrapper" className="flex h-12 shrink-0 items-center gap-2.5 border-b border-ui-grid px-4">
@@ -124,6 +128,22 @@ function CommandInput({
           />
         )}
       />
+      {onClear && value ? (
+        <button
+          type="button"
+          aria-label={_("Clear search")}
+          title={_("Clear search")}
+          // Keeps the keyboard in the field.
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+          onClick={onClear}
+          className="flex size-5 shrink-0 cursor-default items-center justify-center rounded-full text-ui-label-secondary active:bg-black/10 dark:active:bg-white/15"
+        >
+          <XIcon className="size-3.5" strokeWidth={2.5} />
+        </button>
+      ) : null}
     </div>
   )
 }

@@ -33,6 +33,9 @@ import {
   carryPss,
   cpuPercent,
   desktopProcessIds,
+  processGroup,
+  type ProcessGroup,
+  usageByName,
   desktopUsage,
   processDetails,
   serviceUsage,
@@ -107,6 +110,8 @@ interface AppStat {
   /** Unset for an app with no process of its own. */
   cpu?: number; // %
   memMb?: number;
+  group?: ProcessGroup;
+  wait?: number;
   /** Its processes, when it has more than one. */
   processes?: NamedUsage[];
 }
@@ -122,6 +127,11 @@ interface Stats {
   apps: AppStat[];
   /** The desktop itself, and the rest of the machine; unset outside Domicile. */
   desktop?: ProcessUsage;
+  desktopParts?: NamedUsage[];
+  desktopWait?: number;
+  /** Before the first sample. */
+  loading?: boolean;
+  desktopGroup?: ProcessGroup;
   system?: ProcessUsage;
   /** What `system` is made of. */
   services?: NamedUsage[];
@@ -178,7 +188,7 @@ function useSystemStats(
 
   return React.useMemo(() => {
     if (!sampled) {
-      return { cpuHistory: Array.from({ length: HISTORY }, () => 0), memUsedMb: 0, memTotalMb: 0, swapUsedMb: 0, swapTotalMb: 0, apps: [] };
+      return { cpuHistory: Array.from({ length: HISTORY }, () => 0), memUsedMb: 0, memTotalMb: 0, swapUsedMb: 0, swapTotalMb: 0, apps: [], loading: true };
     }
     const { cpuHistory, prev, next } = sampled;
     const appPids = new Map<string, number[]>();
@@ -192,11 +202,19 @@ function useSystemStats(
     const memUsedMb = (next.memTotalKb - next.memAvailableKb) / 1024;
     const desktop = desktopUsage(prev, next, appPids) ?? undefined;
     const owned = appProcessIds(next, appPids);
-    const counted = desktop && new Set([...(desktopProcessIds(next, appPids) ?? []), ...[...owned.values()].flat()]);
+    const ownPids = desktop ? desktopProcessIds(next, appPids) : null;
+    const counted = desktop && new Set([...(ownPids ?? []), ...[...owned.values()].flat()]);
+    const groupOf = (pid: number | undefined) =>
+      pid === undefined ? undefined : processGroup(next.processes.get(pid)?.cgroup);
+    const waitOf = (pid: number | undefined) =>
+      pid === undefined ? undefined : next.cpuWait?.get(next.processes.get(pid)?.cgroup ?? "");
     return {
       cpuHistory,
       memUsedMb,
       desktop,
+      desktopParts: ownPids ? usageByName(prev, next, ownPids) : undefined,
+      desktopGroup: groupOf(ownPids?.values().next().value),
+      desktopWait: waitOf(ownPids?.values().next().value),
       system:
         desktop &&
         remainingUsage({ cpu: cpuPercent(prev, next), memMb: memUsedMb }, [desktop, ...usage.values()]),
@@ -209,6 +227,8 @@ function useSystemStats(
         appId,
         name: info[appId]?.name ?? APP_CATALOG.find((a) => a.id === appId)?.name ?? appId,
         ...usage.get(appId),
+        group: groupOf(owned.get(appId)?.[0]),
+        wait: waitOf(owned.get(appId)?.[0]),
         processes:
           (owned.get(appId)?.length ?? 0) > 1 ? processDetails(prev, next, owned.get(appId)!) : undefined,
       })),
@@ -364,7 +384,10 @@ function SwapBox({ used, total, swap }: { used: number; total: number; swap?: Me
   );
 }
 
-type AppSortKey = "name" | "memory" | "cpu";
+type AppSortKey = "name" | "memory" | "cpu" | "group" | "wait";
+/** The CPU groups: apps share the machine equally with the desktop's session. */
+const GROUP_LABELS: Record<ProcessGroup, string> = { apps: "Apps", session: "Desktop", system: "System" };
+
 const DEFAULT_APP_SORT: ListViewSort<AppSortKey> = { by: "cpu", dir: "desc" };
 
 function parseAppSort(value: string): ListViewSort<AppSortKey> {
@@ -381,6 +404,8 @@ function UsageRow({
   action,
   cpu,
   memMb,
+  group,
+  wait,
   open,
   onToggle,
   nested,
@@ -391,14 +416,17 @@ function UsageRow({
   action?: React.ReactNode;
   cpu?: number;
   memMb?: number;
+  group?: ProcessGroup;
+  wait?: number;
   /** Set for a line that has parts under it. */
   open?: boolean;
   onToggle?: () => void;
   nested?: boolean;
 }) {
   return (
-    <ListViewRow {...row}>
-      <ListViewCell>
+    <ListViewRow plain {...row}>
+      {/* Takes what the numbers leave, so a long name is cut short. */}
+      <ListViewCell className="w-full max-w-0">
         <div className={cn("flex items-center gap-2", nested && "pl-8")}>
           {onToggle ? (
             <button
@@ -420,10 +448,16 @@ function UsageRow({
           {action}
         </div>
       </ListViewCell>
-      <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
+      <ListViewCell className="whitespace-nowrap text-ui-label-secondary">
+        {group ? _(GROUP_LABELS[group]) : ""}
+      </ListViewCell>
+      <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
+        {wait === undefined ? "" : `${wait.toFixed(0)} %`}
+      </ListViewCell>
+      <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
         {memMb === undefined ? "—" : formatMb(memMb)}
       </ListViewCell>
-      <ListViewCell align="right" className="tabular-nums text-ui-label-secondary">
+      <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
         {cpu === undefined ? "—" : `${cpu.toFixed(1)} %`}
       </ListViewCell>
     </ListViewRow>
@@ -435,12 +469,22 @@ function AppsWidget({
   desktop,
   system,
   services,
+  desktopParts,
+  desktopGroup,
+  desktopWait,
+  loading,
   info,
   onQuit,
+  onFocus,
 }: {
+  onFocus: (appId: string) => void;
   desktop?: ProcessUsage;
   system?: ProcessUsage;
   services?: NamedUsage[];
+  desktopParts?: NamedUsage[];
+  desktopGroup?: ProcessGroup;
+  desktopWait?: number;
+  loading?: boolean;
   apps: AppStat[];
   info: Record<string, MonitorAppInfo>;
   onQuit: (appId: string) => void;
@@ -463,6 +507,7 @@ function AppsWidget({
     [sort.by, sort.dir],
   );
   const [open, setOpen] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [selected, setSelected] = React.useState<string>();
   const expander = (key: string) => ({
     open: open.has(key),
     onToggle: () =>
@@ -487,6 +532,9 @@ function AppsWidget({
       <UsageRow
         className="group"
         nested={nested}
+        selected={selected === app.appId}
+        onClick={() => setSelected(app.appId)}
+        onDoubleClick={() => onFocus(app.appId)}
         {...(app.processes && !nested ? expander(app.appId) : {})}
         icon={
           <AppSquircleIcon
@@ -511,6 +559,8 @@ function AppsWidget({
         }
         cpu={app.cpu}
         memMb={app.memMb}
+        group={app.group}
+        wait={app.wait}
       />
       {!nested && open.has(app.appId) && app.processes && partRows(app.processes)}
     </React.Fragment>
@@ -520,8 +570,8 @@ function AppsWidget({
       <UsageRow key={part.key} nested icon={null} name={part.name} cpu={part.cpu} memMb={part.memMb} />
     ));
 
-  if (apps.length === 0 && !desktop) {
-    return <p className="py-2 text-ui-body text-ui-label-tertiary">{_("No apps running")}</p>;
+  if (loading || (apps.length === 0 && !desktop)) {
+    return <p className="py-2 text-ui-body text-ui-label-tertiary">{loading ? _("Loading…") : _("No apps running")}</p>;
   }
   return (
     // A long list scrolls inside its widget; the page never does.
@@ -530,6 +580,8 @@ function AppsWidget({
       <ListViewHeader<AppSortKey>
         columns={[
           { id: "name", label: _("Name") },
+          { id: "group", label: _("Group"), width: "80px", sortable: false },
+          { id: "wait", label: _("CPU wait"), align: "right", width: "80px", sortable: false },
           { id: "memory", label: _("Memory"), align: "right", width: "96px" },
           { id: "cpu", label: _("Processor"), align: "right", width: "96px" },
         ]}
@@ -550,10 +602,13 @@ function AppsWidget({
             icon={<PilotiBrandIllustration className="size-6 shrink-0" />}
             name={_("Desktop")}
             {...desktopTotal}
-            {...(own.length > 0 ? expander("desktop") : {})}
+            group={desktopGroup}
+            wait={desktopWait}
+            {...(own.length > 0 || desktopParts?.length ? expander("desktop") : {})}
           />
         )}
         {desktop && open.has("desktop") && sorted(own).map((app) => appRow(app, true))}
+        {desktop && open.has("desktop") && desktopParts && partRows(desktopParts)}
         {system && (
           <UsageRow
             data-total="system"
@@ -564,7 +619,7 @@ function AppsWidget({
             {...(services?.length ? expander("system") : {})}
           />
         )}
-        {system && services && open.has("system") && partRows(services)}
+        {system && services && open.has("system") && partRows(services.filter((s) => (s.memMb ?? 0) >= 1 || (s.cpu ?? 0) >= 0.1))}
       </tbody>
     </ListView>
     </div>
@@ -642,6 +697,11 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
 
   const quitApp = (appId: string) => {
     for (const w of windows) if (w.appId === appId) host.shell.closeWindow(w.id);
+  };
+
+  const focusApp = (appId: string) => {
+    const open = windows.find((w) => w.appId === appId);
+    if (open) host.shell.focusWindow(open.id);
   };
 
   const [cells, setCells] = useSetting(monitorSettings, "widget-cells");
@@ -770,8 +830,13 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
               desktop={stats.desktop}
               system={stats.system}
               services={stats.services}
+              desktopParts={stats.desktopParts}
+              desktopGroup={stats.desktopGroup}
+              desktopWait={stats.desktopWait}
+              loading={stats.loading}
               info={info}
               onQuit={quitApp}
+              onFocus={focusApp}
             />
           </Widget>
         );

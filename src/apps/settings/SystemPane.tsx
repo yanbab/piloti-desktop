@@ -10,6 +10,8 @@ import {
   setDisplayManager,
 } from "@/platform/shared/system-commands";
 import type { DisplayManagerState } from "@/core/system/display-managers";
+import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
+import { Switch } from "@/ui/components/ui/switch";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
@@ -45,6 +47,8 @@ import { cn } from "@/core/util/utils";
 export function SystemPane() {
   const piloti = usePiloti();
   const { simulatedHardware } = useCapabilities();
+  const { appScopes } = useDesktopSettings(["appScopes"]);
+  const updateSettings = useUpdateSettings();
 
   const [preference, setPreference] = React.useState<LocalePreference>(() =>
     getLocalePreference(),
@@ -203,6 +207,21 @@ export function SystemPane() {
                   </SelectContent>
                 </Select>
               )}
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+        </GroupedFormGroup>
+      </GroupedFormSection>
+
+      <GroupedFormSection>
+        <GroupedFormSectionTitle>{_("Performance")}</GroupedFormSectionTitle>
+        <GroupedFormGroup>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Separate CPU group for apps")}</GroupedFormRowTitle>
+              <GroupedFormRowDescription>{_("Keeps the desktop responsive under load. Applies to apps opened from now on.")}</GroupedFormRowDescription>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch checked={appScopes} onCheckedChange={(on) => updateSettings({ appScopes: Boolean(on) })} />
             </GroupedFormRowControl>
           </GroupedFormRow>
         </GroupedFormGroup>

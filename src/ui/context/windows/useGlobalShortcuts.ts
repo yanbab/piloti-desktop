@@ -37,8 +37,8 @@ export interface UseGlobalShortcutsParams {
 
 /** Chords the compositor keeps for the shell while the session is unlocked. */
 const GRABBED_CHORDS = [
-  "Alt+Space",
-  "Alt+space",
+  // Super tapped alone, as in GNOME.
+  "Meta",
   "Alt+Tab",
   "Alt+Shift+Tab",
   "Alt+grave",
@@ -134,7 +134,7 @@ export function useGlobalShortcuts({
         emitShellEvent("piloti:open-command-hud");
       } else if (chord === "Meta+l" || chord === "Meta+L") {
         lockSession();
-      } else if (chord === "Alt+Space" || chord === "Alt+space") {
+      } else if (chord === "Meta") {
         piloti.windows.focusShell();
         setLauncherOpen((v) => !v);
       } else if (chord === "Alt+Tab") {

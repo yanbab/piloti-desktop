@@ -9,7 +9,7 @@
  */
 
 /** Per the spec, a launch that maps no window is over after this long. */
-export const STARTUP_TIMEOUT_MS = 15_000;
+export const STARTUP_TIMEOUT_MS = 20_000;
 
 import { devlog } from "@/core/devlog/devlog";
 

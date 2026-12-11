@@ -301,7 +301,7 @@ export function useNotifications(piloti: Piloti, settings: DesktopSettings, lock
       pushNotification({
         appName: "Piloti Desktop",
         summary: "Welcome to your Piloti Desktop !",
-        body: "Press Alt+Space to open the Launcher",
+        body: "Press Super to open the Launcher",
         actions: [{ key: "launcher", label: "Open Launcher" }],
       });
     }, 5000);

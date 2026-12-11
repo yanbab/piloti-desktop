@@ -174,7 +174,7 @@
   "Language & regional preferences": "Idioma y preferencias regionales",
   "Launch Web Browser (`firefox`)": "Abrir navegador web (`firefox`)",
   "Launch an application from the Dock or press Alt+Space to open the Launcher.": "Abre una aplicación desde el Dock o pulsa Alt+Espacio para abrir el lanzador.",
-  "Launcher (Alt+Space)": "Lanzador (Alt+Espacio)",
+  "Launcher (Super)": "Lanzador (Super)",
   "Left": "Izquierda",
   "Light": "Claro",
   "Line Numbers": "Números de línea",
@@ -1572,7 +1572,7 @@
   "No display manager detected.": "No se detectó ningún gestor de pantalla.",
   "Switching…": "Cambiando…",
   "%s did not start": "%s no se inició",
-  "No window appeared within 15 seconds.": "No apareció ninguna ventana en 15 segundos.",
+  "No window appeared within 20 seconds.": "No apareció ninguna ventana en 20 segundos.",
   "Scale": "Escala",
   "Display Scale": "Escala de pantalla",
   "200% (HiDPI)": "200 % (HiDPI)",
@@ -1607,5 +1607,9 @@
   "System Sounds": "Sonidos del sistema",
   "Event Sounds": "Sonidos de eventos",
   "Sound Theme": "Tema de sonido",
-  "System Sounds Volume": "Volumen de los sonidos del sistema"
+  "System Sounds Volume": "Volumen de los sonidos del sistema",
+  "Group": "Grupo",
+  "Separate CPU group for apps": "Grupo de procesador aparte para las aplicaciones",
+  "Keeps the desktop responsive under load. Applies to apps opened from now on.": "Mantiene el escritorio ágil con la máquina cargada. Se aplica a las aplicaciones que se abran a partir de ahora.",
+  "CPU wait": "Espera CPU"
 }
