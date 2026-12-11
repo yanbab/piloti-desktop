@@ -1,6 +1,6 @@
 {
   "name": "piloti-desktop",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "A Wayland desktop for Linux, built with web technology. Animated icons, GNOME and XDG compatible.",
   "piloti": {
