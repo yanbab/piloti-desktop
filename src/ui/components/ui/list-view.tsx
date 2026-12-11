@@ -91,13 +91,13 @@ function ListViewHeader<K extends string>({
                     col.align === "right" && "flex-row-reverse"
                   )}
                 >
-                  <span className="truncate">{col.label}</span>
+                  <span className="ui-one-line">{col.label}</span>
                   {active && <Arrow className="size-3 shrink-0" strokeWidth={2.5} />}
                 </button>
               ) : (
                 <span
                   className={cn(
-                    "block px-3 py-1.5",
+                    "ui-one-line block px-3 py-1.5",
                     col.align === "right" && "text-right"
                   )}
                 >

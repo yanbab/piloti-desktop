@@ -517,6 +517,18 @@ aside [data-slot="window-titlebar"],
     var(--ui-glass-shadow);
 }
 
+/*
+ * How a line that doesn't fit looks, everywhere it is used: cut with an
+ * ellipsis. To fade it out instead, replace `text-overflow` with
+ * `mask-image: linear-gradient(to right, black calc(100% - 1.5em), transparent);`
+ */
+@utility ui-one-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @utility ui-focus-ring {
   outline: none;
   box-shadow: var(--ui-focus-ring);

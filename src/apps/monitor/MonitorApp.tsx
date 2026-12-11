@@ -444,7 +444,7 @@ function UsageRow({
             <span className="-mr-1 size-4 shrink-0" />
           )}
           {icon}
-          <span className="truncate text-ui-label">{name}</span>
+          <span className="ui-one-line text-ui-label">{name}</span>
           {action}
         </div>
       </ListViewCell>
@@ -452,13 +452,13 @@ function UsageRow({
         {group ? _(GROUP_LABELS[group]) : ""}
       </ListViewCell>
       <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
-        {wait === undefined ? "" : `${wait.toFixed(0)} %`}
-      </ListViewCell>
-      <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
         {memMb === undefined ? "—" : formatMb(memMb)}
       </ListViewCell>
       <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
         {cpu === undefined ? "—" : `${cpu.toFixed(1)} %`}
+      </ListViewCell>
+      <ListViewCell align="right" className="whitespace-nowrap tabular-nums text-ui-label-secondary">
+        {wait === undefined ? "" : `${wait.toFixed(0)} %`}
       </ListViewCell>
     </ListViewRow>
   );
@@ -579,11 +579,11 @@ function AppsWidget({
     <ListView>
       <ListViewHeader<AppSortKey>
         columns={[
-          { id: "name", label: _("Name") },
+          { id: "name", label: _("Application") },
           { id: "group", label: _("Group"), width: "80px", sortable: false },
-          { id: "wait", label: _("CPU wait"), align: "right", width: "80px", sortable: false },
           { id: "memory", label: _("Memory"), align: "right", width: "96px" },
           { id: "cpu", label: _("Processor"), align: "right", width: "96px" },
+          { id: "wait", label: _("Wait"), align: "right", width: "72px", sortable: false },
         ]}
         sort={sort}
         onSort={(column) => {
