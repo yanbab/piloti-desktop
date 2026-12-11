@@ -14,8 +14,11 @@ export function ThemeFolderIcon({
   accentColor,
   opened = false,
   playNonce,
+  candidates,
   className,
 }: {
+  /** Theme names of a special folder (`folder-music`), the closest first. */
+  candidates?: readonly string[];
   pathOrName?: string;
   accentColor?: AccentColorId;
   opened?: boolean;
@@ -27,7 +30,8 @@ export function ThemeFolderIcon({
   const url = [getAppIconUrl?.("folder"), getAppIconUrl?.("folder-open")].find(isLottieIconUrl);
   if (!url) {
     // A theme without animated folders (Adwaita, Papirus…): draw its own folder.
-    const themed = (opened && getAppIconUrl?.("folder-open")) || getAppIconUrl?.("folder");
+    const special = candidates?.filter((name) => name !== "folder").map((name) => getAppIconUrl?.(name)).find(Boolean);
+    const themed = special || (opened && getAppIconUrl?.("folder-open")) || getAppIconUrl?.("folder");
     if (themed) {
       return (
         <span className={cn("relative block", className)}>

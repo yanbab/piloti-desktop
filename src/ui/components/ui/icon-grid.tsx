@@ -23,6 +23,8 @@ import {
 import { BanIcon, BriefcaseIcon, LockIcon, PlayIcon, StarIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
+import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
+import { VFS_HOME } from "@/core/state/vfs-home";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
@@ -183,7 +185,7 @@ export function IconGrid({
   const host = useFilesHost();
   const settings = host.useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
   const { realFilesystem } = useCapabilities();
-  const { getAppIconUrl } = host.useApps();
+  const { getAppIconUrl, xdgUserDirs } = host.useApps();
   const { windows } = host.useWindows();
   const openFolderPaths = useOpenFolderPaths();
   const openFilePaths = React.useMemo(() => {
@@ -1253,6 +1255,7 @@ export function IconGrid({
                     openingDirPath === normDir;
                   return (
                     <ThemeFolderIcon
+                      candidates={xdgUserDirs.find((d) => d.key !== "HOME" && resolveUserDirPath(d.key, xdgUserDirs, VFS_HOME) === normDir)?.iconCandidates}
                       accentColor={settings.accentColor}
                       opened={isOpened}
                       playNonce={folderDropNonces[normDir] ?? 0}

@@ -7,9 +7,8 @@ import type { Vfs } from "@/core/ports/vfs";
 import { PilotiQueryProvider } from "@/platform/shared/query-client";
 import { watchDocumentFocus } from "@/apps/document-focus";
 import { FilesApp } from "@/apps/files/FilesApp";
-import { createStandaloneFilesHost } from "@/apps/files/standalone-host";
+import { createStandaloneFilesHost, StandaloneFilesProvider } from "@/apps/files/standalone-host";
 import { mountModuleApp } from "@/apps/module-app";
-import { FilesHostProvider } from "@/ui/components/files-host";
 
 /**
  * What Folders' code reads as `piloti`: this module's Domicile and its VFS.
@@ -55,9 +54,9 @@ export const start: AppMain = (root, domicile) =>
     return () => (
       <DomicileProvider domicile={piloti as never}>
         <PilotiQueryProvider>
-          <FilesHostProvider value={host}>
+          <StandaloneFilesProvider host={host}>
             <FilesApp initialPath={path ?? undefined} windowId={instance} />
-          </FilesHostProvider>
+          </StandaloneFilesProvider>
         </PilotiQueryProvider>
       </DomicileProvider>
     );

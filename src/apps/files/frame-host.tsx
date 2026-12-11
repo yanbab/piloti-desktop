@@ -15,8 +15,7 @@ import { createShellAppHost } from "@/platform/shared/app-shell-host";
 import { usePiloti } from "@/platform/shared/piloti";
 import { watchDocumentFocus } from "@/apps/document-focus";
 import { FilesApp } from "@/apps/files/FilesApp";
-import { createStandaloneFilesHost } from "@/apps/files/standalone-host";
-import { FilesHostProvider } from "@/ui/components/files-host";
+import { createStandaloneFilesHost, StandaloneFilesProvider } from "@/apps/files/standalone-host";
 
 export function FrameFilesApp({ windowId, initialPath }: { windowId: string; initialPath?: string }) {
   const piloti = usePiloti();
@@ -63,8 +62,8 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
     });
   });
   return (
-    <FilesHostProvider value={host}>
+    <StandaloneFilesProvider host={host}>
       <FilesApp initialPath={initialPath} windowId={windowId} />
-    </FilesHostProvider>
+    </StandaloneFilesProvider>
   );
 }

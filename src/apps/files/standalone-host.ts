@@ -6,7 +6,12 @@
 import * as React from "react";
 import { appIconThemes } from "@/core/apps/describe-apps";
 import type { AppDragEvent } from "@/core/apps/module-channel";
+import { resolveTheme } from "@/core/config/appearance";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
+import { resolveUiAccentHex } from "@/core/data/catalog";
+import { iconAccentConfigFromIndex, markInheritedAccentIcon, tintIconDataUrl } from "@/core/icons/icon-accent-tint";
+import { iconThemeVariant } from "@/core/xdg/icon-theme-variants";
+import { listInstalledThemes } from "@/core/xdg/xdg-themes";
 import type { Apps } from "@/core/ports/apps";
 import type { ShellHost, ShellWindow } from "@/core/ports/shell-host";
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
@@ -16,6 +21,8 @@ import {
   lookupXdgIconPath,
 } from "@/core/xdg/xdg-icon-theme";
 import type { MimeAppOption } from "@/core/xdg/xdg-mimeapps";
+import { AppIconProvider } from "@/ui/components/app-icons";
+import { FilesHostProvider, useFilesHost } from "@/ui/components/files-host";
 import { droppedPathsAction } from "@/core/files/dropped-paths";
 import {
   broadcastItemDrag,
@@ -88,20 +95,58 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
     .catch(() => undefined);
   void discoverXdgUserDirs(port.files).then((xdgUserDirs) => apps.set({ ...apps.get(), xdgUserDirs }));
 
+  // Icons as the shell draws them: the theme's folder for this mode and accent,
+  // read again when one of those changes.
+  let installed: readonly string[] = [];
+  const dark = () =>
+    typeof document !== "undefined"
+      ? document.documentElement.classList.contains("dark")
+      : resolveTheme(settings.get().themeMode, { prefersDark: false }) === "dark";
+  const iconLook = () => {
+    const { iconTheme, accentColor, customAccentHex, interfaceTheme, coloredIcons } = settings.get();
+    return {
+      theme: iconThemeVariant(iconTheme, installed, dark(), accentColor),
+      accent: coloredIcons ? resolveUiAccentHex(accentColor, customAccentHex, interfaceTheme) : undefined,
+    };
+  };
+  let look = iconLook();
   let index: ReturnType<typeof buildXdgIconThemeIndex> | null = null;
-  const icons = new Map<string, string | null>();
+  let icons = new Map<string, string | null>();
   const loadIcon = (name: string) => {
     if (icons.has(name)) return;
-    icons.set(name, null);
+    const cache = icons;
+    const { theme, accent } = look;
+    cache.set(name, null);
     void (async () => {
-      const themes = await (index ??= buildXdgIconThemeIndex(port.files, appIconThemes(settings.get())));
+      const themes = await (index ??= buildXdgIconThemeIndex(port.files, appIconThemes({ iconTheme: theme })));
       const path = lookupXdgIconPath(themes, name, 64, 1);
-      const url = path ? await loadXdgIconDataUrl(port.files, path) : undefined;
-      if (!url) return;
-      icons.set(name, url);
+      if (!path) return;
+      const config = iconAccentConfigFromIndex(themes);
+      let url = markInheritedAccentIcon(await loadXdgIconDataUrl(port.files, path), path, config);
+      if (accent) url = tintIconDataUrl(url, accent, config);
+      if (!url || cache !== icons) return;
+      cache.set(name, url);
       apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
     })().catch(() => undefined);
   };
+  const lookChanged = () => {
+    const next = iconLook();
+    if (next.theme === look.theme && next.accent === look.accent) return;
+    look = next;
+    index = null;
+    icons = new Map();
+    apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
+  };
+  void listInstalledThemes(port.files)
+    .then((themes) => {
+      installed = [...themes.icons, ...themes.hiddenIcons];
+      lookChanged();
+    })
+    .catch(() => undefined);
+  settings.subscribe(lookChanged);
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    new MutationObserver(lookChanged).observe(document.documentElement, { attributeFilter: ["class"] });
+  }
   const getAppIconUrl = (name: string | undefined) => {
     if (!name) return undefined;
     if (!icons.has(name)) loadIcon(name);
@@ -181,4 +226,15 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       );
     },
   };
+}
+
+/** The host, and its icons for shared components (folders draw the theme's). */
+export function StandaloneFilesProvider({ host, children }: { host: FilesHost; children: React.ReactNode }) {
+  return React.createElement(FilesHostProvider, { value: host }, React.createElement(ThemeIcons, null, children));
+}
+
+function ThemeIcons({ children }: { children?: React.ReactNode }) {
+  const { getAppIconUrl } = useFilesHost().useApps();
+  const value = React.useMemo(() => ({ getAppIconUrl }), [getAppIconUrl]);
+  return React.createElement(AppIconProvider, { value }, children);
 }
