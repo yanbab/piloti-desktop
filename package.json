@@ -32,6 +32,7 @@
     "build:apps": "rm -rf dist/apps && for a in applications calculator files images selfies logs monitor terminal texts; do APP=$a vite build -c config/vite.apps.config.ts || exit 1; done",
     "build:greeter": "vite build --config config/vite.greeter.config.ts",
     "build:deb": "node scripts/build-deb.mjs",
+    "build:icon-debs": "node scripts/build-icon-debs.mjs",
     "release": "node scripts/release.mjs",
     "generate:gschemas": "bun scripts/generate-gschemas.ts",
     "generate:icons": "node scripts/generate-piloti-icons.mjs",

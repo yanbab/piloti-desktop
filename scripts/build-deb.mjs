@@ -426,10 +426,11 @@ function splitTarPath(tarName) {
   throw new Error(`Tar path exceeds POSIX ustar limit: ${tarName}`);
 }
 
-function createTarHeader({ name, typeflag, mode, size, mtime }) {
+function createTarHeader({ name, typeflag, mode, size, mtime, linkname = "" }) {
   const header = Buffer.alloc(512, 0);
   const { prefix, name: shortName } = splitTarPath(name);
   header.write(shortName, 0, 100, "utf8");
+  if (linkname) header.write(linkname, 157, 100, "utf8");
   writeOctal(header, 100, 8, mode);
   writeOctal(header, 108, 8, 0); // uid = 0 (root)
   writeOctal(header, 116, 8, 0); // gid = 0 (root)
@@ -480,7 +481,18 @@ function createTarGzBuffer(rootDir, { skipTopDirs = [] } = {}) {
       if (!relDir && skipSet.has(ent.name)) continue;
       const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
       const full = path.join(curDir, ent.name);
-      if (ent.isDirectory()) {
+      if (ent.isSymbolicLink()) {
+        chunks.push(
+          createTarHeader({
+            name: `./${rel}`,
+            typeflag: "2",
+            mode: 0o777,
+            size: 0,
+            mtime,
+            linkname: fs.readlinkSync(full),
+          })
+        );
+      } else if (ent.isDirectory()) {
         chunks.push(
           createTarHeader({
             name: `./${rel}/`,
@@ -550,6 +562,17 @@ function hasCommand(cmd) {
     stdio: "ignore",
   });
   return res.status === 0;
+}
+
+/** Packs a staged tree (with DEBIAN/) into `debPath`: dpkg-deb, else pure Node. */
+export function buildDebFromStage(stageDir, debPath) {
+  fs.mkdirSync(path.dirname(debPath), { recursive: true });
+  if (hasCommand("dpkg-deb")) {
+    execFileSync("dpkg-deb", ["--root-owner-group", "--build", stageDir, debPath], { stdio: "inherit" });
+    return "dpkg-deb";
+  }
+  buildDebPureNode(stageDir, debPath);
+  return "node-ar-tar";
 }
 
 /**
