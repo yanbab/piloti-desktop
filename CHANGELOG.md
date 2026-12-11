@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.19.0 — 2026-12-11
+
+Changes since v0.18.0.
+
+- `ab1029e` Monitor groups and CPU wait, launcher on Super and resizable, full-height snap preview
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.18.0 — 2026-12-11
 
 Changes since v0.17.0.
