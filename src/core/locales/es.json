@@ -1661,5 +1661,16 @@
   "No new printer found. Check that it is on.": "No se ha encontrado ninguna impresora nueva. Compruebe que está encendida.",
   "Search again": "Buscar de nuevo",
   "Or by its IP address": "O por su dirección IP",
-  "Add & manage": "Añadir y gestionar"
+  "Add & manage": "Añadir y gestionar",
+  "Accessibility": "Accesibilidad",
+  "Text size": "Tamaño del texto",
+  "Seeing": "Visión",
+  "Larger text": "Texto más grande",
+  "In Piloti and in other apps.": "En Piloti y en las demás aplicaciones.",
+  "Fewer sliding and zooming effects.": "Menos efectos de deslizamiento y zoom.",
+  "Reading aloud": "Lectura en voz alta",
+  "Screen reader": "Lector de pantalla",
+  "Install Orca and at-spi2-core to use it.": "Instale Orca y at-spi2-core para usarlo.",
+  "Log out and back in to finish.": "Cierre la sesión y vuelva a entrar para terminar.",
+  "Orca reads the desktop aloud.": "Orca lee el escritorio en voz alta."
 }

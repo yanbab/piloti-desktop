@@ -105,6 +105,21 @@ These run in the VM, from a folder shared with the Mac or from its own clone.
 | `vm-build.sh run` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are macOS ones), builds, copies the `.deb` back to `dist/`. |
 | `vm-samba.sh run` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
 
+## Sample files (Mac)
+
+`scripts/make-samples.sh <folder>` makes about 370 small files to try icons,
+thumbnails, "Open with", packages, media and odd names in Folders: documents,
+code, images, audio, archives, a harmless `.deb`, Flatpak refs, names with
+spaces, accents, emoji and a very long one, hidden files, broken and good links,
+a read-only file, a 100 MB file and a folder of 300 files. Copy it over:
+`COPYFILE_DISABLE=1 tar cf - Samples | ssh yanbab@<vm> tar xf - -C ~`.
+
+Not made here: video, mp3, ogg, webp, avif. Take them from Wikimedia Commons
+(every media type, free licences), the Blender open movies (Big Buck Bunny, in
+mp4, ogv and webm), Pixabay (free mp3 and ogg), the Internet Archive, a
+`.deb` from deb.debian.org, a `.flatpakref` from flathub.org, and books in epub
+from Project Gutenberg. For a video, Piloti's own screen recording makes one.
+
 ## Build and generate
 
 | Script | Run | What it does |

@@ -27,6 +27,8 @@ export function gsettingsEntries(spec: ThemeSpec): GSettingsEntry[] {
     ["accent-color", spec.gnomeAccent ?? ""],
     ["font-name", spec.uiFont],
     ["monospace-font-name", spec.monoFont],
+    ["text-scaling-factor", spec.textScale],
+    ["enable-animations", spec.animations],
   ];
   return entries.filter(([, value]) => value).map(([key, value]) => ({ schema: IFACE, key, value }));
 }

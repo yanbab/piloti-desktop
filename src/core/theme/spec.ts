@@ -20,6 +20,10 @@ export interface ThemeSpec {
   /** GNOME font strings (`Adwaita Sans 11`); empty leaves them alone. */
   uiFont: string;
   monoFont: string;
+  /** Text size of other apps (`1.25`); empty leaves it alone. */
+  textScale: string;
+  /** `false` with Reduce Motion; empty leaves it alone. */
+  animations: string;
   /** Whether Piloti's choices flow to GNOME (`sync-gnome-settings`). */
   syncSystem: boolean;
 }
@@ -53,6 +57,8 @@ export function themeSpecFromSettings(settings: DesktopSettings, scheme: Resolve
     ...accent,
     uiFont: sync ? settings.gtkFontName.trim() : "",
     monoFont: sync ? settings.gtkMonospaceFontName.trim() : "",
+    textScale: sync ? String(settings.gtkTextScalingFactor) : "",
+    animations: sync ? String(!settings.reduceMotion) : "",
     syncSystem: sync,
   };
 }

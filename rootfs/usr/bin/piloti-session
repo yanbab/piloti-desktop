@@ -34,6 +34,14 @@ case ":$xdg_dirs:" in *":$flatpak_sys_exports:"*) ;; *) xdg_dirs="$flatpak_sys_e
 case ":$xdg_dirs:" in *":$flatpak_user_exports:"*) ;; *) xdg_dirs="$flatpak_user_exports:$xdg_dirs" ;; esac
 export XDG_DATA_DIRS="$xdg_dirs"
 
+# Screen reader (Settings > Accessibility): the browser engine and the toolkits
+# expose their content only when asked at start.
+settings_ini="${XDG_CONFIG_HOME:-$HOME/.config}/piloti/settings.ini"
+if [ -r "$settings_ini" ] && grep -qx 'screen-reader=true' "$settings_ini" 2>/dev/null; then
+  export ACCESSIBILITY_ENABLED=1
+  export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--force-renderer-accessibility"
+fi
+
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
   dbus-update-activation-environment --systemd \
     XDG_CURRENT_DESKTOP \

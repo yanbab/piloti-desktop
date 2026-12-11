@@ -17,6 +17,9 @@
     <key name="high-contrast" type="b">
       <default>false</default>
     </key>
+    <key name="screen-reader" type="b">
+      <default>false</default>
+    </key>
     <key name="icon-theme" type="s">
       <default>'Piloti'</default>
     </key>

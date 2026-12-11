@@ -23,6 +23,7 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.interface", "accent-color", "accentColor", "string"],
   ["org.piloti.desktop.interface", "custom-accent-hex", "customAccentHex", "string"],
   ["org.piloti.desktop.interface", "high-contrast", "highContrast", "boolean"],
+  ["org.piloti.desktop.interface", "screen-reader", "screenReader", "boolean"],
   ["org.piloti.desktop.interface", "icon-theme", "iconTheme", "string"],
   ["org.piloti.desktop.interface", "gtk-theme", "gtkTheme", "string"],
   ["org.piloti.desktop.interface", "qt-style", "qtStyle", "string"],

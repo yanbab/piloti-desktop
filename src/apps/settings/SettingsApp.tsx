@@ -1,3 +1,4 @@
+import { AccessibilityIcon } from "lucide-react";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -55,6 +56,7 @@ type SettingsPaneId =
   | "system"
   | "network"
   | "printers"
+  | "accessibility"
   | "users"
   | "default-apps"
   | "extensions";
@@ -138,6 +140,12 @@ const PANES: {
     icon: <NetworkIcon />,
   },
   {
+    id: "accessibility",
+    label: "Accessibility",
+    subtitle: "Text size",
+    icon: <AccessibilityIcon />,
+  },
+  {
     id: "printers",
     label: "Printers",
     subtitle: "Add & manage",
@@ -174,6 +182,7 @@ const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => (
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
 const DefaultAppsPane = React.lazy(() => import("./DefaultAppsPane").then((m) => ({ default: m.DefaultAppsPane })));
 const PrintersPane = React.lazy(() => import("./PrintersPane").then((m) => ({ default: m.PrintersPane })));
+const AccessibilityPane = React.lazy(() => import("./AccessibilityPane").then((m) => ({ default: m.AccessibilityPane })));
 const NetworkPane = React.lazy(() => import("./NetworkPane").then((m) => ({ default: m.NetworkPane })));
 const UsersPane = React.lazy(() => import("./UsersPane").then((m) => ({ default: m.UsersPane })));
 const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
@@ -336,6 +345,7 @@ export function SettingsApp({
             {activePane === "system" && <SystemPane />}
             {activePane === "default-apps" && <DefaultAppsPane />}
             {activePane === "network" && <NetworkPane />}
+            {activePane === "accessibility" && <AccessibilityPane />}
             {activePane === "printers" && <PrintersPane />}
             {activePane === "users" && <UsersPane />}
             {activePane === "extensions" && <ExtensionsPane />}

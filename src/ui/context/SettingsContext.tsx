@@ -867,6 +867,8 @@ export function useSettingsValue(options?: {
     settings.customAccentHex,
     settings.gtkFontName,
     settings.gtkMonospaceFontName,
+    settings.gtkTextScalingFactor,
+    settings.reduceMotion,
     settings.syncGnomeSettings,
   ]);
 

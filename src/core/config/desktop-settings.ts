@@ -48,6 +48,8 @@ export interface DesktopSettings {
   /** Sources of `core/system/launcher-sources.ts` switched off. */
   launcherHiddenSources: string[];
   reduceMotion: boolean;
+  /** Orca reads the desktop aloud (from the next login). */
+  screenReader: boolean;
   /** Folders, the Trash and other animated icons move. */
   animatedIcons: boolean;
   /** Icons that can, take the accent color. */
@@ -165,6 +167,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   showBatteryPercentage: false,
   launcherHiddenSources: [],
   reduceMotion: false,
+  screenReader: false,
   animatedIcons: true,
   coloredIcons: true,
   animationSpeed: 1,

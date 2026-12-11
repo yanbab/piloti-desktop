@@ -47,6 +47,8 @@ Recommends:
  x11-xserver-utils,
  systemd-zram-generator
 Suggests:
+ orca,
+ at-spi2-core,
  tecla,
  wvkbd,
  fonts-cantarell,

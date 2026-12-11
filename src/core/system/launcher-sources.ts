@@ -25,5 +25,6 @@ export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keyw
   { id: "notifications", label: "Notifications", keywords: "banners do not disturb" },
   { id: "sharing", label: "Sharing", keywords: "files web remote login hostname" },
   { id: "printers", label: "Printers", keywords: "print cups paper" },
+  { id: "accessibility", label: "Accessibility", keywords: "larger text size zoom vision screen reader orca contrast motion" },
   { id: "system", label: "System", keywords: "language about version" },
 ];

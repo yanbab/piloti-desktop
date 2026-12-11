@@ -531,6 +531,7 @@ export {
   type AccountResult,
   type UserAccount,
 } from "@/platform/native/accounts";
+export { screenReaderAvailable, setScreenReader } from "@/platform/native/screen-reader";
 export {
   addPrinter,
   cancelPrintJobs,
