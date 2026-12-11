@@ -20,6 +20,13 @@ export type BrowserCommand =
   | { kind: "zoom-reset" }
   | { kind: "toggle-bookmark" }
   | { kind: "clear-history" }
+  | { kind: "show-history" }
+  | { kind: "show-bookmarks" }
+  | { kind: "show-downloads" }
+  | { kind: "home" }
+  | { kind: "stop" }
+  | { kind: "view-source" }
+  | { kind: "duplicate-tab" }
   | { kind: "next-tab" }
   | { kind: "previous-tab" }
   /** 0-based; -1 is the last tab. */
@@ -39,6 +46,7 @@ export function browserShortcut(e: ShortcutKey): BrowserCommand | null {
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.key === "F5" && !e.altKey) return { kind: "reload" };
   if (e.altKey && !mod && !e.shiftKey) {
+    if (e.key === "Home") return { kind: "home" };
     if (e.key === "ArrowLeft") return { kind: "back" };
     if (e.key === "ArrowRight") return { kind: "forward" };
     return null;
@@ -61,7 +69,11 @@ export function browserShortcut(e: ShortcutKey): BrowserCommand | null {
   if (key === "r") return { kind: "reload" };
   if (key === "g") return { kind: e.shiftKey ? "find-previous" : "find-next" };
   if (key === "t") return { kind: e.shiftKey ? "reopen-tab" : "new-tab" };
+  if (key === "o" && e.shiftKey) return { kind: "show-bookmarks" };
   if (e.shiftKey) return null;
+  if (key === "u") return { kind: "view-source" };
+  if (key === "h") return { kind: "show-history" };
+  if (key === "j") return { kind: "show-downloads" };
   if (key === "l") return { kind: "focus-address" };
   if (key === "f") return { kind: "find" };
   if (key === "w") return { kind: "close-tab" };

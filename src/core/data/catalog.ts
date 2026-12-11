@@ -414,7 +414,10 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [
         { label: "New Window", shortcut: "Ctrl+N", actionId: "browser:new-window" },
         { label: "New Tab", shortcut: "Ctrl+T", actionId: "browser:new-tab" },
+        { label: "Open Location…", shortcut: "Ctrl+L", actionId: "browser:focus-address", separatorAfter: true },
+        { label: "Duplicate Tab", actionId: "browser:duplicate-tab" },
         { label: "Close Tab", shortcut: "Ctrl+W", actionId: "browser:close-tab" },
+        { label: "Close Window", actionId: "window:close" },
         { label: "Reopen Closed Tab", shortcut: "Ctrl+Shift+T", actionId: "browser:reopen-tab", separatorAfter: true },
         { label: "Find…", shortcut: "Ctrl+F", actionId: "browser:find", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },
@@ -423,17 +426,27 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "View",
       items: [
-        { label: "Reload", shortcut: "Ctrl+R", actionId: "browser:reload", separatorAfter: true },
+        { label: "Reload", shortcut: "Ctrl+R", actionId: "browser:reload" },
+        { label: "Stop", actionId: "browser:stop", separatorAfter: true },
         { label: "Zoom In", shortcut: "Ctrl++", actionId: "browser:zoom-in" },
         { label: "Zoom Out", shortcut: "Ctrl+-", actionId: "browser:zoom-out" },
-        { label: "Reset Zoom", shortcut: "Ctrl+0", actionId: "browser:zoom-reset" },
+        { label: "Reset Zoom", shortcut: "Ctrl+0", actionId: "browser:zoom-reset", separatorAfter: true },
+        { label: "View Source", shortcut: "Ctrl+U", actionId: "browser:view-source", separatorAfter: true },
+        { label: "Downloads", shortcut: "Ctrl+J", actionId: "browser:show-downloads" },
       ],
     },
     {
       title: "Go",
       items: [
         { label: "Back", shortcut: "Alt+Left", actionId: "browser:back" },
-        { label: "Forward", shortcut: "Alt+Right", actionId: "browser:forward", separatorAfter: true },
+        { label: "Forward", shortcut: "Alt+Right", actionId: "browser:forward" },
+        { label: "Home", shortcut: "Alt+Home", actionId: "browser:home" },
+      ],
+    },
+    {
+      title: "History",
+      items: [
+        { label: "Show All History", shortcut: "Ctrl+H", actionId: "browser:show-history", separatorAfter: true },
         { label: "Clear History", actionId: "browser:clear-history" },
       ],
     },
@@ -441,7 +454,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       title: "Bookmarks",
       items: [
         { label: "Bookmark This Page", shortcut: "Ctrl+D", actionId: "browser:toggle-bookmark" },
-        { label: "Show Bookmarks", shortcut: "Ctrl+L", actionId: "browser:focus-address" },
+        { label: "Show All Bookmarks", shortcut: "Ctrl+Shift+O", actionId: "browser:show-bookmarks" },
       ],
     },
   ],

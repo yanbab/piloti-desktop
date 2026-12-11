@@ -1,6 +1,10 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { hostFiles } from "@/core/files/host-files";
 import { looksLikeUrl, webSearchUrl } from "@/core/util/web-search";
+import { BROWSER_HOME_URL } from "@/core/windows/browser-url";
+import { BROWSER_PAGE_TITLES, browserPageOf, shownAddress } from "@/core/windows/browser-pages";
+import { BrowserPageView } from "@/apps/browser-pages/BrowserPageView";
+import { useBrowserPagesHost } from "@/shell/windows/browser-pages-host";
 import * as React from "react";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -170,6 +174,13 @@ const MENU_COMMANDS = new Set<BrowserCommand["kind"]>([
   "focus-address",
   "toggle-bookmark",
   "clear-history",
+  "show-history",
+  "show-bookmarks",
+  "show-downloads",
+  "home",
+  "stop",
+  "view-source",
+  "duplicate-tab",
 ]);
 
 function darkenThemeColor(cssColor: string): string {
@@ -638,10 +649,26 @@ export function WebViewSurface({
     }
   };
 
+  // The Browser's own pages (about:history…): drawn over a blank tab.
+  const browserPage = isBrowserApp ? browserPageOf(currentUrl) : null;
+  const pagesHost = useBrowserPagesHost(
+    (text) => {
+      const normalized = looksLikeUrl(text) ? normalizeWebUrl(text) : webSearchUrl(text, !compositor);
+      if (normalized) goTo(normalized);
+    },
+    (url) => openBrowserTab(win.id, url)
+  );
+  React.useEffect(() => {
+    if (browserPage) setIsLoading(false);
+    if (browserPage && win.browserWindowId) {
+      setBrowserTitle(win.browserWindowId, _(BROWSER_PAGE_TITLES[browserPage]));
+    }
+  }, [browserPage, win.browserWindowId, setBrowserTitle]);
+
   // Untouched, the field lists the bookmarks; typed into, matching pages.
   // An address goes there; anything else is a web search.
   const addressField = useAddressField({
-    value: currentUrl,
+    value: shownAddress(currentUrl),
     suggest: (draft, untouched) =>
       isBrowserApp
         ? addressSuggestions(untouched ? "" : draft, bookmarks, readBrowserHistory(), Date.now())
@@ -852,6 +879,28 @@ export function WebViewSurface({
       case "clear-history":
         if (!isBrowserApp) return false;
         clearBrowserHistory();
+        return true;
+      case "show-history":
+      case "show-bookmarks":
+      case "show-downloads":
+        if (!isBrowserApp) return false;
+        openBrowserTab(win.id, `about:${command.kind.slice("show-".length)}`);
+        return true;
+      case "stop":
+        if (!compositor) return false;
+        webviewRef.current?.stop();
+        return true;
+      case "view-source":
+        if (!isBrowserApp || !/^https?:/i.test(currentUrl)) return false;
+        openBrowserTab(win.id, `view-source:${currentUrl}`);
+        return true;
+      case "duplicate-tab":
+        if (!isBrowserApp || !currentUrl) return false;
+        openBrowserTab(win.id, currentUrl);
+        return true;
+      case "home":
+        if (!isBrowserApp) return false;
+        goTo(BROWSER_HOME_URL);
         return true;
       case "next-tab":
       case "previous-tab":
@@ -1365,6 +1414,11 @@ export function WebViewSurface({
       </AppChromeProvider>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {browserPage && (
+          <div className="absolute inset-0 z-10">
+            <BrowserPageView page={browserPage} host={pagesHost} />
+          </div>
+        )}
         {!compositor ? (
           <iframe
             ref={iframeRef}

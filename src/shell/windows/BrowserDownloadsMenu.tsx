@@ -25,7 +25,7 @@ import {
 const NO_DOWNLOADS: readonly Download[] = [];
 
 /** The downloads list, at most four times a second while bytes come in. */
-function useDownloads(): readonly Download[] {
+export function useDownloads(): readonly Download[] {
   const piloti = usePiloti();
   const [list, setList] = React.useState(() => piloti.downloads.list ?? NO_DOWNLOADS);
   React.useEffect(() => {

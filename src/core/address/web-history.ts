@@ -33,6 +33,22 @@ function isEntry(v: unknown): v is BrowserHistoryEntry {
 
 let cache: BrowserHistoryEntry[] | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
+const listeners = new Set<() => void>();
+let version = 0;
+
+/** Calls `onChange` when this window's history changes; returns stop. */
+export function subscribeBrowserHistory(onChange: () => void): () => void {
+  listeners.add(onChange);
+  return () => void listeners.delete(onChange);
+}
+
+/** Rises with every change: a snapshot key for `useSyncExternalStore`. */
+export const browserHistoryVersion = (): number => version;
+
+function changed(): void {
+  version += 1;
+  for (const listener of [...listeners]) listener();
+}
 
 export function readBrowserHistory(): BrowserHistoryEntry[] {
   if (!cache) {
@@ -76,6 +92,7 @@ export function withVisit(
 export function recordBrowserVisit(url: string, title = "", countVisit = true): void {
   if (!isRecordable(url)) return;
   cache = withVisit(readBrowserHistory(), url, title, Date.now(), countVisit);
+  changed();
   // Pages load in bursts (redirects, titles): one write a second at most.
   writeTimer ??= setTimeout(() => {
     writeTimer = null;
@@ -86,6 +103,22 @@ export function recordBrowserVisit(url: string, title = "", countVisit = true): 
 export function clearBrowserHistory(): void {
   cache = [];
   writeVfsStateJson(PATH, [], false);
+  changed();
+}
+
+/** Forgets one page. */
+export function removeBrowserHistoryEntry(url: string): void {
+  const key = pageKey(url);
+  cache = readBrowserHistory().filter((e) => pageKey(e.url) !== key);
+  writeVfsStateJson(PATH, cache, false);
+  changed();
+}
+
+/** Forgets the pages visited since `since` (ms since epoch). */
+export function clearBrowserHistorySince(since: number): void {
+  cache = readBrowserHistory().filter((e) => e.last < since);
+  writeVfsStateJson(PATH, cache, false);
+  changed();
 }
 
 /** `url` without its scheme, `www.` and trailing slash. */
