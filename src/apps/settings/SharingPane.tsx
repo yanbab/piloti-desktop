@@ -2,7 +2,9 @@ import * as React from "react";
 import { FolderOpenIcon, InfoIcon, RefreshCwIcon } from "lucide-react";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
+  lockSharing,
   readSharingState,
+  unlockSharing,
   setLocalHostname,
   setSharingServiceEnabled,
   SHARING_PROVIDERS,
@@ -156,6 +158,31 @@ export function SharingPane() {
           <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} />
         </Button>
       </HeaderBar.Portal>
+
+      {state?.canUnlock && (
+        <GroupedFormSection>
+          <GroupedFormGroup>
+            <GroupedFormRow>
+              <GroupedFormRowLabel>
+                <GroupedFormRowDescription>
+                  {state.unlocked
+                    ? _("Unlocked: changes don’t ask for your password for a few minutes.")
+                    : _("Unlock to enter your password once for several changes.")}
+                </GroupedFormRowDescription>
+              </GroupedFormRowLabel>
+              <GroupedFormRowControl>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void (state.unlocked ? lockSharing : unlockSharing)(piloti).then(refresh)}
+                >
+                  {state.unlocked ? _("Lock") : _("Unlock")}
+                </Button>
+              </GroupedFormRowControl>
+            </GroupedFormRow>
+          </GroupedFormGroup>
+        </GroupedFormSection>
+      )}
 
       <GroupedFormSection>
         {error && <Banner>{error}</Banner>}

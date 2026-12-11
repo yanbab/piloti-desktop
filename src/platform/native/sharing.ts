@@ -23,6 +23,8 @@ export interface SharingProvider {
     backend?: string,
   ) => { preShell?: string; argv: string[] };
   address: (ctx: SharingContext, backend?: string) => string | null;
+  /** Its name in `piloti-admin`, for those that need root. */
+  admin?: string;
 }
 
 export interface SharingServiceState {
@@ -40,6 +42,9 @@ export interface SharingServiceState {
 
 export interface SharingState extends SharingContext {
   avahiActive: boolean;
+  /** `piloti-admin` is installed (the `.deb`): one password covers several changes. */
+  canUnlock?: boolean;
+  unlocked?: boolean;
   services: SharingServiceState[];
 }
 
@@ -54,6 +59,7 @@ function shellQuote(value: string): string {
 export const SHARING_PROVIDERS: readonly SharingProvider[] = [
   {
     id: "fileSharing",
+    admin: "smbd",
     title: "File Sharing",
     description: "Share your Public folder with macOS and Windows (SMB).",
     installHint: "Install the samba package to enable SMB file sharing.",
@@ -79,6 +85,7 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
   },
   {
     id: "webSharing",
+    admin: "apache",
     title: "Web Sharing",
     description: "Serve your Public folder over HTTP on the local network.",
     installHint: "Install apache2 to enable Web Sharing.",
@@ -113,6 +120,7 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
   },
   {
     id: "remoteLogin",
+    admin: "ssh",
     title: "Remote Login",
     description: "Allow SSH terminal and SFTP file access to this computer.",
     installHint: "Install openssh-server to enable Remote Login.",
@@ -141,6 +149,7 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
   },
   {
     id: "printerSharing",
+    admin: "printers",
     title: "Printer Sharing",
     description: "Share local printers with other computers on the network.",
     installHint: "Install cups to enable Printer Sharing.",
@@ -195,6 +204,20 @@ export const SHARING_PROVIDERS: readonly SharingProvider[] = [
       backend ? `${backend} (${ctx.hostname}.local)` : `${ctx.hostname}.local`,
   },
 ];
+
+/** Installed by the package; see `org.piloti.desktop.admin.policy`. */
+const ADMIN_HELPER = "/usr/libexec/piloti-desktop/piloti-admin";
+const ADMIN_ACTION = "org.piloti.desktop.admin";
+
+/** Asks for the password once; the changes that follow don't ask for a while. */
+export async function unlockSharing(piloti: Pick<Piloti, "processes">): Promise<void> {
+  await runCommand(piloti, ["pkexec", ADMIN_HELPER, "unlock"]);
+}
+
+/** Forgets the passwords given in this session. */
+export async function lockSharing(piloti: Pick<Piloti, "processes">): Promise<void> {
+  await runCommand(piloti, ["pkcheck", "--revoke-temp"]);
+}
 
 const demoContext: SharingContext = {
   hostname: "piloti",
@@ -274,6 +297,9 @@ pub=$(xdg-user-dir PUBLICSHARE 2>/dev/null || true)
 avahi=0
 systemctl is-active --quiet avahi-daemon 2>/dev/null && avahi=1
 
+[ -x ${ADMIN_HELPER} ] && echo helper=1
+pkcheck --list-temp 2>/dev/null | grep -q '${ADMIN_ACTION}' && echo unlocked=1
+
 printf 'host=%s\\nuser=%s\\npub=%s\\navahi=%s\\n' "$host" "$user" "$pub" "$avahi"
 ${providerProbes}
 `;
@@ -294,6 +320,8 @@ ${providerProbes}
   return {
     ...ctx,
     avahiActive: map.get("avahi") === "1",
+    canUnlock: map.get("helper") === "1",
+    unlocked: map.get("unlocked") === "1",
     services: SHARING_PROVIDERS.map((provider) => {
       const [inst, act, backend] = (map.get(`svc.${provider.id}`) ?? "0:0").split(":");
       return buildServiceState(
@@ -323,7 +351,12 @@ export async function setSharingServiceEnabled(
   if (!provider) return `Unknown sharing service: ${serviceId}`;
 
   const svcState = state.services.find((s) => s.id === serviceId);
-  const spec = provider.command(enabled, state, svcState?.backend);
+  const command = provider.command(enabled, state, svcState?.backend);
+  // Through the helper, so that an unlock covers it.
+  const spec =
+    state.canUnlock && provider.admin && command.argv[0] === "pkexec"
+      ? { ...command, argv: ["pkexec", ADMIN_HELPER, provider.admin, enabled ? "on" : "off"] }
+      : command;
   if (spec.preShell) {
     await runCommand(piloti, ["sh", "-c", spec.preShell]);
   }
@@ -349,7 +382,8 @@ export async function setLocalHostname(
     return null;
   }
 
-  const res = await runCommand(piloti, [
+  const helper = await runCommand(piloti, ["test", "-x", ADMIN_HELPER]);
+  const res = await runCommand(piloti, helper.ok ? ["pkexec", ADMIN_HELPER, "hostname", cleaned] : [
     "pkexec",
     "sh",
     "-c",

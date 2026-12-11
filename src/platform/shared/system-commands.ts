@@ -15,7 +15,9 @@ export { readSystemSample } from "@/platform/native/system-stats";
 export { readStorageUsage } from "@/platform/native/storage-usage";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
 export {
+  lockSharing,
   readSharingState,
+  unlockSharing,
   setLocalHostname,
   setSharingServiceEnabled,
   SHARING_PROVIDERS,
@@ -481,3 +483,17 @@ export async function readProcessNames(
   }
   return names;
 }
+export {
+  importVpn,
+  readNetworkState,
+  setVpnActive,
+  type NetworkState,
+} from "@/platform/native/network-manager";
+export {
+  createUserAccount,
+  listUserAccounts,
+  setUserPassword,
+  setUserPicture,
+  type AccountResult,
+  type UserAccount,
+} from "@/platform/native/accounts";

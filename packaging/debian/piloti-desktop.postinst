@@ -25,6 +25,12 @@ if [ "$1" = "configure" ]; then
     fi
   done
 
+  # The account service reads our drop-in (creating accounts) once restarted.
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart accounts-daemon.service >/dev/null 2>&1 || true
+  fi
+
   # Up to 0.12.1 new users got a French Mac keyboard from this file, whatever
   # the installer chose. Remove it unless the admin edited it.
   skel_keyboard=/etc/skel/.config/piloti/domicile.json

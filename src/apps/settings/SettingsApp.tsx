@@ -2,7 +2,9 @@ import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
+  AppWindowIcon,
   BellIcon,
+  NetworkIcon,
   DockIcon as LucideDockIcon,
   GlobeIcon,
   PuzzleIcon,
@@ -13,6 +15,7 @@ import {
   PaletteIcon,
   SlidersHorizontalIcon,
   TypeIcon,
+  UsersIcon,
   Volume2Icon,
 } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
@@ -49,6 +52,9 @@ type SettingsPaneId =
   | "wallpaper"
   | "sharing"
   | "system"
+  | "network"
+  | "users"
+  | "default-apps"
   | "extensions";
 
 const PANES: {
@@ -112,10 +118,22 @@ const PANES: {
   },
   // Group 3: System (alphabetical)
   {
+    id: "default-apps",
+    label: "Default Apps",
+    subtitle: "Web, mail, files & media",
+    icon: <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} />,
+  },
+  {
     id: "extensions",
     label: "Extensions",
     subtitle: "Web extensions & desktop plugins",
     icon: <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} />,
+  },
+  {
+    id: "network",
+    label: "Network",
+    subtitle: "Wired & VPN",
+    icon: <NetworkIcon />,
   },
   {
     id: "notifications",
@@ -135,11 +153,20 @@ const PANES: {
     subtitle: "Language",
     icon: <GlobeIcon />,
   },
+  {
+    id: "users",
+    label: "Users",
+    subtitle: "Accounts, passwords & pictures",
+    icon: <UsersIcon />,
+  },
 ];
 
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
+const DefaultAppsPane = React.lazy(() => import("./DefaultAppsPane").then((m) => ({ default: m.DefaultAppsPane })));
+const NetworkPane = React.lazy(() => import("./NetworkPane").then((m) => ({ default: m.NetworkPane })));
+const UsersPane = React.lazy(() => import("./UsersPane").then((m) => ({ default: m.UsersPane })));
 const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
 const AppearancePane = React.lazy(() => import("./AppearancePane").then((m) => ({ default: m.AppearancePane })));
 const DisplaysPane = React.lazy(() => import("./DisplaysPane").then((m) => ({ default: m.DisplaysPane })));
@@ -298,6 +325,9 @@ export function SettingsApp({
             {activePane === "wallpaper" && <WallpaperPane />}
             {activePane === "sharing" && <SharingPane />}
             {activePane === "system" && <SystemPane />}
+            {activePane === "default-apps" && <DefaultAppsPane />}
+            {activePane === "network" && <NetworkPane />}
+            {activePane === "users" && <UsersPane />}
             {activePane === "extensions" && <ExtensionsPane />}
           </React.Suspense>
         );

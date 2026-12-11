@@ -1,0 +1,35 @@
+#!/bin/sh
+# Settings ▸ Sharing's changes, run as root through pkexec so that one password
+# covers them for a few minutes (org.piloti.desktop.admin.policy). Only these
+# commands: nothing the caller sends is run.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+case "$*" in
+  "unlock") ;;
+  "smbd on") systemctl enable --now smbd ;;
+  "smbd off") systemctl disable --now smbd ;;
+  "apache on")
+    a2enmod userdir >/dev/null 2>&1 || true
+    systemctl enable --now apache2 ;;
+  "apache off") systemctl disable --now apache2 ;;
+  "ssh on" | "ssh off")
+    unit=ssh
+    systemctl list-unit-files ssh.service 2>/dev/null | grep -q '^ssh.service' || unit=sshd
+    if [ "$2" = on ]; then systemctl enable --now "$unit"; else systemctl disable --now "$unit"; fi ;;
+  "printers on")
+    systemctl enable --now cups
+    if command -v cupsctl >/dev/null 2>&1; then cupsctl --share-printers || true; fi ;;
+  "printers off")
+    if command -v cupsctl >/dev/null 2>&1; then cupsctl --no-share-printers || true; fi ;;
+  "hostname "*)
+    [ "$#" -eq 2 ] || exit 2
+    case "$2" in
+      "" | -* | *[!a-z0-9-]*) echo "Invalid hostname" >&2; exit 2 ;;
+    esac
+    hostnamectl set-hostname "$2"
+    if systemctl is-active --quiet avahi-daemon; then systemctl restart avahi-daemon || true; fi ;;
+  *)
+    echo "usage: piloti-admin unlock | smbd|apache|ssh|printers on|off | hostname NAME" >&2
+    exit 2 ;;
+esac
