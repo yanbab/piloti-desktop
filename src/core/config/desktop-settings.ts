@@ -90,6 +90,13 @@ export interface DesktopSettings {
   gtkFontRgbaOrder: GtkFontRgbaOrder;
   volume: number;
   muted: boolean;
+  /** XDG sound theme of the event sounds. */
+  soundTheme: string;
+  eventSounds: boolean;
+  /** 0 to 100, of the output volume. */
+  soundEffectsVolume: number;
+  /** The output volume may go above 100%. */
+  soundOverAmplification: boolean;
   brightness: number;
   nightLight: boolean;
   wifiEnabled: boolean;
@@ -189,6 +196,10 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   gtkFontRgbaOrder: "rgb",
   volume: 78,
   muted: false,
+  soundTheme: "freedesktop",
+  eventSounds: true,
+  soundEffectsVolume: 100,
+  soundOverAmplification: false,
   brightness: 95,
   nightLight: false,
   wifiEnabled: true,

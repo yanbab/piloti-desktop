@@ -6,19 +6,18 @@ import type { Piloti } from "@/platform/shared/piloti";
 import { _ } from "@/core/util/i18n";
 import { type CaptureBackend, demoCapture, type Notify } from "@/core/ports/capture";
 import { captureOpenAction } from "@/core/files/capture-files";
-import { playSoundThemeEvent } from "@/core/system/sound-effects";
+import { playEventSound, type EventSoundSettings } from "@/platform/shared/event-sounds";
 
 interface CaptureHost {
   piloti: Piloti;
   pushNotification: Notify;
-  volume: number;
-  muted: boolean;
+  sound: EventSoundSettings;
 }
 
 const NO_SESSIONS: never[] = [];
 
 /** Screenshots and recordings through Domicile. */
-function useNativeCapture({ piloti, pushNotification, volume, muted }: CaptureHost): CaptureBackend {
+function useNativeCapture({ piloti, pushNotification, sound }: CaptureHost): CaptureBackend {
   const capturingSessions = useCapturing() ?? NO_SESSIONS;
 
   const takeScreenshot = React.useCallback(async () => {
@@ -26,7 +25,7 @@ function useNativeCapture({ piloti, pushNotification, volume, muted }: CaptureHo
     const res = await piloti.capture.screenshot();
     res.match({
       Ok: (kept) => {
-        void playSoundThemeEvent("screenshot", volume, muted);
+        playEventSound(piloti, "screenshot", sound);
         if (kept.kind === ScreenshotKeptKind.Saved) {
           pushNotification({
             appName: "Screenshot",
@@ -44,7 +43,7 @@ function useNativeCapture({ piloti, pushNotification, volume, muted }: CaptureHo
       },
       Err: () => {},
     });
-  }, [piloti.capture, pushNotification, muted, volume]);
+  }, [piloti, pushNotification, sound]);
 
   const startScreenRecording = React.useCallback(async () => {
     console.info("[Piloti] control-panel: screen recording");

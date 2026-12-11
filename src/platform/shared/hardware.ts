@@ -8,6 +8,7 @@ import {
   scanSystemWifi,
   setDefaultAudioSink,
   setSystemAudio,
+  setStreamAudio,
   setSystemBluetoothConnected,
   setSystemBluetoothPowered,
   setSystemBrightness,
@@ -29,7 +30,7 @@ import type { Hardware } from "@/core/ports/hardware";
 
 export const nativeHardware: Hardware = {
   battery: { read: readSystemBattery, watch: watchSystemBattery },
-  audio: { watch: watchSystemAudio, set: setSystemAudio, setDefaultSink: setDefaultAudioSink },
+  audio: { watch: watchSystemAudio, set: setSystemAudio, setDefaultSink: setDefaultAudioSink, setStream: setStreamAudio },
   brightness: { watch: watchSystemBrightness, set: setSystemBrightness },
   powerProfile: { watch: watchSystemPowerProfile, set: setSystemPowerProfile },
   wifi: {

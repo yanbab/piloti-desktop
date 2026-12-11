@@ -17,6 +17,7 @@ Depends:
  papirus-icon-theme,
  libarchive-tools,
  curl,
+ pulseaudio-utils,
  libglib2.0-bin,
  qt6ct,
  adwaita-qt6,

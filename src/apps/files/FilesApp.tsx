@@ -165,7 +165,7 @@ import {
   undoFileOperation,
   useFileUndoState,
 } from "@/platform/shared/fs-undo";
-import { playSoundThemeEvent } from "@/core/system/sound-effects";
+import { playEventSound } from "@/platform/shared/event-sounds";
 import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
 
@@ -2806,7 +2806,7 @@ export function FilesApp({
             setConfirmAction(null);
             if (action.kind === "empty-trash") {
               void emptyFsTrash(piloti).then(() => {
-                void playSoundThemeEvent("trash-empty", sound.volume, sound.muted);
+                playEventSound(piloti, "trash-empty", sound);
                 reloadDir();
               });
             } else {

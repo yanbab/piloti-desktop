@@ -96,6 +96,10 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
 
   ["org.piloti.desktop.system", "volume", "volume", "number"],
   ["org.piloti.desktop.system", "muted", "muted", "boolean"],
+  ["org.piloti.desktop.sound", "theme-name", "soundTheme", "string"],
+  ["org.piloti.desktop.sound", "event-sounds", "eventSounds", "boolean"],
+  ["org.piloti.desktop.sound", "effects-volume", "soundEffectsVolume", "number"],
+  ["org.piloti.desktop.sound", "over-amplification", "soundOverAmplification", "boolean"],
   ["org.piloti.desktop.system", "brightness", "brightness", "number"],
   ["org.piloti.desktop.system", "night-light", "nightLight", "boolean"],
   ["org.piloti.desktop.system", "wifi-enabled", "wifiEnabled", "boolean"],

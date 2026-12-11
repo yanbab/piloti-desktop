@@ -13,6 +13,7 @@ import {
   PaletteIcon,
   SlidersHorizontalIcon,
   TypeIcon,
+  Volume2Icon,
 } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
@@ -42,6 +43,7 @@ type SettingsPaneId =
   | "dock"
   | "topbar"
   | "displays"
+  | "sound"
   | "notifications"
   | "keyboard"
   | "wallpaper"
@@ -100,6 +102,12 @@ const PANES: {
     label: "Keyboard",
     subtitle: "Language & shortcut keys",
     icon: <SymbolicIcon name="input-keyboard" fallback={KeyboardIcon} />,
+  },
+  {
+    id: "sound",
+    label: "Sound",
+    subtitle: "Output, volume & system sounds",
+    icon: <SymbolicIcon name="audio-volume-high" fallback={Volume2Icon} />,
     separatorAfter: true,
   },
   // Group 3: System (alphabetical)
@@ -131,6 +139,7 @@ const PANES: {
 
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
+const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
 const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
 const AppearancePane = React.lazy(() => import("./AppearancePane").then((m) => ({ default: m.AppearancePane })));
 const DisplaysPane = React.lazy(() => import("./DisplaysPane").then((m) => ({ default: m.DisplaysPane })));
@@ -284,6 +293,7 @@ export function SettingsApp({
             {activePane === "topbar" && <TopBarPane />}
             {activePane === "displays" && <DisplaysPane />}
             {activePane === "keyboard" && <KeyboardPane />}
+            {activePane === "sound" && <SoundPane />}
             {activePane === "notifications" && <NotificationsPane />}
             {activePane === "wallpaper" && <WallpaperPane />}
             {activePane === "sharing" && <SharingPane />}

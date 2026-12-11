@@ -51,13 +51,19 @@ export function watchSystemAudio(
     const def = outputs.find((d) => d.default) ?? outputs[0];
     entry.defaultId = def?.id;
     onAudio({
-      volume: Math.max(0, Math.min(100, Math.round((def?.volume ?? 1) * 100))),
+      volume: percent(def?.volume ?? 1),
       muted: def?.muted ?? false,
       sinks: outputs.map((d) => ({
         id: d.id,
         name: d.id,
         description: d.description,
         active: d === def,
+      })),
+      streams: audio.playback.map((s) => ({
+        id: s.id,
+        name: s.application || s.title || s.id,
+        volume: percent(s.volume),
+        muted: s.muted,
       })),
     });
   });
@@ -72,8 +78,19 @@ export async function setSystemAudio(
   const { server, defaultId } = soundFor(piloti);
   if (!defaultId) return;
   await Promise.allSettled([
-    server.setVolume(defaultId, Math.max(0, Math.min(100, volume)) / 100),
+    server.setVolume(defaultId, Math.max(0, Math.min(150, volume)) / 100),
     server.setMuted(defaultId, muted),
+  ]);
+}
+
+const percent = (volume: number) => Math.max(0, Math.min(150, Math.round(volume * 100)));
+
+/** Sets one playing app's volume (0 to 150) and mute. */
+export async function setStreamAudio(piloti: Piloti, id: string, volume: number, muted: boolean): Promise<void> {
+  const { server } = soundFor(piloti);
+  await Promise.allSettled([
+    server.setVolume(id, Math.max(0, Math.min(150, volume)) / 100),
+    server.setMuted(id, muted),
   ]);
 }
 

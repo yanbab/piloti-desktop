@@ -50,5 +50,5 @@ export const FILES_SETTINGS = [
   "installedWebApps",
 ] as const;
 
-export const SOUND_SETTINGS = ["muted", "volume"] as const;
+export const SOUND_SETTINGS = ["muted", "volume", "eventSounds", "soundTheme", "soundEffectsVolume"] as const;
 

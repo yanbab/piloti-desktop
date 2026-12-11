@@ -303,4 +303,18 @@
       <default>0.0</default>
     </key>
   </schema>
+  <schema id="org.piloti.desktop.sound" path="/org/piloti/desktop/sound/">
+    <key name="theme-name" type="s">
+      <default>'freedesktop'</default>
+    </key>
+    <key name="event-sounds" type="b">
+      <default>true</default>
+    </key>
+    <key name="effects-volume" type="d">
+      <default>100.0</default>
+    </key>
+    <key name="over-amplification" type="b">
+      <default>false</default>
+    </key>
+  </schema>
 </schemalist>

@@ -1595,5 +1595,17 @@
   "Open “%s”": "Abrir «%s»",
   "Piloti Style": "Estilo de Piloti",
   "Animated Icons": "Iconos animados",
-  "Colored Icons": "Iconos de color"
+  "Colored Icons": "Iconos de color",
+  "Sound": "Sonido",
+  "Output, volume & system sounds": "Salida, volumen y sonidos del sistema",
+  "Sound on": "Sonido activado",
+  "Output": "Salida",
+  "Volume": "Volumen",
+  "Over-Amplification": "Sobreamplificación",
+  "Allows more than 100%, with some distortion.": "Permite superar el 100 %, con algo de distorsión.",
+  "No application is playing sound.": "Ninguna aplicación está reproduciendo sonido.",
+  "System Sounds": "Sonidos del sistema",
+  "Event Sounds": "Sonidos de eventos",
+  "Sound Theme": "Tema de sonido",
+  "System Sounds Volume": "Volumen de los sonidos del sistema"
 }

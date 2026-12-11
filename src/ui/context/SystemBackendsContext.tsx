@@ -184,8 +184,7 @@ export function useSystemBackendsValue(
   const capture = useCapture({
     piloti,
     pushNotification,
-    volume: settings.volume,
-    muted: settings.muted,
+    sound: settings,
   });
 
   // UPower on Linux, the browser's own in the demo.

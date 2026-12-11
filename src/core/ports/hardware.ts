@@ -21,11 +21,21 @@ export interface AudioSinkInfo {
   active: boolean;
 }
 
+/** An app playing sound. */
+export interface AudioStreamInfo {
+  id: string;
+  name: string;
+  /** 0 to 150. */
+  volume: number;
+  muted: boolean;
+}
+
 export interface AudioState {
-  /** Default output, 0 to 100. */
+  /** Default output, 0 to 150 (above 100 is over-amplification). */
   volume: number;
   muted: boolean;
   sinks: AudioSinkInfo[];
+  streams: AudioStreamInfo[];
 }
 
 export interface WifiState {
@@ -83,6 +93,7 @@ export interface Hardware {
     watch(piloti: Piloti, onChange: (audio: AudioState) => void): Stop;
     set(piloti: Piloti, volume: number, muted: boolean): Promise<void>;
     setDefaultSink(piloti: Piloti, sinkName: string): Promise<void>;
+    setStream(piloti: Piloti, id: string, volume: number, muted: boolean): Promise<void>;
   };
   brightness: {
     /** 0 to 100. */
