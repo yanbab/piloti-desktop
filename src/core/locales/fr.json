@@ -1645,5 +1645,22 @@
   "Full name": "Nom complet",
   "Unlocked: changes don’t ask for your password for a few minutes.": "Déverrouillé : les changements ne demandent plus votre mot de passe pendant quelques minutes.",
   "Unlock to enter your password once for several changes.": "Déverrouillez pour ne saisir votre mot de passe qu’une fois pour plusieurs changements.",
-  "Lock": "Verrouiller"
+  "Lock": "Verrouiller",
+  "Files in your home folder": "Fichiers du dossier personnel",
+  "File Contents": "Contenu des fichiers",
+  "Printers": "Imprimantes",
+  "Printing is not installed.": "L’impression n’est pas installée.",
+  "Printing": "Impression en cours",
+  "%d waiting": "%d en attente",
+  "Your printers": "Vos imprimantes",
+  "No printer yet.": "Aucune imprimante pour l’instant.",
+  "Cancel jobs": "Annuler les travaux",
+  "Use by default": "Utiliser par défaut",
+  "Test page": "Page de test",
+  "Add a printer": "Ajouter une imprimante",
+  "Looking for printers…": "Recherche d’imprimantes…",
+  "No new printer found. Check that it is on.": "Aucune nouvelle imprimante trouvée. Vérifiez qu’elle est allumée.",
+  "Search again": "Rechercher à nouveau",
+  "Or by its IP address": "Ou par son adresse IP",
+  "Add & manage": "Ajouter et gérer"
 }

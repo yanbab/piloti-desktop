@@ -9,7 +9,8 @@ import { listFsRecentEntries } from "@/platform/shared/fs-bridge";
 import { LAUNCHER_SETTINGS_PANES, type LauncherSourceId } from "@/core/system/launcher-sources";
 import { usePiloti } from "@/platform/shared/piloti";
 import { getEngine } from "@/core/ports/engine";
-import { listPathPrograms } from "@/platform/shared/system-commands";
+import { rankFileHits, type FileHit } from "@/core/files/file-search";
+import { listPathPrograms, searchFiles } from "@/platform/shared/system-commands";
 import { useOpenPath } from "@/ui/hooks/use-open-path";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -409,6 +410,23 @@ export const Launcher = React.memo(function Launcher() {
     };
   }, [launcherOpen, piloti, searches]);
 
+  // Files of the home folder, by name or content, once typing pauses.
+  const [fileHits, setFileHits] = React.useState<{ query: string; names: FileHit[]; contents: FileHit[] } | null>(null);
+  React.useEffect(() => {
+    const query = searchQuery.trim();
+    if (!launcherOpen || !searches("files") || query.length < 2 || looksLikePath(query)) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      void searchFiles(piloti, VFS_HOME, query)
+        .then((hits) => current && setFileHits({ query: searchQuery, ...hits }))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [launcherOpen, piloti, searchQuery, searches]);
+
   // Pages from the browser's bookmarks and history.
   const pageMatches = React.useMemo(
     () =>
@@ -793,6 +811,25 @@ export const Launcher = React.memo(function Launcher() {
       if (files.length > 0) out.push({ heading: "Recent Files", items: files });
     }
 
+    // Only what was found for the words on screen.
+    if (searches("files") && fileHits && fileHits.query === searchQuery) {
+      const shown = new Set(out.flatMap((section) => section.items.map((item) => item.hint)));
+      const entries = (hits: readonly FileHit[], limit: number) =>
+        rankFileHits(hits, 20)
+          .map((hit) => {
+            const entry = fileEntry(hit, 0);
+            return { ...entry, value: `found:${hit.path}`, hint: entry.hint ?? "" };
+          })
+          .filter((item) => !shown.has(item.hint))
+          .slice(0, limit)
+          // The folder only: a whole path would leave the name no room.
+          .map((item) => ({ ...item, hint: item.hint.slice(0, item.hint.lastIndexOf("/")) || "/" }));
+      const names = entries(fileHits.names, 6);
+      if (names.length > 0) out.push({ heading: "Files", items: names });
+      const contents = entries(fileHits.contents, 5);
+      if (contents.length > 0) out.push({ heading: "File Contents", items: contents });
+    }
+
     if (tokens.length > 0 && searches("settings")) {
       const panes = filterAndSort(
         LAUNCHER_SETTINGS_PANES.map((pane) => ({
@@ -1115,6 +1152,7 @@ export const Launcher = React.memo(function Launcher() {
     xdgUserDirs,
     compositor,
     recentFiles,
+    fileHits,
     searches,
     settings.doNotDisturb,
     settings.nightLight,
@@ -1145,12 +1183,16 @@ export const Launcher = React.memo(function Launcher() {
   }, [allItemsByValue, searchQuery, sections, selectedValue]);
 
   const prevQueryRef = React.useRef(searchQuery);
+  const prevFirstRef = React.useRef(firstItemValue);
   React.useEffect(() => {
     const queryChanged = prevQueryRef.current !== searchQuery;
     prevQueryRef.current = searchQuery;
+    // Results that arrive late take the selection, unless it was moved.
+    const untouched = selectedValue === prevFirstRef.current;
+    prevFirstRef.current = firstItemValue;
     if (!firstItemValue) {
       setSelectedValue("");
-    } else if (queryChanged || !selectedValue || !allValues.has(selectedValue)) {
+    } else if (queryChanged || untouched || !selectedValue || !allValues.has(selectedValue)) {
       setSelectedValue(firstItemValue);
     }
   }, [allValues, firstItemValue, searchQuery, selectedValue]);

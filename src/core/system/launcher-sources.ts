@@ -2,6 +2,7 @@
 export const LAUNCHER_SOURCES = [
   { id: "settings", label: "Settings panels" },
   { id: "recent-files", label: "Recent files" },
+  { id: "files", label: "Files in your home folder" },
   { id: "actions", label: "Actions" },
   { id: "pages", label: "Bookmarks and history" },
   { id: "calculator", label: "Calculator" },
@@ -23,5 +24,6 @@ export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keyw
   { id: "extensions", label: "Extensions", keywords: "plugins web extensions" },
   { id: "notifications", label: "Notifications", keywords: "banners do not disturb" },
   { id: "sharing", label: "Sharing", keywords: "files web remote login hostname" },
+  { id: "printers", label: "Printers", keywords: "print cups paper" },
   { id: "system", label: "System", keywords: "language about version" },
 ];

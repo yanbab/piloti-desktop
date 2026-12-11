@@ -6,6 +6,8 @@
 import type { SystemKeyboard } from "@/core/keyboard/system-keyboard";
 import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
+import { baseName } from "@/core/ports/vfs";
+import { MIN_CONTENT_QUERY, walkSearch, type FileHit } from "@/core/files/file-search";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
@@ -253,6 +255,38 @@ export function runShellLine(piloti: Runner, line: string) {
 
 const LIST_PROGRAMS = 'IFS=:; for dir in $PATH; do [ -d "$dir" ] && ls -1 "$dir"; done';
 
+// `find` and `grep` under a time limit: a large home gives what was found by then.
+const FIND_NAMES =
+  'root=$1; shift; timeout 4 find "$root" -mindepth 1 \\( -name ".*" -o -name node_modules \\) -prune -o "$@" -printf "%y\\t%p\\n" 2>/dev/null | head -n 200';
+const FIND_CONTENTS =
+  'timeout 5 grep -rIiFl --exclude-dir=".*" --exclude-dir=node_modules --exclude=".*" -e "$2" -- "$1" 2>/dev/null | head -n 20';
+
+const lines = async (piloti: Runner, argv: string[]): Promise<string[]> =>
+  (await piloti.processes.run(argv))
+    .match({ Ok: (ran) => ran.stdout, Err: () => "" })
+    .split("\n")
+    .filter(Boolean);
+
+/** Files under `root` named with every word of `query`, or saying it. */
+export async function searchFiles(
+  piloti: Runner & Pick<Piloti, "vfs">,
+  root: string,
+  query: string,
+): Promise<{ names: FileHit[]; contents: FileHit[] }> {
+  if (!getEngine().capabilities.realFilesystem) return walkSearch(piloti.vfs, root, query);
+  const needle = query.trim();
+  const words = needle.split(/\s+/).filter(Boolean);
+  const tests = words.flatMap((word) => ["-iname", `*${word.replace(/[\\*?[\]]/g, "\\$&")}*`]);
+  const [named, saying] = await Promise.all([
+    lines(piloti, ["sh", "-c", FIND_NAMES, "sh", root, ...tests]),
+    needle.length >= MIN_CONTENT_QUERY ? lines(piloti, ["sh", "-c", FIND_CONTENTS, "sh", root, needle]) : [],
+  ]);
+  const hit = (path: string, kind: FileHit["kind"]): FileHit => ({ path, name: baseName(path), kind });
+  const names = named.map((line) => hit(line.slice(2), line.startsWith("d") ? "directory" : "file"));
+  const found = new Set(names.map((entry) => entry.path));
+  return { names, contents: saying.filter((path) => !found.has(path)).map((path) => hit(path, "file")) };
+}
+
 /** The names of the programs of `$PATH`. */
 export async function listPathPrograms(piloti: Runner): Promise<string[]> {
   const result = await piloti.processes.run(["sh", "-c", LIST_PROGRAMS]);
@@ -497,3 +531,18 @@ export {
   type AccountResult,
   type UserAccount,
 } from "@/platform/native/accounts";
+export {
+  addPrinter,
+  cancelPrintJobs,
+  findPrinters,
+  listPrinters,
+  printerAddress,
+  printTestPage,
+  queueName,
+  removePrinter,
+  resumePrinter,
+  setDefaultPrinter,
+  type FoundPrinter,
+  type Printer,
+  type PrinterResult,
+} from "@/platform/native/printers";

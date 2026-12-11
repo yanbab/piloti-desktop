@@ -5,6 +5,7 @@ import {
   AppWindowIcon,
   BellIcon,
   NetworkIcon,
+  PrinterIcon,
   DockIcon as LucideDockIcon,
   GlobeIcon,
   PuzzleIcon,
@@ -53,6 +54,7 @@ type SettingsPaneId =
   | "sharing"
   | "system"
   | "network"
+  | "printers"
   | "users"
   | "default-apps"
   | "extensions";
@@ -136,6 +138,12 @@ const PANES: {
     icon: <NetworkIcon />,
   },
   {
+    id: "printers",
+    label: "Printers",
+    subtitle: "Add & manage",
+    icon: <PrinterIcon />,
+  },
+  {
     id: "notifications",
     label: "Notifications",
     subtitle: "Banners, previews & history",
@@ -165,6 +173,7 @@ const PANES: {
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
 const DefaultAppsPane = React.lazy(() => import("./DefaultAppsPane").then((m) => ({ default: m.DefaultAppsPane })));
+const PrintersPane = React.lazy(() => import("./PrintersPane").then((m) => ({ default: m.PrintersPane })));
 const NetworkPane = React.lazy(() => import("./NetworkPane").then((m) => ({ default: m.NetworkPane })));
 const UsersPane = React.lazy(() => import("./UsersPane").then((m) => ({ default: m.UsersPane })));
 const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ default: m.SystemPane })));
@@ -327,6 +336,7 @@ export function SettingsApp({
             {activePane === "system" && <SystemPane />}
             {activePane === "default-apps" && <DefaultAppsPane />}
             {activePane === "network" && <NetworkPane />}
+            {activePane === "printers" && <PrintersPane />}
             {activePane === "users" && <UsersPane />}
             {activePane === "extensions" && <ExtensionsPane />}
           </React.Suspense>
