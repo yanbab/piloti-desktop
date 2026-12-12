@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.29.0 — 2026-12-12
+
+Changes since v0.28.0.
+
+- `ca2fc398` App Market, login screen and install: follow installs, download checkmarks, black login with real accounts, system language, console keyboard; menus give the keyboard back, Folders shares favorites
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.28.0 — 2026-12-12
 
 Changes since v0.27.0.
