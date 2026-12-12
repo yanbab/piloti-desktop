@@ -33,6 +33,16 @@ export function tileBounds(side: Side, { screen, dock }: TilingDesktop) {
 
 type Rect = Pick<WindowPlacement, "position" | "size">;
 
+/** The window on top of the other half: the one that shares the border. */
+export function tiledNeighbor<
+  T extends Pick<WindowPlacement, "tiled" | "minimized" | "maximized" | "workspace" | "zIndex">,
+>(side: Side, workspace: number, windows: readonly T[]): T | undefined {
+  const other = side === "left" ? "right" : "left";
+  return windows
+    .filter((w) => w.tiled === other && !w.minimized && !w.maximized && w.workspace === workspace)
+    .sort((a, b) => b.zIndex - a.zIndex)[0];
+}
+
 /** How far apart two tiled edges may be and still be one border. */
 const SHARED_EDGE = 12;
 const LINKED_MIN_WIDTH = 200;

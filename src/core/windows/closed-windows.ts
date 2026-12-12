@@ -5,6 +5,8 @@ export interface ClosedWindow {
   appId: string;
   payload?: string;
   browserUrl?: string;
+  /** The other tabs of a Browser window, to open again with it. */
+  otherTabs?: string[];
 }
 
 /** `null` for another program's window: the shell cannot reopen it. */
@@ -12,8 +14,11 @@ export function closedWindow(
   window: Pick<DesktopWindowInstance, "appId" | "payload" | "browserUrl" | "browserTabs" | "waylandAppId">,
 ): ClosedWindow | null {
   if (window.waylandAppId) return null;
-  const browserUrl = window.browserUrl ?? window.browserTabs?.find((t) => t.url)?.url;
-  return { appId: window.appId, payload: window.payload, browserUrl };
+  const tabs = (window.browserTabs ?? []).map((t) => t.url).filter(Boolean);
+  const browserUrl = window.browserUrl ?? tabs[0];
+  const at = tabs.indexOf(browserUrl ?? "");
+  if (at >= 0) tabs.splice(at, 1);
+  return { appId: window.appId, payload: window.payload, browserUrl, ...(tabs.length ? { otherTabs: tabs } : {}) };
 }
 
 /** The launch that brings it back: the Browser takes its address as payload. */

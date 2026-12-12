@@ -18,10 +18,6 @@ import {
 import {
   APP_CATALOG,
 } from "@/core/data/catalog";
-import {
-  canonicalizeWebUrl,
-  findMatchingWebApp,
-} from "@/core/data/web-apps";
 import { APP_MODULES, demoAppModuleUrl, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { restoreModuleWindows } from "@/ui/context/windows/restore-modules";
 import {
@@ -37,6 +33,7 @@ import { clientRequestChange, type ClientRequest } from "@/core/windows/client-r
 import { closedWindow, reopenOptions, type ClosedWindow } from "@/core/windows/closed-windows";
 import { commandInTerminal, shellLine } from "@/core/windows/command-line";
 import { focusAfterChange, focusOnWorkspace, rootSurface } from "@/core/windows/focus";
+import { planOpenUrl } from "@/core/windows/open-url";
 import { placeNewWindow } from "@/core/windows/place-window";
 import { newShellWindow } from "@/core/windows/new-shell-window";
 import { mruForget, mruRaise } from "@/core/windows/mru";
@@ -50,6 +47,7 @@ import {
   toggledFullscreen,
   toggledMaximize,
   linkedResize,
+  tiledNeighbor,
 } from "@/core/windows/tiling";
 import { allowedChange, changedGeometry, createGeometryLog } from "@/core/windows/geometry";
 import {
@@ -148,6 +146,8 @@ export function useWindowsValue(
   const sessionHydratedRef = React.useRef(false);
   /** Tabs of a restored Browser window still to open, by its first tab's id. */
   const pendingRestoreTabsRef = React.useRef<Map<string, string[]>>(new Map());
+  /** Tabs of a reopened Browser window, for the next Browser window to appear. */
+  const reopenTabsRef = React.useRef<string[] | null>(null);
   const clientWindowRequestListenersRef = React.useRef(
     new Set<(req: WindowRequest) => void>()
   );
@@ -448,7 +448,13 @@ export function useWindowsValue(
         }
         const browserApp =
           !bw.isApp && !isModule && (restoredAsBrowser || pendingBrowserAppRef.current > 0);
-        if (browserApp && !restoredAsBrowser) pendingBrowserAppRef.current -= 1;
+        if (browserApp && !restoredAsBrowser) {
+          pendingBrowserAppRef.current -= 1;
+          if (reopenTabsRef.current) {
+            pendingRestoreTabsRef.current.set(bw.id, reopenTabsRef.current);
+            reopenTabsRef.current = null;
+          }
+        }
         newEntries.set(bw.id, { ...placement, browserApp, zIndex: nextZ() });
         newlyFocused = {
           id: `browser:${bw.id}`,
@@ -1296,10 +1302,7 @@ export function useWindowsValue(
 
       // Two windows side by side share a border: moving it resizes both.
       if (targetWin?.tiled && change.size) {
-        const other = targetWin.tiled === "left" ? "right" : "left";
-        const neighbor = combinedWindows
-          .filter((w) => w.tiled === other && !w.minimized && !w.maximized && w.workspace === targetWin.workspace)
-          .sort((a, b) => b.zIndex - a.zIndex)[0];
+        const neighbor = tiledNeighbor(targetWin.tiled, targetWin.workspace, combinedWindows);
         const linked = neighbor && linkedResize(targetWin.tiled, targetWin, change, neighbor);
         if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked));
       }
@@ -1575,6 +1578,7 @@ export function useWindowsValue(
   const reopenLastClosedWindow = React.useCallback((): boolean => {
     const last = closedWindowsRef.current.pop();
     if (!last) return false;
+    if (last.appId === "browser") reopenTabsRef.current = last.otherTabs ?? null;
     launchApp(last.appId, reopenOptions(last));
     return true;
   }, [launchApp]);
@@ -1587,53 +1591,28 @@ export function useWindowsValue(
       const normalized = normalizeWebUrl(rawUrl);
       if (!normalized) return;
       clearLaunchOverlays();
-      const matchedWebApp = findMatchingWebApp(
-        normalized,
-        settings.installedWebApps
-      );
-      const resolvedAppId = options?.appId ?? matchedWebApp?.id;
-      const resolvedTitle = options?.title ?? matchedWebApp?.title;
-      const canonical = canonicalizeWebUrl(normalized);
-      if (canonical) {
-        const existing = combinedWindows.find(
-          (w) =>
-            w.browserUrl &&
-            canonicalizeWebUrl(w.browserUrl) === canonical &&
-            (!resolvedAppId || w.appId === resolvedAppId)
-        );
-        if (existing) {
-          focusWindow(existing.id);
-          return;
-        }
+      const plan = planOpenUrl(normalized, options ?? {}, {
+        windows: combinedWindows,
+        webApps: settings.installedWebApps,
+      });
+      if (plan.kind === "focus") {
+        focusWindow(plan.windowId);
+        return;
       }
       console.info("[Piloti] openWebUrl", normalized);
-      beginStartupNotification(
-        resolvedAppId ??
-          (options?.asApp && canonical ? `webview:${canonical}` : "browser")
-      );
-      if (resolvedTitle) {
-        pendingWebTitlesRef.current.set(
-          resolvedAppId ?? normalized,
-          resolvedTitle
-        );
-        pendingWebTitlesRef.current.set(normalized, resolvedTitle);
+      beginStartupNotification(plan.notify);
+      if (plan.title) {
+        pendingWebTitlesRef.current.set(plan.appId ?? normalized, plan.title);
+        pendingWebTitlesRef.current.set(normalized, plan.title);
       }
-      if (options?.asApp) {
-        piloti.browser.openApp(normalized, {
-          id: resolvedAppId ?? normalized,
-          reuse: AppReuse.Focus,
-        });
+      if (plan.kind === "app") {
+        piloti.browser.openApp(normalized, { id: plan.appId ?? normalized, reuse: AppReuse.Focus });
+      } else if (plan.kind === "tab") {
+        openBrowserTab(plan.windowId, normalized);
+        focusWindow(plan.windowId);
       } else {
-        const browserWin = resolvedAppId
-          ? undefined
-          : combinedWindows.find((w) => w.appId === "browser" && w.browserWindowId);
-        if (browserWin) {
-          openBrowserTab(browserWin.id, normalized);
-          focusWindow(browserWin.id);
-        } else {
-          if (!resolvedAppId) pendingBrowserAppRef.current += 1;
-          piloti.browser.open(normalized);
-        }
+        if (!plan.appId) pendingBrowserAppRef.current += 1;
+        piloti.browser.open(normalized);
       }
     },
     [
