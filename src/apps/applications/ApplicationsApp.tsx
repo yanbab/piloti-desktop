@@ -366,6 +366,8 @@ export function ApplicationsApp({
 
   const [probingInstall, setProbingInstall] = React.useState(false);
   const busyRef = React.useRef(false);
+  /** Ends with the last operation asked for: they run one after the other. */
+  const lastOperationRef = React.useRef<Promise<void>>(Promise.resolve());
   const abortRef = React.useRef<AbortController | null>(null);
   const logSeqRef = React.useRef(1);
   /** The app `activeOp` is about: listed as installed meanwhile, to follow it. */
@@ -720,11 +722,10 @@ export function ApplicationsApp({
   const selectedInstalled = selectedItem?.installed;
   const selectedOrigin = selectedItem?.origin;
   React.useEffect(() => {
-    if (!infoPane.open || !selectedAppId) {
-      setAppDetails(null);
-      setPermissions(null);
-      return;
-    }
+    // Not the previous app's while these load: a switch would change the wrong one.
+    setAppDetails(null);
+    setPermissions(null);
+    if (!infoPane.open || !selectedAppId) return;
     let alive = true;
     void getFlatpakAppDetails(
       piloti,
@@ -738,8 +739,6 @@ export function ApplicationsApp({
       void getFlatpakPermissions(piloti, selectedAppId).then((perms) => {
         if (alive) setPermissions(perms);
       });
-    } else {
-      setPermissions(null);
     }
     return () => {
       alive = false;
@@ -782,7 +781,11 @@ export function ApplicationsApp({
       item?: FlatpakCatalogItem;
       errorNotify?: { summary: string; fallbackBody: string };
     }) => {
-      if (busyRef.current) return;
+      // A link or a file can ask at any time: it waits for what is running.
+      const turn = lastOperationRef.current;
+      let done = () => {};
+      lastOperationRef.current = new Promise<void>((resolve) => (done = resolve));
+      await turn;
       busyRef.current = true;
       setXdgAppUrgent("applications", false);
 
@@ -835,7 +838,11 @@ export function ApplicationsApp({
       };
 
       try {
-        const res = await run(pushLine, controller.signal);
+        const res = await run(pushLine, controller.signal).catch((error: unknown) => ({
+          ok: false,
+          canceled: false,
+          error: String(error),
+        }));
         if (abortRef.current === controller) abortRef.current = null;
 
         if (res.canceled) {
@@ -854,7 +861,10 @@ export function ApplicationsApp({
         }
 
         if (res.ok) {
-          await onSuccess?.();
+          // The work is done: a list that fails to load again must not leave it "running".
+          await Promise.resolve(onSuccess?.()).catch((error: unknown) =>
+            console.warn("[piloti] App Market could not refresh its lists", error),
+          );
           if (successNotify) {
             notify({ appName: "App Market", ...successNotify });
           }
@@ -893,6 +903,7 @@ export function ApplicationsApp({
         }
       } finally {
         busyRef.current = false;
+        done();
       }
     },
     [notify],
@@ -902,7 +913,12 @@ export function ApplicationsApp({
     abortRef.current?.abort();
   }, []);
 
-  const persistDemoInstalled = React.useCallback((nextIds: string[]) => {
+  const demoInstalledRef = React.useRef(demoInstalledIds);
+  const changeDemoInstalled = React.useCallback((change: (ids: string[]) => string[]) => {
+    // Written here, not in a state updater: React runs those while rendering.
+    const nextIds = change(demoInstalledRef.current);
+    demoInstalledRef.current = nextIds;
+    setDemoInstalledIds(nextIds);
     const saved =
       readVfsStateJson<{ fakeInstalledAppIds?: string[]; fakeRemovedAppIds?: string[] }>(
         VFS_STATE_PATHS.appStoreMeta,
@@ -958,18 +974,14 @@ export function ApplicationsApp({
             await Promise.all([refreshInstalled(), refreshUpdatesList()]);
             refreshApps();
           } else {
-            setDemoInstalledIds((prev) => {
-              const next = prev.includes(item.appId) ? prev : [...prev, item.appId];
-              persistDemoInstalled(next);
-              return next;
-            });
+            changeDemoInstalled((prev) => (prev.includes(item.appId) ? prev : [...prev, item.appId]));
           }
         },
         successNotify: { summary: _("Installed %s", item.title), body: item.appId, launch: item.appId },
         errorNotify: { summary: _("Failed to install %s", item.title), fallbackBody: _("Flatpak install failed") },
       });
     },
-    [flatpakCaps.hasUserFlathub, persistDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
+    [flatpakCaps.hasUserFlathub, changeDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
   );
 
   const handleInstall = React.useCallback(
@@ -1029,18 +1041,14 @@ export function ApplicationsApp({
             await Promise.all([refreshInstalled(), refreshUpdatesList()]);
             refreshApps();
           } else {
-            setDemoInstalledIds((prev) => {
-              const next = prev.filter((id) => id !== item.appId);
-              persistDemoInstalled(next);
-              return next;
-            });
+            changeDemoInstalled((prev) => prev.filter((id) => id !== item.appId));
           }
         },
         successNotify: { summary: _("Uninstalled %s", item.title), body: item.appId },
         errorNotify: { summary: _("Failed to uninstall %s", item.title), fallbackBody: _("Flatpak uninstall failed") },
       });
     },
-    [persistDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
+    [changeDemoInstalled, piloti, refreshApps, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
   );
 
   const handleUninstall = React.useCallback(
@@ -1322,7 +1330,7 @@ export function ApplicationsApp({
             refreshApps();
           }
         },
-        successNotify: { summary: _("Installed"), body: _("%s is ready to use", pkg) },
+        successNotify: { summary: _("Installed %s", pkg), body: _("%s is ready to use", pkg) },
         errorNotify: { summary: _("Install failed"), fallbackBody: _("Could not install %s", pkg) },
       });
       return;
@@ -1360,7 +1368,7 @@ export function ApplicationsApp({
             refreshApps();
           }
         },
-        successNotify: { summary: _("Installed"), body: _("%s is ready to use", name) },
+        successNotify: { summary: _("Installed %s", name), body: _("%s is ready to use", name) },
         errorNotify: { summary: _("Install failed"), fallbackBody: _("Could not install %s", name) },
       });
       return;
@@ -1452,6 +1460,11 @@ export function ApplicationsApp({
     return () => window.removeEventListener("piloti:app-action", onAction);
   }, [handlePayload, handleRefreshCatalog, selectItem, windowId]);
 
+  const showCategory = React.useCallback((id: ApplicationsCategory) => {
+    setMimeFilter(null);
+    setCategory(id);
+  }, []);
+
   const {
     highlightedId,
     onSidebarKeyDown,
@@ -1460,7 +1473,7 @@ export function ApplicationsApp({
   } = useSidebarKeyboardNav({
     itemIds: NAV_ITEM_IDS,
     activeId: category,
-    onActivate: (id) => setCategory(id),
+    onActivate: showCategory,
     sidebarRef,
     contentRef: mainRef,
   });
@@ -1490,12 +1503,12 @@ export function ApplicationsApp({
         label: _(entry.label),
         icon: entry.icon,
         selected: highlightedId === entry.id,
-        onClick: () => setCategory(entry.id),
+        onClick: () => showCategory(entry.id),
         badge,
         separatorAfter: idx === firstSep || idx === secondSep,
       };
     });
-  }, [aptUpdates.length, flatpakUpdates.length, highlightedId, query, queryCounts]);
+  }, [aptUpdates.length, flatpakUpdates.length, highlightedId, query, queryCounts, showCategory]);
 
   const rowVirtualizer = useVirtualizer({
     count: category === "updates" ? 0 : filteredItems.length,
@@ -1517,6 +1530,8 @@ export function ApplicationsApp({
       onSidebarKeyDown={onSidebarKeyDown}
       onSidebarKeyUp={onSidebarKeyUp}
       onKeyDown={(e) => {
+        // A dialog's keys bubble up to here: they are not a search.
+        if (confirmUninstall || confirmInstall) return;
         if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
           e.preventDefault();
           setSearchOpen(true);

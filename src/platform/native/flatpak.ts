@@ -33,6 +33,9 @@ const PTY_COLS = 80;
 // Tall enough for the table of an app and its runtimes: flatpak redraws only what fits.
 const PTY_ROWS = 40;
 
+/** Before a command whose words we read: in the user's language they don't match. */
+const IN_ENGLISH = ["env", "LC_ALL=C.UTF-8"] as const;
+
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 const PROGRESS_GLYPHS_RE = /[=#>─━-]{3,}|[\u2580-\u259f]+/g;
 
@@ -746,7 +749,7 @@ export async function probeFlatpakInstallRequirements(
   if (!isSafeFlatpakRef(appId) || !isSafeFlatpakRef(remote)) return null;
   try {
     const usePty = await commandExists(piloti, "python3").catch(() => false);
-    const cmd = ["flatpak", "install", "--user", "--", remote, appId];
+    const cmd = [...IN_ENGLISH, "flatpak", "install", "--user", "--", remote, appId];
     const spawnArgv = usePty
       ? ["python3", "-c", PTY_BRIDGE_PY, String(PTY_COLS), String(PTY_ROWS), ...cmd]
       : cmd;
@@ -1033,8 +1036,8 @@ export async function getFlatpakAppDetails(
   if (getEngine().capabilities.systemServices) {
     try {
       const argv = installed
-        ? ["flatpak", "info", appId]
-        : ["flatpak", "remote-info", remote || "flathub", appId];
+        ? [...IN_ENGLISH, "flatpak", "info", appId]
+        : [...IN_ENGLISH, "flatpak", "remote-info", remote || "flathub", appId];
       const res = await piloti.processes.run(argv);
       const out = res.match({
         Ok: (ran) => (ran.code === 0 ? ran.stdout ?? "" : ""),
@@ -1257,7 +1260,7 @@ export async function listAptUpdates(
   piloti: Piloti
 ): Promise<AptUpdatePackage[]> {
   try {
-    const res = await piloti.processes.run(["apt", "list", "--upgradable"]);
+    const res = await piloti.processes.run([...IN_ENGLISH, "apt", "list", "--upgradable"]);
     return res.match({
       Ok: (ran) =>
         ran.code === 0 && ran.stdout ? parseAptUpgradableOutput(ran.stdout) : [],
