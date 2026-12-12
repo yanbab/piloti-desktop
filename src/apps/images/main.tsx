@@ -1,5 +1,4 @@
 // Domicile app module: the Viewer in its own process. See docs/ARCHITECTURE.md.
-import * as React from "react";
 import { _ } from "@/core/util/i18n";
 import { createModuleDocumentHost } from "@/platform/shared/app-module-host";
 import { ImagesApp } from "@/apps/images/ImagesApp";

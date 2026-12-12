@@ -44,6 +44,7 @@ Recommends:
  gvfs-fuse,
  pkexec,
  python3-gi,
+ openssh-client,
  x11-xserver-utils,
  systemd-zram-generator
 Suggests:

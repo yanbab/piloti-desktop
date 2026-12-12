@@ -11,7 +11,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
-import { useSettings } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { keymapLabel, selectKeymap, useKeymaps } from "@/ui/hooks/keyboard";

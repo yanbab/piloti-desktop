@@ -6,12 +6,9 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { usePortalWallpaper } from "@domicile-desktop/react/portals";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import {
-  ACCENT_COLORS,
-  APP_CATALOG,
-  type AccentColorId,
-  WALLPAPERS,
+  ACCENT_COLORS, WALLPAPERS,
   type WallpaperOption,
-  resolveDynamicWallpaperCss,
+  resolveDynamicWallpaperCss
 } from "@/core/data/catalog";
 import {
   DEFAULT_LAUNCHER_WEB_APPS,
@@ -24,8 +21,7 @@ import {
   readVfsStateText,
   subscribeVfsPath,
   VFS_STATE_PATHS,
-  writeVfsStateJson,
-  writeVfsStateText,
+  writeVfsStateJson
 } from "@/core/state/vfs-state";
 import {
   desktopSchemaDefaults,
@@ -76,7 +72,6 @@ import { startBootPhase } from "@/core/util/perf-log";
 import { setAppScopes } from "@/core/apps/app-scope";
 import { applyColors, applyFonts, applyInterface, resolveTheme } from "@/core/config/appearance";
 import { subscribeLocale } from "@/core/util/i18n";
-import type { DesktopIconAlign } from "@/core/files/desktop-icons";
 import type { SavedWindowBounds } from "@/core/windows/spatial-window-bounds";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { setFxSpeed } from "@/ui/fx/motion";

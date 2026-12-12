@@ -3,7 +3,7 @@ import { VFS_HOME } from "@/core/state/vfs-home";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { usePiloti } from "@/platform/shared/piloti";
-import { ArrowLeftIcon, ArrowRightIcon, BatteryChargingIcon, BatteryIcon, CheckIcon, ChevronDownIcon, MonitorIcon, PowerIcon, UserIcon, UserPlusIcon, WifiIcon, WifiOffIcon } from "@/ui/components/ui/symbols";
+import { ArrowLeftIcon, ArrowRightIcon, BatteryChargingIcon, BatteryIcon, ChevronDownIcon, MonitorIcon, PowerIcon, UserIcon, UserPlusIcon, WifiIcon, WifiOffIcon } from "@/ui/components/ui/symbols";
 import { SoundVolumeIcon } from "@/ui/components/elements/SoundVolumeIcon";
 import { AuthPasswordCard } from "@/shell/session/AuthPasswordCard";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";

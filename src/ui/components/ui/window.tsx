@@ -6,7 +6,7 @@ import { FX_DURATION, FX_EASE } from "@/ui/fx/motion"
 import { installPopupPressThrough } from "@/ui/hooks/popup-layer"
 import * as React from "react"
 import { MinusIcon, XIcon } from "lucide-react"
-import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
+import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon"
 
 import { _ } from "@/core/util/i18n"
 import { cn } from "@/core/util/utils"

@@ -1,4 +1,3 @@
-import * as React from "react";
 import { cn } from "@/core/util/utils";
 
 /** Colours of a part: `primary` for the main one, `soft` beside it, `warm` for what is compressed, `faint` for what can be dropped. */

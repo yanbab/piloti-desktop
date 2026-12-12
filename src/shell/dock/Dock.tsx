@@ -59,9 +59,7 @@ import {
   useSystemActions,
   useWindowActions,
   useWindowManagerSelector,
-  useDesktopSettings,
-  useSettingsSelector,
-  useUpdateSettings,
+  useDesktopSettings, useUpdateSettings
 } from "@/ui/context/DesktopStateContext";
 import { WindowManagerStoreContext } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
@@ -89,11 +87,9 @@ import { useXdgAppBadgeCounts, useXdgAppProgress, useXdgAppUrgent } from "@/ui/h
 import {
   addDockFolder,
   dockFolderLabel,
-  effectiveDockFolders,
-  normalizeDockFolderPath,
-  placeDockFolder,
+  effectiveDockFolders, placeDockFolder,
   removeDockFolder,
-  resolveDefaultDockFolders,
+  resolveDefaultDockFolders
 } from "@/shell/dock/dock-folders";
 import { DockFolderStack } from "./DockFolderStack";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";

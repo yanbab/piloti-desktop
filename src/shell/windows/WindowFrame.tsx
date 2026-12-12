@@ -2,6 +2,7 @@
  * One window's frame and one of its views, memoised: a focus change redraws the
  * two windows it concerns, however many are open.
  */
+import { PartBoundary } from "@/ui/components/ui/part-boundary";
 import * as React from "react";
 import { canResize } from "@/core/windows/tiling";
 import { showsTabBarFor } from "@/core/windows/tab-bar";
@@ -266,12 +267,14 @@ export const WindowView = React.memo(
                 onToggleDarkReader={onToggleDarkReader}
               />
             ) : (
-              <WindowBody
-                win={win}
-                onDomReady={onDomReady!}
-                darkReaderEnabled={darkReaderEnabled}
-                onToggleDarkReader={onToggleDarkReader}
-              />
+              <PartBoundary name={`window ${win.appId}`}>
+                <WindowBody
+                  win={win}
+                  onDomReady={onDomReady!}
+                  darkReaderEnabled={darkReaderEnabled}
+                  onToggleDarkReader={onToggleDarkReader}
+                />
+              </PartBoundary>
             )}
           </WindowAppChrome>
         </WindowContextProvider>

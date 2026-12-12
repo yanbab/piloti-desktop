@@ -1,5 +1,4 @@
 // Domicile app module: the Calculator in its own process. See docs/ARCHITECTURE.md.
-import * as React from "react";
 import { onAppAction, publishWindowMenuState } from "@/platform/shared/app-bridge";
 import { CalculatorApp } from "@/apps/calculator/CalculatorApp";
 import type { CalculatorHost } from "@/apps/calculator/host";

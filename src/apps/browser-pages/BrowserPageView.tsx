@@ -1,4 +1,3 @@
-import * as React from "react";
 import type { BrowserPageId } from "@/core/windows/browser-pages";
 import type { BrowserPagesHost } from "@/apps/browser-pages/host";
 import { NewTabPage } from "@/apps/browser-pages/NewTabPage";

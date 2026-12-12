@@ -1,4 +1,3 @@
-import { getEngine } from "@/core/ports/engine";
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
 import { setRootColorScheme } from "@/platform/shared/system-commands";

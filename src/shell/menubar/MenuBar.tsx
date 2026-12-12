@@ -7,7 +7,6 @@ import { AppAboutWindow } from "./AppAboutWindow";
 import * as React from "react";
 import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
-import { createPortal } from "react-dom";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import { useCaptureActivity } from "@/shell/menubar/capture-activity";
@@ -16,15 +15,6 @@ import { BatteryChargingIcon, BatteryIcon, BatteryLowIcon, BellIcon, BellOffIcon
 import { SoundVolumeIcon } from "@/ui/components/elements/SoundVolumeIcon";
 import { WifiSignalIcon } from "@/ui/components/elements/WifiSignalIcon";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
-import {
-  Window,
-  WindowContent,
-  WindowControls,
-  WindowMain,
-  WindowTitle,
-  WindowTitlebar,
-} from "@/ui/components/ui/window";
-import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { findMatchingWebApp } from "@/core/data/web-apps";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
@@ -40,12 +30,10 @@ import {
   MenubarContent,
   MenubarItem,
   MenubarMenu,
-  MenubarSeparator,
-  MenubarShortcut,
-  MenubarSub,
+  MenubarSeparator, MenubarSub,
   MenubarSubContent,
   MenubarSubTrigger,
-  MenubarTrigger,
+  MenubarTrigger
 } from "@/ui/components/ui/menubar";
 import {
   useApps,
@@ -53,15 +41,12 @@ import {
   useSystemBackendsSelector,
   useWindowActions,
   useWindowManagerSelector,
-  useDesktopSettings,
-  useSettingsSelector,
-  useUpdateSettings,
+  useDesktopSettings, useUpdateSettings
 } from "@/ui/context/DesktopStateContext";
 import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { _, getLocale } from "@/core/util/i18n";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
-import { getAppSettingsVersion, subscribeAppSettings } from "@/core/config/app-settings";
 import { useAltKey } from "@/ui/hooks/use-alt-key";
 import {
   discoverRemoteGlobalMenu,

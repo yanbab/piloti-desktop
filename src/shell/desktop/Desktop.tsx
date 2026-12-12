@@ -1,6 +1,7 @@
+import { PartBoundary } from "@/ui/components/ui/part-boundary";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
+import { onShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
@@ -49,23 +50,23 @@ import {
   removeWebAppDesktopEntry,
 } from "@/platform/shared/web-apps-store";
 import { AltTabSwitcher } from "@/shell/overview/AltTabSwitcher";
-const AboutComputerDialog = React.lazy(() =>
-  import("@/shell/dialogs/AboutComputerDialog").then((m) => ({
-    default: m.AboutComputerDialog,
-  }))
-);
 import { DesktopBackgroundLayers } from "./DesktopBackgroundLayers";
 import { Dock } from "@/shell/dock/Dock";
-const LockScreen = React.lazy(() =>
-  import("@/shell/session/LockScreen").then((m) => ({
-    default: m.LockScreen,
-  }))
-);
 import { MenuBar } from "@/shell/menubar/MenuBar";
 import { NotificationToasts } from "@/shell/notifications/NotificationToasts";
 import { OsdOverlay } from "@/shell/notifications/OsdOverlay";
 import { useOnScreenKeyboardOpen } from "@/shell/osk/osk-store";
 import { useSlidePresence } from "@/ui/fx/slide";
+const AboutComputerDialog = React.lazy(() =>
+  import("@/shell/dialogs/AboutComputerDialog").then((m) => ({
+    default: m.AboutComputerDialog,
+  }))
+);
+const LockScreen = React.lazy(() =>
+  import("@/shell/session/LockScreen").then((m) => ({
+    default: m.LockScreen,
+  }))
+);
 const OnScreenKeyboard = React.lazy(() =>
   import("@/shell/osk/OnScreenKeyboard").then((m) => ({
     default: m.OnScreenKeyboard,
@@ -74,6 +75,19 @@ const OnScreenKeyboard = React.lazy(() =>
 // Not lazy: React holds back what a Suspense fallback reveals by 300 ms, so
 // the first opening showed the windows moving before the Overview itself.
 import { Overview } from "@/shell/overview/Overview";
+import { WindowManager } from "@/shell/windows/WindowManager";
+import { installConsoleCapture } from "@/core/util/console-store";
+import { _ } from "@/core/util/i18n";
+import { bootElapsedMs, logBootEvent } from "@/core/util/perf-log";
+import { getVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
+import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
+import { type WebVfsEntry } from "@/core/files/vfs-paths";
+import { listFsTemplates } from "@/platform/shared/fs-bridge";
+import { useVfsQuery } from "@/ui/hooks/use-vfs";
+import { vfsKeys } from "@/platform/shared/vfs-query";
+import { fadeRoot } from "@/ui/fx/boot-fade";
+import { TextEditHost } from "@/ui/edit/TextEditHost";
+import { FX_DURATION } from "@/ui/fx/motion";
 const PortalDialogs = React.lazy(() =>
   import("@/shell/dialogs/PortalDialogs").then((m) => ({
     default: m.PortalDialogs,
@@ -89,19 +103,6 @@ const PowerActionDialog = React.lazy(() =>
     default: m.PowerActionDialog,
   }))
 );
-import { WindowManager } from "@/shell/windows/WindowManager";
-import { installConsoleCapture } from "@/core/util/console-store";
-import { _ } from "@/core/util/i18n";
-import { bootElapsedMs, logBootEvent } from "@/core/util/perf-log";
-import { getVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
-import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
-import { type WebVfsEntry } from "@/core/files/vfs-paths";
-import { listFsTemplates } from "@/platform/shared/fs-bridge";
-import { useVfsQuery } from "@/ui/hooks/use-vfs";
-import { vfsKeys } from "@/platform/shared/vfs-query";
-import { fadeRoot } from "@/ui/fx/boot-fade";
-import { TextEditHost } from "@/ui/edit/TextEditHost";
-import { FX_DURATION } from "@/ui/fx/motion";
 
 const NO_TEMPLATES: WebVfsEntry[] = [];
 
@@ -323,7 +324,9 @@ function DesktopSurface() {
 
       {/* Bottom Dock */}
       <div className={hasFullscreenWindow ? "hidden" : undefined}>
-        <Dock />
+        <PartBoundary name="Dock" className="fixed bottom-0 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-t-ui-box bg-ui-window p-3 text-ui-label">
+          <Dock />
+        </PartBoundary>
       </div>
 
       {/* Volume & Brightness OSD Pill */}
@@ -340,7 +343,11 @@ function DesktopSurface() {
       <AltTabSwitcher />
 
       {/* Overview (Workspaces & Window Spread) */}
-      {overviewMounted && <Overview />}
+      {overviewMounted && (
+        <PartBoundary name="Overview" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-ui-window text-ui-label">
+          <Overview />
+        </PartBoundary>
+      )}
 
       {/* XDG Desktop Portal Dialogs (Screenshot, ScreenCast, Access, PickColor) */}
       <React.Suspense fallback={null}>

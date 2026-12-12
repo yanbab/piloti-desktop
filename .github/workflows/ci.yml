@@ -29,6 +29,7 @@ jobs:
       - name: Typecheck & Unit/Functional Tests
         run: |
           npm run typecheck
+          npm run lint -- --max-warnings 0
           npm test
 
       - name: Build Web & Shell

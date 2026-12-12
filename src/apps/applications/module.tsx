@@ -2,7 +2,6 @@
 import { DomicileProvider } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
-import * as React from "react";
 import { ApplicationsApp } from "@/apps/applications/ApplicationsApp";
 import { createStandaloneApplicationsHost } from "@/apps/applications/standalone-host";
 import { mountModuleApp } from "@/apps/module-app";

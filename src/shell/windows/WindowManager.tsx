@@ -1,7 +1,6 @@
 /// <reference types="@domicile-desktop/react/elements" />
-import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
-import { canResize, dockReach, resolveEffectiveZIndices } from "@/core/windows/tiling";
+import { dockReach, resolveEffectiveZIndices } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/shell/windows/WorkspaceTransition";
 import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
@@ -32,34 +31,25 @@ import {
   setWorkArea,
   subscribeWindowPresentation,
 } from "@/core/windows/window-presentation";
-import { ShellTitlebar, WindowAppChrome } from "@/shell/windows/WindowAppChrome";
 import { DesktopIconsApp } from "@/shell/desktop/DesktopIconsApp";
 import { DropdownMenu, DropdownMenuContent } from "@/ui/components/ui/dropdown-menu";
 import {
-  Window,
-  WindowContent,
-  WindowContextProvider,
   type WindowContextValue,
   type WindowHandle,
-  type SnapPreview,
-  WindowMain,
-  type WindowResizeEdge,
+  type SnapPreview, type WindowResizeEdge
 } from "@/ui/components/ui/window";
 import {
   useWindowActions,
   useWindowManagerSelector,
-  type DesktopWindowInstance,
-  type ResolvedPopupWindow,
-  useDesktopSettings,
-  useSettingsSelector,
+  type DesktopWindowInstance, useDesktopSettings,
+  useSettingsSelector
 } from "@/ui/context/DesktopStateContext";
 import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { cn } from "@/core/util/utils";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { showsBrowserTabs, WindowBody } from "@/shell/windows/WindowBody";
+import { showsBrowserTabs } from "@/shell/windows/WindowBody";
 import { createTabDock } from "@/shell/windows/browser-tab-drop";
-import { BrowserTabContent, browserTabSurfaceId, browserTabsOf } from "@/shell/windows/BrowserTabsSurface";
-import { SurfacePortal, SurfaceSlot } from "@/shell/windows/surface-host";
+import { browserTabSurfaceId, browserTabsOf } from "@/shell/windows/BrowserTabsSurface";
 import { dismissOpenPopups } from "@/shell/windows/dismiss-popups";
 
 const DOMICILE_RESIZE_EDGE_MAP: Record<number, WindowResizeEdge> = {

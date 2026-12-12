@@ -13,9 +13,7 @@ import {
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
   useWindowActions,
-  useWindowManagerSelector,
-  useSettingsSelector,
-  useDesktopSetting,
+  useWindowManagerSelector, useDesktopSetting
 } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";

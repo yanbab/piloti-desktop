@@ -1,11 +1,10 @@
 "use client"
 
-import * as React from "react"
 import { XIcon } from "@/ui/components/ui/symbols";
-import { Toast as ToastPrimitive } from "@base-ui/react/toast"
+import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 
-import { _ } from "@/core/util/i18n"
-import { cn } from "@/core/util/utils"
+import { _ } from "@/core/util/i18n";
+import { cn } from "@/core/util/utils";
 
 export type ToastViewportPosition = "top-right"
 

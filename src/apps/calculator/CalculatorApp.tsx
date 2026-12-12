@@ -1,13 +1,6 @@
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import * as React from "react";
 import { XIcon } from "@/ui/components/ui/symbols";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { defineSettings } from "@/core/state/settings";

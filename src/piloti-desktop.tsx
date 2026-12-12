@@ -62,7 +62,7 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
       nativeVfs = createNativeVfs(piloti);
       // Emblems (favorites included) live in the file's gio `metadata::emblems`, like other file managers.
       emblems.setEmblemPersist((path, names) =>
-        setEmblems(piloti.processes, path, names, emblems.MANAGED_GNOME_EMBLEMS),
+        setEmblems(piloti.processes, path, names, emblems.MANAGED_GNOME_EMBLEMS).catch((error: unknown) => void reportFsError("set emblems of", path, error)),
       );
       const statVfs = nativeVfs;
       const loadState = async () => {

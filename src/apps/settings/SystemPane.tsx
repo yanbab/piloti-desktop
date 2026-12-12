@@ -42,7 +42,6 @@ import {
   setLocale,
   subscribeLocale,
 } from "@/core/util/i18n";
-import { cn } from "@/core/util/utils";
 
 export function SystemPane() {
   const piloti = usePiloti();

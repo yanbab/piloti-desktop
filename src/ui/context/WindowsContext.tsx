@@ -34,6 +34,7 @@ import {
 import { getRunIn } from "@/core/windows/run-mode";
 import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
 import { newShellWindow } from "@/core/windows/new-shell-window";
+import { mruForget, mruRaise } from "@/core/windows/mru";
 import { rememberBounds } from "@/core/windows/remember-bounds";
 import type { WindowPlacement } from "@/core/windows/types";
 import { moveToWorkspace, removeWorkspace as planWorkspaceRemoval } from "@/core/windows/workspaces";
@@ -79,8 +80,6 @@ import { useDragEscape } from "@/ui/dnd/use-drag-escape";
 import { getEngine } from "@/core/ports/engine";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import type { DesktopWindowInstance, WindowsContextValue, WindowActionsValue, ExternalWindowMeta } from "./windows/types";
-export type { DesktopWindowInstance, BrowserTab, ResolvedPopupWindow, WindowsContextValue, WindowActionsValue } from "./windows/types";
-export { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 import { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 import { placementOf, scopedSetter, syncShellMeta, useScopedMeta, type FrameMeta } from "./windows/frame-meta";
 import { detachToFrame, moveToFrame, rootOf, syncFrames, updateFrameStack, type FrameRoots } from "@/core/windows/layout/frames";
@@ -96,6 +95,8 @@ import { useStartupNotifications } from "./windows/use-startup-notifications";
 import { useDockRefs } from "./windows/use-dock-refs";
 import { nextZ } from "./windows/z-order";
 import { shareWindows } from "@/core/windows/share-windows";
+export type { DesktopWindowInstance, BrowserTab, ResolvedPopupWindow, WindowsContextValue, WindowActionsValue } from "./windows/types";
+export { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["windows"]> = [];
@@ -526,7 +527,7 @@ export function useWindowsValue(
         updateSettings({ activeWorkspace: target.workspace });
       }
       setFocusedWindowId(target.id);
-      setMruIds((prev) => [target.id, ...prev.filter((id) => id !== target.id)]);
+      setMruIds((prev) => mruRaise(prev, target.id));
       piloti.windows.focusShell();
     }
   }, [
@@ -700,7 +701,7 @@ export function useWindowsValue(
         updateSettings({ activeWorkspace: target.workspace });
       }
       setFocusedWindowId(wid);
-      setMruIds((prev) => [wid, ...prev.filter((id) => id !== wid)]);
+      setMruIds((prev) => mruRaise(prev, wid));
       const frame = requestAnimationFrame(() => {
         piloti.windows.focus(target.appId);
       });
@@ -1017,7 +1018,7 @@ export function useWindowsValue(
     if (waylandFocused) {
       const wid = `wayland:${waylandFocused}`;
       setFocusedWindowId(wid);
-      setMruIds((prev) => [wid, ...prev.filter((id) => id !== wid)]);
+      setMruIds((prev) => mruRaise(prev, wid));
     }
   }, [waylandFocused]);
 
@@ -1162,7 +1163,7 @@ export function useWindowsValue(
       } else {
         setShellWindows((prev) => prev.filter((w) => w.id !== windowId));
       }
-      setMruIds((prev) => prev.filter((id) => id !== windowId));
+      setMruIds((prev) => mruForget(prev, windowId));
     },
     [piloti.browser, piloti.windows, markWindowReady]
   );
@@ -1495,7 +1496,7 @@ export function useWindowsValue(
       patchWindow(windowId, () => ({ ...placement, zIndex: newZ }));
       clearLaunchOverlays();
       setFocusedWindowId(windowId);
-      setMruIds((prev) => [windowId, ...prev.filter((id) => id !== windowId)]);
+      setMruIds((prev) => mruRaise(prev, windowId));
       if (windowId.startsWith("wayland:")) {
         piloti.windows.focus(windowId.slice("wayland:".length));
       } else {

@@ -1,5 +1,4 @@
 // Domicile app module: Monitor in its own process. See docs/ARCHITECTURE.md.
-import * as React from "react";
 import { appIconThemes, createAppDescriber } from "@/core/apps/describe-apps";
 import { readStorageUsage, readSystemSample } from "@/platform/shared/system-commands";
 import { mountModuleApp } from "@/apps/module-app";

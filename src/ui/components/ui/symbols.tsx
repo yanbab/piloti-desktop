@@ -2,7 +2,6 @@
  * Lucide's names, drawn with the icon theme's symbolic icon where it has one
  * (see `<SymbolicIcon>`). Import from here instead of `lucide-react`.
  */
-import * as React from "react";
 import {
   AlertCircleIcon as LucideAlertCircleIcon,
   AlertTriangleIcon as LucideAlertTriangleIcon,

@@ -1,6 +1,5 @@
 // Domicile app module: Logs (DevTools' trace of the shell) in its own process.
 // It asks the shell for the lines over the app contract (`devlog.read`).
-import * as React from "react";
 import { mountModuleApp } from "@/apps/module-app";
 import { runText } from "@/platform/shared/system-commands";
 import type { LogsHost } from "@/apps/logs/host";

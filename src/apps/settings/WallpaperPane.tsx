@@ -23,12 +23,10 @@ import {
   GroupedFormExpanderRow,
   GroupedFormGroup,
   GroupedFormRow,
-  GroupedFormRowControl,
-  GroupedFormRowDescription,
-  GroupedFormRowLabel,
+  GroupedFormRowControl, GroupedFormRowLabel,
   GroupedFormRowTitle,
   GroupedFormSection,
-  GroupedFormSectionTitle,
+  GroupedFormSectionTitle
 } from "@/ui/components/ui/grouped-form";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -74,6 +72,9 @@ import {
   selectGnomePictureUri,
   toHexColorInputValue,
 } from "@/core/system/gnome-background";
+import { _ } from "@/core/util/i18n";
+import { cn } from "@/core/util/utils";
+import { useThrottledColor } from "./use-throttled-color";
 
 const MACOS_COLOR_SWATCHES = [
   "#000000",
@@ -98,9 +99,6 @@ const MACOS_COLOR_SWATCHES = [
 ] as const;
 
 const IMAGE_FILE_EXT_RE = /\.(png|jpe?g|webp|svg|avif|gif|bmp)$/i;
-import { _ } from "@/core/util/i18n";
-import { cn } from "@/core/util/utils";
-import { useThrottledColor } from "./use-throttled-color";
 
 /** The image a wallpaper entry shows: itself, or the first picture of a GNOME `.xml`. */
 async function resolveWallpaperImagePath(piloti: Piloti, path: string): Promise<string | null> {

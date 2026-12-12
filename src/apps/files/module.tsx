@@ -2,7 +2,6 @@
 import { DomicileProvider } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
-import * as React from "react";
 import type { Vfs } from "@/core/ports/vfs";
 import { PilotiQueryProvider } from "@/platform/shared/query-client";
 import { watchDocumentFocus } from "@/apps/document-focus";

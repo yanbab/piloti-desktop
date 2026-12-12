@@ -1,5 +1,4 @@
 // Domicile app module: Selfies in its own process. See docs/ARCHITECTURE.md.
-import * as React from "react";
 import { mountModuleApp } from "@/apps/module-app";
 import { SelfiesApp } from "@/apps/selfies/SelfiesApp";
 

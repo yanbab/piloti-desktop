@@ -258,10 +258,11 @@ export async function setEmblems(
 ): Promise<void> {
   const info = await run(processes, ["gio", "info", "-a", "metadata::emblems", "--", path]);
   const merged = [...parseGioInfoEmblems(info ?? "").filter((n) => !managed.includes(n)), ...names];
-  await run(
+  const written = await run(
     processes,
     merged.length === 0
       ? ["gio", "set", "-t", "unset", "--", path, "metadata::emblems"]
       : ["gio", "set", "-t", "stringv", "--", path, "metadata::emblems", ...merged],
   );
+  if (written === null) throw new Error("gio could not save the emblems");
 }

@@ -1,4 +1,3 @@
-import * as React from "react";
 import { HeaderEdgesContext, useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderPortalScope } from "@/ui/components/elements/header-portal";
 import { AdwSplitView, type AdwSplitViewProps } from "@/ui/components/ui/adw-split-view";

@@ -1,5 +1,4 @@
 // Domicile app module: Editor in its own process. See docs/ARCHITECTURE.md.
-import * as React from "react";
 import { mountModuleApp } from "@/apps/module-app";
 import { createDomicileEditorHost } from "@/apps/texts/host";
 import { TextsApp } from "@/apps/texts/TextsApp";

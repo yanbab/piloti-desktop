@@ -1,4 +1,3 @@
-import * as React from "react";
 
 /** A user's picture, or the first letter of their name. */
 export function UserAvatar({ name, src }: { name: string; src?: string }) {

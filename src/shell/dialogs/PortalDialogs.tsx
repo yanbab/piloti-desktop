@@ -17,7 +17,7 @@ import {
 import { SparklesIcon } from "lucide-react";
 import { AgentPortalDialog } from "@/shell/dialogs/AgentPortalDialog";
 import { AlertTriangleIcon, AppWindowIcon, CameraIcon, EyeIcon, EyeOffIcon, FolderIcon, FileIcon, ImageIcon, KeyboardIcon, MonitorIcon, PipetteIcon, PrinterIcon, ShieldCheckIcon, UsbIcon, UserIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
-import { useApps, useSettings } from "@/ui/context/DesktopStateContext";
+import { useApps } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { setDefaultMimeApp } from "@/core/xdg/xdg-mimeapps";
 import { Button } from "@/ui/components/ui/button";

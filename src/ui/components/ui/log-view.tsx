@@ -2,7 +2,6 @@ import * as React from "react";
 import { CircleDotIcon } from "lucide-react";
 import { HeaderButton } from "@/ui/components/elements/header-bar";
 import { _ } from "@/core/util/i18n";
-import { cn } from "@/core/util/utils";
 import { DataTable, type DataTableColumn } from "@/ui/components/ui/data-table";
 
 export interface LogViewRow {

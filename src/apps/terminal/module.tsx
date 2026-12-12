@@ -1,6 +1,5 @@
 /** The Terminal as a Domicile app module, once `$HOME` is known (`main.tsx`). */
 import type { AppMain } from "@domicile-desktop/sdk/app";
-import * as React from "react";
 import { openWithDefaultApp, readSystemSample } from "@/platform/shared/system-commands";
 import { probeComputerInfo } from "@/platform/shared/system-info";
 import { mountModuleApp } from "@/apps/module-app";

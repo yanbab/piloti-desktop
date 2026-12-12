@@ -80,7 +80,6 @@ import {
   entryVisual,
   folderEntriesToItems,
 } from "@/core/files/folder-items";
-import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import {
   FileItemContextMenu,
@@ -135,7 +134,6 @@ import { EmblemBadges } from "@/ui/components/elements/emblem-badges";
 import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
 import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
-import { isImageVfsFile, isZipVfsFile } from "@/core/files/vfs-media";
 import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
 import {
   createFsFileFromTemplate,
@@ -149,13 +147,7 @@ import {
   listFsFavoriteEntries,
   listFsRecentEntries,
   RECENTLY_USED_XBEL_PATH,
-  listFsTemplates,
-  moveFsEntry,
-  recordFsRecentFile,
-  renameFsEntry,
-  restoreFsEntry,
-  subscribeFsErrors,
-  trashFsEntry,
+  listFsTemplates, subscribeFsErrors
 } from "@/platform/shared/fs-bridge";
 import {
   onFileUndoApplied,
@@ -166,7 +158,6 @@ import {
   useFileUndoState,
 } from "@/platform/shared/fs-undo";
 import { playEventSound } from "@/platform/shared/event-sounds";
-import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
 
 interface XdgPlaceItem {
