@@ -28,8 +28,7 @@ export function FrameApplicationsApp({
       iconFiles: files,
       launch: (appId, payload) =>
         void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
-      notify: ({ summary, body }) =>
-        postToShell({ type: "piloti:notify", windowId, summary, body }),
+      notify: (note) => void shellCalls.notify({ appName: "App Market", ...note }),
       setBadgeCount: (count) => void shellCalls.apps.setBadgeCount("applications", count),
       setProgress: (progress) =>
         void shellCalls.apps.setProgress("applications", progress === undefined ? -1 : progress),

@@ -2,16 +2,16 @@
 # Runs on the ISO tree (binary stage): the boot menu of the live image.
 #
 # The first entry (the normal, silent boot) stays the default: "quiet splash" and
-# the rest of the silent kernel line are untouched. The menu is visible for 5
-# seconds (GRUB and isolinux), so it can be reached in a VM, and three entries are
-# added for debugging:
+# the rest of the silent kernel line are untouched. The menu is hidden, in text
+# mode, and waits 2 seconds: Esc or Shift shows it (GRUB), any key does (isolinux).
+# Three entries are added for debugging:
 #   - "Debug: no splash, desktop"  the same boot with the kernel and systemd log on screen
 #   - "Debug: no splash, text mode" no desktop: a text console, log in on tty2 (user / live)
 #   - "Debug: ssh enabled"          the normal silent boot, plus piloti.ssh=1 (ssh is on in every
 #                                   live entry; piloti.ssh=0 would turn it off)
 set -e
 
-TIMEOUT=5
+TIMEOUT=2
 
 # Rewrites a kernel command line: drops the silent options, adds $1 (a string).
 # Used as: awk -v extra="..." -f <this file's awk program>.
@@ -64,7 +64,7 @@ done
 for f in boot/grub/grub.cfg boot/grub/config.cfg; do
   [ -f "$f" ] || continue
   sed -i -e '/^set timeout=/d' -e '/^set timeout_style=/d' "$f"
-  printf 'set timeout_style=menu\nset timeout=%s\n' "$TIMEOUT" >> "$f"
+  printf 'terminal_output console\nset timeout_style=hidden\nset timeout=%s\n' "$TIMEOUT" >> "$f"
 done
 
 # live-build's GRUB menu plays a tune when it appears: keep it silent.
@@ -105,5 +105,5 @@ for f in isolinux/isolinux.cfg isolinux/menu.cfg isolinux/live.cfg; do
 done
 if [ -f isolinux/isolinux.cfg ]; then
   # isolinux counts in tenths of a second.
-  printf 'timeout %s\n' "$((TIMEOUT * 10))" >> isolinux/isolinux.cfg
+  printf 'menu hidden\ntimeout %s\n' "$((TIMEOUT * 10))" >> isolinux/isolinux.cfg
 fi

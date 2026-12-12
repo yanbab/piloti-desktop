@@ -6,7 +6,9 @@ export interface ApplicationsNotification {
   appName: string;
   summary: string;
   body: string;
-  urgency?: string;
+  urgency?: "low" | "normal" | "critical";
+  /** An app to offer opening, with a button. */
+  launch?: string;
 }
 
 export interface ApplicationsHost {

@@ -14,7 +14,7 @@ import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Switch } from "@/ui/components/ui/switch";
 import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
-import { UserAvatar } from "@/ui/components/ui/user-avatar";
+import { pictureUrl, UserAvatar } from "@/ui/components/ui/user-avatar";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   createUserAccount,
@@ -29,11 +29,6 @@ import { _ } from "@/core/util/i18n";
 
 /** What Linux accepts as a login name. */
 const USER_NAME = /^[a-z_][a-z0-9_-]{0,31}$/;
-
-/** The picture's bytes as an address; the browser tells the format from them. */
-function pictureUrl(bytes: Uint8Array | null): string | undefined {
-  return bytes?.length ? URL.createObjectURL(new Blob([bytes.slice()], bytes[0] === 0x3c ? { type: "image/svg+xml" } : {})) : undefined;
-}
 
 function Field({
   title,

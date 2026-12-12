@@ -2,7 +2,9 @@ import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { usePiloti } from "@/platform/shared/piloti";
+import { usePiloti, type Piloti } from "@/platform/shared/piloti";
+import { listUserAccounts } from "@/platform/shared/system-commands";
+import { pictureUrl, UserAvatar } from "@/ui/components/ui/user-avatar";
 import { ArrowLeftIcon, ArrowRightIcon, BatteryChargingIcon, BatteryIcon, ChevronDownIcon, MonitorIcon, PowerIcon, UserIcon, UserPlusIcon, WifiIcon, WifiOffIcon } from "@/ui/components/ui/symbols";
 import { SoundVolumeIcon } from "@/ui/components/elements/SoundVolumeIcon";
 import { AuthPasswordCard } from "@/shell/session/AuthPasswordCard";
@@ -14,7 +16,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -118,6 +119,19 @@ const DEMO_SESSION_OPTIONS: readonly GreeterSessionOption[] = [
   },
 ];
 
+/** Each account's picture, by login name: the same as in Settings. */
+async function loadPictures(piloti: Piloti, someone: string): Promise<Record<string, string>> {
+  const accounts = (await listUserAccounts(piloti, someone)) ?? [];
+  const found: Record<string, string> = {};
+  await Promise.all(
+    accounts.map(async ({ userName, iconFile }) => {
+      const url = iconFile && pictureUrl(await piloti.vfs.read(iconFile).catch(() => null));
+      if (url) found[userName] = url;
+    }),
+  );
+  return found;
+}
+
 function loadGreeterState(): SavedGreeterState {
   const saved = readVfsStateJson<Partial<SavedGreeterState>>(
     GREETER_STATE_PATH,
@@ -160,6 +174,10 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     DEMO_SESSION_OPTIONS,
   );
   const [greetdAvailable, setGreetdAvailable] = React.useState(false);
+  const [hardware, setHardware] = React.useState({ wifi: !systemServices, sound: !systemServices });
+  const [pictures, setPictures] = React.useState<Record<string, string>>({});
+  // The login screen stays black until it knows who can sign in.
+  const [ready, setReady] = React.useState(mode !== "greeter" || !systemServices);
 
   const isLiveDm = mode === "greeter" || greetdAvailable;
   const showWindowChrome = !isLiveDm && isCsd && Boolean(windowId);
@@ -199,6 +217,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       .then(([runtime, realUsers, realSessions]) => {
         if (!active) return;
         setGreetdAvailable(runtime.greetdAvailable);
+        setHardware({ wifi: runtime.hasWifi, sound: runtime.hasSound });
         if (runtime.defaultKeymap) {
           setKeyboardLayout(runtime.defaultKeymap);
         }
@@ -211,6 +230,11 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
           setLastLoggedUserId((prev) =>
             realUsers.some((u) => u.id === prev) ? prev : realUsers[0].id,
           );
+          // The pictures chosen in Settings; the screen does not wait for them.
+          void loadPictures(piloti, realUsers[0].username).then((found) => active && setPictures(found));
+        } else if (mode === "greeter") {
+          setUsers([]);
+          setView("other-user");
         }
         if (realSessions.length > 0) {
           setSessions(realSessions);
@@ -219,19 +243,21 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
           );
         }
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => console.warn("[piloti] login screen: cannot read the accounts", error))
+      .finally(() => active && setReady(true));
 
     return () => {
       active = false;
     };
-  }, [piloti, systemServices]);
+  }, [mode, piloti, systemServices]);
 
   React.useEffect(() => {
+    if (!ready) return;
     const raf = requestAnimationFrame(() =>
       requestAnimationFrame(() => setFadeVisible(true)),
     );
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [ready]);
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -426,8 +452,20 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     setView("password");
   };
 
+  const avatarOf = (user: GreeterUserAccount) => (
+    <UserAvatar name={user.name || user.username} src={pictures[user.username]} className="size-full bg-white/15 text-[inherit]" />
+  );
+
+  if (!ready) return <div className="h-full w-full cursor-none bg-black" />;
+
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white select-none">
+    <div
+      className={cn(
+        "relative flex h-full w-full flex-col overflow-hidden bg-black text-white select-none",
+        // One pointer everywhere, fields included; none once signed in.
+        succeeded ? "cursor-none [&_*]:cursor-none!" : "cursor-default [&_*]:cursor-default!",
+      )}
+    >
       <div
         style={{
           opacity: fadeVisible ? 1 : 0,
@@ -469,7 +507,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={_("Session")}
-              className="flex h-[24px] items-center gap-1.5 rounded-ui-control px-2 text-ui-body font-medium outline-none transition-colors hover-fill:bg-black/8 active:bg-black/14 data-popup-open:bg-black/12 dark:hover-fill:bg-white/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15"
+              className="flex h-[24px] items-center gap-1.5 rounded-ui-control px-2 text-ui-body font-medium outline-none transition-colors hover-fill:bg-white/10 active:bg-white/18 data-popup-open:bg-white/15"
             >
               <MonitorIcon className="size-3.5 opacity-85" />
               <span className="max-w-[160px] truncate">
@@ -478,19 +516,13 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
               <ChevronDownIcon className="size-3 opacity-65" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-60">
-              <DropdownMenuLabel>{_("Desktop Session")}</DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={sessionId}
                 onValueChange={(val) => setSessionId(val)}
               >
                 {sessions.map((sess) => (
                   <DropdownMenuRadioItem key={sess.id} value={sess.id}>
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate">{_(sess.label)}</span>
-                      <span className="truncate text-ui-small text-ui-label-secondary">
-                        {_(sess.subtitle)}
-                      </span>
-                    </div>
+                    <span className="truncate">{_(sess.label)}</span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -514,13 +546,16 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
 
         {/* Right: System Status, Power Menu & Window Controls */}
         <div className="flex items-center justify-end gap-1.5" data-window-no-drag>
-          <span className="flex items-center gap-1.5 px-1 text-ui-label/85 dark:text-white/85">
-            {settings.wifiEnabled ? (
-              <WifiIcon className="size-3.5" />
-            ) : (
-              <WifiOffIcon className="size-3.5 opacity-50" />
+          <span className="flex items-center gap-1.5 px-1 text-white/85">
+            {hardware.wifi &&
+              (settings.wifiEnabled ? (
+                <WifiIcon className="size-3.5" />
+              ) : (
+                <WifiOffIcon className="size-3.5 opacity-50" />
+              ))}
+            {hardware.sound && (
+              <SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-3.5" />
             )}
-            <SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-3.5" />
             {batteryInfo.present && (
               <span className={batteryTone(settings.powerMode)}>
                 {batteryInfo.charging ? (
@@ -535,7 +570,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={_("Power")}
-              className="flex size-6 items-center justify-center rounded-ui-control outline-none transition-colors hover-fill:bg-black/8 active:bg-black/14 data-popup-open:bg-black/12 dark:hover-fill:bg-white/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15"
+              className="flex size-6 items-center justify-center rounded-ui-control outline-none transition-colors hover-fill:bg-white/10 active:bg-white/18 data-popup-open:bg-white/15"
             >
               <PowerIcon className="size-3.5" />
             </DropdownMenuTrigger>
@@ -585,14 +620,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
                   onClick={() => handleSelectUser(user.id)}
                   className="flex w-full items-center gap-3 rounded-[16px] bg-white/10 px-3.5 py-2.5 text-left text-white shadow-lg ring-1 ring-white/20 transition-colors outline-none hover-fill:bg-white/16 active:bg-white/20"
                 >
-                  <div
-                    className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-ui-body font-medium text-white shadow-sm",
-                      user.gradient,
-                    )}
-                  >
-                    {user.initials}
-                  </div>
+                  <span className="size-9 shrink-0">{avatarOf(user)}</span>
                   <span className="min-w-0 flex-1 truncate text-ui-body font-medium">
                     {displayName}
                   </span>
@@ -660,8 +688,8 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         {view === "password" && (
           <AuthPasswordCard
             key={`pw-${selectedUser.id}-${shakeTick}`}
-            avatar={selectedUser.initials}
-            avatarClassName={selectedUser.gradient}
+            avatar={avatarOf(selectedUser)}
+            avatarClassName="bg-none"
             title={
               selectedUser.name?.trim()
                 ? _(selectedUser.name)

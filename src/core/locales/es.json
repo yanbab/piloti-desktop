@@ -1715,5 +1715,7 @@
   "View Source": "Ver código fuente",
   "Starting apps": "Inicio de aplicaciones",
   "This part of the desktop ran into a problem.": "Esta parte del escritorio ha tenido un problema.",
-  "Try Again": "Reintentar"
+  "Try Again": "Reintentar",
+  "App Market": "App Market",
+  "%s: %s": "%s: %s"
 }

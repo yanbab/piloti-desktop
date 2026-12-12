@@ -18,7 +18,7 @@ function withModuleVfs(domicile: AppDomicile, vfs: Vfs) {
 
 export const start: AppMain = (root, domicile) =>
   mountModuleApp(
-    { appId: "applications", title: "Applications", decorations: "host" },
+    { appId: "applications", title: "App Market", decorations: "host" },
     async (module) => {
       const payload = await module.takeOpenFile();
       const { host: app, files, desktop, instance, calls } = module;
@@ -29,7 +29,7 @@ export const start: AppMain = (root, domicile) =>
         iconFiles: files,
         launch: (appId, openPayload) =>
           app.apps.launch(appId, openPayload ? { payload: openPayload } : undefined),
-        notify: app.notify,
+        notify: (note) => void calls.notify({ appName: "App Market", ...note }),
         setBadgeCount: (count) => void calls.apps.setBadgeCount("applications", count),
         setProgress: (progress) =>
           void calls.apps.setProgress("applications", progress === undefined ? -1 : progress),

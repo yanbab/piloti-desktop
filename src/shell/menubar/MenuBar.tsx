@@ -242,12 +242,21 @@ export const MenuBar = React.memo(function MenuBar() {
     startScreenRecording,
   } = useSystemActions();
   const altHeld = useAltKey();
+  const focusedIdRef = React.useRef<string | null>(null);
   // A menu opened with a click while an app has the keyboard: its keys (Alt
   // for the alternate items, arrows, typing) would go to the app. The shell
   // takes the keyboard while a menu is open, then gives it back.
   React.useEffect(() => {
     if (!compositor) return;
     let lent: string | undefined;
+    // What last had the keyboard in a window: a field, or a page. Pressing a
+    // menu's title takes it before the menu opens.
+    let field: HTMLElement | undefined;
+    const onFocusIn = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && target.closest("[data-window-id]")) field = target;
+    };
+    document.addEventListener("focusin", onFocusIn, true);
+    let giveBack: ReturnType<typeof setTimeout> | undefined;
     // A click in an app's window gives it the keyboard, but its press never
     // reaches the shell: close the menu then.
     let stopWatching: (() => void) | undefined;
@@ -260,9 +269,11 @@ export const MenuBar = React.memo(function MenuBar() {
     };
     const unwatch = watchPopupLayer((open) => {
       stop();
+      clearTimeout(giveBack);
       if (open) {
         // Already focused, a click in it would say nothing.
-        if (document.activeElement?.tagName === "WEBVIEW") (document.activeElement as HTMLElement).blur();
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.tagName === "WEBVIEW") active.blur();
         document.addEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus, true);
         let shellHasIt = false;
         stopWatching = piloti.windows.on("change", () => {
@@ -275,6 +286,14 @@ export const MenuBar = React.memo(function MenuBar() {
         piloti.windows.focusShell();
         return;
       }
+      // Once the menu has put the focus back on its title, or another menu has
+      // opened; unless its action moved to another window or field.
+      giveBack = setTimeout(() => {
+        const id = field?.closest("[data-window-id]")?.getAttribute("data-window-id");
+        if (!field || !id || id !== focusedIdRef.current) return;
+        const now = document.activeElement;
+        if (!now?.closest("[data-window-id], [role=dialog], input, textarea")) field.focus({ preventScroll: true });
+      }, 100);
       const owner = lent;
       lent = undefined;
       // Unless the menu's action moved the keyboard elsewhere.
@@ -282,6 +301,8 @@ export const MenuBar = React.memo(function MenuBar() {
     });
     return () => {
       stop();
+      clearTimeout(giveBack);
+      document.removeEventListener("focusin", onFocusIn, true);
       unwatch();
     };
   }, [compositor, piloti.windows]);
@@ -314,6 +335,7 @@ export const MenuBar = React.memo(function MenuBar() {
   const trayItems = useWatch(piloti.tray, "change", () => piloti.tray.items) ?? NO_TRAY_ITEMS;
   const waylandClients =
     useWatch(piloti.windows, "change", () => piloti.windows.list) ?? NO_CLIENTS;
+  focusedIdRef.current = focusedWindowId ?? null;
   const publishedMenuState = useWindowMenuState(focusedWindowId);
   const [exportedMenu, setRemoteMenu] = React.useState<RemoteGlobalMenu | null>(
     null
@@ -640,7 +662,7 @@ export const MenuBar = React.memo(function MenuBar() {
     const shellMenu = "Piloti";
     add([shellMenu], _("About"), () => setAboutOpen(true));
     add([shellMenu], _("Settings"), () => launchApp("settings"), { shortcut: "Alt+," });
-    add([shellMenu], _("Applications"), () => launchApp("applications"));
+    add([shellMenu], _("App Market"), () => launchApp("applications"));
     add([_("Desktop")], _("Reload desktop"), () => window.location.reload());
     add([shellMenu], _("Lock the Screen"), () => lockSession(), { shortcut: "⌃⌘Q" });
     add([shellMenu], _("Suspend…"), () => requestPowerAction("suspend"));

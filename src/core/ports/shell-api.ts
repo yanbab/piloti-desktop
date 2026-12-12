@@ -44,6 +44,8 @@ export interface PilotiNotification {
   urgency?: "low" | "normal" | "critical";
   /** Who it is from; "Piloti" if left out. */
   appName?: string;
+  /** An app to offer opening, with a button. */
+  launch?: string;
 }
 
 export interface LaunchOptions {

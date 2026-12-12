@@ -94,7 +94,7 @@ apps.getSetting(appId, key)             keys the shell applies to an app
 apps.setSetting(appId, key, value)      null removes it
 
 openUrl(url, { title?, asApp? })
-notify({ summary, body?, urgency?, appName? })
+notify({ summary, body?, urgency?, appName?, launch? })  // launch: an app to offer opening, with a button
 toggleLauncher()  toggleOverview()
 
 desktop.windows.list  .get(id)          { id, appId, kind, workspace, title,

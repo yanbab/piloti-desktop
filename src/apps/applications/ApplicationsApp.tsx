@@ -72,6 +72,7 @@ import {
   ensureFlathubRemote,
   findFlatpaksByMimeType,
   formatFlatpakStatusMessage,
+  isFlatpakTableLine,
   getFlatpakAppDetails,
   getFlatpakPermissions,
   type FlatpakAppDetails,
@@ -177,10 +178,14 @@ const KDE_IDS = new Set(
   COLLECTION_APPS.filter((entry) => entry.collection === "kde-apps").map((entry) => entry.appId),
 );
 
+const activityLabel = (kind: OperationKind): string =>
+  kind === "removing" ? _("Removing…") : kind === "updating" ? _("Updating…") : _("Installing…");
+
 const FlatpakRow = React.memo(function FlatpakRow({
   item,
   selected,
   busy,
+  activity,
   hasUpdate,
   style,
   onSelect,
@@ -192,6 +197,8 @@ const FlatpakRow = React.memo(function FlatpakRow({
   item: FlatpakCatalogItem;
   selected: boolean;
   busy: boolean;
+  /** What is being done to this app now. */
+  activity?: OperationKind;
   hasUpdate: boolean;
   style?: React.CSSProperties;
   onSelect: (id: string) => void;
@@ -236,6 +243,12 @@ const FlatpakRow = React.memo(function FlatpakRow({
         className="flex shrink-0 items-center gap-1.5"
         onClick={(e) => e.stopPropagation()}
       >
+        {activity ? (
+          <Button type="button" size="sm" variant="secondary" disabled>
+            {activityLabel(activity)}
+          </Button>
+        ) : (
+          <>
         {hasUpdate && (
           <button
             type="button"
@@ -281,6 +294,8 @@ const FlatpakRow = React.memo(function FlatpakRow({
           >
             {_("Install")}
           </Button>
+        )}
+          </>
         )}
       </div>
     </div>
@@ -353,6 +368,9 @@ export function ApplicationsApp({
   const busyRef = React.useRef(false);
   const abortRef = React.useRef<AbortController | null>(null);
   const logSeqRef = React.useRef(1);
+  /** The app `activeOp` is about: listed as installed meanwhile, to follow it. */
+  const [activeItem, setActiveItem] = React.useState<FlatpakCatalogItem | null>(null);
+  const runningItem = activeOp?.status === "running" ? activeItem : null;
   const isBusy = activeOp?.status === "running" || probingInstall;
 
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
@@ -604,8 +622,13 @@ export function ApplicationsApp({
         } satisfies FlatpakCatalogItem;
       });
     }
-    const list = matchingItems.filter((item) => {
-      if (category === "installed" && !item.installed) return false;
+    // Found by a search since cleared: not in the list, but being installed.
+    const all =
+      runningItem && !query.trim() && !matchingItems.some((item) => item.appId === runningItem.appId)
+        ? [runningItem, ...matchingItems]
+        : matchingItems;
+    const list = all.filter((item) => {
+      if (category === "installed" && !item.installed && item.appId !== runningItem?.appId) return false;
       if (category === "gnome-apps" && !GNOME_IDS.has(item.appId)) return false;
       if (category === "kde-apps" && !KDE_IDS.has(item.appId)) return false;
       if (
@@ -638,7 +661,7 @@ export function ApplicationsApp({
       }
       return a.title.localeCompare(b.title);
     });
-  }, [category, installedSet, matchingItems, mimeFilter, sortMode]);
+  }, [category, installedSet, matchingItems, mimeFilter, query, runningItem, sortMode]);
 
   const queryCounts = React.useMemo(() => {
     const byCategory = new Map<string, number>();
@@ -742,6 +765,7 @@ export function ApplicationsApp({
       onSuccess,
       successNotify,
       errorNotify,
+      item,
     }: {
       id: string;
       appName?: string;
@@ -753,7 +777,9 @@ export function ApplicationsApp({
         signal: AbortSignal,
       ) => Promise<{ ok: boolean; canceled?: boolean; error?: string }>;
       onSuccess?: () => Promise<void> | void;
-      successNotify?: { summary: string; body: string };
+      successNotify?: { summary: string; body: string; launch?: string };
+      /** The app concerned, when there is one. */
+      item?: FlatpakCatalogItem;
       errorNotify?: { summary: string; fallbackBody: string };
     }) => {
       if (busyRef.current) return;
@@ -769,6 +795,7 @@ export function ApplicationsApp({
         stream,
       });
 
+      setActiveItem(item ?? null);
       setActiveOp({
         id,
         appName,
@@ -786,7 +813,7 @@ export function ApplicationsApp({
         stream: "stdout" | "stderr" = "stdout",
         row?: string,
       ) => {
-        const msg = formatFlatpakStatusMessage(rawLine) || rawLine;
+        const msg = isFlatpakTableLine(rawLine) ? "" : formatFlatpakStatusMessage(rawLine);
         setActiveOp((prev) => {
           if (!prev || prev.id !== id) return prev;
           const at = row ? prev.logs.findIndex((l) => l.row === row) : -1;
@@ -801,7 +828,7 @@ export function ApplicationsApp({
           return {
             ...prev,
             progress: progress !== null ? progress : prev.progress,
-            statusMessage: msg,
+            statusMessage: msg || prev.statusMessage,
             logs,
           };
         });
@@ -829,7 +856,7 @@ export function ApplicationsApp({
         if (res.ok) {
           await onSuccess?.();
           if (successNotify) {
-            notify({ appName: "Applications", ...successNotify });
+            notify({ appName: "App Market", ...successNotify });
           }
           setActiveOp((prev) =>
             prev && prev.id === id
@@ -857,7 +884,7 @@ export function ApplicationsApp({
           setProgressExpanded(true);
           if (errorNotify) {
             notify({
-              appName: "Applications",
+              appName: "App Market",
               summary: errorNotify.summary,
               body: errMsg,
               urgency: "critical",
@@ -894,6 +921,7 @@ export function ApplicationsApp({
       const command = `flatpak install --user -y ${remote} ${item.appId}`;
       void startOperation({
         id: `install:${item.appId}`,
+        item,
         appName: item.title,
         kind: "installing",
         command,
@@ -937,7 +965,7 @@ export function ApplicationsApp({
             });
           }
         },
-        successNotify: { summary: _("Installed %s", item.title), body: item.appId },
+        successNotify: { summary: _("Installed %s", item.title), body: item.appId, launch: item.appId },
         errorNotify: { summary: _("Failed to install %s", item.title), fallbackBody: _("Flatpak install failed") },
       });
     },
@@ -972,6 +1000,7 @@ export function ApplicationsApp({
       const command = `flatpak uninstall -y ${deleteData ? "--delete-data " : ""}${item.appId}`;
       void startOperation({
         id: `uninstall:${item.appId}`,
+        item,
         appName: item.title,
         kind: "removing",
         command,
@@ -1044,8 +1073,11 @@ export function ApplicationsApp({
   const handleUpdateOne = React.useCallback(
     (appId: string) => {
       const command = `flatpak update -y ${appId}`;
+      const item = catalogItems.find((candidate) => candidate.appId === appId);
       void startOperation({
         id: `update:${appId}`,
+        item,
+        appName: item?.title,
         kind: "updating",
         command,
         initialStatus: _("Checking updates…"),
@@ -1073,11 +1105,11 @@ export function ApplicationsApp({
             setFlatpakUpdates((prev) => prev.filter((u) => u.appId !== appId));
           }
         },
-        successNotify: { summary: _("Updated %s", appId), body: _("Flatpak update complete") },
+        successNotify: { summary: _("Updated %s", item?.title ?? appId), body: _("Flatpak update complete") },
         errorNotify: { summary: _("Update failed"), fallbackBody: _("Flatpak update failed") },
       });
     },
-    [piloti, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
+    [catalogItems, piloti, refreshInstalled, refreshUpdatesList, startOperation, systemServices],
   );
 
   const handleUpdateAll = React.useCallback(() => {
@@ -1223,7 +1255,7 @@ export function ApplicationsApp({
         return;
       }
       notify({
-        appName: "Applications",
+        appName: "App Market",
         summary: item.title,
         body: _("Runs natively on Linux: flatpak run %s", item.appId),
       });
@@ -1476,7 +1508,7 @@ export function ApplicationsApp({
 
   return (
     <AppSplitView
-      title={_("Applications")}
+      title={_("App Market")}
       sidebarItems={sidebarItems}
       sidebarWidthClass="w-44"
       sidebarId="applications-sidebar"
@@ -1565,7 +1597,11 @@ export function ApplicationsApp({
                     .join(" · ") || undefined
                 }
               >
-                {!selectedItem.installed ? (
+                {activeOp?.status === "running" && activeItem?.appId === selectedItem.appId ? (
+                  <Button type="button" variant="secondary" disabled>
+                    {activityLabel(activeOp.kind)}
+                  </Button>
+                ) : !selectedItem.installed ? (
                   <Button
                     type="button"
                     disabled={isBusy}
@@ -2164,6 +2200,7 @@ export function ApplicationsApp({
                           item={item}
                           selected={selectedId === item.id}
                           busy={isBusy}
+                          activity={runningItem?.appId === item.appId ? activeOp?.kind : undefined}
                           hasUpdate={updateByAppId.has(item.appId)}
                           style={{
                             position: "absolute",

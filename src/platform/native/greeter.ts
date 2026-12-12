@@ -29,6 +29,8 @@ export interface GreeterRuntimeInfo {
   greetdSocket: string | null;
   hostname: string | null;
   defaultKeymap: string | null;
+  hasWifi: boolean;
+  hasSound: boolean;
 }
 
 export interface GreetdAuthResult {
@@ -215,7 +217,9 @@ export async function detectGreeterRuntime(
     runText(piloti, [
       "sh",
       "-c",
-      'printf "SOCK=%s\\nHOST=%s\\n" "${GREETD_SOCK:-}" "$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true)"',
+      'printf "SOCK=%s\\nHOST=%s\\n" "${GREETD_SOCK:-}" "$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || true)"; ' +
+        'ls -d /sys/class/net/*/wireless >/dev/null 2>&1 && echo WIFI=1; ' +
+        'grep -q "^ *[0-9]" /proc/asound/cards 2>/dev/null && echo SOUND=1; true',
     ]),
     piloti.files.readText("/etc/default/keyboard").catch(() => null),
   ]);
@@ -229,6 +233,8 @@ export async function detectGreeterRuntime(
     greetdSocket: sock,
     hostname,
     defaultKeymap,
+    hasWifi: /^WIFI=1$/m.test(out ?? ""),
+    hasSound: /^SOUND=1$/m.test(out ?? ""),
   };
 }
 

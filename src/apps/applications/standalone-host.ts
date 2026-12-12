@@ -3,7 +3,7 @@
  * resolves app icons and delegates app launching + notifications to the shell.
  */
 import * as React from "react";
-import type { ApplicationsHost } from "@/apps/applications/host";
+import type { ApplicationsHost, ApplicationsNotification } from "@/apps/applications/host";
 import { appIconThemes } from "@/core/apps/describe-apps";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { Apps } from "@/core/ports/apps";
@@ -22,7 +22,7 @@ export interface StandaloneApplicationsPort {
   apps: Pick<Apps, "list">;
   iconFiles: IconFiles;
   launch(appId: string, payload?: string): void;
-  notify(notification: { summary: string; body?: string }): void;
+  notify(notification: Omit<ApplicationsNotification, "appName">): void;
   setBadgeCount?: (count: number) => void;
   setProgress?: (progress: number | null | undefined) => void;
 }
@@ -78,8 +78,8 @@ export function createStandaloneApplicationsHost(
   const actions = {
     launchApp: (appId: string, options?: { payload?: string }) =>
       port.launch(appId, options?.payload),
-    notify: ({ summary, body }: { summary: string; body: string }) =>
-      port.notify({ summary, body }),
+    notify: ({ summary, body, urgency, launch }: ApplicationsNotification) =>
+      port.notify({ summary, body, ...(urgency ? { urgency } : {}), ...(launch ? { launch } : {}) }),
     setBadgeCount: (count: number) => port.setBadgeCount?.(count),
     setProgress: (progress: number | null | undefined) => port.setProgress?.(progress),
   };

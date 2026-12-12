@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Applications
+Name=App Market
 Comment=Browse and install Flatpak applications and system updates
 Exec=piloti-applications %u
 Icon=system-software-install
@@ -9,7 +9,7 @@ MimeType=application/vnd.debian.binary-package;application/vnd.flatpak.ref;appli
 OnlyShowIn=Piloti;
 X-Piloti-AppId=applications
 X-Piloti-Component=applications
-X-Piloti-ShortName=Applications
+X-Piloti-ShortName=App Market
 X-Piloti-Category=System
 X-Piloti-Order=60
 X-Piloti-Pinned=true

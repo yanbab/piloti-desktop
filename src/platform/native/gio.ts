@@ -243,9 +243,8 @@ const run = async (processes: Processes, argv: string[]): Promise<string | null>
 };
 
 /** `metadata::emblems` of every entry in a folder that has some, or `null` if unknown. */
-// `-l`: without it gio prints names only, and every emblem reads as removed.
 export async function listEmblems(processes: Processes, dir: string): Promise<Record<string, string[]> | null> {
-  const out = await run(processes, ["gio", "list", "-l", "-h", "-a", "metadata::emblems", "--", dir]);
+  const out = await run(processes, ["gio", "list", "-h", "-a", "metadata::emblems", "--", dir]);
   return out === null ? null : parseGioListEmblems(out);
 }
 

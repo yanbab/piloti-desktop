@@ -12,7 +12,7 @@ import { APP_CATALOG } from "@/core/data/catalog";
 import {
   INLINE_REPLY_NOTIFICATION_ACTION,
 } from "@domicile-desktop/sdk/notification";
-import type { NotificationActionItem } from "@/core/system/notifications";
+import { parseLaunchAction, type NotificationActionItem } from "@/core/system/notifications";
 import { cn } from "@/core/util/utils";
 
 export function NotificationAppIcon({
@@ -122,7 +122,11 @@ export function NotificationActionControls({
 
   const handleActionClick = (e: React.MouseEvent, act: NotificationActionItem) => {
     if (stopPropagation) e.stopPropagation();
-    if (act.key === "settings") {
+    const toLaunch = parseLaunchAction(act.key);
+    if (toLaunch) {
+      launchApp(toLaunch);
+      invokeNotificationAction(notificationId, act.key);
+    } else if (act.key === "settings") {
       launchApp("settings");
       invokeNotificationAction(notificationId, act.key);
     } else if (act.key === "notifications-settings") {

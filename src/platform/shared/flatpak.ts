@@ -9,6 +9,7 @@ export {
   cleanFlatpakOutputLine,
   ensureFlathubRemote,
   formatFlatpakStatusMessage,
+  isFlatpakTableLine,
   getPopularFlathubApps,
   hasFullFlathubCatalog,
   loadPopularFlathubHits,

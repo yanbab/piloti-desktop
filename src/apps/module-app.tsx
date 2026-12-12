@@ -13,6 +13,7 @@ import { applyColors, applyFonts, applyInterface, resolveTheme } from "@/core/co
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import { setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
 import { _, ensureLocale, followLocale } from "@/core/util/i18n";
+import { loadSystemLanguage } from "@/core/util/system-language";
 import {
   buildXdgIconThemeIndex,
   loadXdgIconDataUrl,
@@ -98,6 +99,7 @@ export function mountModuleApp(
         const { files } = domicile;
         const module = await createAppModuleHost(domicile, options);
         const readLocale = () => readModuleText(files, LOCALE_INI);
+        await loadSystemLanguage(files);
         followLocale(await readLocale());
         await ensureLocale();
         module.watchDir(".config/piloti", () => {

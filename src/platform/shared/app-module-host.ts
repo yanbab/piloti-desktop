@@ -28,7 +28,8 @@ import { parseIniText, serializeIniText } from "@/core/config/ini";
 import { MENU_STATE_EVENT } from "@/platform/shared/app-bridge";
 import { openDesktopSettings, type ModuleSettingsHost } from "@/platform/shared/app-module-desktop";
 import { setEmblems } from "@/platform/native/gio";
-import { MANAGED_GNOME_EMBLEMS, setEmblemPersist } from "@/platform/shared/emblems";
+import { createModuleEmblemStorage } from "@/platform/native/emblem-storage";
+import { MANAGED_GNOME_EMBLEMS, setEmblemPersist, setEmblemStorage } from "@/platform/shared/emblems";
 import { createNativeVfs, type NativeVfsHost } from "@/platform/shared/app-module-vfs";
 import { setSettingsBackend } from "@/core/state/settings";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
@@ -159,6 +160,17 @@ export async function createAppModuleHost(
   );
   const watchDir = (dir: string, onChange: () => void) =>
     retainVfsWatch(vfs, `${home}/${dir}`, onChange);
+  if (appId === "files") {
+    const favorites = `${STATE_DIR}/favorites.json`;
+    await files.createDir(STATE_DIR).catch(() => {});
+    setEmblemStorage(
+      await createModuleEmblemStorage({
+        read: () => readModuleText(files, favorites),
+        write: (text) => files.write(favorites, text),
+        watch: (onChange) => void watchDir(STATE_DIR, onChange),
+      }),
+    );
+  }
   setSettingsBackend(await moduleSettings(files, appId, watchDir));
 
   // Menus: the app uses the same window events as in the shell, under the name

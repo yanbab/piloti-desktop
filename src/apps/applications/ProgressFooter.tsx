@@ -31,6 +31,12 @@ function statusHeading(op: ActiveOperation): string {
   }
 }
 
+/** "GIMP: Installing 2/3 45%": the program's words, or a heading while it has none. */
+function statusLine(op: ActiveOperation): string {
+  const text = op.statusMessage || statusHeading(op);
+  return op.appName ? _("%s: %s", op.appName, text) : text;
+}
+
 /**
  * Footer bar showing the latest Flatpak command output and progress bar.
  * Clicking the progress bar expands a live output details panel underneath.
@@ -118,13 +124,12 @@ export const ProgressFooter = React.memo(function ProgressFooter({
     <div className="piloti-apps-progress-footer">
       <div className="piloti-apps-progress-bar-row">
         <div className="piloti-apps-progress-status-group">
-          {/* The program's own words; a heading only while it has none. */}
           <span
             data-status={operation.status}
-            title={operation.statusMessage || undefined}
+            title={statusLine(operation)}
             className="piloti-apps-progress-line"
           >
-            {operation.statusMessage || statusHeading(operation)}
+            {statusLine(operation)}
           </span>
         </div>
 

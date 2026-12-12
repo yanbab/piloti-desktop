@@ -66,6 +66,9 @@ if [ -x /usr/bin/ssh-keygen ]; then
   rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
   ssh-keygen -A >/dev/null 2>&1 || true
 fi
+# 5. The text consoles get the keyboard chosen in the installer: it is read at boot
+# from the keymap saved here.
+setupcon --save-only >/dev/null 2>&1 || true
 # The splash theme comes from the .deb (data/files) and is the default already
 # (the squashfs carries /etc/plymouth); set it again so the final initramfs has it.
 plymouth-set-default-theme piloti >/dev/null 2>&1 || true

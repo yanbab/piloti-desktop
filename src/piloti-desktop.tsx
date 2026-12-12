@@ -4,6 +4,7 @@ import { attachConsoleDiskSink, installConsoleCapture } from "./core/util/consol
 import { createShellLogWriter } from "./platform/shared/shell-log";
 import { profileStartup } from "./core/util/startup-profile";
 import { startStallMonitor } from "./core/util/stall-monitor";
+import { loadSystemLanguage } from "./core/util/system-language";
 import { startBootPhase } from "./core/util/perf-log";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 import "./ui/styles/globals.css";
@@ -37,7 +38,11 @@ async function boot(root: HTMLElement, piloti: Parameters<ShellModule>[1]) {
     })());
   try {
     const finishHome = startBootPhase("stat $HOME");
-    const stat = await hostFiles(piloti).stat(".");
+    // The language with it: modules translate from the moment they load.
+    const [stat] = await Promise.all([
+      hostFiles(piloti).stat("."),
+      loadSystemLanguage(hostFiles(piloti)),
+    ]);
     finishHome();
     const home = stat.unwrapOr(undefined as never)?.realPath;
     if (home && home.startsWith("/")) {

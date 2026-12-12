@@ -1,4 +1,5 @@
 /** Connects the public `piloti.apps`, `.desktop`, `.settings` and `.plugins` to the shell. */
+import { launchActions } from "@/core/system/notifications";
 import * as React from "react";
 import {
   useSystemActions,
@@ -62,8 +63,14 @@ export function useShellApi(plugins: readonly DiscoveredPlugin[]): void {
       },
       desktop: {
         openUrl: (url, options) => act().openWebUrl(url, options),
-        notify: ({ appName = "Piloti", summary, body = "", urgency }) =>
-          latest.current.pushNotification({ appName, summary, body, urgency }),
+        notify: ({ appName = "Piloti", summary, body = "", urgency, launch }) =>
+          latest.current.pushNotification({
+            appName,
+            summary,
+            body,
+            urgency,
+            ...(launch ? { actions: launchActions(launch) } : {}),
+          }),
         toggleLauncher: () => act().setLauncherOpen((open) => !open),
         toggleOverview: () => act().toggleOverview(),
       },

@@ -1,8 +1,10 @@
 /**
  * Just enough of a terminal to read a program that redraws its progress in
  * place (flatpak, apt): printable text, `\r`, `\n`, cursor moves and erasing.
+ * `reply` is how it answers the program: flatpak asks where the cursor is, and
+ * without an answer never redraws its table as downloads finish.
  */
-export function createTerminalScreen(cols: number, rows: number) {
+export function createTerminalScreen(cols: number, rows: number, reply?: (text: string) => void) {
   const lines: string[] = [""];
   let row = 0;
   let col = 0;
@@ -38,6 +40,7 @@ export function createTerminalScreen(cols: number, rows: number) {
       goTo(top() + y - 1);
       col = x - 1;
     }
+    if (final === "n" && args === "6") reply?.(`\x1b[${row - top() + 1};${Math.min(col, cols - 1) + 1}R`);
     if (final === "K") {
       lines[row] = n === 2 ? "" : n === 1 ? " ".repeat(col) + lines[row]!.slice(col) : lines[row]!.slice(0, col);
       dirty.add(row);

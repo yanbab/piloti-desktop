@@ -43,5 +43,6 @@ export function useIconThemeVariant(theme: string, dark: boolean, accent: string
     }
   }, [look, variant]);
   // Until listed, last time's answer: the plain theme first would draw every icon twice.
-  return variant ?? cachedVariant(look) ?? theme;
+  const cached = React.useMemo(() => cachedVariant(look), [look]);
+  return variant ?? cached ?? theme;
 }

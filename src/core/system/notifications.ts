@@ -1,3 +1,4 @@
+import { _ } from "@/core/util/i18n";
 import {
   readVfsStateJson,
   VFS_STATE_PATHS,
@@ -171,3 +172,12 @@ export function saveReadNotificationIds(ids: ReadonlySet<number>): void {
   }
 }
 
+const LAUNCH_ACTION = "launch:";
+
+/** The button that opens an app, such as one just installed. */
+export const launchActions = (appId: string): NotificationActionItem[] => [
+  { key: `${LAUNCH_ACTION}${appId}`, label: _("Open") },
+];
+
+export const parseLaunchAction = (key: string): string | null =>
+  key.startsWith(LAUNCH_ACTION) ? key.slice(LAUNCH_ACTION.length) || null : null;

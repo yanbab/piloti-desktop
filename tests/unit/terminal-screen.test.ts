@@ -17,4 +17,11 @@ describe("createTerminalScreen", () => {
     const screen = createTerminalScreen(4, 12);
     expect(screen.write("\x1b[1mabcdef\x1b[0m").map((l) => l.text)).toEqual(["abcd", "ef"]);
   });
+  test("answers where the cursor is, so flatpak redraws its table", () => {
+    const replies: string[] = [];
+    const screen = createTerminalScreen(80, 12, (text) => replies.push(text));
+    screen.write("one\ntwo\nab\x1b[6n");
+    expect(replies).toEqual(["\x1b[3;3R"]);
+    expect(screen.write("\x1b[2;1Hdone")).toEqual([{ row: 1, text: "done" }]);
+  });
 });

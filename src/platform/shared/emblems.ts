@@ -22,15 +22,15 @@ export interface EmblemStorage {
 /** Keeps them in memory; `onSave` is where they are persisted, if anywhere. */
 export function memoryEmblemStorage(
   initial: EmblemMap = {},
-  onSave: (map: EmblemMap) => void = () => undefined,
+  onSave: (map: EmblemMap, changed: readonly string[]) => void = () => undefined,
 ): EmblemStorage {
   let current: EmblemMap = { ...initial };
   const listeners = new Set<() => void>();
   return {
     load: () => ({ ...current }),
-    save(map) {
+    save(map, changed) {
       current = { ...map };
-      onSave(current);
+      onSave(current, changed);
       for (const listener of [...listeners]) listener();
     },
     subscribe(listener) {
@@ -38,6 +38,26 @@ export function memoryEmblemStorage(
       return () => void listeners.delete(listener);
     },
   };
+}
+
+/** `map` with exactly `favorites` starred, and the paths that differ. */
+export function withFavorites(
+  map: EmblemMap,
+  favorites: readonly string[],
+): { map: EmblemMap; changed: string[] } {
+  const next = { ...map };
+  const changed: string[] = [];
+  const starred = new Set(favorites);
+  for (const path of new Set([...Object.keys(map), ...starred])) {
+    const now = map[path] ?? [];
+    if (now.includes("favorite") === starred.has(path)) continue;
+    changed.push(path);
+    const emblems: VfsEmblemId[] = now.filter((e) => e !== "favorite");
+    if (starred.has(path)) emblems.unshift("favorite");
+    if (emblems.length > 0) next[path] = emblems;
+    else delete next[path];
+  }
+  return { map: next, changed };
 }
 
 let storage = memoryEmblemStorage();

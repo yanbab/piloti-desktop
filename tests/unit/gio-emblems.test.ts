@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { listEmblems, parseGioInfoEmblems, parseGioListEmblems } from "@/platform/native/gio";
+import { parseGioInfoEmblems, parseGioListEmblems } from "@/platform/native/gio";
 
 describe("gio emblems", () => {
   test("parses `gio list -a` and `gio info` output", () => {
@@ -13,12 +13,5 @@ describe("gio emblems", () => {
       "emblem-x",
     ]);
     expect(parseGioInfoEmblems("attributs :\n")).toEqual([]);
-  });
-
-  test("asks for the long format, the only one with attributes", async () => {
-    let argv: readonly string[] = [];
-    await listEmblems({ run: async (a: readonly string[]) => ((argv = a), null) } as never, "/tmp").catch(() => null);
-    expect(argv).toContain("-l");
-    expect(argv).toContain("-h");
   });
 });

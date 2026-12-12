@@ -1,3 +1,4 @@
+import { getSystemLanguage } from "@/core/util/system-language";
 import { parseIniText, serializeIniText } from "@/core/config/ini";
 import {
   readVfsStateText,
@@ -61,6 +62,8 @@ function normalizeLocale(raw: string | null | undefined): SupportedLocale {
 }
 
 export function getSystemLocale(): SupportedLocale {
+  const system = getSystemLanguage();
+  if (system) return normalizeLocale(system);
   if (typeof navigator !== "undefined") {
     const langs =
       Array.isArray(navigator.languages) && navigator.languages.length > 0

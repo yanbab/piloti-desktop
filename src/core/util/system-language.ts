@@ -1,0 +1,34 @@
+/**
+ * The system's language, as the installer or `update-locale` set it. The engine
+ * cannot say: Domicile's only speaks English (`navigator.language`). Entries ask
+ * for it before anything draws, like `$HOME`; nothing here reads the VFS.
+ */
+
+/** Debian's file, then systemd's. */
+const LOCALE_FILES = ["/etc/default/locale", "/etc/locale.conf"];
+
+let language: string | undefined;
+
+/** The language of messages in a locale file: `fr` for `LANG=fr_FR.UTF-8`. */
+export function parseSystemLanguage(text: string): string | undefined {
+  const values = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const match = /^\s*(?:export\s+)?(LANG|LC_ALL|LC_MESSAGES)=["']?([^"'\s#]*)/.exec(line);
+    if (match) values.set(match[1]!, match[2]!);
+  }
+  const locale = values.get("LC_ALL") || values.get("LC_MESSAGES") || values.get("LANG");
+  if (!locale || /^(C|POSIX)(\.|$)/.test(locale)) return undefined;
+  return locale.split(/[_.@-]/)[0]!.toLowerCase();
+}
+
+export async function loadSystemLanguage(files: {
+  readText(path: string): Promise<{ unwrapOr(fallback: string): string }>;
+}): Promise<void> {
+  for (const path of LOCALE_FILES) {
+    const text = (await files.readText(path).catch(() => null))?.unwrapOr("");
+    const found = text ? parseSystemLanguage(text) : undefined;
+    if (found) return void (language = found);
+  }
+}
+
+export const getSystemLanguage = (): string | undefined => language;

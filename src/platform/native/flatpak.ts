@@ -30,10 +30,11 @@ export interface FlatpakStreamUpdate {
 
 /** The size programs draw their progress for. */
 const PTY_COLS = 80;
-const PTY_ROWS = 12;
+// Tall enough for the table of an app and its runtimes: flatpak redraws only what fits.
+const PTY_ROWS = 40;
 
 const ANSI_ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
-const PROGRESS_GLYPHS_RE = /[=#>─━█▓▒░-]{3,}/g;
+const PROGRESS_GLYPHS_RE = /[=#>─━-]{3,}|[\u2580-\u259f]+/g;
 
 /**
  * Cleans a raw terminal chunk/line from `flatpak` stdout/stderr by stripping
@@ -61,7 +62,6 @@ export function parseFlatpakProgressPercent(line: string): number | null {
  */
 export function parseFlatpakProgress(line: string): number | null {
   const pct = parseFlatpakProgressPercent(line);
-  if (pct !== null) return pct;
   const stepMatch = line.match(
     /\b(?:Installing|Updating|Uninstalling|Downloading|Fetching)\b[^0-9]*(\d+)\s*\/\s*(\d+)\b/i
   );
@@ -69,14 +69,21 @@ export function parseFlatpakProgress(line: string): number | null {
     const step = Number(stepMatch[1]);
     const total = Number(stepMatch[2]);
     if (total > 0 && step >= 1 && step <= total) {
+      // The percentage is this step's: the bar shows all of them.
+      if (pct !== null) return Math.round(((step - 1 + pct / 100) / total) * 100);
       return Math.min(99, Math.max(1, Math.round(((step - 0.5) / total) * 100)));
     }
   }
+  if (pct !== null) return pct;
   if (/\b(?:Installation|Update|Uninstall(?:ation)?)\s+complete\.?/i.test(line)) {
     return 100;
   }
   return null;
 }
+
+/** A row of the table of downloads, or its header: for the log, not the status. */
+export const isFlatpakTableLine = (line: string): boolean =>
+  /^(?:\d+\.\s|ID\s+Branch\b)/.test(cleanFlatpakOutputLine(line));
 
 /**
  * Normalizes a Flatpak command line for single-line progress status display by
@@ -629,7 +636,7 @@ async function runStreamingFlatpakCommand(
       ) => {
         const reader = stream.getReader();
         const decoder = new TextDecoder();
-        const screen = createTerminalScreen(PTY_COLS, PTY_ROWS);
+        const screen = createTerminalScreen(PTY_COLS, PTY_ROWS, usePty ? (text) => proc.write(text) : undefined);
         const name = isStderr ? "stderr" : "stdout";
         const draw = (text: string) => {
           for (const { row, text: drawn } of screen.write(text)) {

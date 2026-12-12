@@ -21,6 +21,10 @@ libgl1-mesa-dri
 mesa-vulkan-drivers
 locales
 keyboard-configuration
+# Applies /etc/default/keyboard to the text consoles, at boot and from Settings.
+console-setup
+# The accounts and their pictures, for Settings and the login screen.
+accountsservice
 kbd
 open-vm-tools
 # Mounts VMware shared folders (mnt-hgfs.mount); only a recommends of open-vm-tools.

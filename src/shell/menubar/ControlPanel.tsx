@@ -52,22 +52,27 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 // One array while there is nothing, so memos and effects keep still.
 const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
 
-/** Stays mounted while closed (built once); `open` says when it is shown. */
-// Memoised: the menu bar re-renders on every focus change, and this is always mounted.
-/** The wired connection, on a computer with an Ethernet port. Opens its settings. */
-function WiredPill() {
+/**
+ * The wired connection, on a computer with an Ethernet port. Opens its
+ * settings. Read again each time the panel opens, and while it is shown.
+ */
+function WiredPill({ open }: { open: boolean }) {
   const piloti = usePiloti();
   const { systemServices } = useCapabilities();
   const { setControlPanelOpen, launchApp } = useWindowActions();
   const [network, setNetwork] = React.useState<NetworkState | null>(null);
   React.useEffect(() => {
-    if (!systemServices) return;
+    if (!systemServices || !open) return;
     let gone = false;
-    void readNetworkState(piloti).then((state) => !gone && setNetwork(state), () => undefined);
+    const read = () =>
+      void readNetworkState(piloti).then((state) => !gone && setNetwork(state), () => undefined);
+    read();
+    const timer = window.setInterval(read, 5000);
     return () => {
       gone = true;
+      window.clearInterval(timer);
     };
-  }, [piloti, systemServices]);
+  }, [open, piloti, systemServices]);
   if (!network?.wired.length) return null;
   const connected = network.wired.some((d) => d.connected);
   return (
@@ -91,6 +96,8 @@ function WiredPill() {
   );
 }
 
+/** Stays mounted while closed (built once); `open` says when it is shown. */
+// Memoised: the menu bar re-renders on every focus change, and this is always mounted.
 export const ControlPanel = React.memo(function ControlPanel({ open = true }: { open?: boolean }) {
   countRender("ControlPanel");
   const portalRequests = usePortalRequests() ?? NO_REQUESTS;
@@ -391,7 +398,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 
       {/* Quick Settings Grid */}
       <div className="grid grid-cols-2 gap-2">
-        <WiredPill />
+        <WiredPill open={open} />
         {/* Wi-Fi Split Pill (Toggle + Inline Network Picker) */}
         <div
           data-slot="control-pill" className={cn(

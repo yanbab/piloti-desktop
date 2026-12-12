@@ -133,7 +133,7 @@ export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknow
     case "devlog.setVerbose":
       return isBool(a) ? [a] : null;
     case "notify": {
-      const note = pick(a, { summary: isString, body: isString, urgency: isUrgency, appName: isString });
+      const note = pick(a, { summary: isString, body: isString, urgency: isUrgency, appName: isString, launch: isString });
       return note && isString(note.summary) ? [note] : null;
     }
   }
