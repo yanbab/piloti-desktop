@@ -2,6 +2,16 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.28.0 — 2026-12-12
+
+Changes since v0.27.0.
+
+- `35e40113` Folders in its own process saves emblems into the file
+- `c9e34ddd` Menus close on a click in a module or web view
+- `16910883` Stability: per-part error boundaries, window order in core with tests, emblem write errors, lint in CI, unused imports removed; openssh-client recommended
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.27.0 — 2026-12-12
 
 Changes since v0.26.0.
