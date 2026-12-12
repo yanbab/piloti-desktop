@@ -3,7 +3,7 @@ import type { Piloti } from "@/platform/shared/piloti";
 import {
   getPopularFlathubApps,
   syncFlathubCatalog,
-} from "@/platform/native/flatpak";
+} from "@/core/packages/flathub-catalog";
 
 const origFetch = globalThis.fetch;
 

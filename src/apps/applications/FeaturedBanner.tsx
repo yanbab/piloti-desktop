@@ -1,13 +1,10 @@
 import * as React from "react";
 import { ChevronLeftIcon, ChevronRightIcon, PackageIcon } from "@/ui/components/ui/symbols";
+import type { PackageEntry } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
-import {
-  fallbackTintForId,
-  sampleIconTint,
-  type FlatpakCatalogItem,
-} from "./data";
+import { fallbackTintForId, type CatalogItem } from "./data";
 
-export function FlatpakAppIcon({
+export function PackageIconBox({
   url,
   title,
   className,
@@ -44,7 +41,7 @@ export function FlatpakAppIcon({
 }
 
 /**
- * Featured Flatpak carousel isolated in its own memoized component so periodic
+ * Featured carousel isolated in its own memoized component so periodic
  * slide advances only re-render this banner and never repaint large backdrops
  * with CSS blur filters.
  */
@@ -52,8 +49,8 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
   items,
   onSelect,
 }: {
-  items: readonly FlatpakCatalogItem[];
-  onSelect: (id: string) => void;
+  items: readonly CatalogItem[];
+  onSelect: (entry: PackageEntry) => void;
 }) {
   const [slideIndex, setSlideIndex] = React.useState(0);
   const [hovered, setHovered] = React.useState(false);
@@ -79,22 +76,6 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
   const activeIndex = items.length > 0 ? slideIndex % items.length : 0;
   const active = items[activeIndex] ?? null;
 
-  const [tint, setTint] = React.useState<string>(() =>
-    active ? fallbackTintForId(active.appId) : "#3584e4",
-  );
-
-  React.useEffect(() => {
-    if (!active) return;
-    let alive = true;
-    setTint(fallbackTintForId(active.appId));
-    void sampleIconTint(active.iconUrl, active.appId).then((sampled) => {
-      if (alive) setTint(sampled);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [active]);
-
   if (!active) {
     return (
       <section
@@ -110,12 +91,12 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
       onClick={(e) => e.stopPropagation()}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
-      style={{ "--apps-banner-tint": tint } as React.CSSProperties}
+      style={{ "--apps-banner-tint": fallbackTintForId(active.entry.id) } as React.CSSProperties}
       className="piloti-apps-featured"
     >
-      <div key={active.id} className="piloti-apps-featured-backdrop" aria-hidden="true">
-        {active.iconUrl && (
-          <img src={active.iconUrl} alt="" draggable={false} className="piloti-apps-featured-glow" />
+      <div key={active.key} className="piloti-apps-featured-backdrop" aria-hidden="true">
+        {active.entry.iconUrl && (
+          <img src={active.entry.iconUrl} alt="" draggable={false} className="piloti-apps-featured-glow" />
         )}
       </div>
       <div className="piloti-apps-featured-row">
@@ -133,22 +114,22 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
         <div
           role="button"
           tabIndex={0}
-          onClick={() => onSelect(active.id)}
+          onClick={() => onSelect(active.entry)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              onSelect(active.id);
+              onSelect(active.entry);
             }
           }}
           className="piloti-apps-featured-hero"
         >
-          <FlatpakAppIcon
-            url={active.iconUrl}
-            title={active.title}
+          <PackageIconBox
+            url={active.entry.iconUrl}
+            title={active.entry.name}
             className="size-20"
           />
-          <div className="piloti-apps-featured-title">{active.title}</div>
-          <p className="piloti-apps-featured-subtitle">{active.subtitle}</p>
+          <div className="piloti-apps-featured-title">{active.entry.name}</div>
+          <p className="piloti-apps-featured-subtitle">{active.entry.summary}</p>
         </div>
 
         <button
@@ -165,7 +146,7 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
         <div className="piloti-apps-featured-dots" aria-hidden="true">
           {items.map((item, idx) => (
             <span
-              key={item.id}
+              key={item.key}
               data-active={idx === activeIndex ? "true" : undefined}
               className="piloti-apps-featured-dot"
             />

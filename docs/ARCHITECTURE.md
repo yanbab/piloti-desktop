@@ -155,6 +155,19 @@ test keeps it so.
 - **Apps** (`core/ports/apps.ts`, `core/apps/`): list the installed applications, ask
   the shell to open one. A module can't launch programs, so `createModuleApps`
   runs `piloti open`; the shell starts them itself.
+- **Packages** (`core/ports/package-source.ts`, `core/packages/`): what App Market
+  installs. A `PackageSource` (Flatpak, Debian) lists, searches, describes, plans
+  (what an action would change) and runs; `can`, `catalog`, `permissions`… say
+  what it offers. App Market asks that, never which source it is (a test checks),
+  and queues what is asked (`core/packages/operations.ts`): one operation runs at
+  a time.
+
+  To add one: write `core/packages/<name>.ts` with a `create<Name>Source(host)`,
+  and add it to the list in `core/packages/sources.ts`. With a `catalog` its apps
+  join Discover and the categories; without, it has its own page in the sidebar.
+  Both are in Updates. Run programs with `runLines` (`run-lines.ts`), ask for
+  output that is parsed with `LC_ALL=C.UTF-8`, and pass names as arguments. The
+  demo's simulated sources are in `platform/web/package-sources.ts`.
 
 ## App modules
 

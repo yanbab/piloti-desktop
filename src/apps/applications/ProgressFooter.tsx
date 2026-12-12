@@ -1,9 +1,10 @@
 import * as React from "react";
-import { ChevronDownIcon, ChevronUpIcon, } from "@/ui/components/ui/symbols";
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from "@/ui/components/ui/symbols";
 import { SquareIcon } from "lucide-react";
 import { _ } from "@/core/util/i18n";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
-import type { ActiveOperation } from "./data";
+import type { Operation } from "@/core/packages/operations";
+import { activityLabel } from "./activity";
 
 /** A per-viewer preference, like the widths of the side panels. */
 const LOG_HEIGHT_KEY = "piloti.panel.applications-log";
@@ -15,30 +16,14 @@ function readLogHeight(): number {
   return stored > 0 ? clampLogHeight(stored) : 200;
 }
 
-function statusHeading(op: ActiveOperation): string {
-  if (op.status === "error") return _("Failed");
-  if (op.status === "canceled") return _("Canceled");
-  if (op.status === "done") return _("Completed");
-  switch (op.kind) {
-    case "installing":
-      return _("Installing…");
-    case "removing":
-      return _("Removing…");
-    case "updating":
-      return _("Updating…");
-    case "refreshing":
-      return _("Refreshing…");
-  }
-}
-
 /** "GIMP: Installing 2/3 45%": the program's words, or a heading while it has none. */
-function statusLine(op: ActiveOperation): string {
-  const text = op.statusMessage || statusHeading(op);
-  return op.appName ? _("%s: %s", op.appName, text) : text;
+function statusLine(op: Operation): string {
+  const text = op.message || activityLabel(op);
+  return op.title ? _("%s: %s", op.title, text) : text;
 }
 
 /**
- * Footer bar showing the latest Flatpak command output and progress bar.
+ * Footer bar showing the latest output of the running command and progress bar.
  * Clicking the progress bar expands a live output details panel underneath.
  */
 export const ProgressFooter = React.memo(function ProgressFooter({
@@ -46,8 +31,13 @@ export const ProgressFooter = React.memo(function ProgressFooter({
   expanded,
   onToggleExpanded,
   onCancel,
+  onDismiss,
+  waiting,
 }: {
-  operation: ActiveOperation | null;
+  operation: Operation | null;
+  /** How many more wait for it to end. */
+  waiting: number;
+  onDismiss: () => void;
   expanded: boolean;
   onToggleExpanded: () => void;
   onCancel: () => void;
@@ -131,6 +121,11 @@ export const ProgressFooter = React.memo(function ProgressFooter({
           >
             {statusLine(operation)}
           </span>
+          {waiting > 0 && (
+            <span className="piloti-apps-badge shrink-0">
+              {waiting === 1 ? _("1 waiting") : _("%d waiting", waiting)}
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -185,11 +180,23 @@ export const ProgressFooter = React.memo(function ProgressFooter({
             <button
               type="button"
               aria-label={_("Cancel")}
-              title={_("Cancel")}
+              title={operation.cancelable ? _("Cancel") : _("It cannot be stopped safely any more")}
+              disabled={!operation.cancelable}
               onClick={onCancel}
               className="piloti-apps-progress-stop"
             >
               <SquareIcon className="size-2.5" fill="currentColor" />
+            </button>
+          )}
+          {operation.status === "error" && (
+            <button
+              type="button"
+              aria-label={_("Dismiss")}
+              title={_("Dismiss")}
+              onClick={onDismiss}
+              className="piloti-apps-icon-btn"
+            >
+              <XIcon className="size-3.5" />
             </button>
           )}
         </div>

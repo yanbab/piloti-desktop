@@ -6,39 +6,11 @@ import {
 } from "./xwayland";
 import { getEngine } from "@/core/ports/engine";
 import { inAppScope } from "@/core/apps/app-scope";
+export { commandExists, runText } from "@/core/util/run-command";
 import {
   beginStartupNotification,
   endStartupNotification,
 } from "@/core/apps/startup-notification";
-
-export async function runText(
-  piloti: { processes: Pick<Piloti["processes"], "run"> },
-  argv: readonly string[]
-): Promise<string | null> {
-  try {
-    const res = await piloti.processes.run(argv);
-    return res.match({
-      Ok: (ran) => (ran.code === 0 ? ran.stdout : null),
-      Err: () => null,
-    });
-  } catch {
-    return null;
-  }
-}
-
-export async function commandExists(
-  piloti: Piloti,
-  bin: string
-): Promise<boolean> {
-  const out = await runText(piloti, [
-    "sh",
-    "-c",
-    'command -v "$1"',
-    "sh",
-    bin,
-  ]);
-  return Boolean(out && out.trim().length > 0);
-}
 
 export function hashPathKey(input: string): string {
   let hash = 2166136261;

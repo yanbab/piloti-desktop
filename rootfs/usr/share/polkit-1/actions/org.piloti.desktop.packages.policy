@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Piloti Desktop</vendor>
+  <action id="org.piloti.desktop.packages">
+    <description>Install, update or remove system packages</description>
+    <message>Authentication is required to change the system packages</message>
+    <message xml:lang="fr">Une authentification est requise pour modifier les paquets du système</message>
+    <message xml:lang="es">Se necesita autenticación para cambiar los paquetes del sistema</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/piloti-desktop/piloti-packages</annotate>
+  </action>
+</policyconfig>
