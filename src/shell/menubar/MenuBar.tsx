@@ -46,7 +46,7 @@ import {
 } from "@/ui/context/DesktopStateContext";
 import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
-import { _, getLocale } from "@/core/util/i18n";
+import { _ } from "@/core/util/i18n";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { useAltKey } from "@/ui/hooks/use-alt-key";
 import {
@@ -77,6 +77,7 @@ import { buildIssueUrl } from "@/shell/menubar/app-help-links";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { ControlPanel, FloatingNotifications } from "./ControlPanel";
 import { batteryTone } from "@/ui/components/elements/power-saver";
+import { ClockMenu } from "./ClockMenu";
 import { KeyboardMenu } from "./KeyboardMenu";
 import { selectKeymap } from "@/ui/hooks/keyboard";
 import { Launcher } from "@/shell/launcher/Launcher";
@@ -202,7 +203,7 @@ export const MenuBar = React.memo(function MenuBar() {
   const captureActivity = useCaptureActivity();
   const { statusItems } = usePlugins();
   const { compositor } = useCapabilities();
-  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "clock24Hour", "clockShowDate", "clockShowDay", "clockShowSeconds", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "soundOverAmplification", "volume", "wifiEnabled", "workspaceCount"]);
+  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "soundOverAmplification", "volume", "wifiEnabled", "workspaceCount"]);
   const updateSettings = useUpdateSettings();
   // The compositor starts on its first keymap: put back the chosen one.
   React.useEffect(() => {
@@ -530,75 +531,6 @@ export const MenuBar = React.memo(function MenuBar() {
     [bare, editCommand],
   );
 
-  const localeTag = getLocale() === "fr" ? "fr-FR" : "en-US";
-
-  const formatTime = React.useCallback(
-    (date: Date) => {
-      const dateParts: string[] = [];
-      if (settings.clockShowDay) {
-        const wd = date.toLocaleDateString(localeTag, { weekday: "short" });
-        dateParts.push(wd.endsWith(".") ? wd : `${wd}.`);
-      }
-      if (settings.clockShowDate) {
-        const mo = date
-          .toLocaleDateString(localeTag, { month: "short" })
-          .toLowerCase();
-        const moClean = mo.endsWith(".") ? mo : `${mo}.`;
-        dateParts.push(`${moClean} ${date.getDate()}`);
-      }
-      const timeStr = date.toLocaleTimeString(localeTag, {
-        hour12: !settings.clock24Hour,
-        hour: settings.clock24Hour ? "2-digit" : "numeric",
-        minute: "2-digit",
-        ...(settings.clockShowSeconds ? { second: "2-digit" as const } : {}),
-      });
-      return dateParts.length > 0
-        ? `${dateParts.join(" ")},\u00A0 ${timeStr}`
-        : timeStr;
-    },
-    [
-      localeTag,
-      settings.clock24Hour,
-      settings.clockShowSeconds,
-      settings.clockShowDate,
-      settings.clockShowDay,
-    ],
-  );
-
-  const [formattedClock, setFormattedClock] = React.useState(() =>
-    formatTime(new Date())
-  );
-
-  React.useEffect(() => {
-    // The label has minute precision: wake once per minute, aligned to :00.
-    setFormattedClock(formatTime(new Date()));
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      const now = new Date();
-      const msToNextMinute = settings.clockShowSeconds
-        ? 1000 - now.getMilliseconds() + 20
-        : 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
-      timer = setTimeout(() => {
-        const next = formatTime(new Date());
-        setFormattedClock((prev) => (prev === next ? prev : next));
-        schedule();
-      }, msToNextMinute);
-    };
-    schedule();
-    // Resync after sleep/resume or a hidden tab (timers drift or pause).
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      clearTimeout(timer);
-      setFormattedClock(formatTime(new Date()));
-      schedule();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [formatTime, settings.clockShowSeconds]);
-
   const headerRef = React.useRef<HTMLElement | null>(null);
 
   // One About window per app (Help ▸ About <App>).
@@ -720,6 +652,7 @@ export const MenuBar = React.memo(function MenuBar() {
     if (launcherOpen) launcherOpenedAtRef.current = performance.now();
   }, [launcherOpen]);
   const pilotiTriggerRef = React.useRef<HTMLButtonElement | null>(null);
+  const clockRef = React.useRef<HTMLButtonElement | null>(null);
   const controlPanelPopupRef = React.useRef<HTMLDivElement | null>(null);
   const rightClusterRef = React.useRef<HTMLDivElement | null>(null);
   // The launcher rests under the screen's top-right corner, not under the
@@ -1398,7 +1331,7 @@ export const MenuBar = React.memo(function MenuBar() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Control panel & Clock Trigger */}
+        {/* Control panel */}
         <DropdownMenu
           modal={false}
           open={controlPanelOpen}
@@ -1418,7 +1351,7 @@ export const MenuBar = React.memo(function MenuBar() {
               const next = Math.max(0, Math.min(settings.soundOverAmplification ? 150 : 100, settings.volume + step));
               updateSettings({ volume: next, muted: next === 0 });
             }}
-            className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-none rounded-l-ui-control pl-2.5 pr-3 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
+            className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-ui-control px-2 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
             <span className="flex items-center gap-1.5 text-ui-label/90 dark:text-white/90">
               {settings.doNotDisturb ? (
@@ -1468,9 +1401,6 @@ export const MenuBar = React.memo(function MenuBar() {
               )}
             </span>
 
-            <span className="flex items-center tracking-tight tabular-nums whitespace-nowrap">
-              {formattedClock}
-            </span>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             ref={controlPanelPopupRef}
@@ -1478,6 +1408,8 @@ export const MenuBar = React.memo(function MenuBar() {
             initialFocus={controlPanelPopupRef}
             // Built once, then shown and hidden.
             keepMounted
+            // At the screen's edge, right of the clock too.
+            anchor={clockRef}
             align="end"
             sideOffset={6}
             data-menu="control-panel"
@@ -1491,6 +1423,8 @@ export const MenuBar = React.memo(function MenuBar() {
             <FloatingNotifications open={controlPanelOpen} />
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <ClockMenu ref={clockRef} />
       </div>
 
       {/* About Focused App Window */}
