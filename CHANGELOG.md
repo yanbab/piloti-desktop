@@ -2,6 +2,22 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.30.0 — 2026-12-12
+
+Changes since v0.29.0.
+
+- **Folders:** files copied or cut paste in any other window, on the desktop, in Nautilus and PCManFM-Qt, and back. Select All selects the files. Big folders open faster. Folders stays the default for folders when another file manager is installed.
+- **Menus:** Escape, arrows and submenus in Folders; menus stay on the screen. Native apps show their own menus only.
+- **Language:** native apps follow the system language; English left in the Launcher, dialogs and notifications is translated.
+- **Launcher:** opens faster with many apps, and notices newly installed ones.
+- **Windows:** the first click after Alt+W reaches the app. GTK Flatpaks no longer get a second title bar (tested without a real Flatpak).
+
+Not checked in a real session yet: the language of native apps and the default file manager. Known: several monitors are not supported.
+
+- `5f6f7bc6` The core, checked on a real system: files copied in Folders paste anywhere, native apps in the system language with their own menus, Folders opens folders by default, faster Launcher and big folders
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.29.0 — 2026-12-12
 
 Changes since v0.28.0.
