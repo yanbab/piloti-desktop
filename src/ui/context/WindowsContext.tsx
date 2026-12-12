@@ -43,6 +43,7 @@ import {
   tiled,
   toggledFullscreen,
   toggledMaximize,
+  linkedResize,
 } from "@/core/windows/tiling";
 import { allowedChange, changedGeometry, createGeometryLog } from "@/core/windows/geometry";
 import {
@@ -1452,6 +1453,16 @@ export function useWindowsValue(
       }
       geometryLogRef.current.add(windowId, targetWin?.appId || windowId, change);
       patchWindow(windowId, (cur) => changedGeometry(cur, change));
+
+      // Two windows side by side share a border: moving it resizes both.
+      if (targetWin?.tiled && change.size) {
+        const other = targetWin.tiled === "left" ? "right" : "left";
+        const neighbor = combinedWindows
+          .filter((w) => w.tiled === other && !w.minimized && !w.maximized && w.workspace === targetWin.workspace)
+          .sort((a, b) => b.zIndex - a.zIndex)[0];
+        const linked = neighbor && linkedResize(targetWin.tiled, targetWin, change, neighbor);
+        if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked));
+      }
     },
     [
       combinedWindows,

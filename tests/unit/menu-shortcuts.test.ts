@@ -4,7 +4,7 @@ import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 
 describe("menu shortcuts", () => {
   it("formats shortcuts for PC and Mac layouts", () => {
-    expect(formatMenuShortcut("⌘1", "pc")).toBe("Super + 1");
+    expect(formatMenuShortcut("⌘1", "pc")).toBe("Super+1");
     expect(formatMenuShortcut("Ctrl+S", "mac")).toBe("⌘S");
   });
 });

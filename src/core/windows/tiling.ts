@@ -12,21 +12,47 @@ export interface TilingDesktop {
 }
 
 const MENUBAR_HEIGHT = 30;
-const TOP_INSET = 6;
-const GAP = 8;
 
-/** Half of what the menu bar and the Dock leave free. */
+/** How far the Dock reaches from its edge: its tiles, padding and border. None hidden. */
+export const dockReach = (size: number, autoHide: boolean): number => (autoHide ? 0 : size + 15);
+
+/** Half of what the menu bar and the Dock leave free, touching both. */
 export function tileBounds(side: Side, { screen, dock }: TilingDesktop) {
   const position = dock.position ?? "bottom";
-  const clearance = dock.autoHide ? 8 : dock.size + 24;
-  const bottom = position === "bottom" ? clearance + 6 : GAP;
-  const left = position === "left" ? clearance + 8 : GAP;
-  const right = position === "right" ? clearance + 8 : GAP;
-  const height = Math.max(300, screen.height - MENUBAR_HEIGHT - TOP_INSET - bottom);
-  const width = Math.floor((Math.max(400, screen.width - left - right) - GAP) / 2);
+  const reach = dockReach(dock.size, dock.autoHide);
+  const bottom = position === "bottom" ? reach : 0;
+  const left = position === "left" ? reach : 0;
+  const right = position === "right" ? reach : 0;
+  const height = Math.max(300, screen.height - MENUBAR_HEIGHT - bottom);
+  const width = Math.floor(Math.max(400, screen.width - left - right) / 2);
   return {
-    position: { x: side === "left" ? left : left + width + GAP, y: TOP_INSET },
+    position: { x: side === "left" ? left : left + width, y: 0 },
     size: { width, height },
+  };
+}
+
+type Rect = Pick<WindowPlacement, "position" | "size">;
+
+/** How far apart two tiled edges may be and still be one border. */
+const SHARED_EDGE = 12;
+const LINKED_MIN_WIDTH = 200;
+
+/**
+ * The neighbor's new place when the border it shares with a tiled window is
+ * dragged: `null` when `change` does not move that border.
+ */
+export function linkedResize(side: Side, window: Rect, change: Partial<Rect>, neighbor: Rect): Rect | null {
+  if (!change.size) return null;
+  const position = change.position ?? window.position;
+  const oldEdge = side === "left" ? window.position.x + window.size.width : window.position.x;
+  const newEdge = side === "left" ? position.x + change.size.width : position.x;
+  const neighborEdge = side === "left" ? neighbor.position.x : neighbor.position.x + neighbor.size.width;
+  if (newEdge === oldEdge || Math.abs(neighborEdge - oldEdge) > SHARED_EDGE) return null;
+  const farEdge = side === "left" ? neighbor.position.x + neighbor.size.width : neighbor.position.x;
+  const width = Math.max(LINKED_MIN_WIDTH, side === "left" ? farEdge - newEdge : newEdge - farEdge);
+  return {
+    position: { x: side === "left" ? farEdge - width : farEdge, y: neighbor.position.y },
+    size: { width, height: neighbor.size.height },
   };
 }
 

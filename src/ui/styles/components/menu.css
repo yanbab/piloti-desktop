@@ -116,7 +116,7 @@
     font-size: var(--ui-font-body);
     line-height: calc(16px * var(--piloti-font-scale, 1));
     font-weight: var(--piloti-font-weight, 400);
-    letter-spacing: 0.16em;
+    letter-spacing: 0.02em;
     white-space: nowrap;
     color: var(--ui-label-secondary);
   }

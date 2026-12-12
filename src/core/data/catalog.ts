@@ -329,8 +329,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Zoom In", shortcut: "Ctrl++", actionId: "files:zoom-in" },
         { label: "Zoom Out", shortcut: "Ctrl+-", actionId: "files:zoom-out", separatorAfter: true },
         { label: "Show Hidden Files", shortcut: "Ctrl+H", actionId: "files:toggle-hidden", checked: false },
-        { label: "Info Panel", shortcut: "Ctrl+I", actionId: "files:toggle-info", checked: false, separatorAfter: true },
-        { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
+        { label: "Info Panel", shortcut: "Ctrl+I", actionId: "files:toggle-info", checked: false },
       ],
     },
   ],
@@ -353,8 +352,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Syntax Highlighting", actionId: "texts:toggle-syntax", checked: true },
         { label: "Word Wrap", actionId: "texts:toggle-word-wrap", checked: false },
         { label: "Active Line", actionId: "texts:toggle-active-line", checked: false },
-        { label: "Cursor Position", actionId: "texts:toggle-cursor-position", checked: false, separatorAfter: true },
-        { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
+        { label: "Cursor Position", actionId: "texts:toggle-cursor-position", checked: false },
       ],
     },
   ],
@@ -367,8 +365,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Sort by Newest", actionId: "applications:sort-newest", checked: false },
         { label: "Sort by New Versions", actionId: "applications:sort-updated", checked: false, separatorAfter: true },
         { label: "Toggle Progress Details", actionId: "applications:toggle-progress", checked: false, separatorAfter: true },
-        { label: "Refresh Software Catalog", actionId: "applications:refresh", separatorAfter: true },
-        { label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false },
+        { label: "Refresh Software Catalog", actionId: "applications:refresh" },
       ],
     },
   ],
@@ -385,16 +382,6 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "File",
       items: [{ label: "Find…", shortcut: "Ctrl+Shift+H", actionId: "terminal:find" }],
-    },
-    {
-      title: "View",
-      items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
-    },
-  ],
-  "monitor": [
-    {
-      title: "View",
-      items: [{ label: "Open New Windows Separately", actionId: "shell:run-separately", checked: false }],
     },
   ],
   "images": [

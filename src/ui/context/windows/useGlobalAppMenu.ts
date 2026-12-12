@@ -10,7 +10,6 @@ import type { SystemBackendsContextValue } from "@/ui/context/SystemBackendsCont
 import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 import { APP_MODULES } from "@/core/data/app-modules";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
-import { getRunIn, RUN_SEPARATELY_ACTION, setRunIn } from "@/core/windows/run-mode";
 
 export interface UseGlobalAppMenuParams {
   focusedWindow: DesktopWindowInstance | undefined;
@@ -193,9 +192,6 @@ export function useGlobalAppMenu({
         tileWindow(focusedWindowId, "left");
       } else if (actionId === "window:tile-right" && focusedWindowId) {
         tileWindow(focusedWindowId, "right");
-      } else if (actionId === RUN_SEPARATELY_ACTION && focusedWindow) {
-        const { appId } = focusedWindow;
-        setRunIn(appId, getRunIn(appId) === "isolated" ? "shell" : "isolated");
       } else if (actionId === "app:new-window" && focusedWindow) {
         launchApp(focusedWindow.appId, { forceNew: true });
       } else if (actionId === "app:new-tab" && focusedWindow) {

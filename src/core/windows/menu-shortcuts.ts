@@ -11,7 +11,7 @@ export function formatMenuShortcut(shortcut: string, model: "mac" | "pc"): strin
       .split("+")
       .filter(Boolean)
       .map((p) => (p === "PLUS" ? "+" : p))
-      .join(" + ");
+      .join("+");
     return pc;
   }
   // Mac style with Apple key symbols (no spaces)

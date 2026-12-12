@@ -15,7 +15,7 @@ import {
   type AppTiming,
 } from "@/core/util/perf-log";
 import { useWatch } from "@domicile-desktop/react/use-watch";
-import { getRunIn, ISOLATABLE_APPS, setRunIn } from "@/core/windows/run-mode";
+import { ISOLATABLE_APPS } from "@/core/windows/run-mode";
 import { usePiloti } from "@/platform/shared/piloti";
 import { readRendererMemory, type RendererMemory } from "@/platform/shared/system-commands";
 import { Button } from "@/ui/components/ui/button";
@@ -29,7 +29,6 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
-import { Switch } from "@/ui/components/ui/switch";
 import { useApps, useWindowActions } from "@/ui/context/DesktopStateContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
@@ -124,7 +123,7 @@ export function AppsModule() {
   return (
     <>
       <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Run in their own process")}</GroupedFormSectionTitle>
+        <GroupedFormSectionTitle>{_("Starting apps")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           {ISOLATABLE_APPS.map((id) => {
             const name = _(APP_CATALOG.find((a) => a.id === id)?.name ?? id);
@@ -144,11 +143,6 @@ export function AppsModule() {
                   <Button type="button" size="sm" variant="secondary" onClick={() => launchApp(id, { forceNew: true })}>
                     {_("Open")}
                   </Button>
-                  <Switch
-                    aria-label={_("Run %s separately", name)}
-                    checked={getRunIn(id) === "isolated"}
-                    onCheckedChange={(checked) => setRunIn(id, checked ? "isolated" : "shell")}
-                  />
                 </GroupedFormRowControl>
               </GroupedFormRow>
             );

@@ -26,7 +26,7 @@ describe("run mode", () => {
     expect(APP_MODULES.find((m) => m.id === "files")?.appId).toBe("nautilus");
   });
 
-  it("runs Folders, the editor, the viewer and the App Store on their own on Linux, unless chosen", () => {
+  it("runs Folders, the editor, the viewer and the App Store on their own on Linux", () => {
     const before = getEngine();
     try {
       setEngine(nativeEngine);

@@ -1,7 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
-import { canResize, resolveEffectiveZIndices } from "@/core/windows/tiling";
+import { canResize, dockReach, resolveEffectiveZIndices } from "@/core/windows/tiling";
 import { WorkspaceTransition } from "@/shell/windows/WorkspaceTransition";
 import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
@@ -571,8 +571,8 @@ export function WindowManager() {
   };
 
   const dockPosition = settings.dockPosition ?? "bottom";
-  const dockEdgeClearance = settings.dockAutoHide ? 8 : settings.dockSize + 24;
-  const bottomDockClearance = dockPosition === "bottom" ? dockEdgeClearance : 8;
+  const dockEdgeClearance = dockReach(settings.dockSize, settings.dockAutoHide);
+  const bottomDockClearance = dockPosition === "bottom" ? dockEdgeClearance : 0;
   const leftDockClearance = dockPosition === "left" ? dockEdgeClearance : 0;
   const rightDockClearance = dockPosition === "right" ? dockEdgeClearance : 0;
 

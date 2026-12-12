@@ -74,7 +74,6 @@
   "Copy Specs": "Copiar especificaciones",
   "Crop": "Recortar",
   "Current Wallpaper": "Fondo actual",
-  "Open New Windows Separately": "Abrir las ventanas nuevas por separado",
   "Cursor Position": "Posición del cursor",
   "Custom Color Picker": "Selector de color personalizado",
   "Cut": "Cortar",
@@ -1081,10 +1080,8 @@
   "Reset Permissions": "Restablecer permisos",
   "No Pages": "Ninguna página",
   "Go to First Page": "Ir a la primera página",
-  "Run in their own process": "Ejecución en su propio proceso",
   "In the shell: %s": "En el shell: %s",
   "Separate: %s": "Separada: %s",
-  "Run %s separately": "Ejecutar %s por separado",
   "best %d ms of %d": "mejor %d ms de %d",
   "Measures": "Medidas",
   "Renderer processes": "Procesos de renderizado",
@@ -1715,5 +1712,6 @@
   "Piloti Desktop is free software under the MIT license.": "Piloti Desktop es software libre con licencia MIT.",
   "Show All History": "Mostrar todo el historial",
   "Show All Bookmarks": "Mostrar todos los marcadores",
-  "View Source": "Ver código fuente"
+  "View Source": "Ver código fuente",
+  "Starting apps": "Inicio de aplicaciones"
 }

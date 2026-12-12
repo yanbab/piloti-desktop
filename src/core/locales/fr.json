@@ -387,7 +387,6 @@
   "As List": "En liste",
   "Eject": "Éjecter",
   "Select All": "Tout sélectionner",
-  "Open New Windows Separately": "Ouvrir les nouvelles fenêtres à part",
   "As Desktop": "Comme le bureau",
   "Cursor Position": "Position du curseur",
   "Computer Model": "Modèle d’ordinateur",
@@ -1082,10 +1081,8 @@
   "Reset Permissions": "Réinitialiser les autorisations",
   "No Pages": "Aucune page",
   "Go to First Page": "Aller à la première page",
-  "Run in their own process": "Exécution dans leur propre processus",
   "In the shell: %s": "Dans le shell : %s",
   "Separate: %s": "Séparée : %s",
-  "Run %s separately": "Exécuter %s séparément",
   "best %d ms of %d": "meilleur %d ms sur %d",
   "Measures": "Mesures",
   "Renderer processes": "Processus de rendu",
@@ -1716,5 +1713,6 @@
   "Piloti Desktop is free software under the MIT license.": "Piloti Desktop est un logiciel libre sous licence MIT.",
   "Show All History": "Afficher tout l’historique",
   "Show All Bookmarks": "Afficher tous les signets",
-  "View Source": "Afficher le code source"
+  "View Source": "Afficher le code source",
+  "Starting apps": "Démarrage des applications"
 }

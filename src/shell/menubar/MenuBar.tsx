@@ -1,3 +1,4 @@
+import { dismissOpenPopups } from "@/shell/windows/dismiss-popups";
 import { watchPopupLayer } from "@/ui/hooks/popup-layer";
 import { runEditCommand } from "@/ui/edit/edit-commands";
 import { redoFileOperation, undoFileOperation } from "@/platform/shared/fs-undo";
@@ -61,7 +62,6 @@ import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { _, getLocale } from "@/core/util/i18n";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { getAppSettingsVersion, subscribeAppSettings } from "@/core/config/app-settings";
-import { canRunIsolated, getRunIn, RUN_SEPARATELY_ACTION } from "@/core/windows/run-mode";
 import { useAltKey } from "@/ui/hooks/use-alt-key";
 import {
   discoverRemoteGlobalMenu,
@@ -262,8 +262,21 @@ export const MenuBar = React.memo(function MenuBar() {
   React.useEffect(() => {
     if (!compositor) return;
     let lent: string | undefined;
-    return watchPopupLayer((open) => {
+    // A click in an app's window gives it the keyboard, but its press never
+    // reaches the shell: close the menu then.
+    let stopWatching: (() => void) | undefined;
+    const stop = () => {
+      stopWatching?.();
+      stopWatching = undefined;
+    };
+    const unwatch = watchPopupLayer((open) => {
+      stop();
       if (open) {
+        let shellHasIt = false;
+        stopWatching = piloti.windows.on("change", () => {
+          if (piloti.windows.focused === undefined) shellHasIt = true;
+          else if (shellHasIt) dismissOpenPopups();
+        });
         const focused = piloti.windows.focused;
         if (focused === undefined) return;
         lent = focused;
@@ -275,6 +288,10 @@ export const MenuBar = React.memo(function MenuBar() {
       // Unless the menu's action moved the keyboard elsewhere.
       if (owner && piloti.windows.focused === undefined) piloti.windows.focus(owner);
     });
+    return () => {
+      stop();
+      unwatch();
+    };
   }, [compositor, piloti.windows]);
   // Narrow slice: window drags/resizes don't change any of these fields.
   const {
@@ -306,18 +323,6 @@ export const MenuBar = React.memo(function MenuBar() {
   const waylandClients =
     useWatch(piloti.windows, "change", () => piloti.windows.list) ?? NO_CLIENTS;
   const publishedMenuState = useWindowMenuState(focusedWindowId);
-  // The run mode is the shell's own checkmark, not one the app publishes.
-  React.useSyncExternalStore(subscribeAppSettings, getAppSettingsVersion, getAppSettingsVersion);
-  const runsSeparately = getRunIn(focusedWindow?.appId ?? "") === "isolated";
-  // The demo cannot run a terminal on its own.
-  const canRunSeparately = canRunIsolated(focusedWindow?.appId ?? "");
-  const windowMenuState = React.useMemo(
-    (): typeof publishedMenuState => ({
-      ...publishedMenuState,
-      [RUN_SEPARATELY_ACTION]: { checked: runsSeparately, hidden: !canRunSeparately },
-    }),
-    [publishedMenuState, runsSeparately, canRunSeparately],
-  );
   const [exportedMenu, setRemoteMenu] = React.useState<RemoteGlobalMenu | null>(
     null
   );
@@ -603,7 +608,7 @@ export const MenuBar = React.memo(function MenuBar() {
       for (const section of activeAppDef.menus) {
         for (const item of section.items) {
           if (item.actionId === "shell:fullscreen" && compositor) continue;
-          const state = windowMenuState[item.actionId];
+          const state = publishedMenuState[item.actionId];
           if (state?.hidden) continue;
           add([_(section.title)], _(item.label), () => handleMenuAction(item.actionId), {
             id: `app:${item.actionId}`,
@@ -668,7 +673,7 @@ export const MenuBar = React.memo(function MenuBar() {
     tileWindow,
     toggleMaximizeWindow,
     toggleMinimizeWindow,
-    windowMenuState,
+    publishedMenuState,
     activeAppDef,
     openAppAbout,
     appHasEdit,
@@ -948,7 +953,7 @@ export const MenuBar = React.memo(function MenuBar() {
                     <MenubarContent>
                       <AppMenuItems
                         items={section.items}
-                        menuState={windowMenuState}
+                        menuState={publishedMenuState}
                         onAction={handleMenuAction}
                         computerModel={settings.computerModel}
                       />
@@ -1024,7 +1029,7 @@ export const MenuBar = React.memo(function MenuBar() {
                     <MenubarContent>
                       <AppMenuItems
                         items={visibleItems}
-                        menuState={windowMenuState}
+                        menuState={publishedMenuState}
                         onAction={handleMenuAction}
                         computerModel={settings.computerModel}
                       />
