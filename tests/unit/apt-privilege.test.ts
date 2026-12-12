@@ -8,10 +8,9 @@ const sudoers = readFileSync("rootfs/etc/sudoers.d/piloti-apt", "utf8")
 
 describe("passwordless apt", () => {
   it("only runs command lines the sudoers drop-in lists, word for word", () => {
-    for (const action of ["update", "upgrade"] as const) {
-      expect(sudoers).toContain(`NOPASSWD: ${aptAdminCommand(action).join(" ")}`.replace(/^.*NOPASSWD: /, ""));
-      expect(aptAdminScript(action)).toContain(`exec sudo -n ${aptAdminCommand(action).join(" ")};`);
-    }
+    const command = aptAdminCommand("update").join(" ");
+    expect(sudoers.split("NOPASSWD: ")[1]).toBe(command);
+    expect(aptAdminScript("update")).toContain(`exec sudo -n ${command};`);
   });
   it("lists no wildcard", () => {
     expect(sudoers).not.toContain("*");

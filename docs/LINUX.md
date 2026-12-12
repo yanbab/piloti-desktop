@@ -118,10 +118,8 @@ Design and security choices:
 
 `/etc/sudoers.d/piloti-apt` (mode 0440, checked with `visudo -cf` by the
 `.deb`'s postinst, which removes it if it is not valid) lets the `sudo` group run
-exactly `apt-get update` and `apt-get -y upgrade`, no wildcard. App Market runs
-the first through `sudo -n` when `sudo -n -l` says no password is needed, and
-through `pkexec` otherwise (`core/apt/apt-privilege.ts`). It no longer uses the
-second: everything that changes packages goes through the helper below, and asks.
+exactly `apt-get update`, no wildcard. App Market runs it through `sudo -n` when `sudo -n -l` says no password is needed, and
+through `pkexec` otherwise (`core/apt/apt-privilege.ts`). Everything that changes packages goes through the helper below, and asks.
 
 ## System packages
 

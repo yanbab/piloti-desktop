@@ -206,6 +206,9 @@ marked (?) are unverified on the VM.
 
 ## 8. Passwordless `apt update` and `apt upgrade` for sudo users
 
+Decided: only `apt-get update` is passwordless ([LINUX.md](./LINUX.md)); the
+upgrade asks. What follows is the earlier study.
+
 Yes, with a sudoers drop-in, not by changing polkit (apt itself does not go
 through polkit; only `pkexec` and PackageKit do). Put it in the `.deb` or the
 image as `/etc/sudoers.d/piloti-apt` (mode 0440, check with `visudo -cf`):

@@ -2,18 +2,16 @@
  * Privileged apt commands without a password prompt when `sudo` allows it.
  *
  * `/etc/sudoers.d/piloti-apt` lets the sudo group run exactly
- * `apt-get update` and `apt-get -y upgrade`. Anything else (installs) still
- * goes through `pkexec`, and so does the update when the drop-in is missing.
- * The command lines here must match the drop-in word for word.
+ * `apt-get update`. Anything that changes packages goes through `pkexec`, and so does the update when the drop-in is missing.
+ * The command line here must match the drop-in word for word.
  */
 
-export type AptAdminAction = "update" | "upgrade";
+export type AptAdminAction = "update";
 
 const APT_GET = "/usr/bin/apt-get";
 
 const ARGS: Record<AptAdminAction, string[]> = {
   update: ["update"],
-  upgrade: ["-y", "upgrade"],
 };
 
 /** The command words allowed by the sudoers drop-in. */
