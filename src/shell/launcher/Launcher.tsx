@@ -469,7 +469,7 @@ export const Launcher = React.memo(function Launcher() {
             score: 1200,
             icon: <CalculatorIcon className="size-4 text-ui-accent" />,
             label: `= ${mathResult.result}`,
-            hint: `${mathResult.expression} · Copy Result`,
+            hint: `${mathResult.expression} · ${_("Copy Result")}`,
             onSelect: () =>
               runAndClose(() => {
                 void navigator.clipboard?.writeText(
@@ -481,7 +481,7 @@ export const Launcher = React.memo(function Launcher() {
             value: `math:open:${mathResult.result}`,
             score: 1190,
             icon: <CalculatorIcon className="size-4" />,
-            label: "Open in Calculator",
+            label: _("Open in Calculator"),
             onSelect: () => runAndClose(() => launchApp("calculator")),
           },
         ],
@@ -496,7 +496,7 @@ export const Launcher = React.memo(function Launcher() {
             value: `url:${detectedUrl}`,
             score: 1000,
             icon: <GlobeIcon className="size-4" />,
-            label: `Open ${detectedUrl}`,
+            label: _("Open %s", detectedUrl),
             onSelect: () => runAndClose(() => openWebUrl(detectedUrl)),
           },
         ],
@@ -835,7 +835,7 @@ export const Launcher = React.memo(function Launcher() {
       const panes = filterAndSort(
         LAUNCHER_SETTINGS_PANES.map((pane) => ({
           value: `settings:${pane.id}`,
-          score: scoreMatch(tokens, _(pane.label), `${pane.label} ${pane.keywords} settings`),
+          score: scoreMatch(tokens, _(pane.label), `${pane.label} ${pane.keywords} ${_(pane.keywords)} settings`),
           icon: <SettingsIcon className="size-4" />,
           label: _(pane.label),
           hint: _("Settings"),

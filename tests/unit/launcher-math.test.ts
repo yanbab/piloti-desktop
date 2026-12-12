@@ -14,6 +14,18 @@ describe("evaluateLauncherMath", () => {
     expect(evaluateLauncherMath("sqrt(144) + 6")?.result).toBe("18");
   });
 
+  it("reads and writes numbers as the language does", () => {
+    const french = evaluateLauncherMath("1234,5 * 2", "fr-FR");
+    expect(french?.rawValue).toBe(2469);
+    expect(french?.result).toBe((2469).toLocaleString("fr-FR"));
+    expect(evaluateLauncherMath("7 / 2", "fr-FR")?.result).toBe("3,5");
+    // A result put back in the field.
+    expect(evaluateLauncherMath(`${french?.result} + 1`, "fr-FR")?.rawValue).toBe(2470);
+    expect(evaluateLauncherMath("1.5 * 2", "fr-FR")?.rawValue).toBe(3);
+    expect(evaluateLauncherMath("1,234 * 2", "en-US")?.rawValue).toBe(2468);
+    expect(evaluateLauncherMath("1,5 * 2", "en-US")).toBeNull();
+  });
+
   it("returns null for plain numbers, text queries, or division by zero", () => {
     expect(evaluateLauncherMath("42")).toBeNull();
     expect(evaluateLauncherMath("firefox")).toBeNull();
