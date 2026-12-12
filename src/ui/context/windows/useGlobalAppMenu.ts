@@ -5,7 +5,7 @@ import { APP_CATALOG, type AppDefinition } from "@/core/data/catalog";
 import { type InstalledWebApp, resolveWebAppTitle } from "@/core/data/web-apps";
 import type { XdgDesktopEntry } from "xdg-desktop-entry";
 import { getEngine } from "@/core/ports/engine";
-import { matchAppFromWayland } from "@/ui/context/AppsContext";
+import { describeNativeApp } from "@/ui/context/AppsContext";
 import type { SystemBackendsContextValue } from "@/ui/context/SystemBackendsContext";
 import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 import { APP_MODULES } from "@/core/data/app-modules";
@@ -47,6 +47,7 @@ export function useGlobalAppMenu({
 }: UseGlobalAppMenuParams) {
   const hasFocused = Boolean(focusedWindow);
   const fwAppId = focusedWindow?.appId;
+  const fwNative = Boolean(focusedWindow?.waylandAppId);
   const fwBrowserWindowId = focusedWindow?.browserWindowId;
   const fwBrowserUrl = focusedWindow?.browserUrl;
   const fwTitle = focusedWindow?.title;
@@ -83,7 +84,7 @@ export function useGlobalAppMenu({
           iconUrl: fwIconUrl,
         };
       }
-      const def = APP_CATALOG.find((a) => a.id === fwAppId);
+      const def = !fwNative && APP_CATALOG.find((a) => a.id === fwAppId);
       if (def) return def;
       const xdgMatch = installedXdgApps.find(
         (e) =>
@@ -93,13 +94,14 @@ export function useGlobalAppMenu({
           e.desktopId.replace(/\.desktop$/i, "").toLowerCase() ===
             fwAppId.toLowerCase(),
       );
-      const matched = matchAppFromWayland(fwAppId, fwTitle ?? "");
+      const matched = describeNativeApp(fwAppId, fwTitle ?? "");
       if (xdgMatch) {
         return {
           ...matched,
           id: xdgMatch.appId,
           name: xdgMatch.name,
           shortName: xdgMatch.name,
+          description: xdgMatch.comment ?? "",
           iconUrl: xdgMatch.iconUrl ?? matched.iconUrl,
         };
       }
@@ -155,6 +157,7 @@ export function useGlobalAppMenu({
   }, [
     hasFocused,
     fwAppId,
+    fwNative,
     fwBrowserWindowId,
     fwBrowserUrl,
     fwTitle,
@@ -201,7 +204,13 @@ export function useGlobalAppMenu({
         if (mod) openModuleTab?.(focusedWindow.id, mod.id);
       } else if (actionId === "edit:select-all") {
         // Once the menu has closed and given focus back.
-        window.setTimeout(() => selectAll(focusedWindowId), 0);
+        window.setTimeout(() => {
+          selectAll(focusedWindowId);
+          // An app in its own process selects for itself.
+          window.dispatchEvent(
+            new CustomEvent("piloti:app-action", { detail: { windowId: focusedWindowId, actionId } }),
+          );
+        }, 0);
       } else if (actionId === "desktop:new-folder") {
         window.dispatchEvent(new CustomEvent("piloti:desktop-new-folder"));
       } else if (actionId === "desktop:new-text-file") {

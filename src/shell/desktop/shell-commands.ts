@@ -1,6 +1,7 @@
 import { Err, Ok, type Result } from "@cprussin/option-result";
 import type { CommandRan, ShellCommandHelp } from "@domicile-desktop/sdk/shell-command";
 import { canonicalizeWebUrl } from "@/core/data/web-apps";
+import { fileUriToLocalPath } from "@/core/system/gnome-background";
 
 const THEME_MODES = ["dark", "light", "system", "toggle"] as const;
 export type ThemeCommandMode = (typeof THEME_MODES)[number];
@@ -11,6 +12,8 @@ export interface PilotiShellCommandHandlers {
     url: string,
     options?: { asApp?: boolean; title?: string }
   ) => void;
+  /** Opens a file or folder with its default app. */
+  openPath: (path: string) => void;
   setLauncherOpen: (open: boolean) => void;
   toggleOverview: () => void;
   lockSession: () => void;
@@ -55,6 +58,11 @@ export function resolvePilotiCommandAppId(raw: string): string {
   const trimmed = raw.trim();
   const lower = trimmed.toLowerCase();
   return APP_ID_ALIASES[lower] ?? trimmed;
+}
+
+/** `file://` URLs (what `%U` gives) as paths; anything else unchanged. */
+function localPath(target: string): string {
+  return /^file:\/\//i.test(target) ? (fileUriToLocalPath(target) ?? target) : target;
 }
 
 /**
@@ -120,11 +128,18 @@ export function dispatchPilotiShellCommand(
     }
     const target = rest[idx];
     if (!target) return false;
-    const payload = rest.slice(idx + 1).join(" ").trim() || undefined;
+    const payload = localPath(rest.slice(idx + 1).join(" ").trim()) || undefined;
 
     if (asApp || /^https?:\/\//i.test(target)) {
       const canonical = canonicalizeWebUrl(target) ?? target;
       handlers.openWebUrl(canonical, asApp ? { asApp: true } : undefined);
+      return true;
+    }
+
+    // A path has its spaces back: the command came split into words.
+    const path = localPath(rest.slice(idx).join(" "));
+    if (path.startsWith("/")) {
+      handlers.openPath(path);
       return true;
     }
 

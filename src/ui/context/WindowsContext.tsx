@@ -69,7 +69,7 @@ import { subscribeRenames } from "@/platform/shared/renames";
 import { demoFiles } from "@/core/ports/demo-files";
 import { pathAfterRename } from "@/core/ports/vfs";
 import { isImageVfsFile } from "@/core/files/vfs-media";
-import { type AppsContextValue, matchAppFromWayland } from "./AppsContext";
+import { type AppsContextValue } from "./AppsContext";
 import { type SettingsContextValue } from "./SettingsContext";
 import { type SystemBackendsContextValue } from "./SystemBackendsContext";
 import { useGlobalAppMenu } from "./windows/useGlobalAppMenu";
@@ -576,7 +576,6 @@ export function useWindowsValue(
               desktopId: w.desktopId,
               shortId,
             });
-        const matched = matchAppFromWayland(w.desktopId, w.title);
         const xdgMatch = matchXdgEntryForWaylandWindow(
           installedXdgAppsRef.current,
           w.desktopId

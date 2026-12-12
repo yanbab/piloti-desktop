@@ -1,15 +1,12 @@
 import { isExtractableArchive } from "@/platform/shared/fs-bridge";
 import { isExecutableFile } from "@/platform/shared/system-commands";
 import * as React from "react";
-import { ChevronRightIcon } from "@/ui/components/ui/symbols";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { usePopupSurface } from "@/ui/hooks/popup-layer";
-import { createPortal } from "react-dom";
+import { PointMenu, PointSubmenu } from "@/ui/components/ui/point-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import {
   MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
   MENU_SEPARATOR_CLASS,
 } from "@/ui/components/ui/menu-styles";
 import { useFilesHost } from "@/ui/components/files-host";
@@ -43,68 +40,6 @@ export type FileContextMenuKind =
   | "recents"
   /** Folders' Applications. */
   | "apps";
-
-/** An item that opens its entries in a menu beside it, on hover or click. */
-function ContextSubmenu({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className: string;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
-  const popupRef = React.useRef<HTMLDivElement>(null);
-  const closeTimer = React.useRef<number | undefined>(undefined);
-
-  // Beside the item, flipped and lifted as needed to stay on screen.
-  React.useLayoutEffect(() => {
-    const trigger = triggerRef.current;
-    const popup = popupRef.current;
-    if (!open || !trigger || !popup) return;
-    const at = trigger.getBoundingClientRect();
-    const { offsetWidth: width, offsetHeight: height } = popup;
-    const fitsRight = at.right + width <= window.innerWidth;
-    popup.style.left = fitsRight ? "100%" : `${-width}px`;
-    popup.style.top = `${Math.min(-6, window.innerHeight - at.top - height - 6)}px`;
-  }, [open]);
-
-  React.useEffect(() => () => window.clearTimeout(closeTimer.current), []);
-
-  const show = () => {
-    window.clearTimeout(closeTimer.current);
-    setOpen(true);
-  };
-  // A short delay lets the pointer cross other items on its way in.
-  const hideSoon = () => {
-    window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setOpen(false), 200);
-  };
-
-  return (
-    <div className="relative" onPointerEnter={show} onPointerLeave={hideSoon}>
-      <button
-        ref={triggerRef}
-        type="button"
-        role="menuitem"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={show}
-        className={cn(className, open && "bg-ui-menu-highlight")}
-      >
-        <span className="flex-1">{label}</span>
-        <ChevronRightIcon className="size-3.5" />
-      </button>
-      {open && (
-        <div ref={popupRef} role="menu" className={cn(MENU_POPUP_CLASS, "absolute w-max min-w-44")}>
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function FileItemContextMenu({
   menu,
@@ -189,7 +124,6 @@ export function FileItemContextMenu({
   const { getAppIconUrl, installedXdgApps } = useFilesHost().useApps();
   const [mimeConfig, setMimeConfig] = React.useState<MimeAppsConfig | null>(null);
   const [runnablePath, setRunnablePath] = React.useState<string | null>(null);
-  usePopupSurface(Boolean(menu), onClose);
 
   // "Run" only for a file with an execute bit (a real file system only).
   const runCandidate = menu && onRun && realFilesystem && menu.item.kind === "file" ? menu.item.path : null;
@@ -339,32 +273,9 @@ export function FileItemContextMenu({
     "w-full text-left hover:bg-ui-menu-highlight disabled:pointer-events-none disabled:opacity-40",
   );
 
-  const left =
-    typeof window !== "undefined"
-      ? Math.min(window.innerWidth - 224, menu.x)
-      : menu.x;
-  const top =
-    typeof window !== "undefined"
-      ? Math.min(window.innerHeight - 360, menu.y)
-      : menu.y;
-
   const content = (
-    <div
-      data-popup-backdrop=""
-      className="fixed inset-0 z-[500]"
-      onClick={onClose}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      <div
-        role="menu"
-        style={{ left: `${left}px`, top: `${top}px` }}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(MENU_POPUP_CLASS, "fixed min-w-52 overflow-visible")}
-      >
+    // A right-click on another item opens a new menu: start it afresh.
+    <PointMenu key={`${menu.item.id}:${menu.x}:${menu.y}`} x={menu.x} y={menu.y} onClose={onClose} className="min-w-52">
         {effectiveContext === "apps" ? (
           <>
             <button
@@ -551,7 +462,7 @@ export function FileItemContextMenu({
             )}
 
             {isSingle && onOpenWithApp && (openWithApps.length > 0 || menu.item.kind !== "directory") && (
-              <ContextSubmenu label={_("Open With")} className={itemBtnClass}>
+              <PointSubmenu label={_("Open With")}>
                 {openWithApps.map((appOpt, index) => {
                   const catApp = APP_CATALOG.find(
                     (a) => a.id === (appOpt.builtinAppId ?? appOpt.appId),
@@ -606,7 +517,7 @@ export function FileItemContextMenu({
                 >
                   <span className="truncate">{_("Other Application…")}</span>
                 </button>
-              </ContextSubmenu>
+              </PointSubmenu>
             )}
 
             <div className={MENU_SEPARATOR_CLASS} />
@@ -756,13 +667,12 @@ export function FileItemContextMenu({
             </button>
           </>
         )}
-      </div>
-    </div>
+    </PointMenu>
   );
 
   return (
     <>
-      {typeof document !== "undefined" ? createPortal(content, document.body) : content}
+      {content}
       {otherAppDialog}
     </>
   );

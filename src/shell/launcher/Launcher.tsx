@@ -91,6 +91,8 @@ function readLauncherState(): LauncherPersistedState {
 }
 
 const MIN_WIDTH = 312;
+/** More rows than the tallest launcher shows. */
+const FIRST_DRAWN_ITEMS = 40;
 
 function writeLauncherStatePatch(patch: Partial<LauncherPersistedState>): void {
   try {
@@ -690,10 +692,10 @@ export const Launcher = React.memo(function Launcher() {
         label: win.title,
         hint:
           win.id === focusedWindowId
-            ? "Focused"
+            ? _("Focused")
             : win.minimized
-              ? "Minimized"
-              : "Running",
+              ? _("Minimized")
+              : _("Running"),
         onSelect: () => runAndClose(() => focusWindow(win.id)),
       }));
 
@@ -722,7 +724,7 @@ export const Launcher = React.memo(function Launcher() {
         recentEntries.push({
           ...found,
           value: `recent:${key}`,
-          hint: "Recent",
+          hint: _("Recent"),
         });
       }
 
@@ -749,7 +751,7 @@ export const Launcher = React.memo(function Launcher() {
             />
           ),
           label: win.title,
-          hint: win.id === focusedWindowId ? "Focused" : "Running",
+          hint: win.id === focusedWindowId ? _("Focused") : _("Running"),
           onSelect: () => runAndClose(() => focusWindow(win.id)),
         }))
       );
@@ -869,7 +871,8 @@ export const Launcher = React.memo(function Launcher() {
         label: _(label),
         onSelect: () => runAndClose(run),
       });
-      const actionEntries: PaletteEntry[] = [
+      // Written in English, shown and found in the user's language too.
+      const plainActions: PaletteEntry[] = [
       {
         value: "act:screenshot",
         score: scoreMatch(tokens, "Take Interactive Screenshot", "capture area window"),
@@ -981,8 +984,8 @@ export const Launcher = React.memo(function Launcher() {
           runAndClose(() =>
             pushNotification({
               appName: "Launcher",
-              summary: "Test Notification Dispatched",
-              body: "Notifications appear as banners and in Control panel history.",
+              summary: _("Test Notification Dispatched"),
+              body: _("Notifications appear as banners and in Control panel history."),
             })
           ),
       },
@@ -995,7 +998,7 @@ export const Launcher = React.memo(function Launcher() {
         ),
         icon: <LayoutTemplateIcon className="size-4" />,
         label: searchQuery.trim().toLowerCase().startsWith("save ")
-          ? `Save Workspace Layout "${searchQuery.trim().slice(5).trim()}"`
+          ? _("Save Workspace Layout “%s”", searchQuery.trim().slice(5).trim())
           : "Save Current Workspace Layout",
         onSelect: () =>
           runAndClose(() => {
@@ -1004,7 +1007,7 @@ export const Launcher = React.memo(function Launcher() {
               .toLowerCase()
               .startsWith("save ")
               ? searchQuery.trim().slice(5).trim()
-              : `Layout ${snapshots.length + 1}`;
+              : _("Layout %d", snapshots.length + 1);
             const saved = saveWorkspaceSnapshot(
               customName,
               windows
@@ -1019,8 +1022,8 @@ export const Launcher = React.memo(function Launcher() {
             setSnapshots(saved);
             pushNotification({
               appName: "Launcher",
-              summary: `Saved layout "${customName}"`,
-              body: `${windows.filter((w) => !w.minimized).length} window(s) snapshotted.`,
+              summary: _("Saved layout “%s”", customName),
+              body: _("Windows saved: %d", windows.filter((w) => !w.minimized).length),
             });
           }),
       },
@@ -1032,8 +1035,8 @@ export const Launcher = React.memo(function Launcher() {
           "snapshot profile restore layout workspace"
         ),
         icon: <LayoutTemplateIcon className="size-4" />,
-        label: `Restore Layout: ${snap.name}`,
-        hint: `${snap.windows.length} window(s)`,
+        label: _("Restore Layout: %s", snap.name),
+        hint: _("Windows: %d", snap.windows.length),
         onSelect: () =>
           runAndClose(() => {
             for (const w of snap.windows) {
@@ -1053,6 +1056,10 @@ export const Launcher = React.memo(function Launcher() {
         onSelect: () => runAndClose(() => lockSession()),
       },
     ];
+      const actionEntries = plainActions.map((entry) => {
+        const label = _(entry.label);
+        return { ...entry, label, score: Math.max(entry.score, scoreMatch(tokens, label, "")) };
+      });
       actionEntries.push(
         action("overview", "Show Overview", "windows workspaces expose", <LayersIcon className="size-4" />, () => toggleOverview()),
         action("dnd", settings.doNotDisturb ? "Turn Off Do Not Disturb" : "Turn On Do Not Disturb", "notifications silence", <BellRingIcon className="size-4" />, () =>
@@ -1182,6 +1189,7 @@ export const Launcher = React.memo(function Launcher() {
       : undefined;
   }, [allItemsByValue, searchQuery, sections, selectedValue]);
 
+  const listRef = React.useRef<HTMLDivElement | null>(null);
   const prevQueryRef = React.useRef(searchQuery);
   const prevFirstRef = React.useRef(firstItemValue);
   React.useEffect(() => {
@@ -1194,8 +1202,31 @@ export const Launcher = React.memo(function Launcher() {
       setSelectedValue("");
     } else if (queryChanged || untouched || !selectedValue || !allValues.has(selectedValue)) {
       setSelectedValue(firstItemValue);
+      // The list keeps its scroll when its items change: back to the top.
+      if (listRef.current) listRef.current.scrollTop = 0;
     }
   }, [allValues, firstItemValue, searchQuery, selectedValue]);
+
+  // What fits first, the rest once it is drawn: with hundreds of applications
+  // the whole list would hold back the launcher, and the first letters typed.
+  const [allShown, setAllShown] = React.useState(false);
+  React.useEffect(() => {
+    // Closed, it is kept for the next time: short again and at its top, once faded out.
+    const timer = setTimeout(() => {
+      if (!launcherOpen && listRef.current) listRef.current.scrollTop = 0;
+      React.startTransition(() => setAllShown(launcherOpen));
+    }, launcherOpen ? 120 : 400);
+    return () => clearTimeout(timer);
+  }, [launcherOpen]);
+  const drawnSections = React.useMemo(() => {
+    if (allShown) return sections;
+    let room = FIRST_DRAWN_ITEMS;
+    return sections.flatMap((section) => {
+      const items = section.items.slice(0, room);
+      room -= items.length;
+      return items.length > 0 ? [{ ...section, items }] : [];
+    });
+  }, [allShown, sections]);
 
   const [listHeight, setListHeight] = React.useState<number>(() =>
     normalizeSavedListHeight(readLauncherState().height),
@@ -1353,7 +1384,6 @@ export const Launcher = React.memo(function Launcher() {
   // longer fits (smaller screen, launcher moved down) is cut to it, so the
   // resize grip at its foot stays on screen and a press on it is no click
   // outside.
-  const listRef = React.useRef<HTMLDivElement | null>(null);
   const [listRoom, setListRoom] = React.useState<number>(Infinity);
   const measureListRoom = React.useCallback(() => {
     const list = listRef.current;
@@ -1534,12 +1564,12 @@ export const Launcher = React.memo(function Launcher() {
         ref={listRef}
         style={{ height: `${shownListHeight}px`, maxHeight: `${shownListHeight}px` }}
       >
-        {sections.length === 0 ? (
+        {drawnSections.length === 0 ? (
           <div className="py-6 text-center text-ui-body text-ui-label-secondary">
             {_("No matching apps, folders, settings, or commands.")}
           </div>
         ) : (
-          sections.map((section, idx) => (
+          drawnSections.map((section, idx) => (
             <React.Fragment key={section.heading}>
               {idx > 0 && <CommandSeparator />}
               <CommandGroup heading={_(section.heading)}>

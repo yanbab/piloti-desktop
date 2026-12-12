@@ -6,12 +6,17 @@ import type { DesktopSettings } from "@/ui/context/SettingsContext";
 import type { BrowserTab, DesktopWindowInstance, ExternalWindowMeta } from "./types";
 import type { FrameRoots } from "@/core/windows/layout/frames";
 import type { StackNode } from "@/core/windows/layout/types";
+import { _ } from "@/core/util/i18n";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { findMatchingWebApp, getWebAppFaviconUrl, resolveWebAppTitle } from "@/core/data/web-apps";
 import { DEMO_APP_URL_PREFIX, resolveAppModuleByUrl, webViewAppId } from "@/core/data/app-modules";
 import { defaultMinWindowSize, resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame, type XdgDesktopEntry } from "xdg-desktop-entry";
-import { matchAppFromWayland } from "@/ui/context/AppsContext";
+import { describeNativeApp } from "@/ui/context/AppsContext";
+
+/** A window still named after its app says so in the user's language. */
+const shellWindowTitle = ({ appId, title }: DesktopWindowInstance) =>
+  APP_CATALOG.some((app) => app.id === appId && app.name === title) ? _(title) : title;
 
 export interface CombineWindowsInput {
   shellWindows: readonly DesktopWindowInstance[];
@@ -56,6 +61,7 @@ export function combineWindows({
   const resolvedShellWindows = shellWindows.map((sw) => ({
     ...sw,
     ...frameMeta[sw.id],
+    title: shellWindowTitle(sw),
     iconUrl: sw.iconUrl ?? getAppIconUrl(sw.appId),
     ready: !unreadyWindowIds.has(sw.id),
   }));
@@ -65,7 +71,7 @@ export function combineWindows({
     .flatMap((w): DesktopWindowInstance[] => {
       const meta = waylandMeta[w.appId];
       if (!meta) return [];
-      const matched = matchAppFromWayland(w.desktopId, w.title);
+      const matched = describeNativeApp(w.desktopId, w.title);
       const xdgMatch = matchXdgEntryForWaylandWindow(
         installedXdgApps,
         w.desktopId
@@ -96,10 +102,7 @@ export function combineWindows({
         workspace: meta.workspace,
         position: meta.position,
         size: meta.size,
-        minSize: {
-          width: w.minWidth ? constraints.minSize.width : (matched.minSize?.width ?? constraints.minSize.width),
-          height: w.minHeight ? constraints.minSize.height : (matched.minSize?.height ?? constraints.minSize.height),
-        },
+        minSize: constraints.minSize,
         maxSize:
           constraints.maxWidth || constraints.maxHeight
             ? {

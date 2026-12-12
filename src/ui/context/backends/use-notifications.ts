@@ -1,3 +1,4 @@
+import { _ } from "@/core/util/i18n";
 import * as React from "react";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import type { Piloti } from "@/platform/shared/piloti";
@@ -300,9 +301,9 @@ export function useNotifications(piloti: Piloti, settings: DesktopSettings, lock
       }
       pushNotification({
         appName: "Piloti Desktop",
-        summary: "Welcome to your Piloti Desktop !",
-        body: "Press Super to open the Launcher",
-        actions: [{ key: "launcher", label: "Open Launcher" }],
+        summary: _("Welcome to your Piloti Desktop!"),
+        body: _("Press Super to open the Launcher"),
+        actions: [{ key: "launcher", label: _("Open Launcher") }],
       });
     }, 5000);
     return () => window.clearTimeout(timer);

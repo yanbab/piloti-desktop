@@ -24,8 +24,16 @@ export function useStartupNotifications(combinedWindows: readonly DesktopWindowI
   ) as string[];
   const endTimersRef = React.useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
+  // Launches whose window came, ready or not.
+  const appearedRef = React.useRef<Set<string>>(new Set());
+
   React.useEffect(() => {
+    const appeared = appearedRef.current;
+    for (const id of appeared) if (!launchingApps.includes(id)) appeared.delete(id);
     if (launchingApps.length === 0) return;
+    const shownIds = new Set(
+      combinedWindows.flatMap((w) => [w.appId.toLowerCase(), (w.waylandAppId ?? "").toLowerCase()]),
+    );
     const readyWindows = combinedWindows.filter((w) => w.ready !== false);
     const runningIds = new Set(
       readyWindows.flatMap((w) => [
@@ -45,6 +53,13 @@ export function useStartupNotifications(combinedWindows: readonly DesktopWindowI
       if (!done && id.startsWith("webview:")) {
         const canonical = canonicalizeWebUrl(id.slice("webview:".length));
         done = Boolean(canonical && readyWebCanonicals.has(canonical));
+      }
+      if (shownIds.has(lower) || shownIds.has(base)) {
+        appeared.add(id);
+      } else if (appeared.has(id)) {
+        // Closed before it was ready: not a failed launch.
+        endStartupNotification(id);
+        continue;
       }
       if (!done) continue;
       const remaining = MIN_BOUNCE_MS - (startupElapsed(id) ?? MIN_BOUNCE_MS);

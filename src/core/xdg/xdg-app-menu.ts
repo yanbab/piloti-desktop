@@ -1,3 +1,4 @@
+import { _ } from "@/core/util/i18n";
 import type { Piloti } from "@/core/ports/piloti";
 import {
   MenuEntryKind,
@@ -408,10 +409,14 @@ export function formatActionTitle(actionName: string): string {
     .join(" ");
 }
 
+/** Of no use in the app menu: the shell has its own, or they are for developers. */
 const SKIPPED_GAPP_ACTIONS = new Set([
   "quit",
   "close",
   "close-window",
+  // Nautilus: ends every window at once, opens the one in front a second time.
+  "kill",
+  "clone-window",
 ]);
 
 const DBUS_TIMEOUT_MS = 1500;
@@ -915,7 +920,8 @@ export async function discoverRemoteGlobalMenu(
       gappItems.push({
         kind: "item",
         id: `gact:${fullName}`,
-        label: formatActionTitle(short),
+        // The name in the app's `.desktop` file is translated.
+        label: options.desktopEntry?.actions?.find((a) => a.id === short)?.name ?? _(formatActionTitle(short)),
         enabled: desc.enabled,
         checked: typeof desc.state === "boolean" ? desc.state : undefined,
         toggleKind: typeof desc.state === "boolean" ? "checkmark" : undefined,

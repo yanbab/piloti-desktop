@@ -466,11 +466,9 @@ export function WindowManager() {
 
   React.useEffect(() => {
     const syncModifier = (e: KeyboardEvent) => {
-      if (e.key === "Tab") {
-        setModifierGrabActive(false);
-        return;
-      }
-      setModifierGrabActive(e.altKey || e.metaKey);
+      // With another key it is a shortcut (Alt+Tab, Alt+W), not a drag to come.
+      const alone = e.type !== "keydown" || ["Alt", "AltGraph", "Meta", "Shift", "Control"].includes(e.key);
+      setModifierGrabActive(alone && (e.altKey || e.metaKey));
     };
     const clearModifier = () => setModifierGrabActive(false);
     // A key released in an app's window never reaches the shell: the next
@@ -500,6 +498,10 @@ export function WindowManager() {
       window.removeEventListener("pointerdown", checkPointer, true);
     };
   }, []);
+
+  // Alt+W or Alt+1 pressed in an app: its release goes to the next window, so
+  // the shell would still take the first click there for a drag.
+  React.useEffect(() => setModifierGrabActive(false), [workspaceWindows.length, settings.activeWorkspace]);
 
   React.useEffect(() => {
     if (launcherOpen || controlPanelOpen || altTabOpen || overviewOpen) {

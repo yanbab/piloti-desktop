@@ -15,7 +15,7 @@ const LEVEL: Record<keyof Vfs, DevlogLevel> = {
   metadata: "debug",
   thumbnail: "debug",
   fileInfo: "debug",
-  entryDates: "debug",
+  entryDetails: "debug",
   write: "info",
   createDir: "info",
   move: "info",

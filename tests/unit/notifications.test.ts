@@ -109,9 +109,9 @@ describe("notifications policy helpers", () => {
   it("formats relative notification timestamps accurately", () => {
     const now = 1_700_000_000_000;
     expect(formatRelativeNotificationTime(now - 20_000, now)).toBe("Just now");
-    expect(formatRelativeNotificationTime(now - 5 * 60_000, now)).toBe("5m ago");
-    expect(formatRelativeNotificationTime(now - 3 * 3_600_000, now)).toBe("3h ago");
-    expect(formatRelativeNotificationTime(now - 2 * 86_400_000, now)).toBe("2d ago");
+    expect(formatRelativeNotificationTime(now - 5 * 60_000, now)).toBe("5 min ago");
+    expect(formatRelativeNotificationTime(now - 3 * 3_600_000, now)).toBe("3 h ago");
+    expect(formatRelativeNotificationTime(now - 2 * 86_400_000, now)).toBe("2 d ago");
   });
 
   it("persists local history and read IDs when localStorage is available", () => {

@@ -224,6 +224,18 @@ case "${sub}" in
       echo "piloti open: app id, URL, or file path required" >&2
       exit 2
     fi
+    # The shell has no working folder: files given by name become full paths.
+    first=1
+    for arg in "$@"; do
+      shift
+      case "$arg" in
+        -*|*://*) ;;
+        */*|*.*) if [ -e "$arg" ]; then arg="$(realpath -s -- "$arg")"; fi ;;
+        *) if [ "$first" -eq 0 ] && [ -e "$arg" ]; then arg="$(realpath -s -- "$arg")"; fi ;;
+      esac
+      first=0
+      set -- "$@" "$arg"
+    done
     send_shell open "$@"
     ;;
   settings)

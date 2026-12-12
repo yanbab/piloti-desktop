@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { _ } from "@/core/util/i18n";
-import { onFileOperationRecorded, undoFileOperation } from "@/platform/shared/fs-undo";
+import { onFileOperationRecorded, onFileUndoApplied, undoFileOperation } from "@/platform/shared/fs-undo";
 
 const SHOW_MS = 7000;
 
@@ -17,10 +17,13 @@ export function UndoSnackbar({ active }: { active: boolean }) {
   React.useEffect(
     () =>
       onFileOperationRecorded((text) => {
-        if (activeRef.current) setMessage(text);
+        setMessage(activeRef.current ? text : null);
       }),
     [],
   );
+
+  // Undone another way (Ctrl+Z, the menu): its button would undo something else.
+  React.useEffect(() => onFileUndoApplied(() => setMessage(null)), []);
 
   React.useEffect(() => {
     if (message === null) return;

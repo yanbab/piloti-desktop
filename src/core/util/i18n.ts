@@ -167,6 +167,17 @@ export function getLocale(): SupportedLocale {
   return activeLocale;
 }
 
+/**
+ * The language to read translated files in (`.desktop` names). Not only the
+ * ones Piloti speaks: without a choice in Settings, the system's.
+ */
+export function getContentLocale(): string {
+  const system =
+    getSystemLanguage() || (typeof navigator !== "undefined" ? navigator.language : "") || activeLocale;
+  const follows = activePreference === "default" || normalizeLocale(system) === activeLocale;
+  return follows ? system : activeLocale;
+}
+
 export function getLocalePreference(): LocalePreference {
   return activePreference;
 }

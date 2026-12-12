@@ -1,3 +1,4 @@
+import { _ } from "@/core/util/i18n";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import {
@@ -655,7 +656,7 @@ export function AdwSplitView({
           side="right"
           dragging={panel.dragging}
           handleProps={panel.handleProps}
-          label="Resize sidebar"
+          label={_("Resize sidebar")}
           style={{ left: panel.width - 4 }}
         />
       )}

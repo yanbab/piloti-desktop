@@ -50,6 +50,14 @@ export function hashPathKey(input: string): string {
 }
 
 /**
+ * Reads a stream to its end and drops it. Not `cancel()`: the engine goes on
+ * writing what the app prints, and each chunk is then an uncaught error.
+ */
+export function discardOutput(stream: ReadableStream<Uint8Array>): void {
+  void stream.pipeTo(new WritableStream()).catch(() => undefined);
+}
+
+/**
  * `{ DISPLAY }` for a program that may be an X11 client (a terminal session, a
  * plugin command), starting `xwayland-satellite` on demand; `undefined` when
  * there is no X11 support (the browser demo, no satellite installed).
@@ -125,8 +133,8 @@ export function launchDesktopCommand(
         .then((res) => {
           res.match({
             Ok: (sub) => {
-              void sub.stdout.cancel().catch(() => {});
-              void sub.stderr.cancel().catch(() => {});
+              discardOutput(sub.stdout);
+              discardOutput(sub.stderr);
               if (onFailed) {
                 void sub.exited
                   .then((done) =>

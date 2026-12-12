@@ -3,6 +3,7 @@
  * https://specifications.freedesktop.org/desktop-entry-spec/latest/
  */
 
+import { getContentLocale } from "@/core/util/i18n";
 import { XDG_APPLICATION_DIRS, type XdgFileReader } from "./xdg-basedir";
 import {
   buildXdgIconThemeIndex,
@@ -123,12 +124,7 @@ function splitXdgList(raw: string | undefined): string[] {
 }
 
 function getLocaleFallbacks(locale?: string): string[] {
-  const raw = (
-    locale ||
-    (typeof navigator !== "undefined" ? navigator.language : undefined) ||
-    (typeof process !== "undefined" ? process.env.LC_ALL || process.env.LANG : undefined) ||
-    "en_US"
-  ).replace("-", "_");
+  const raw = (locale || getContentLocale()).replace("-", "_");
 
   const [withoutEncoding] = raw.split(".");
   const [langCountry, modifier] = withoutEncoding.split("@");
@@ -390,6 +386,18 @@ function hasCsdMetadataHint(text: string): boolean {
   return CSD_HINT_TOKENS.some((token) => lower.includes(token));
 }
 
+/** Where a Flatpak app keeps its metadata, from the `.desktop` file it exports. */
+function flatpakMetadataPath(entry: Pick<XdgDesktopEntry, "filePath" | "rawGroups">): string | undefined {
+  const id = entry.rawGroups["Desktop Entry"]?.["X-Flatpak"]?.trim();
+  const root = /^(.*\/flatpak)\/exports\/share\/applications\//.exec(entry.filePath)?.[1];
+  return id && root ? `${root}/app/${id}/current/active/metadata` : undefined;
+}
+
+/** Apps on GNOME's runtime are GTK ones: under Wayland they draw their own title bar. */
+function isGnomeFlatpak(metadata: string): boolean {
+  return parseIniGroups(metadata)["Application"]?.["runtime"]?.startsWith("org.gnome.Platform/") ?? false;
+}
+
 function parseDesktopEntry(
   content: string,
   options: ParseDesktopEntryOptions = {}
@@ -577,11 +585,17 @@ async function discoverInstalledXdgApps(
         const textRes = await files.readText(item.fullPath);
         const text = textRes.match({ Ok: (t) => t, Err: () => undefined });
         if (!text) return null;
-        return parseDesktopEntry(text, {
+        const entry = parseDesktopEntry(text, {
           ...options,
           filePath: item.fullPath,
           baseDir: item.baseDir,
         });
+        const metadataPath = entry && !entry.prefersCsd && flatpakMetadataPath(entry);
+        if (metadataPath) {
+          const metadata = await files.readText(metadataPath);
+          entry.prefersCsd = metadata.match({ Ok: isGnomeFlatpak, Err: () => false });
+        }
+        return entry;
       })
     );
     for (const parsed of parsedBatch) {

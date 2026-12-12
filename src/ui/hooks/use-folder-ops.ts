@@ -16,7 +16,7 @@ import {
 } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
 import { _ } from "@/core/util/i18n";
-import { getVfsClipboard, setVfsClipboard } from "@/core/files/vfs-clipboard";
+import { refreshVfsClipboard, setVfsClipboard } from "@/core/files/vfs-clipboard";
 import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 import { parentPath } from "@/core/ports/vfs";
 import { topmostItems } from "@/core/files/folder-tree";
@@ -168,8 +168,8 @@ export function useFolderOps({
         );
       },
 
-      pasteClipboard() {
-        const clip = getVfsClipboard();
+      async pasteClipboard() {
+        const clip = await refreshVfsClipboard();
         if (!clip || clip.paths.length === 0 || readOnly) return;
         const paths = topmostItems(clip.paths.map((path) => ({ path }))).map((i) => i.path);
         if (paths.length === 0) return;

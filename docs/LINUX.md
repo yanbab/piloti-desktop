@@ -55,6 +55,18 @@ The backend order is explicit: `/usr/share/xdg-desktop-portal/piloti-portals.con
 `portals.conf`. A backend that is not installed is skipped. An admin can
 override it in `/etc/xdg-desktop-portal/piloti-portals.conf`.
 
+The default apps of a session (Folders for folders, Editor for text…) are in
+`/usr/share/piloti-desktop/xdg/domicile-mimeapps.list`: Domicile starts apps
+with `XDG_CURRENT_DESKTOP=domicile`, and `piloti-session` puts that folder first
+in `XDG_CONFIG_DIRS`. `piloti-session` also reads the system language, which
+greetd does not pass on.
+
+Files copied or cut in Folders and on the desktop go to the session's clipboard
+through `/usr/share/piloti-desktop/piloti-file-clipboard.py` (a web page can only
+put text and images there). It speaks `ext-data-control-v1` to the compositor, in
+the formats Nautilus, Dolphin and PCManFM share. Without `python3`, copied files
+paste only in the window they were copied in.
+
 Check which backend wins (on the VM, in a Piloti session):
 
 ```sh

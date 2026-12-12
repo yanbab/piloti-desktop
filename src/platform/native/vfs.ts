@@ -4,7 +4,7 @@
  */
 import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { parseGioMetadataInfo } from "@/platform/native/gio";
-import { parseEntryDates, parseStatLine, recursiveChmodSpec } from "@/core/files/permissions";
+import { ENTRY_DETAILS_FORMAT, parseEntryDetails, parseStatLine, recursiveChmodSpec } from "@/core/files/permissions";
 import { createWatchHub, type WatchHubOptions } from "@/platform/native/vfs-watch";
 import {
   baseName,
@@ -254,10 +254,10 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
       const line = await run(["stat", "-L", "-c", "%f|%u|%g|%U|%G|%X|%Y|%W", "--", path]);
       return parseStatLine(line, userId);
     },
-    async entryDates(dir) {
+    async entryDetails(dir) {
       if (!(await taken(dir))) return {};
-      return parseEntryDates(
-        await run(["find", "-P", dir, "-mindepth", "1", "-maxdepth", "1", "-printf", "%A@|%B@|%f\\n"]),
+      return parseEntryDetails(
+        await run(["find", "-P", dir, "-mindepth", "1", "-maxdepth", "1", "-printf", ENTRY_DETAILS_FORMAT]),
       );
     },
     chmod: (path, mode, options) =>

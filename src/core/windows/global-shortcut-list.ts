@@ -48,3 +48,72 @@ export const GLOBAL_SHORTCUTS: readonly { title: string; items: readonly (readon
     ],
   },
 ];
+
+/** Chords the compositor keeps for the shell while the session is unlocked. */
+export const GRABBED_CHORDS: readonly string[] = [
+  // Super tapped alone, as in GNOME.
+  "Meta",
+  "Alt+Tab",
+  "Alt+Shift+Tab",
+  "Alt+grave",
+  "Alt+Shift+grave",
+  "Alt+Shift+T",
+  "Alt+Shift+t",
+  "Alt+F4",
+  "Alt+w",
+  "Alt+m",
+  "Alt+f",
+  "Alt+bracketleft",
+  "Alt+bracketright",
+  "F3",
+  "F11",
+  "Print",
+  "Meta+Return",
+  "Meta+Left",
+  "Meta+Right",
+  "Meta+Shift+Left",
+  "Meta+Shift+Right",
+  "Meta+Up",
+  "Meta+k",
+  "Meta+l",
+  "Meta+1",
+  "Meta+2",
+  "Meta+3",
+  "Meta+4",
+  "Meta+5",
+  "Meta+6",
+  "Meta+7",
+  "Meta+8",
+  "Meta+9",
+];
+
+/** Key names of the page that the compositor spells its own way. */
+const KEYSYMS: Record<string, string> = {
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  Enter: "Return",
+  PrintScreen: "Print",
+  "[": "bracketleft",
+  "]": "bracketright",
+  "`": "grave",
+};
+
+const GRABBED = new Set(GRABBED_CHORDS.map((chord) => chord.toLowerCase()));
+
+/** Whether a key pressed in the page is one of `GRABBED_CHORDS`. */
+export function isGrabbedChord(
+  e: Pick<KeyboardEvent, "key" | "metaKey" | "altKey" | "shiftKey" | "ctrlKey">,
+): boolean {
+  if (e.ctrlKey) return false;
+  const key = KEYSYMS[e.key] ?? e.key;
+  const isModifier = key === "Meta" || key === "Alt" || key === "Shift";
+  const chord = [
+    e.metaKey && "Meta",
+    e.altKey && "Alt",
+    e.shiftKey && "Shift",
+    !isModifier && key,
+  ].filter(Boolean);
+  return GRABBED.has(chord.join("+").toLowerCase());
+}

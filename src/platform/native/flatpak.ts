@@ -795,7 +795,7 @@ export async function probeFlatpakInstallRequirements(
     const result = await Promise.race([
       Promise.all([
         readAll(proc.stdout),
-        proc.stderr.cancel().catch(() => {}),
+        readAll(proc.stderr),
         proc.exited.catch(() => null),
       ]).then(([stdout]) => stdout),
       timeout,

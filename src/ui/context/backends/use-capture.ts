@@ -29,15 +29,15 @@ function useNativeCapture({ piloti, pushNotification, sound }: CaptureHost): Cap
         if (kept.kind === ScreenshotKeptKind.Saved) {
           pushNotification({
             appName: "Screenshot",
-            summary: "Screenshot Saved",
+            summary: _("Screenshot Saved"),
             body: kept.path,
             actions: [{ key: `open:${kept.path}`, label: _("Open") }],
           });
         } else {
           pushNotification({
             appName: "Screenshot",
-            summary: "Screenshot Copied to Clipboard",
-            body: "Ready to paste in any application.",
+            summary: _("Screenshot Copied to Clipboard"),
+            body: _("Ready to paste in any application."),
           });
         }
       },
@@ -52,7 +52,7 @@ function useNativeCapture({ piloti, pushNotification, sound }: CaptureHost): Cap
       Ok: (filePath) => {
         pushNotification({
           appName: "Screen Recorder",
-          summary: "Screen Recording Saved",
+          summary: _("Screen Recording Saved"),
           body: filePath,
           actions: [captureOpenAction(filePath)],
         });

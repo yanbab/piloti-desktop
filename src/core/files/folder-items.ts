@@ -97,6 +97,9 @@ export function toLauncherItem(
 
 export type FolderSortBy = "manual" | "name" | "kind" | "modified" | "size";
 
+/** One for all: `localeCompare` with options makes its own at each call, twenty times slower. */
+const NAME_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
 /** A folder's entries as Folders lists them: folders first, then by the chosen column. */
 export function folderEntriesToItems(
   entries: readonly WebVfsEntry[],
@@ -134,10 +137,7 @@ export function folderEntriesToItems(
               ? extensionOf(a).localeCompare(extensionOf(b))
               : 0;
       if (diff !== 0) return diff * dirFactor;
-      return (
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) *
-        dirFactor
-      );
+      return NAME_ORDER.compare(a.name, b.name) * dirFactor;
     })
     .map((entry) => vfsEntryToGridItem(entry, getAppIconUrl, isHidden(entry)));
 }

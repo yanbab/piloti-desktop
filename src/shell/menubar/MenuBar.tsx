@@ -1289,7 +1289,7 @@ export const MenuBar = React.memo(function MenuBar() {
               {isRec && (
                 <button
                   type="button"
-                  aria-label={paused ? "Resume Recording" : "Pause Recording"}
+                  aria-label={paused ? _("Resume Recording") : _("Pause Recording")}
                   onClick={() =>
                     paused ? resumeRecording(cap.id) : pauseRecording(cap.id)
                   }

@@ -54,6 +54,8 @@ import {
   discoverXdgUserDirs,
   type XdgUserDir,
 } from "@/core/xdg/xdg-user-dirs";
+import { VFS_HOME } from "@/core/state/vfs-home";
+import { subscribeLocale } from "@/core/util/i18n";
 import { type SettingsContextValue } from "./SettingsContext";
 import { type SystemBackendsContextValue } from "./SystemBackendsContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -147,46 +149,22 @@ function resolveXdgVisualStyle(entry: XdgDesktopEntry): {
   };
 }
 
-export function matchAppFromWayland(
+/**
+ * What the shell shows for a native window whose `.desktop` file says nothing.
+ * Never one of Piloti's own apps: their menus would do nothing there.
+ */
+export function describeNativeApp(
   desktopId: string,
   title: string
 ): AppDefinition {
-  const lower = `${desktopId} ${title}`.toLowerCase();
-  if (lower.includes("nautilus") || lower.includes("files")) {
-    return APP_CATALOG.find((a) => a.id === "nautilus")!;
-  }
-  if (
-    lower.includes("kitty") ||
-    lower.includes("kgx") ||
-    lower.includes("console") ||
-    lower.includes("alacritty") ||
-    lower.includes("foot") ||
-    lower.includes("term")
-  ) {
-    return APP_CATALOG.find((a) => a.id === "terminal")!;
-  }
-  if (
-    lower.includes("firefox") ||
-    lower.includes("epiphany") ||
-    lower.includes("chrom") ||
-    lower.includes("browser")
-  ) {
-    return APP_CATALOG.find((a) => a.id === "browser")!;
-  }
-  const cleanFallback = (() => {
-    const raw = (desktopId || title || "App").replace(/\.desktop$/i, "");
-    if (raw.includes(".")) {
-      const last = raw.split(".").pop() || raw;
-      return last.charAt(0).toUpperCase() + last.slice(1);
-    }
-    return raw;
-  })();
-
+  const raw = (desktopId || title || "App").replace(/\.desktop$/i, "");
+  const last = raw.includes(".") ? raw.split(".").pop() || raw : raw;
+  const shortName = last.charAt(0).toUpperCase() + last.slice(1);
   return {
     id: desktopId || "wayland-app",
-    name: title || cleanFallback || "Application",
-    shortName: cleanFallback || "App",
-    description: "Wayland Client Application",
+    name: title || shortName,
+    shortName,
+    description: "",
     category: "Utilities",
     iconName: "sparkles",
     pinnedByDefault: false,
@@ -397,6 +375,8 @@ export function useAppsValue(
   const refreshXdgApps = React.useCallback(() => {
     setRefreshNonce((n) => n + 1);
   }, []);
+  // The apps' names are in the language they were read in.
+  React.useEffect(() => subscribeLocale(refreshXdgApps), [refreshXdgApps]);
   const iconThemeIndexRef = React.useRef<XdgIconThemeIndex | null>(null);
   // The same index as state, for lookups that must rerun when it changes.
   const [iconIndexState, setIconIndexState] = React.useState<XdgIconThemeIndex | null>(null);
@@ -799,7 +779,11 @@ export function useAppsValue(
     // says the watch is in place. Only folders that exist: a missing one would
     // watch its parent (one more inotify instance) for a folder that rarely
     // appears while the session runs.
-    void installedApps.directories().then(async (appDirs) => {
+    void installedApps.directories().then(async (listed) => {
+      const appDirs = listed.map((dir) => (dir.startsWith("/") ? dir : `${VFS_HOME}/${dir}`));
+      // The user's own comes first. A new account has none yet, and its first
+      // application must show up too.
+      await piloti.vfs.createDir(appDirs[0]!).catch(() => undefined);
       const existing = (
         await Promise.all(
           appDirs.map(async (dir) =>

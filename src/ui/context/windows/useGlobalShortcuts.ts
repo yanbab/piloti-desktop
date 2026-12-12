@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
+import { GRABBED_CHORDS, isGrabbedChord } from "@/core/windows/global-shortcut-list";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
@@ -34,44 +35,6 @@ export interface UseGlobalShortcutsParams {
   toggleFullscreenWindow: (id: string) => void;
   tileWindow: (id: string, side: "left" | "right") => void;
 }
-
-/** Chords the compositor keeps for the shell while the session is unlocked. */
-const GRABBED_CHORDS = [
-  // Super tapped alone, as in GNOME.
-  "Meta",
-  "Alt+Tab",
-  "Alt+Shift+Tab",
-  "Alt+grave",
-  "Alt+Shift+grave",
-  "Alt+Shift+T",
-  "Alt+Shift+t",
-  "Alt+F4",
-  "Alt+w",
-  "Alt+m",
-  "Alt+f",
-  "Alt+bracketleft",
-  "Alt+bracketright",
-  "F3",
-  "F11",
-  "Print",
-  "Meta+Return",
-  "Meta+Left",
-  "Meta+Right",
-  "Meta+Shift+Left",
-  "Meta+Shift+Right",
-  "Meta+Up",
-  "Meta+k",
-  "Meta+l",
-  "Meta+1",
-  "Meta+2",
-  "Meta+3",
-  "Meta+4",
-  "Meta+5",
-  "Meta+6",
-  "Meta+7",
-  "Meta+8",
-  "Meta+9",
-];
 
 export function useGlobalShortcuts({
   piloti,
@@ -233,6 +196,12 @@ export function useGlobalShortcuts({
       if (overviewOpen && e.key === "Escape") {
         e.preventDefault();
         setOverviewOpen(false);
+        return;
+      }
+      // The page hears a grabbed chord too when the shell has the keyboard (a
+      // shell window, the desktop): the listener above already ran it.
+      if (compositor && isGrabbedChord(e)) {
+        e.preventDefault();
         return;
       }
       if (

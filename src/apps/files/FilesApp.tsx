@@ -34,8 +34,7 @@ import * as React from "react";
 import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsFileInfo, useVfsStat, useVfsWatch } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { usePopupSurface } from "@/ui/hooks/popup-layer";
-import { createPortal } from "react-dom";
+import { PointMenu, PointSubmenu } from "@/ui/components/ui/point-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
 import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
@@ -94,9 +93,7 @@ import {
 } from "@/ui/components/ui/dropdown-menu";
 import {
   MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
   MENU_SEPARATOR_CLASS,
-  MENU_SUB_TRIGGER_CLASS,
 } from "@/ui/components/ui/menu-styles";
 import { useFilesHost } from "@/ui/components/files-host";
 import { parseDroppedPaths } from "@/core/files/dropped-paths";
@@ -133,7 +130,8 @@ import { useAddressField } from "@/ui/components/address-bar/use-address-field";
 import { EmblemBadges } from "@/ui/components/elements/emblem-badges";
 import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
-import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
+import { setVfsClipboard } from "@/core/files/vfs-clipboard";
+import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
 import {
   createFsFileFromTemplate,
@@ -237,6 +235,8 @@ function buildDefaultXdgBookmarks(
 }
 
 const lastFsErrorNotified = { key: "", time: 0 };
+
+const itemCount = (n: number) => (n === 1 ? _("%d item", n) : _("%d items", n));
 
 function EmptyTrashButton({
   disabled,
@@ -451,6 +451,7 @@ export function FilesApp({
   const [virtualEntries, setVirtualEntries] = React.useState<WebVfsEntry[]>([]);
   const folderQuery = useVfsList(isVirtualListing ? null : currentPath);
   const folderListing = folderQuery.data;
+  const isReading = !isVirtualListing && folderListing === undefined;
   const folderError = folderQuery.error;
   // Opened and created dates cost a process: read them only while a column shows them.
   const wantsDates =
@@ -464,10 +465,7 @@ export function FilesApp({
   const [bgMenu, setBgMenu] = React.useState<{ x: number; y: number } | null>(
     null
   );
-  const [bgNewSubOpen, setBgNewSubOpen] = React.useState(false);
   const [columnsMenu, setColumnsMenu] = React.useState<{ x: number; y: number } | null>(null);
-  usePopupSurface(Boolean(columnsMenu), () => setColumnsMenu(null));
-  usePopupSurface(Boolean(bgMenu), () => setBgMenu(null));
   const templatesDir = useTemplatesDirPath(xdgUserDirs);
   // Listed when the background menu opens, not with every folder (and watched only while it is open).
   const templates =
@@ -476,18 +474,7 @@ export function FilesApp({
     ).data ?? NO_ENTRIES;
   const refreshVfs = useVfsRefresh();
 
-  React.useEffect(() => {
-    if (!bgMenu) setBgNewSubOpen(false);
-  }, [bgMenu]);
-
-  const [clipboard, setLocalClipboard] = React.useState(() =>
-    getVfsClipboard()
-  );
-  React.useEffect(() => {
-    return subscribeVfsClipboard(() => {
-      setLocalClipboard(getVfsClipboard());
-    });
-  }, []);
+  const clipboard = useFileClipboard({ onFocus: true });
 
   const isTrashView = currentPath === WEB_VFS_TRASH;
   const isFavoritesView = currentPath === WEB_VFS_FAVORITES_URI;
@@ -749,7 +736,7 @@ export function FilesApp({
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
         e.key.toLowerCase() === "v" &&
-        clipboard
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
       ) {
         e.preventDefault();
         handlePasteItems();
@@ -1817,30 +1804,11 @@ export function FilesApp({
     setInfoPaneOpen,
   ]);
 
-  const bgMenuPortal = bgMenu ? (
-    <div
-      data-popup-backdrop=""
-      className="fixed inset-0 z-[500]"
-      onClick={() => setBgMenu(null)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setBgMenu(null);
-      }}
-    >
-      <div
-        role="menu"
-        style={{
-          left: `${Math.min(window.innerWidth - 196, bgMenu.x)}px`,
-          top: `${Math.min(window.innerHeight - 160, bgMenu.y)}px`,
-        }}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(MENU_POPUP_CLASS, "fixed min-w-44 overflow-visible")}
-      >
+  const bgMenuElement = bgMenu ? (
+    <PointMenu x={bgMenu.x} y={bgMenu.y} onClose={() => setBgMenu(null)}>
         <button
           type="button"
           role="menuitem"
-          onPointerEnter={() => setBgNewSubOpen(false)}
           onClick={() => {
             setBgMenu(null);
             handleNewFolder();
@@ -1852,38 +1820,7 @@ export function FilesApp({
         >
           {_("New Folder")}
         </button>
-        <div
-          className="relative"
-          onPointerEnter={() => setBgNewSubOpen(true)}
-          onPointerLeave={() => setBgNewSubOpen(false)}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            aria-haspopup="menu"
-            aria-expanded={bgNewSubOpen}
-            // Hovering opened it already: a click must not close it.
-            onClick={() => setBgNewSubOpen(true)}
-            className={cn(
-              MENU_SUB_TRIGGER_CLASS,
-              "w-full text-left hover:bg-ui-menu-highlight",
-              bgNewSubOpen && "bg-ui-menu-highlight"
-            )}
-          >
-            <span>{_("New…")}</span>
-            <ChevronRightIcon className="ml-auto size-3.5" strokeWidth={2.25} />
-          </button>
-          {bgNewSubOpen && (
-            <div
-              role="menu"
-              className={cn(
-                MENU_POPUP_CLASS,
-                "absolute top-0 z-10 min-w-44",
-                bgMenu.x + 380 > window.innerWidth
-                  ? "right-full mr-1"
-                  : "left-full ml-1"
-              )}
-            >
+        <PointSubmenu label={_("New…")}>
               <button
                 type="button"
                 role="menuitem"
@@ -1923,14 +1860,11 @@ export function FilesApp({
                   })}
                 </>
               )}
-            </div>
-          )}
-        </div>
+        </PointSubmenu>
         {clipboard && clipboard.paths.length > 0 ? (
           <button
             type="button"
             role="menuitem"
-            onPointerEnter={() => setBgNewSubOpen(false)}
             onClick={() => {
               setBgMenu(null);
               handlePasteItems();
@@ -1959,7 +1893,6 @@ export function FilesApp({
         <button
           type="button"
           role="menuitem"
-          onPointerEnter={() => setBgNewSubOpen(false)}
           onClick={() => {
             setBgMenu(null);
             launchApp("terminal", { payload: currentPath, forceNew: true });
@@ -1971,8 +1904,7 @@ export function FilesApp({
         >
           {_("Open in Terminal")}
         </button>
-      </div>
-    </div>
+    </PointMenu>
   ) : null;
 
   const cutPaths = React.useMemo(
@@ -2100,7 +2032,9 @@ export function FilesApp({
           : _("Folder");
         const childCount = inspectedItem
           ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
-          : shownItems.length;
+          : isReading
+            ? undefined
+            : shownItems.length;
         const folderBytesLabel =
           dirSize && dirSize.path === inspectedDirTarget
             ? `${formatFileSize(dirSize.bytes)}${dirSize.truncated ? "+" : ""}`
@@ -2109,8 +2043,8 @@ export function FilesApp({
           !inspectedItem || inspectedItem.kind === "directory"
             ? childCount !== undefined
               ? folderBytesLabel
-                ? `${folderBytesLabel} (${_("%d items", childCount)})`
-                : _("%d items", childCount)
+                ? `${folderBytesLabel} (${itemCount(childCount)})`
+                : itemCount(childCount)
               : (folderBytesLabel ?? "—")
             : inspectedStat?.size !== undefined
               ? formatFileSize(inspectedStat.size)
@@ -2479,7 +2413,7 @@ export function FilesApp({
               folderError instanceof Error ? folderError.message : String(folderError)
             }
           />
-        ) : !isVirtualListing && folderListing === undefined ? null : shownItems.length === 0 ? (
+        ) : isReading ? null : shownItems.length === 0 ? (
           <EmptyState
             icon={<FolderIcon />}
             title={
@@ -2598,11 +2532,11 @@ export function FilesApp({
             data-testid="files-status-pill"
             className="min-w-0 truncate text-ui-small text-ui-label-secondary"
           >
-            {selectedIds.length > 0
-              ? _("%d selected", selectedIds.length)
-              : shownItems.length === 1
-                ? _("%d item", shownItems.length)
-                : _("%d items", shownItems.length)}
+            {isReading
+              ? null
+              : selectedIds.length > 0
+                ? _("%d selected", selectedIds.length)
+                : itemCount(shownItems.length)}
           </span>
           <div className="w-[96px] shrink-0">
             <Slider
@@ -2693,25 +2627,7 @@ export function FilesApp({
       />
 
       {columnsMenu && (
-        <div
-          data-popup-backdrop=""
-          className="fixed inset-0 z-[500]"
-          onClick={() => setColumnsMenu(null)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setColumnsMenu(null);
-          }}
-        >
-          <div
-            role="menu"
-            style={{
-              left: `${Math.min(window.innerWidth - 196, columnsMenu.x)}px`,
-              top: `${Math.min(window.innerHeight - 200, columnsMenu.y)}px`,
-            }}
-            onClick={(e) => e.stopPropagation()}
-            className={cn(MENU_POPUP_CLASS, "fixed min-w-44 overflow-visible")}
-          >
+        <PointMenu x={columnsMenu.x} y={columnsMenu.y} onClose={() => setColumnsMenu(null)}>
             {LIST_COLUMN_IDS.filter((id) => id !== "name" && id !== "location").map((id) => (
               <button
                 key={id}
@@ -2735,15 +2651,11 @@ export function FilesApp({
                 )}
               </button>
             ))}
-          </div>
-        </div>
+        </PointMenu>
       )}
 
       {/* Empty Space Context Menu */}
-      {bgMenuPortal &&
-        (typeof document !== "undefined"
-          ? createPortal(bgMenuPortal, document.body)
-          : bgMenuPortal)}
+      {bgMenuElement}
       {loginFor && (
         <CredentialsDialog
           location={loginFor.uri}

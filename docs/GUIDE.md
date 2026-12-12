@@ -60,6 +60,7 @@ in `piloti-macos.css`.
 | App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` and `builtinExecMap` in `ui/context/WindowsContext.tsx` |
 | Menus | `shell/menubar/MenuBar.tsx`, `ui/components/elements/AppMenuItems.tsx`, `publishWindowMenuState` (`platform/shared/app-bridge.ts`) |
 | Popups (one at a time) | `ui/hooks/popup-layer.ts` |
+| Right-click menus of files (keys, kept on screen) | `ui/components/ui/point-menu.tsx` |
 | Floating windows | `core/windows/floating-window.ts`, `ui/dnd/pointer-drag.ts`, `shell/windows/PresentationOverlay.tsx` |
 | Window presentations | `core/windows/window-presentation.ts`, `ui/context/PluginsContext.tsx`, `core/plugins/types.ts` |
 | Bundled plugins | `data/files/usr/share/piloti/plugins/`; the demo-only example is in `data/files/home/user/.config/piloti/plugins/` |

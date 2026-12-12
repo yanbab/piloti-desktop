@@ -51,7 +51,7 @@ describe("list columns", () => {
   });
 });
 
-import { parseEntryDates, parseStatLine, recursiveChmodSpec, modeString, withPermission } from "@/core/files/permissions";
+import { parseEntryDetails, parseStatLine, recursiveChmodSpec, modeString, withPermission } from "@/core/files/permissions";
 
 describe("permissions", () => {
   it("reads a stat line", () => {
@@ -75,9 +75,9 @@ describe("permissions", () => {
   });
 
   it("reads entry dates, names with a bar included", () => {
-    const dates = parseEntryDates("1700000000.5|1600000000.0|a|b.txt\n1.0|0|plain\n");
-    expect(dates["a|b.txt"]).toEqual({ accessedMs: 1700000000500, createdMs: 1600000000000 });
-    expect(dates.plain).toEqual({ accessedMs: 1000, createdMs: undefined });
+    const dates = parseEntryDetails("1700000000.5|1600000000.0|1650000000.0|12|a|b.txt\n1.0|0|2.0|0|plain\n");
+    expect(dates["a|b.txt"]).toEqual({ accessedMs: 1700000000500, createdMs: 1600000000000, modifiedMs: 1650000000000, size: 12 });
+    expect(dates.plain).toEqual({ accessedMs: 1000, createdMs: undefined, modifiedMs: 2000, size: 0 });
   });
 });
 

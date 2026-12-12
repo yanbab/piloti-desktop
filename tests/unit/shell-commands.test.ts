@@ -13,6 +13,7 @@ function createRecorder() {
   const handlers: PilotiShellCommandHandlers = {
     launchApp: (appId, options) => calls.push({ fn: "launchApp", args: [appId, options] }),
     openWebUrl: (url, options) => calls.push({ fn: "openWebUrl", args: [url, options] }),
+    openPath: (path) => calls.push({ fn: "openPath", args: [path] }),
     setLauncherOpen: (open) => calls.push({ fn: "setLauncherOpen", args: [open] }),
     toggleOverview: () => calls.push({ fn: "toggleOverview", args: [] }),
     lockSession: () => calls.push({ fn: "lockSession", args: [] }),
@@ -50,6 +51,20 @@ describe("shell-commands (domicile send-shell dispatcher)", () => {
       { fn: "openWebUrl", args: ["https://example.com/", undefined] },
       { fn: "openWebUrl", args: ["https://excalidraw.com/", { asApp: true }] },
       { fn: "launchApp", args: ["texts", { payload: "/tmp/note.txt" }] },
+    ]);
+  });
+
+  test("opens a path or a file:// URL with its default app, and gives apps paths", () => {
+    const { calls, handlers } = createRecorder();
+
+    dispatchPilotiShellCommand(["open", "/home/user/My", "Notes.txt"], handlers);
+    dispatchPilotiShellCommand(["open", "file:///home/user/My%20Notes.txt"], handlers);
+    dispatchPilotiShellCommand(["open", "nautilus", "file:///home/user/My%20Files"], handlers);
+
+    expect(calls).toEqual([
+      { fn: "openPath", args: ["/home/user/My Notes.txt"] },
+      { fn: "openPath", args: ["/home/user/My Notes.txt"] },
+      { fn: "launchApp", args: ["nautilus", { payload: "/home/user/My Files" }] },
     ]);
   });
 

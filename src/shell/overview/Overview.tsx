@@ -153,7 +153,7 @@ function OverviewWorkspacesBar({
                           "pointer-events-none absolute rounded-[2px] border shadow-xs transition-opacity duration-150",
                           isPreview
                             ? "border-white/90 bg-ui-accent/70 ring-1 ring-ui-accent"
-                            : "border-ui-hud-dark-border bg-ui-hud-dark",
+                            : "border-black/20 bg-ui-window dark:border-white/20",
                           isLeaving && "opacity-35",
                         )}
                       />

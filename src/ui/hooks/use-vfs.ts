@@ -4,7 +4,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { listFsDir } from "@/platform/shared/fs-bridge";
 import { retainVfsWatch, vfsKeys } from "@/platform/shared/vfs-query";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
-import type { VfsEntryDates, VfsFileInfo, VfsStat } from "@/core/ports/vfs";
+import type { VfsEntryDetails, VfsFileInfo, VfsStat } from "@/core/ports/vfs";
 
 /**
  * VFS reads as live data: cached and shared by every view of a path, refreshed
@@ -106,7 +106,7 @@ export function useVfsFileInfo(path: string | null) {
 /** The opened and created dates of a folder's entries by name; read only while `dir` is set. */
 export function useVfsEntryDates(dir: string | null) {
   const piloti = usePiloti();
-  return useVfsQuery<Record<string, VfsEntryDates>>(vfsKeys.dates(dir ?? ""), dir, () =>
-    piloti.vfs.entryDates(dir!),
+  return useVfsQuery<Record<string, VfsEntryDetails>>(vfsKeys.dates(dir ?? ""), dir, () =>
+    piloti.vfs.entryDetails(dir!),
   );
 }

@@ -36,9 +36,11 @@ export interface VfsFileInfo {
   createdMs?: number;
 }
 
-export interface VfsEntryDates {
+export interface VfsEntryDetails {
   accessedMs?: number;
   createdMs?: number;
+  modifiedMs?: number;
+  size?: number;
 }
 
 export interface Vfs {
@@ -80,8 +82,8 @@ export interface Vfs {
   thumbnail(path: string, options?: { generate?: boolean }): Promise<string | undefined>;
   /** Owner, permissions and dates, or `null` if there is no such file. */
   fileInfo(path: string): Promise<VfsFileInfo | null>;
-  /** The opened and created dates of a folder's entries, by name, in one call. */
-  entryDates(dir: string): Promise<Record<string, VfsEntryDates>>;
+  /** Dates and sizes of a folder's entries, by name, in one call. A link's are its own. */
+  entryDetails(dir: string): Promise<Record<string, VfsEntryDetails>>;
   /**
    * Sets the permission bits. With `recursive`, a folder's content gets the
    * same read and write bits; a file keeps its execute bits unless it had some.

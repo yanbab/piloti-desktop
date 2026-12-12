@@ -127,6 +127,8 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
   const [entries, setEntries] = React.useState<readonly MenuEntry[]>([]);
   const watchedRef = React.useRef<WatchedMenu | null>(null);
   const hasMenu = Boolean(item.bus && item.menu);
+  // AppIndicator apps answer no click and don't say so: their menu is all they have.
+  const clickOpensMenu = item.itemIsMenu || Boolean(item.menu?.startsWith("/org/ayatana/"));
 
   React.useEffect(() => {
     if (!hasMenu || !item.bus || !item.menu) return;
@@ -185,11 +187,13 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
       <DropdownMenuTrigger
         aria-label={item.title}
         title={item.title}
+        onMouseDown={(e) => {
+          if (!clickOpensMenu && e.button === 0) e.preventBaseUIHandler();
+        }}
         onClick={(e) => {
-          if (!item.itemIsMenu) {
-            e.preventDefault();
-            piloti.tray.activate(item.id, "primary");
-          }
+          if (clickOpensMenu) return;
+          e.preventBaseUIHandler();
+          piloti.tray.activate(item.id, "primary");
         }}
         onAuxClick={(e) => {
           if (e.button === 1) {

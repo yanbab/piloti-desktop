@@ -33,7 +33,8 @@ export function selectAll(windowId: string | null) {
     return;
   }
   if (!emitShellEvent("piloti:select-all", { windowId }, { cancelable: true })) return;
-  const editor = scope?.querySelector<HTMLElement>(".cm-content, textarea:not(.xterm-helper-textarea)");
+  const root = scope ?? (windowId ? document : null);
+  const editor = root?.querySelector<HTMLElement>(".cm-content, textarea:not(.xterm-helper-textarea)");
   if (editor) selectText(editor);
 }
 
@@ -61,5 +62,19 @@ export function installSelectAll(focusedWindowId: () => string | null): () => vo
   return () => {
     document.removeEventListener("focusin", onFocus, true);
     window.removeEventListener("keydown", onKeyDown);
+  };
+}
+
+/** The same in an app's own page: the shell sends it the menu's Select All. */
+export function installModuleSelectAll(instance: string): () => void {
+  const stop = installSelectAll(() => instance);
+  const onAction = (e: Event) => {
+    const { windowId, actionId } = (e as CustomEvent).detail ?? {};
+    if (windowId === instance && actionId === "edit:select-all") selectAll(instance);
+  };
+  window.addEventListener("piloti:app-action", onAction);
+  return () => {
+    stop();
+    window.removeEventListener("piloti:app-action", onAction);
   };
 }

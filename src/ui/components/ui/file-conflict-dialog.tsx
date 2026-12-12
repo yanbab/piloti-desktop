@@ -28,7 +28,7 @@ export function FileConflictDialog({
   return (
     <ModalSheet
       scope={fixed ? "fixed" : "window"}
-      size="sm"
+      size="lg"
       labelledBy={titleId}
       onDismiss={onCancel}
       dismissOnBackdrop

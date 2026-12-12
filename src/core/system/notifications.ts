@@ -91,13 +91,13 @@ export function formatRelativeNotificationTime(
   now = Date.now()
 ): string {
   const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
-  if (diffSec < 60) return "Just now";
+  if (diffSec < 60) return _("Just now");
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return _("%d min ago", diffMin);
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return _("%d h ago", diffHr);
   const diffDays = Math.floor(diffHr / 24);
-  return `${diffDays}d ago`;
+  return _("%d d ago", diffDays);
 }
 
 export function clampHistoryLimit(limit: number | undefined): number {

@@ -44,6 +44,7 @@ import {
   shellCommandWords,
   type PilotiShellCommandHandlers,
 } from "@/shell/desktop/shell-commands";
+import { useOpenPath } from "@/ui/hooks/use-open-path";
 import { connectModuleIpc, receiveModuleCommand } from "@/platform/shared/module-ipc";
 import {
   installWebAppDesktopEntry,
@@ -79,7 +80,7 @@ import { WindowManager } from "@/shell/windows/WindowManager";
 import { installConsoleCapture } from "@/core/util/console-store";
 import { _ } from "@/core/util/i18n";
 import { bootElapsedMs, logBootEvent } from "@/core/util/perf-log";
-import { getVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
+import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { listFsTemplates } from "@/platform/shared/fs-bridge";
@@ -172,14 +173,7 @@ function DesktopSurface() {
     };
   }, [setControlPanelOpen, setLauncherOpen, setOverviewOpen]);
 
-  const [clipboard, setLocalClipboard] = React.useState(() =>
-    getVfsClipboard()
-  );
-  React.useEffect(() => {
-    return subscribeVfsClipboard(() => {
-      setLocalClipboard(getVfsClipboard());
-    });
-  }, []);
+  const clipboard = useFileClipboard();
 
   const { xdgUserDirs } = useApps();
   const templatesDir = useTemplatesDirPath(xdgUserDirs);
@@ -428,11 +422,19 @@ function DomicileShellCommandBridge() {
   const { launchApp, openWebUrl, setLauncherOpen, toggleOverview } =
     useWindowActions();
 
+  const { openPath: openWithDefault } = useOpenPath();
+  const openPath = (path: string) =>
+    void piloti.vfs
+      .stat(path)
+      .catch(() => null)
+      .then((stat) => openWithDefault(path, { kind: stat?.kind === "directory" ? "directory" : "file" }));
+
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
   const handlersRef = React.useRef<PilotiShellCommandHandlers>({
     launchApp,
     openWebUrl,
+    openPath,
     setLauncherOpen,
     toggleOverview,
     lockSession,
@@ -444,6 +446,7 @@ function DomicileShellCommandBridge() {
   handlersRef.current = {
     launchApp,
     openWebUrl,
+    openPath,
     setLauncherOpen,
     toggleOverview,
     lockSession,

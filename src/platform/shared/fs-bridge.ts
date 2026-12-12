@@ -24,7 +24,7 @@ import type { GvfsCredentials } from "@/core/files/gvfs-locations";
 import { listComputer, listEmblems, listGioLocation, listNetwork, mountGioComputerEntry, mountGioUri, type GioMountResult } from "@/platform/native/gio";
 import { announceRename } from "@/platform/shared/renames";
 import { toDomicilePath } from "@/platform/native/paths";
-import { baseName, joinPath, parentPath, uniqueName } from "@/core/ports/vfs";
+import { baseName, joinPath, parentPath, uniqueName, type VfsEntryDetails } from "@/core/ports/vfs";
 import { queryClient } from "@/platform/shared/query-client";
 import { vfsCache } from "@/platform/shared/vfs-cache";
 import { vfsKeys } from "@/platform/shared/vfs-query";
@@ -153,6 +153,9 @@ async function statEntry(piloti: Piloti, path: string): Promise<WebVfsEntry | nu
   return entryFor(norm, st.kind, { size: st.size, updatedAt: st.modifiedMs ?? Date.now() });
 }
 
+/** From here on, a folder's dates and sizes are read in one call. */
+const MANY_ENTRIES = 50;
+
 /**
  * Lists a folder through `piloti.vfs` (disk on Linux, browser VFS + shipped
  * system folders in the demo). `onNames` gets the entries as soon as names and
@@ -167,10 +170,18 @@ export async function listFsDir(
   const listed = await piloti.vfs.list(dir);
   if (!listed) return [];
   const isTrashDir = dir === WEB_VFS_TRASH;
+  // Thousands of `stat` calls would hold back everything else the app asks for.
+  const details: Record<string, VfsEntryDetails> =
+    listed.length > MANY_ENTRIES ? await piloti.vfs.entryDetails(dir).catch(() => ({})) : {};
   const items = await Promise.all(
     listed.map(async (item) => {
       const needsStat = item.kind === "file" || item.isSymlink;
-      const st = needsStat ? await piloti.vfs.stat(item.path).catch(() => null) : null;
+      const known = item.isSymlink ? undefined : details[item.name];
+      const st = !needsStat
+        ? null
+        : known
+          ? { ...known, realPath: item.path }
+          : await piloti.vfs.stat(item.path).catch(() => null);
       const hidden =
         item.kind === "file" && item.name === ".hidden"
           ? await piloti.vfs.readText(item.path).catch(() => null)

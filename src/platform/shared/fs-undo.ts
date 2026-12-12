@@ -39,7 +39,7 @@ let future: FileUndoEntry[] = [];
 let snapshot = { undoLabel: null as string | null, redoLabel: null as string | null };
 const stateListeners = new Set<() => void>();
 const appliedListeners = new Set<() => void>();
-const recordedListeners = new Set<(message: string) => void>();
+const recordedListeners = new Set<(message: string | null) => void>();
 
 function publish(): void {
   snapshot = {
@@ -53,11 +53,14 @@ function record(entry: FileUndoEntry): void {
   past = [...past.slice(-(MAX_HISTORY - 1)), entry];
   future = [];
   publish();
-  if (entry.message) for (const l of recordedListeners) l(entry.message);
+  for (const l of recordedListeners) l(entry.message ?? null);
 }
 
-/** Calls `listener` with a sentence ("Moved 3 items to Trash") when an operation that can be undone is done. */
-export function onFileOperationRecorded(listener: (message: string) => void): () => void {
+/**
+ * Calls `listener` when an operation that can be undone is done, with its
+ * sentence ("Moved 3 items to Trash") or null if it says nothing.
+ */
+export function onFileOperationRecorded(listener: (message: string | null) => void): () => void {
   recordedListeners.add(listener);
   return () => recordedListeners.delete(listener);
 }

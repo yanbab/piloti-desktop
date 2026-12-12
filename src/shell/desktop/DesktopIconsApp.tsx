@@ -41,7 +41,8 @@ import {
 } from "@/platform/shared/fs-undo";
 import { usePiloti } from "@/platform/shared/piloti";
 import { demoFiles } from "@/core/ports/demo-files";
-import { getVfsClipboard, setVfsClipboard, subscribeVfsClipboard } from "@/core/files/vfs-clipboard";
+import { setVfsClipboard } from "@/core/files/vfs-clipboard";
+import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
@@ -74,14 +75,9 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   const [confirmPermanentDelete, setConfirmPermanentDelete] = React.useState<
     readonly IconGridItem[] | null
   >(null);
-  const [clipboard, setLocalClipboard] = React.useState(() => getVfsClipboard());
+  const clipboard = useFileClipboard();
   const [contextMenu, setContextMenu] =
     React.useState<FileItemContextMenuState | null>(null);
-
-  React.useEffect(
-    () => subscribeVfsClipboard(() => setLocalClipboard(getVfsClipboard())),
-    [],
-  );
 
   // Debug mode lists the folder without waiting for the essential icons.
   const listingEnabled =

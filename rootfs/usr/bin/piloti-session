@@ -34,6 +34,27 @@ case ":$xdg_dirs:" in *":$flatpak_sys_exports:"*) ;; *) xdg_dirs="$flatpak_sys_e
 case ":$xdg_dirs:" in *":$flatpak_user_exports:"*) ;; *) xdg_dirs="$flatpak_user_exports:$xdg_dirs" ;; esac
 export XDG_DATA_DIRS="$xdg_dirs"
 
+# Piloti's own XDG settings, first: the default apps (domicile-mimeapps.list).
+export XDG_CONFIG_DIRS="/usr/share/piloti-desktop/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+# greetd's PAM stack doesn't read the system language: without it every app
+# speaks English. Read, not sourced: a broken file must not stop the login.
+locale_vars="LANG"
+if [ -z "${LANG:-}" ]; then
+  for locale_file in /etc/locale.conf /etc/default/locale; do
+    [ -r "$locale_file" ] || continue
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+      case "$key" in LANG|LANGUAGE|LC_[A-Z]*) ;; *) continue ;; esac
+      case "$key" in *[!A-Z_]*) continue ;; esac
+      value="${value#[\"\']}"
+      export "$key=${value%[\"\']}"
+      locale_vars="$locale_vars $key"
+    done < "$locale_file"
+    [ -z "${LANG:-}" ] || break
+  done
+fi
+export LANG="${LANG:-C.UTF-8}"
+
 # Screen reader (Settings > Accessibility): the browser engine and the toolkits
 # expose their content only when asked at start.
 settings_ini="${XDG_CONFIG_HOME:-$HOME/.config}/piloti/settings.ini"
@@ -43,7 +64,10 @@ if [ -r "$settings_ini" ] && grep -qx 'screen-reader=true' "$settings_ini" 2>/de
 fi
 
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+  # shellcheck disable=SC2086 # names, split on purpose
   dbus-update-activation-environment --systemd \
+    $locale_vars \
+    XDG_CONFIG_DIRS \
     XDG_CURRENT_DESKTOP \
     XDG_SESSION_DESKTOP \
     DESKTOP_SESSION \

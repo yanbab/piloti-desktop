@@ -311,7 +311,7 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       };
     },
     // The demo keeps only the modified date.
-    entryDates: async () => ({}),
+    entryDetails: async () => ({}),
     chmod: (path, mode, options) =>
       queue([path], async () => {
         const apply = (target: WebVfsEntry) => {

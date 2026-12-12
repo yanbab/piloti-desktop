@@ -112,7 +112,7 @@ function ScreenshotPortalOverlay({
       {/* Floating Capture Toolbar */}
       <div className="mt-4 flex flex-wrap items-center gap-2 rounded-full bg-ui-hud-dark px-4 py-2 text-ui-body text-ui-hud-dark-label shadow-xl ring-1 ring-ui-hud-dark-border">
         <CameraIcon className="size-4 text-sky-400" />
-        <span className="font-medium">Drag to select area</span>
+        <span className="font-medium">{_("Drag to select area")}</span>
 
         <label className="ml-2 flex cursor-default items-center gap-1.5 text-white/80">
           <input
@@ -120,7 +120,7 @@ function ScreenshotPortalOverlay({
             checked={copyToClipboard}
             onChange={(e) => setCopyToClipboard(e.target.checked)}
           />
-          Copy to Clipboard
+          {_("Copy to Clipboard")}
         </label>
 
         {selectionRect && (
@@ -134,7 +134,7 @@ function ScreenshotPortalOverlay({
               )
             }
           >
-            Capture Selection
+            {_("Capture Selection")}
           </Button>
         )}
 
@@ -149,7 +149,7 @@ function ScreenshotPortalOverlay({
             )
           }
         >
-          Entire Screen
+          {_("Entire Screen")}
         </Button>
 
         {windows.slice(0, 3).map((w) => (
@@ -281,7 +281,7 @@ function ScreenCastPortalDialog({
               onAnswer(PortalAnswer.ScreenCast(chosen));
             }}
           >
-            Share Selected
+            {_("Share Selected")}
           </Button>
         </div>
     </ModalSheet>
@@ -505,7 +505,7 @@ export function FileChooserPortalDialog({
           <div className="flex-1 overflow-y-auto p-2">
             {visibleEntries.length === 0 ? (
               <div className="py-12 text-center text-ui-small text-ui-label-secondary">
-                Empty folder
+                {_("Empty folder")}
               </div>
             ) : (
               <div className="space-y-0.5">
@@ -814,7 +814,7 @@ function DynamicLauncherPortalDialog({
             <SparklesIcon className="size-6 text-ui-accent" />
           )}
           <div className="min-w-0">
-            <h3 className="text-ui-body font-bold">Install Application Launcher</h3>
+            <h3 className="text-ui-body font-bold">{_("Install Application Launcher")}</h3>
             {request.body.target && (
               <p className="truncate text-ui-small text-ui-label-secondary">
                 {request.body.target}
@@ -1041,7 +1041,7 @@ function RemoteDesktopPortalDialog({
         <div className="mb-3 flex items-center gap-2.5">
           <MonitorIcon className="size-5 text-ui-accent" />
           <div>
-            <h3 className="text-ui-body font-bold">Remote Desktop Access</h3>
+            <h3 className="text-ui-body font-bold">{_("Remote Desktop Access")}</h3>
             <p className="text-ui-small text-ui-label-secondary">
               {request.appId || "Application"} requests remote control
             </p>
@@ -1055,7 +1055,7 @@ function RemoteDesktopPortalDialog({
                 checked={keyboard}
                 onChange={(e) => setKeyboard(e.target.checked)}
               />
-              <span>Keyboard input</span>
+              <span>{_("Keyboard input")}</span>
             </label>
           )}
           {request.body.devices.pointer && (
@@ -1065,7 +1065,7 @@ function RemoteDesktopPortalDialog({
                 checked={pointer}
                 onChange={(e) => setPointer(e.target.checked)}
               />
-              <span>Pointer control</span>
+              <span>{_("Pointer control")}</span>
             </label>
           )}
           {request.body.devices.touchscreen && (
@@ -1075,7 +1075,7 @@ function RemoteDesktopPortalDialog({
                 checked={touchscreen}
                 onChange={(e) => setTouchscreen(e.target.checked)}
               />
-              <span>Touchscreen input</span>
+              <span>{_("Touchscreen input")}</span>
             </label>
           )}
           {request.body.clipboard && (
@@ -1085,7 +1085,7 @@ function RemoteDesktopPortalDialog({
                 checked={clipboard}
                 onChange={(e) => setClipboard(e.target.checked)}
               />
-              <span>Shared clipboard</span>
+              <span>{_("Shared clipboard")}</span>
             </label>
           )}
         </div>
@@ -1148,7 +1148,7 @@ function PrintPortalDialog({
               value={selectedPrinter}
               items={[
                 ...printers.map((p) => ({ value: p.name, label: p.name })),
-                { value: pdfTarget.name, label: "Save to PDF" },
+                { value: pdfTarget.name, label: _("Save to PDF") },
               ]}
               onValueChange={(val) => setSelectedPrinter(String(val))}
             >
@@ -1161,7 +1161,7 @@ function PrintPortalDialog({
                     {p.name}
                   </SelectItem>
                 ))}
-                <SelectItem value={pdfTarget.name}>Save to PDF</SelectItem>
+                <SelectItem value={pdfTarget.name}>{_("Save to PDF")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1177,7 +1177,7 @@ function PrintPortalDialog({
             </label>
           ) : (
             <label className="block">
-              <span className="text-ui-label-secondary">Copies</span>
+              <span className="text-ui-label-secondary">{_("Copies")}</span>
               <input
                 type="number"
                 min={1}
@@ -1608,7 +1608,7 @@ export function PortalDialogs() {
     // Fallback for unhandled portal request kinds
     return (
       <ModalSheet scope="portal" size="sm" onDismiss={dismissFallback}>
-        <h3 className="text-ui-body font-bold">Application Portal Request</h3>
+        <h3 className="text-ui-body font-bold">{_("Application Portal Request")}</h3>
         <p className="mt-1 text-ui-small text-ui-label-secondary">
           {current.appId || "Application"} requested{" "}
           {describePortalKind(current)}.

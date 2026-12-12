@@ -1,0 +1,30 @@
+# What opens each kind of file in a Piloti session, so that installing another
+# file manager or browser doesn't take these over. Domicile starts apps with
+# XDG_CURRENT_DESKTOP=domicile, hence the name; piloti-session puts this folder
+# in XDG_CONFIG_DIRS, so a plain Domicile session keeps its own list. A user's
+# ~/.config/mimeapps.list (Open With > Always) takes precedence.
+[Default Applications]
+inode/directory=piloti-files.desktop
+text/plain=piloti-texts.desktop
+text/markdown=piloti-texts.desktop
+text/css=piloti-texts.desktop
+text/csv=piloti-texts.desktop
+application/json=piloti-texts.desktop
+application/xml=piloti-texts.desktop
+application/x-shellscript=piloti-texts.desktop
+application/x-yaml=piloti-texts.desktop
+image/png=piloti-images.desktop
+image/jpeg=piloti-images.desktop
+image/webp=piloti-images.desktop
+image/gif=piloti-images.desktop
+image/svg+xml=piloti-images.desktop
+image/bmp=piloti-images.desktop
+image/avif=piloti-images.desktop
+image/vnd.microsoft.icon=piloti-images.desktop
+application/pdf=piloti-images.desktop
+text/html=piloti-browser.desktop
+x-scheme-handler/http=piloti-browser.desktop
+x-scheme-handler/https=piloti-browser.desktop
+application/vnd.debian.binary-package=piloti-applications.desktop
+application/vnd.flatpak.ref=piloti-applications.desktop
+application/vnd.flatpak=piloti-applications.desktop

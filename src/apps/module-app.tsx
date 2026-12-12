@@ -26,6 +26,7 @@ import {
   type AppChrome,
 } from "@/ui/components/elements/app-chrome";
 import { installWindowControlsOverlay, watchControlDrags, watchDragRegions, watchTitlebarDoubleClick } from "@/apps/module-overlay";
+import { installModuleSelectAll } from "@/core/windows/select-all";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { installEditActions, setKeyTyper } from "@/ui/edit/edit-commands";
@@ -162,6 +163,7 @@ export function mountModuleApp(
         document.title = _(options.title);
         const render = await setup({ ...module, files });
         installEditActions(module.instance);
+        installModuleSelectAll(module.instance);
         setKeyTyper((chord) => typeKeyChord(domicile, chord));
         setApp({
           render,

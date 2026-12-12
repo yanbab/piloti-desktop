@@ -1,3 +1,5 @@
+import type { VfsEntryDetails } from "@/core/ports/vfs";
+
 /** Unix permission bits, as the Permissions card shows them. */
 export type PermissionClass = "owner" | "group" | "others";
 export type PermissionBit = "read" | "write" | "execute";
@@ -60,24 +62,25 @@ export function parseStatLine(line: string, userId: number) {
   };
 }
 
-/**
- * The lines of `find -printf '%A@|%B@|%f\n'`: opened and created dates (seconds,
- * with decimals; 0 or empty when unknown), then the name.
- */
-export function parseEntryDates(output: string): Record<string, { accessedMs?: number; createdMs?: number }> {
-  const dates: Record<string, { accessedMs?: number; createdMs?: number }> = {};
-  const ms = (value: string) => {
+/** `find -printf` for `parseEntryDetails`: dates, size, then the name, which may hold anything. */
+export const ENTRY_DETAILS_FORMAT = "%A@|%B@|%T@|%s|%f\\n";
+
+/** One line per entry of a folder, by name. */
+export function parseEntryDetails(output: string): Record<string, VfsEntryDetails> {
+  const details: Record<string, VfsEntryDetails> = {};
+  const ms = (value: string | undefined) => {
     const seconds = Number(value);
     return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : undefined;
   };
   for (const line of output.split("\n")) {
-    const first = line.indexOf("|");
-    const second = line.indexOf("|", first + 1);
-    if (first < 0 || second < 0) continue;
-    dates[line.slice(second + 1)] = {
-      accessedMs: ms(line.slice(0, first)),
-      createdMs: ms(line.slice(first + 1, second)),
+    const [accessed, created, modified, size, ...name] = line.split("|");
+    if (name.length === 0) continue;
+    details[name.join("|")] = {
+      accessedMs: ms(accessed),
+      createdMs: ms(created),
+      modifiedMs: ms(modified),
+      size: Number(size),
     };
   }
-  return dates;
+  return details;
 }

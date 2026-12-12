@@ -43,7 +43,7 @@ import {
   moveListColumn,
   type ListColumnId,
 } from "@/core/files/list-columns";
-import type { VfsEntryDates } from "@/core/ports/vfs";
+import type { VfsEntryDetails } from "@/core/ports/vfs";
 import type { FolderTree } from "@/ui/hooks/use-folder-tree";
 import { VFS_EMBLEM_META, type VfsEmblemId } from "@/core/files/emblems";
 import { _, getLocale } from "@/core/util/i18n";
@@ -151,7 +151,7 @@ export interface FolderTreeViewProps {
   /** Right-click on the header: offer to show or hide columns. */
   onHeaderContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
   /** Opened and created dates, by file name; unset where there are none. */
-  datesOf?: (item: IconGridItem) => VfsEntryDates | undefined;
+  datesOf?: (item: IconGridItem) => VfsEntryDetails | undefined;
   /** Folder / original location shown in the Location column (Trash, Recents, Favorites). */
   locationOf?: (item: IconGridItem) => string | undefined;
   /** Header label for the Location column (e.g. "Original Location" in Trash). */
