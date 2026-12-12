@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.26.0 — 2026-12-12
+
+Changes since v0.25.0.
+
+- `ccec6321` Windows and menu bar: fixed run mode, tighter shortcuts, maximize and tiling touch the Dock, shared-border resize, menus close on app clicks
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.25.0 — 2026-12-11
 
 Changes since v0.24.0.
