@@ -32,12 +32,17 @@ import {
   openAppModule, sendToAppModule, tellModulesMoved,
 } from "@/platform/shared/desktop-integration";
 import { getRunIn } from "@/core/windows/run-mode";
-import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
+import { BUILTIN_BY_COMMAND, createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
+import { clientRequestChange, type ClientRequest } from "@/core/windows/client-requests";
+import { closedWindow, reopenOptions, type ClosedWindow } from "@/core/windows/closed-windows";
+import { commandInTerminal, shellLine } from "@/core/windows/command-line";
+import { focusAfterChange, focusOnWorkspace, rootSurface } from "@/core/windows/focus";
+import { placeNewWindow } from "@/core/windows/place-window";
 import { newShellWindow } from "@/core/windows/new-shell-window";
 import { mruForget, mruRaise } from "@/core/windows/mru";
 import { rememberBounds } from "@/core/windows/remember-bounds";
 import type { WindowPlacement } from "@/core/windows/types";
-import { moveToWorkspace, removeWorkspace as planWorkspaceRemoval } from "@/core/windows/workspaces";
+import { moveToWorkspace, removeWorkspace as planWorkspaceRemoval, workspaceAt } from "@/core/windows/workspaces";
 import {
   canResize,
   createUntiledSizes,
@@ -86,7 +91,6 @@ import { detachToFrame, moveToFrame, rootOf, syncFrames, updateFrameStack, type 
 import { pinTab, reorderTabs, selectTab } from "@/core/windows/layout/stack";
 import { surfacesOf } from "@/core/windows/layout/tree";
 import { patchExternalMeta, upsertBrowserRecord, pruneBrowserRecord } from "./windows/window-meta";
-import { computeCenteredOrCascadedPosition } from "@/core/windows/cascade-position";
 import { resolvePopupWindows, resolveSyncedParentFrames } from "@/core/windows/popups";
 import { combineWindows } from "./windows/combine-windows";
 import { getWindowTitle, getWindowTitlesVersion, subscribeWindowTitles } from "@/core/windows/window-titles";
@@ -370,7 +374,7 @@ export function useWindowsValue(
     const prevGroups = frameRootsRef.current;
     const tabAdds: Array<[group: string, tab: string]> = [];
 
-    for (const [idx, bw] of browserWindows.entries()) {
+    for (const bw of browserWindows) {
       if (!knownBrowserIdsRef.current.has(bw.id)) {
         // A page asked for as a tab joins its window instead of opening one.
         const appModule = resolveAppModuleByUrl(bw.url);
@@ -407,56 +411,33 @@ export function useWindowsValue(
           appId: bw.appId || "webview",
           browserUrl: bw.url,
         });
-        const defaultW =
-          restored?.width ??
-          remembered?.size.width ??
-          appModule?.size?.width ??
-          (bw.width > 200
-            ? bw.width
-            : Math.min(720, Math.max(520, screenWidth - 220)));
-        const defaultH =
-          restored?.height ??
-          remembered?.size.height ??
-          appModule?.size?.height ??
-          (bw.height > 150
-            ? bw.height
-            : Math.min(520, Math.max(380, screenHeight - 180)));
-        const sameAppPositions: Array<{ x: number; y: number }> = [];
+        const size = {
+          width:
+            appModule?.size?.width ??
+            (bw.width > 200 ? bw.width : Math.min(720, Math.max(520, screenWidth - 220))),
+          height:
+            appModule?.size?.height ??
+            (bw.height > 150 ? bw.height : Math.min(520, Math.max(380, screenHeight - 180))),
+        };
+        const siblings: Array<{ x: number; y: number }> = [];
         for (const prevBw of browserWindows) {
           if (prevBw.id === bw.id) continue;
-          const prevKey = prevBw.appId || prevBw.url;
-          const curKey = bw.appId || bw.url;
-          if (prevKey !== curKey) continue;
-          const existingMeta =
-            newEntries.get(prevBw.id) ?? browserMetaRef.current[prevBw.id];
-          if (existingMeta && !existingMeta.minimized) {
-            sameAppPositions.push(existingMeta.position);
-          }
+          if ((prevBw.appId || prevBw.url) !== (bw.appId || bw.url)) continue;
+          const existing = newEntries.get(prevBw.id) ?? browserMetaRef.current[prevBw.id];
+          if (existing && !existing.minimized) siblings.push(existing.position);
         }
-        const clamped = clampWindowBounds(
-          restored
-            ? { x: restored.x, y: restored.y }
-            : computeCenteredOrCascadedPosition(
-                sameAppPositions,
-                { width: defaultW, height: defaultH },
-                screenWidth,
-                screenHeight,
-                remembered?.position
-              ),
-          { width: defaultW, height: defaultH },
-          screenWidth,
-          screenHeight,
-          {
+        const placement = placeNewWindow({
+          screen: { width: screenWidth, height: screenHeight },
+          restored,
+          remembered,
+          size,
+          siblings,
+          limits: {
             minWidth: appModule?.size?.width ?? 420,
             minHeight: appModule?.size?.height ?? 300,
-          }
-        );
-        const workspace = restored
-          ? clampWorkspace(restored.workspace, settings.workspaceCount)
-          : remembered?.workspace !== undefined
-            ? clampWorkspace(remembered.workspace, settings.workspaceCount)
-            : clampWorkspace(settings.activeWorkspace, settings.workspaceCount);
-        const pinned = restored?.pinned ?? false;
+          },
+          workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
+        });
         const restoredAsBrowser = restored?.payload === "browser";
         if (restoredAsBrowser && restored?.tabs && restored.tabs.length > 1) {
           // The window's own page is the active tab; the others follow it.
@@ -468,22 +449,11 @@ export function useWindowsValue(
         const browserApp =
           !bw.isApp && !isModule && (restoredAsBrowser || pendingBrowserAppRef.current > 0);
         if (browserApp && !restoredAsBrowser) pendingBrowserAppRef.current -= 1;
-        newEntries.set(bw.id, {
-          browserApp,
-          position: clamped.position,
-          size: clamped.size,
-          minimized: false,
-          maximized: restored?.maximized ?? remembered?.maximized ?? false,
-          fullscreen: restored?.fullscreen ?? false,
-          pinned,
-          tiled: null,
-          zIndex: nextZ(),
-          workspace,
-        });
+        newEntries.set(bw.id, { ...placement, browserApp, zIndex: nextZ() });
         newlyFocused = {
           id: `browser:${bw.id}`,
-          workspace,
-          pinned,
+          workspace: placement.workspace,
+          pinned: Boolean(placement.pinned),
         };
       }
     }
@@ -558,7 +528,7 @@ export function useWindowsValue(
       pinned: boolean;
     } | null = null;
 
-    for (const [idx, w] of toplevels.entries()) {
+    for (const w of toplevels) {
       if (w.desktopId) idsToResolve.push(w.desktopId);
       if (!knownWaylandIdsRef.current.has(w.appId)) {
         const shortId = w.desktopId.replace(/\.desktop$/i, "");
@@ -589,84 +559,43 @@ export function useWindowsValue(
           width: 640,
           height: 440,
         });
-        const rawSize = restored
-          ? { width: restored.width, height: restored.height }
-          : remembered?.size ?? constraints.defaultSize;
         const parentMeta = w.transientFor
           ? (newEntries.get(w.transientFor) ?? waylandMetaRef.current[w.transientFor])
           : undefined;
-        const sameAppPositions: Array<{ x: number; y: number }> = [];
+        const siblings: Array<{ x: number; y: number }> = [];
         for (const prevW of toplevels) {
           if (prevW.appId === w.appId) continue;
-          if ((prevW.desktopId || prevW.appId) !== (w.desktopId || w.appId)) {
-            continue;
-          }
-          const existingMeta =
-            newEntries.get(prevW.appId) ?? waylandMetaRef.current[prevW.appId];
-          if (existingMeta && !existingMeta.minimized) {
-            sameAppPositions.push(existingMeta.position);
-          }
+          if ((prevW.desktopId || prevW.appId) !== (w.desktopId || w.appId)) continue;
+          const existing = newEntries.get(prevW.appId) ?? waylandMetaRef.current[prevW.appId];
+          if (existing && !existing.minimized) siblings.push(existing.position);
         }
-        const rawPos = restored
-          ? { x: restored.x, y: restored.y }
-          : parentMeta
-            ? {
-                x: Math.round(
-                  parentMeta.position.x +
-                    (parentMeta.size.width - rawSize.width) / 2
-                ),
-                y: Math.round(
-                  parentMeta.position.y +
-                    (parentMeta.size.height - rawSize.height) / 2
-                ),
-              }
-            : computeCenteredOrCascadedPosition(
-                sameAppPositions,
-                rawSize,
-                screenWidth,
-                screenHeight,
-                remembered?.position
-              );
         // New windows open a few pixels under the top bar and above the dock.
         const area = getWorkArea();
         const dockInset =
           area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
-        const clamped = clampWindowBounds(
-          rawPos,
-          rawSize,
-          screenWidth,
-          screenHeight,
-          {
+        const placement = placeNewWindow({
+          screen: { width: screenWidth, height: screenHeight },
+          restored,
+          remembered,
+          size: constraints.defaultSize,
+          siblings,
+          parent: parentMeta,
+          limits: {
             topMargin: 8,
             bottomInset: dockInset + 8,
             minWidth: constraints.minSize.width,
             minHeight: constraints.minSize.height,
             maxWidth: constraints.maxWidth,
             maxHeight: constraints.maxHeight,
-          }
-        );
-        const workspace = restored
-          ? clampWorkspace(restored.workspace, settings.workspaceCount)
-          : remembered?.workspace !== undefined
-            ? clampWorkspace(remembered.workspace, settings.workspaceCount)
-            : clampWorkspace(settings.activeWorkspace, settings.workspaceCount);
-        const pinned = restored?.pinned ?? false;
-
-        newEntries.set(w.appId, {
-          position: clamped.position,
-          size: clamped.size,
-          minimized: false,
-          maximized: restored?.maximized ?? remembered?.maximized ?? false,
-          fullscreen: restored?.fullscreen ?? false,
-          pinned,
-          tiled: null,
-          zIndex: nextZ(),
-          workspace,
+          },
+          workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
         });
+
+        newEntries.set(w.appId, { ...placement, zIndex: nextZ() });
         newlyMapped = {
           appId: w.appId,
-          workspace,
-          pinned,
+          workspace: placement.workspace,
+          pinned: Boolean(placement.pinned),
         };
       }
     }
@@ -787,82 +716,23 @@ export function useWindowsValue(
             WindowRequestKind[req.kind] ?? req.kind,
             req
           );
-          if (req.kind === WindowRequestKind.Maximize) {
+          // Domicile's SDK doesn't name kinds 4 (minimize), 5 and 6 (passed on) yet.
+          const kind = req.kind as number;
+          const request: ClientRequest | undefined =
+            req.kind === WindowRequestKind.Maximize ? "maximize"
+            : req.kind === WindowRequestKind.Unmaximize ? "unmaximize"
+            : req.kind === WindowRequestKind.Fullscreen ? "fullscreen"
+            : req.kind === WindowRequestKind.Unfullscreen ? "unfullscreen"
+            : kind === 4 ? "minimize"
+            : undefined;
+          if (request) {
             setWaylandMeta((prev) => {
               const cur = prev[req.appId];
-              if (!cur) return prev;
-              return {
-                ...prev,
-                [req.appId]: {
-                  ...cur,
-                  maximized: true,
-                  fullscreen: false,
-                  minimized: false,
-                  zIndex: nextZ(),
-                },
-              };
+              const change = cur && clientRequestChange(request, cur, nextZ);
+              return change ? { ...prev, [req.appId]: { ...cur, ...change } } : prev;
             });
-          } else if (req.kind === WindowRequestKind.Fullscreen) {
-            setWaylandMeta((prev) => {
-              const cur = prev[req.appId];
-              if (!cur) return prev;
-              return {
-                ...prev,
-                [req.appId]: {
-                  ...cur,
-                  fullscreen: true,
-                  minimized: false,
-                  zIndex: nextZ(),
-                },
-              };
-            });
-          } else if (
-            req.kind === WindowRequestKind.Unmaximize
-          ) {
-            setWaylandMeta((prev) => {
-              const cur = prev[req.appId];
-              if (!cur) return prev;
-              return {
-                ...prev,
-                [req.appId]: {
-                  ...cur,
-                  maximized: false,
-                  zIndex: nextZ(),
-                },
-              };
-            });
-          } else if (req.kind === WindowRequestKind.Unfullscreen) {
-            setWaylandMeta((prev) => {
-              const cur = prev[req.appId];
-              if (!cur || !cur.fullscreen) return prev;
-              return {
-                ...prev,
-                [req.appId]: {
-                  ...cur,
-                  fullscreen: false,
-                  zIndex: nextZ(),
-                },
-              };
-            });
-            for (const listener of clientWindowRequestListenersRef.current) {
-              listener(req);
-            }
-          } else if ((req as { kind: number }).kind === 4) {
-            setWaylandMeta((prev) => {
-              const cur = prev[req.appId];
-              if (!cur) return prev;
-              return {
-                ...prev,
-                [req.appId]: {
-                  ...cur,
-                  minimized: true,
-                },
-              };
-            });
-          } else if (
-            (req as { kind: number }).kind === 5 ||
-            (req as { kind: number }).kind === 6
-          ) {
+          }
+          if (request === "unfullscreen" || kind === 5 || kind === 6) {
             for (const listener of clientWindowRequestListenersRef.current) {
               listener(req);
             }
@@ -1022,15 +892,8 @@ export function useWindowsValue(
   }, [waylandFocused]);
 
   React.useEffect(() => {
-    if (
-      focusedWindowId &&
-      !combinedWindows.some((w) => w.id === focusedWindowId && !w.minimized)
-    ) {
-      const topVisible = [...combinedWindows]
-        .filter((w) => !w.minimized && w.workspace === settings.activeWorkspace)
-        .sort((a, b) => b.zIndex - a.zIndex)[0];
-      setFocusedWindowId(topVisible?.id ?? null);
-    }
+    const next = focusAfterChange(focusedWindowId, combinedWindows, settings.activeWorkspace);
+    if (next !== focusedWindowId) setFocusedWindowId(next);
   }, [combinedWindows, focusedWindowId, settings.activeWorkspace]);
 
   const clearFocusedWindow = React.useCallback(() => {
@@ -1075,7 +938,7 @@ export function useWindowsValue(
       clearLaunchOverlays();
       setFocusedWindowId(windowId);
       const raised = [...below, windowId];
-      setMruIds((prev) => [...[...raised].reverse(), ...prev.filter((id) => !raised.includes(id))]);
+      setMruIds((prev) => mruRaise(prev, ...[...raised].reverse()));
 
       for (const id of raised) {
         const newZ = nextZ();
@@ -1116,42 +979,19 @@ export function useWindowsValue(
 
   React.useEffect(() => {
     return piloti.windows.on("focusrequest", (appId) => {
-      const byId = new Map(piloti.windows.list.map((w) => [w.appId, w]));
-      let cur = byId.get(appId);
-      while (cur?.parent !== undefined) {
-        cur = byId.get(cur.parent);
-      }
-      const rootAppId = cur?.appId ?? appId;
-      focusWindowRef.current(`wayland:${rootAppId}`);
+      focusWindowRef.current(`wayland:${rootSurface(piloti.windows.list, appId)}`);
     });
   }, [piloti.windows]);
 
-  const closedWindowsRef = React.useRef<Array<{
-    appId: string;
-    payload?: string;
-    browserUrl?: string;
-    extraUrls?: string[];
-    waylandAppId?: string;
-  }>>([]);
+  const closedWindowsRef = React.useRef<ClosedWindow[]>([]);
 
   const closeWindow = React.useCallback(
     (windowId: string) => {
       console.info("[Piloti] closeWindow", windowId);
       markWindowReady(windowId);
       const targetWin = combinedWindowsRef.current.find((w) => w.id === windowId);
-      if (targetWin && !targetWin.waylandAppId) {
-        const tabs = targetWin.browserTabs ?? [];
-        const urls = tabs.map((t) => t.url).filter((u): u is string => Boolean(u));
-        closedWindowsRef.current = [
-          ...closedWindowsRef.current.slice(-9),
-          {
-            appId: targetWin.appId,
-            payload: targetWin.payload,
-            browserUrl: targetWin.browserUrl ?? urls[0],
-            extraUrls: urls.length > 1 ? urls.slice(1) : undefined,
-          },
-        ];
-      }
+      const closed = targetWin && closedWindow(targetWin);
+      if (closed) closedWindowsRef.current = [...closedWindowsRef.current.slice(-9), closed];
       if (windowId.startsWith("wayland:")) {
         const rawId = windowId.slice("wayland:".length);
         piloti.windows.close(rawId);
@@ -1701,11 +1541,7 @@ export function useWindowsValue(
         }
         case "program": {
           if (plan.argv[0] === "kitty" && plan.argv[1] === "-e" && plan.argv.length > 2) {
-            const cmd = plan.argv
-              .slice(2)
-              .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
-              .join(" ");
-            launchApp("terminal", { payload: `exec:${cmd}`, forceNew: true });
+            launchApp("terminal", { payload: `exec:${shellLine(plan.argv.slice(2))}`, forceNew: true });
             return;
           }
           // A Linux process, with XDG startup notification.
@@ -1739,11 +1575,7 @@ export function useWindowsValue(
   const reopenLastClosedWindow = React.useCallback((): boolean => {
     const last = closedWindowsRef.current.pop();
     if (!last) return false;
-    launchApp(last.appId, {
-      forceNew: true,
-      ...(last.payload ? { payload: last.payload } : {}),
-      ...(last.browserUrl ? { url: last.browserUrl } : {}),
-    });
+    launchApp(last.appId, reopenOptions(last));
     return true;
   }, [launchApp]);
 
@@ -1827,28 +1659,8 @@ export function useWindowsValue(
         });
         return;
       }
-      const builtinExecMap: Record<string, string> = {
-        "piloti-files": "nautilus",
-        "piloti-shell": "terminal",
-        "piloti-terminal": "terminal",
-        "piloti-texts": "texts",
-        "piloti-calculator": "calculator",
-        "piloti-selfies": "selfies",
-        "piloti-monitor": "monitor",
-        "piloti-logs": "logs",
-        "piloti-browser": "browser",
-        "piloti-images": "images",
-        "piloti-login": "login-screen",
-        "piloti-appstore": "applications",
-        "piloti-applications": "applications",
-        "piloti-app-store": "applications",
-        "piloti-console": "console",
-        "piloti-desktop": "console",
-        "piloti-devtools": "console",
-        "piloti-settings": "settings",
-      };
-      if (execCmd && builtinExecMap[execCmd]) {
-        launchApp(builtinExecMap[execCmd]);
+      if (execCmd && BUILTIN_BY_COMMAND[execCmd]) {
+        launchApp(BUILTIN_BY_COMMAND[execCmd]);
         return;
       }
       if (!systemServices) {
@@ -1860,12 +1672,9 @@ export function useWindowsValue(
       }
       if (entry.terminal || (execCmd === "kitty" && entry.execArgv[1] === "-e")) {
         const cmd = entryCommand(entry, actionId);
-        const inner = cmd?.argv[0] === "kitty" && cmd.argv[1] === "-e" ? cmd.argv.slice(2) : cmd?.argv;
+        const inner = cmd && commandInTerminal(cmd.argv);
         if (inner && inner.length > 0) {
-          const line = inner
-            .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
-            .join(" ");
-          launchApp("terminal", { payload: `exec:${line}`, forceNew: true });
+          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
           return;
         }
       }
@@ -1887,12 +1696,9 @@ export function useWindowsValue(
       logAppLaunch(entry.desktopId);
       if (entry.terminal) {
         const cmd = entryCommand(entry, undefined, [path]);
-        const inner = cmd?.argv[0] === "kitty" && cmd.argv[1] === "-e" ? cmd.argv.slice(2) : cmd?.argv;
+        const inner = cmd && commandInTerminal(cmd.argv);
         if (inner && inner.length > 0) {
-          const line = inner
-            .map((a) => (/^[A-Za-z0-9_./:=+-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`))
-            .join(" ");
-          launchApp("terminal", { payload: `exec:${line}`, forceNew: true });
+          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
           return;
         }
       }
@@ -1984,13 +1790,9 @@ export function useWindowsValue(
   React.useEffect(() => {
     if (focusWorkspaceRef.current === settings.activeWorkspace) return;
     focusWorkspaceRef.current = settings.activeWorkspace;
-    const shown = combinedWindows.filter(
-      (w) => !w.minimized && (w.pinned || w.workspace === settings.activeWorkspace)
-    );
-    if (shown.some((w) => w.id === focusedWindowId)) return;
-    const top = shown.sort((a, b) => b.zIndex - a.zIndex)[0];
-    if (top) focusWindow(top.id);
-    else clearFocusedWindow();
+    const next = focusOnWorkspace(focusedWindowId, combinedWindows, settings.activeWorkspace);
+    if (next.kind === "focus") focusWindow(next.id);
+    else if (next.kind === "clear") clearFocusedWindow();
   }, [
     clearFocusedWindow,
     combinedWindows,
@@ -2001,10 +1803,7 @@ export function useWindowsValue(
 
   const switchWorkspace = React.useCallback(
     (delta: -1 | 1) => {
-      const next = Math.max(
-        1,
-        Math.min(settings.workspaceCount, settings.activeWorkspace + delta)
-      );
+      const next = workspaceAt(settings.activeWorkspace + delta, settings.workspaceCount);
       if (next !== settings.activeWorkspace) {
         console.info(`[Piloti] switched to workspace ${next}`);
         updateSettings({ activeWorkspace: next });
@@ -2015,7 +1814,7 @@ export function useWindowsValue(
 
   const switchToWorkspace = React.useCallback(
     (workspace: number) => {
-      const target = Math.max(1, Math.min(settings.workspaceCount, workspace));
+      const target = workspaceAt(workspace, settings.workspaceCount);
       if (target !== settings.activeWorkspace) {
         console.info(`[Piloti] switched to workspace ${target}`);
         updateSettings({ activeWorkspace: target });
@@ -2027,10 +1826,7 @@ export function useWindowsValue(
   const moveWindowByWorkspaceDelta = React.useCallback(
     (delta: -1 | 1) => {
       if (!focusedWindowId) return;
-      const target = Math.max(
-        1,
-        Math.min(settings.workspaceCount, settings.activeWorkspace + delta)
-      );
+      const target = workspaceAt(settings.activeWorkspace + delta, settings.workspaceCount);
       if (target !== settings.activeWorkspace) {
         moveWindowToWorkspace(focusedWindowId, target);
         updateSettings({ activeWorkspace: target });
