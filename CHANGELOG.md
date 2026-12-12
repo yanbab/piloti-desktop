@@ -2,6 +2,14 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.27.0 — 2026-12-12
+
+Changes since v0.26.0.
+
+- `62857a05` Folders: emblems stay, batched icon redraws, open feedback, no double icons after the first start; app icons in Applications settings; wired pill
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.26.0 — 2026-12-12
 
 Changes since v0.25.0.
