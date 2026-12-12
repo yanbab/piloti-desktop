@@ -51,6 +51,7 @@ import {
   removeWebAppDesktopEntry,
 } from "@/platform/shared/web-apps-store";
 import { AltTabSwitcher } from "@/shell/overview/AltTabSwitcher";
+import { ClipboardHistory } from "@/shell/clipboard/ClipboardHistory";
 import { DesktopBackgroundLayers } from "./DesktopBackgroundLayers";
 import { Dock } from "@/shell/dock/Dock";
 import { MenuBar } from "@/shell/menubar/MenuBar";
@@ -332,6 +333,9 @@ function DesktopSurface() {
           <OnScreenKeyboard open={oskOpen} />
         </React.Suspense>
       )}
+
+      {/* What was copied (Super+Shift+V) */}
+      <ClipboardHistory />
 
       {/* Alt+Tab Switcher */}
       <AltTabSwitcher />

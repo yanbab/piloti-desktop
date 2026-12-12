@@ -12,6 +12,7 @@ import {
 import type { DisplayManagerState } from "@/core/system/display-managers";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { Switch } from "@/ui/components/ui/switch";
+import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
@@ -46,7 +47,7 @@ import {
 export function SystemPane() {
   const piloti = usePiloti();
   const { simulatedHardware } = useCapabilities();
-  const { appScopes, soundOverAmplification, volume } = useDesktopSettings(["appScopes", "soundOverAmplification", "volume"]);
+  const { appScopes, clipboardHistory, computerModel, soundOverAmplification, volume } = useDesktopSettings(["appScopes", "clipboardHistory", "computerModel", "soundOverAmplification", "volume"]);
   const updateSettings = useUpdateSettings();
 
   const [preference, setPreference] = React.useState<LocalePreference>(() =>
@@ -229,6 +230,26 @@ export function SystemPane() {
                   });
                 }}
               />
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+        </GroupedFormGroup>
+      </GroupedFormSection>
+
+      <GroupedFormSection>
+        <GroupedFormSectionTitle>{_("Clipboard")}</GroupedFormSectionTitle>
+        <GroupedFormGroup>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Keep Clipboard History")}</GroupedFormRowTitle>
+              <GroupedFormRowDescription>
+                {_(
+                  "%s lists what you copied, until you log out.",
+                  formatMenuShortcut("Meta+Shift+V", computerModel === "mac" ? "mac" : "pc"),
+                )}
+              </GroupedFormRowDescription>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch checked={clipboardHistory} onCheckedChange={(on) => updateSettings({ clipboardHistory: Boolean(on) })} />
             </GroupedFormRowControl>
           </GroupedFormRow>
         </GroupedFormGroup>

@@ -26,6 +26,10 @@ export interface ShellEventMap {
   "piloti:dismiss-popups": undefined;
   /** Open Help ▸ Search menus with the field focused (Cmd/Ctrl+K). */
   "piloti:open-command-hud": undefined;
+  /** Open the clipboard history. */
+  "piloti:open-clipboard-history": undefined;
+  /** Paste into the focused window, as Edit ▸ Paste does. */
+  "piloti:paste-into-window": undefined;
 }
 
 export type ShellEventName = keyof ShellEventMap;

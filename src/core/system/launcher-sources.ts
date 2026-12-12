@@ -12,19 +12,27 @@ export const LAUNCHER_SOURCES = [
 
 export type LauncherSourceId = (typeof LAUNCHER_SOURCES)[number]["id"];
 
-/** The Settings panels the launcher can open (`launchApp("settings", { payload: id })`). */
+/**
+ * The Settings panels the launcher can open (`launchApp("settings", { payload: id })`).
+ * The keywords are translated as one text, so they are found in both languages.
+ */
 export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keywords: string }[] = [
   { id: "appearance", label: "Appearance", keywords: "theme accent color dark light" },
   { id: "dock", label: "Dock", keywords: "size position magnification" },
   { id: "fonts", label: "Fonts", keywords: "typeface text size rendering" },
   { id: "topbar", label: "Menubar", keywords: "clock date battery launcher" },
+  { id: "datetime", label: "Date & Time", keywords: "clock time zone timezone hour 24 12 ntp automatic seconds" },
   { id: "wallpaper", label: "Wallpaper", keywords: "background desktop picture" },
   { id: "displays", label: "Displays", keywords: "monitor screen resolution workspaces" },
   { id: "keyboard", label: "Keyboard", keywords: "layout input source shortcuts" },
+  { id: "sound", label: "Sound", keywords: "volume audio speaker microphone output input" },
+  { id: "default-apps", label: "Applications", keywords: "default apps open with browser" },
   { id: "extensions", label: "Extensions", keywords: "plugins web extensions" },
+  { id: "network", label: "Network", keywords: "wifi internet ethernet connection" },
   { id: "notifications", label: "Notifications", keywords: "banners do not disturb" },
   { id: "sharing", label: "Sharing", keywords: "files web remote login hostname" },
   { id: "printers", label: "Printers", keywords: "print cups paper" },
   { id: "accessibility", label: "Accessibility", keywords: "larger text size zoom vision screen reader orca contrast motion" },
   { id: "system", label: "System", keywords: "language about version" },
+  { id: "users", label: "Users", keywords: "account password picture login" },
 ];

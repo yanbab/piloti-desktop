@@ -118,6 +118,8 @@ export interface DesktopSettings {
   activeWorkspace: number;
   workspaceCount: number;
   restoreWindowsOnLogin: boolean;
+  /** What was copied can be found again (`shell/clipboard/`); off, the compositor is asked to forget it. */
+  clipboardHistory: boolean;
   desktopIconsEnabled: boolean;
   desktopIconAlign: DesktopIconAlign;
   fileActivationMode: "single" | "double";
@@ -223,6 +225,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   activeWorkspace: 1,
   workspaceCount: 2,
   restoreWindowsOnLogin: true,
+  clipboardHistory: true,
   desktopIconsEnabled: true,
   desktopIconAlign: "left",
   fileActivationMode: "double",

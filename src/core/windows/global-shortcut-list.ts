@@ -44,6 +44,7 @@ export const GLOBAL_SHORTCUTS: readonly { title: string; items: readonly (readon
       ["Settings", "Alt+,"],
       ["Control panel", "Alt+N"],
       ["Screenshot", "Print"],
+      ["Clipboard history", "Meta+Shift+V"],
       ["Lock screen", "Meta+L"],
     ],
   },

@@ -8,6 +8,7 @@
 const LOCALE_FILES = ["/etc/default/locale", "/etc/locale.conf"];
 
 let language: string | undefined;
+let timeLocale: string | undefined;
 
 /** The language of messages in a locale file: `fr` for `LANG=fr_FR.UTF-8`. */
 export function parseSystemLanguage(text: string): string | undefined {
@@ -21,14 +22,24 @@ export function parseSystemLanguage(text: string): string | undefined {
   return locale.split(/[_.@-]/)[0]!.toLowerCase();
 }
 
+/** The locale dates and times follow, with its region: `en_GB` for `LC_TIME=en_GB.UTF-8`. */
+export function parseSystemTimeLocale(text: string): string | undefined {
+  const value = (name: string) =>
+    new RegExp(`^\\s*(?:export\\s+)?${name}=["']?([^"'\\s#]+)`, "m").exec(text)?.[1];
+  const locale = value("LC_ALL") ?? value("LC_TIME") ?? value("LANG");
+  return locale && !/^(C|POSIX)(\.|$)/.test(locale) ? locale.split(/[.@]/)[0] : undefined;
+}
+
 export async function loadSystemLanguage(files: {
   readText(path: string): Promise<{ unwrapOr(fallback: string): string }>;
 }): Promise<void> {
   for (const path of LOCALE_FILES) {
     const text = (await files.readText(path).catch(() => null))?.unwrapOr("");
     const found = text ? parseSystemLanguage(text) : undefined;
+    if (text) timeLocale ??= parseSystemTimeLocale(text);
     if (found) return void (language = found);
   }
 }
 
 export const getSystemLanguage = (): string | undefined => language;
+export const getSystemTimeLocale = (): string | undefined => timeLocale;

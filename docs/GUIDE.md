@@ -67,6 +67,9 @@ in `piloti-macos.css`.
 | Icon grid | `ui/components/ui/icon-grid.tsx`, `core/files/desktop-icons.ts`, `ui/fx/drag-feedback.ts` |
 | Folders tree | `ui/components/ui/folder-tree-view.tsx`, `ui/hooks/use-folder-tree.ts`, `core/files/folder-tree.ts` |
 | Effects (piloti-fx) | `ui/fx/motion.ts` (curves, durations, `fxTransition`), `ui/fx/fx.css` (`--fx-*`), `ui/fx/slide.ts` (edge panels), `ui/fx/drag-feedback.ts` |
+| Clipboard history (Super+Shift+V) | `shell/clipboard/`, `core/clipboard/clipboard-history.ts`; the compositor keeps the copies (`piloti.clipboard`), the demo `platform/web/clipboard.ts` |
+| Clock and calendar | `shell/menubar/{ClockMenu,CalendarMonth}.tsx`, `core/system/{clock,calendar,date-locale}.ts`, `ui/hooks/use-now.ts` |
+| Date, time, time zone | `apps/settings/{DateTimePane,TimeZoneDialog}.tsx`, `core/system/time-zones.ts`, `platform/native/date-time.ts` (`timedatectl`; the demo shifts `core/system/clock.ts`) |
 | Item drag and drop | `ui/dnd/{item-drop,drag-ghost}.ts`, `shell/dock/dock-pins.ts` |
 | Folder views | `ui/components/ui/folder-icon-view.tsx`, `ui/hooks/{use-folder-ops,use-external-file-drop,use-launcher-items}.ts`, `core/files/folder-items.ts` |
 | Icons ([details](#icons)) | `core/xdg/xdg-icon-theme.ts`, `core/icons/{icon-accent-tint,shell-icon-names}.ts` |

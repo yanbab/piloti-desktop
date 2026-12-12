@@ -2,7 +2,9 @@ import * as React from "react";
 import { KeyboardIcon } from "lucide-react";
 import { BellIcon, LockIcon } from "@/ui/components/ui/symbols";
 import { useSystemBackends, useDesktopSettings } from "@/ui/context/DesktopStateContext";
-import { _, getLocale } from "@/core/util/i18n";
+import { clockNow, clockShift, formatClock } from "@/core/system/clock";
+import { dateLocale } from "@/core/system/date-locale";
+import { _ } from "@/core/util/i18n";
 import { formatRelativeNotificationTime } from "@/core/system/notifications";
 import { NotificationBodyText } from "@/ui/components/elements/NicePathLabel";
 import { AuthPasswordCard } from "./AuthPasswordCard";
@@ -18,7 +20,7 @@ export function LockScreen() {
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const oskOpen = useOnScreenKeyboardOpen();
   const [passphrase, setPassphrase] = React.useState("");
-  const [now, setNow] = React.useState(() => new Date());
+  const [now, setNow] = React.useState(clockNow);
   const [retrySeconds, setRetrySeconds] = React.useState(0);
   // After unlocking, the screen stays a moment to fade away.
   const [leaving, setLeaving] = React.useState(false);
@@ -39,7 +41,7 @@ export function LockScreen() {
       setRetrySeconds(0);
       return;
     }
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    const timer = setInterval(() => setNow(clockNow()), 1000);
     return () => clearInterval(timer);
   }, [locked]);
 
@@ -67,8 +69,8 @@ export function LockScreen() {
     unlockSession(passphrase);
   };
 
-  const localeTag =
-    getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US";
+  const localeTag = dateLocale();
+  const { timeZone } = clockShift();
 
   const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Tab") return;
@@ -132,14 +134,11 @@ export function LockScreen() {
 
       <div className="relative z-10 mb-8 text-center">
         <div className="text-6xl font-light tracking-tight tabular-nums">
-          {now.toLocaleTimeString(localeTag, {
-            hour12: !settings.clock24Hour,
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
+          {formatClock(now, localeTag, { hour24: settings.clock24Hour, timeZone })}
         </div>
         <div className="mt-1 text-ui-body text-white/75">
           {now.toLocaleDateString(localeTag, {
+            timeZone,
             weekday: "long",
             month: "long",
             day: "numeric",

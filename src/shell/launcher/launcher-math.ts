@@ -1,3 +1,15 @@
+import { dateLocale } from "@/core/system/date-locale";
+
+/** `3,5` and `1 234` as the language writes them, to what the tokens read. */
+function plainNumbers(expr: string, locale: string): string {
+  const decimal = new Intl.NumberFormat(locale).formatToParts(0.5).find((p) => p.type === "decimal")?.value;
+  // The narrow spaces a copied number holds.
+  const joined = expr.replace(/(\d)[\u00a0\u202f](?=\d{3})/g, "$1");
+  return decimal === ","
+    ? joined.replace(/(\d),(?=\d)/g, "$1.")
+    : joined.replace(/\b\d{1,3}(?:,\d{3})+\b/g, (number) => number.replace(/,/g, ""));
+}
+
 export interface LauncherMathResult {
   expression: string;
   result: string;
@@ -100,14 +112,18 @@ const CONSTANTS: Record<string, number> = {
   e: Math.E,
 };
 
-export function evaluateLauncherMath(rawQuery: string): LauncherMathResult | null {
+export function evaluateLauncherMath(
+  rawQuery: string,
+  /** The numbers are read and written as this language does. */
+  locale: string = dateLocale(),
+): LauncherMathResult | null {
   const trimmed = rawQuery.trim();
   if (!trimmed) return null;
   const hasLeadingEq = trimmed.startsWith("=");
   const expr = (hasLeadingEq ? trimmed.slice(1) : trimmed).trim();
   if (!expr) return null;
 
-  const tokens = tokenizeMath(expr);
+  const tokens = tokenizeMath(plainNumbers(expr, locale));
   if (!tokens || tokens.length === 0) return null;
 
   // Require at least one operator, function call, hex/binary literal, or leading '='
@@ -232,7 +248,7 @@ export function evaluateLauncherMath(rawQuery: string): LauncherMathResult | nul
   }
 
   const rounded = Number(value.toPrecision(12));
-  const formatted = rounded.toLocaleString("en-US", {
+  const formatted = rounded.toLocaleString(locale, {
     maximumFractionDigits: 10,
   });
 
