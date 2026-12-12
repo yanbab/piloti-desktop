@@ -14,11 +14,23 @@ export function ClockMenu({ ref }: { ref?: React.Ref<HTMLButtonElement> }) {
   const { launchApp } = useWindowActions();
   const { now, timeZone } = useNow(settings.clockShowSeconds);
   const [open, setOpen] = React.useState(false);
+  const openedAt = React.useRef(0);
   const todayRef = React.useRef<HTMLButtonElement | null>(null);
   const locale = dateLocale();
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next, details) => {
+        // Opened while another menu of the bar was: that one gives the focus back to its title.
+        if (!next && details?.reason === "focus-out" && performance.now() - openedAt.current < 500) {
+          requestAnimationFrame(() => todayRef.current?.focus({ preventScroll: true }));
+          return;
+        }
+        if (next) openedAt.current = performance.now();
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger
         ref={ref}
         data-menubar-nav="clock"
@@ -52,10 +64,10 @@ export function ClockMenu({ ref }: { ref?: React.Ref<HTMLButtonElement> }) {
             className={`${MENU_ITEM_CLASS} w-full hover:bg-ui-menu-highlight focus-visible:bg-ui-menu-highlight`}
             onClick={() => {
               setOpen(false);
-              launchApp("settings", { payload: "topbar" });
+              launchApp("settings", { payload: "datetime" });
             }}
           >
-            {_("Clock Settings…")}
+            {_("Date & Time Settings…")}
           </button>
         </div>
       </PopoverContent>

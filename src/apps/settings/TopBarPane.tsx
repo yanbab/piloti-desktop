@@ -14,27 +14,13 @@ import { LAUNCHER_SOURCES } from "@/core/system/launcher-sources";
 import { _ } from "@/core/util/i18n";
 
 export function TopBarPane() {
-  const settings = useDesktopSettings(["clock24Hour", "clockShowDate", "clockShowDay", "launcherHiddenSources", "showBatteryPercentage"]);
+  const settings = useDesktopSettings(["clockShowDate", "clockShowDay", "launcherHiddenSources", "showBatteryPercentage"]);
   const updateSettings = useUpdateSettings();
   const hidden = settings.launcherHiddenSources ?? [];
   return (
     <GroupedForm>
       <GroupedFormSection>
         <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Use 24-Hour Clock")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.clock24Hour}
-                onCheckedChange={(checked) =>
-                  updateSettings({ clock24Hour: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>{_("Show Day of Week")}</GroupedFormRowTitle>

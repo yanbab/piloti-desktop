@@ -29,6 +29,13 @@ export {
   type SharingState,
 } from "@/platform/native/sharing";
 export {
+  listTimeZones,
+  readDateTimeState,
+  setAutomaticTime,
+  setSystemTime,
+  setTimeZone,
+} from "@/platform/native/date-time";
+export {
   readDisplayManagerState,
   setDisplayManager,
 } from "@/platform/native/display-manager";

@@ -1,4 +1,4 @@
-import { AccessibilityIcon } from "lucide-react";
+import { AccessibilityIcon, ClockIcon } from "lucide-react";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -47,6 +47,7 @@ type SettingsPaneId =
   | "fonts"
   | "dock"
   | "topbar"
+  | "datetime"
   | "displays"
   | "sound"
   | "notifications"
@@ -90,7 +91,7 @@ const PANES: {
   {
     id: "topbar",
     label: "Menubar",
-    subtitle: "Clock, date, seconds, battery",
+    subtitle: "Date, battery, launcher",
     icon: <SymbolicIcon name="preferences-system" fallback={SlidersHorizontalIcon} />,
   },
   {
@@ -126,6 +127,12 @@ const PANES: {
     label: "Applications",
     subtitle: "Web, mail, files & media",
     icon: <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} />,
+  },
+  {
+    id: "datetime",
+    label: "Date & Time",
+    subtitle: "Time zone, automatic time",
+    icon: <ClockIcon />,
   },
   {
     id: "extensions",
@@ -180,6 +187,7 @@ const PANES: {
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
+const DateTimePane = React.lazy(() => import("./DateTimePane").then((m) => ({ default: m.DateTimePane })));
 const DefaultAppsPane = React.lazy(() => import("./DefaultAppsPane").then((m) => ({ default: m.DefaultAppsPane })));
 const PrintersPane = React.lazy(() => import("./PrintersPane").then((m) => ({ default: m.PrintersPane })));
 const AccessibilityPane = React.lazy(() => import("./AccessibilityPane").then((m) => ({ default: m.AccessibilityPane })));
@@ -336,6 +344,7 @@ export function SettingsApp({
             {activePane === "fonts" && <FontsPane />}
             {activePane === "dock" && <DockPane />}
             {activePane === "topbar" && <TopBarPane />}
+            {activePane === "datetime" && <DateTimePane />}
             {activePane === "displays" && <DisplaysPane />}
             {activePane === "keyboard" && <KeyboardPane />}
             {activePane === "sound" && <SoundPane />}
