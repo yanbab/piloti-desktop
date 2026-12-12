@@ -1,4 +1,5 @@
 import { webSearchUrl } from "@/core/util/web-search";
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { classifyAddressInput, expandPath, looksLikePath } from "@/core/address/input";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { addressSuggestions, readBrowserHistory } from "@/core/address/web-history";
@@ -15,7 +16,7 @@ import { useOpenPath } from "@/ui/hooks/use-open-path";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { countRender } from "@/core/util/render-stats";
-import { FileIcon, LayersIcon, LayoutTemplateIcon, TerminalIcon } from "lucide-react";
+import { ClipboardListIcon, FileIcon, LayersIcon, LayoutTemplateIcon, TerminalIcon } from "lucide-react";
 import { BellRingIcon, CalculatorIcon, CameraIcon, Columns2Icon, FolderIcon, GlobeIcon, LockIcon, Maximize2Icon, MoonIcon, PaletteIcon, SettingsIcon, PuzzleIcon, SunIcon, VideoIcon, Volume2Icon, VolumeXIcon } from "@/ui/components/ui/symbols";
 import {
   Command,
@@ -1062,6 +1063,7 @@ export const Launcher = React.memo(function Launcher() {
           updateSettings({ nightLight: !settings.nightLight }),
         ),
         action("terminal", "New Terminal", "shell console", <TerminalIcon className="size-4" />, () => launchApp("terminal", { forceNew: true })),
+        action("clipboard", "Clipboard History", "copy paste copied", <ClipboardListIcon className="size-4" />, () => emitShellEvent("piloti:open-clipboard-history")),
         action("logs", "Open Logs", "journal boot errors", <FileIcon className="size-4" />, () => launchApp("logs")),
         ...(focusedWindowId
           ? [

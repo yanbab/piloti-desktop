@@ -275,6 +275,9 @@
     <key name="restore-windows-on-login" type="b">
       <default>true</default>
     </key>
+    <key name="clipboard-history" type="b">
+      <default>true</default>
+    </key>
     <key name="computer-model" type="s">
       <default>'pc'</default>
     </key>

@@ -524,6 +524,12 @@ export const MenuBar = React.memo(function MenuBar() {
     [nativeAppId, sendShortcut, handleMenuAction, moduleWindow, focusedWindowId, bare],
   );
 
+  // The clipboard history pastes what was chosen; the bare desktop takes files, not text.
+  React.useEffect(
+    () => onShellEvent("piloti:paste-into-window", () => void (bare || editCommand("paste"))),
+    [bare, editCommand],
+  );
+
   const localeTag = getLocale() === "fr" ? "fr-FR" : "en-US";
 
   const formatTime = React.useCallback(

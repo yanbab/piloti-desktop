@@ -109,6 +109,7 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.system", "bluetooth-enabled", "bluetoothEnabled", "boolean"],
   ["org.piloti.desktop.system", "power-mode", "powerMode", "string"],
   ["org.piloti.desktop.system", "restore-windows-on-login", "restoreWindowsOnLogin", "boolean"],
+  ["org.piloti.desktop.system", "clipboard-history", "clipboardHistory", "boolean"],
   ["org.piloti.desktop.system", "computer-model", "computerModel", "string"],
   ["org.piloti.desktop.system", "keyboard-layout", "keyboardLayout", "string"],
   ["org.piloti.desktop.system", "sync-gnome-settings", "syncGnomeSettings", "boolean"],

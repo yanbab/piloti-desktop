@@ -3,6 +3,7 @@ import type { DomicileHost, DomicileNotification } from "@domicile-desktop/sdk/d
 import { FakeDomicileHost } from "@domicile-desktop/sdk/fake-host";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { listDataDir, readShippedFile, statShippedFile } from "./data-files";
+import { installClipboardSimulator } from "./clipboard";
 import { installPortalSimulator } from "./portal-simulator";
 import {
   ensureVfsDir,
@@ -151,9 +152,14 @@ export function createBrowserDomicile(hostFallbackFiles?: Domicile["files"]): Do
   });
   updateDisplays();
 
+  const clipboardSimulator = installClipboardSimulator(fake);
   if (typeof window !== "undefined") {
     window.addEventListener("resize", updateDisplays);
-    disposePreviousBrowserDomicile = () => window.removeEventListener("resize", updateDisplays);
+    const stopResize = () => window.removeEventListener("resize", updateDisplays);
+    disposePreviousBrowserDomicile = () => {
+      stopResize();
+      clipboardSimulator.dispose();
+    };
   }
 
   const dispatchSystemLine = (payload: unknown) => {
@@ -173,6 +179,8 @@ export function createBrowserDomicile(hostFallbackFiles?: Domicile["files"]): Do
           if (portalSimulator.owns(id)) portalSimulator.answer(id, answer);
         };
       }
+      if (prop === "copyClipboardEntry") return (id: number) => clipboardSimulator.copy(id);
+      if (prop === "removeClipboardEntry") return (id: number) => clipboardSimulator.remove(id);
       if (prop === "focusApp") {
         return (appId: string) => {
           fake.calls.push(["focusApp", appId]);

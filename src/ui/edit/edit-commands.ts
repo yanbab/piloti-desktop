@@ -19,7 +19,7 @@ export const EDIT_ACTIONS: Readonly<Record<string, EditCommand>> = {
 
 const FIELD =
   'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"]), textarea, [contenteditable]:not([contenteditable="false"])';
-const MENUS = '[role="menu"], [role="menubar"], [data-slot="menubar"], [data-slot="menubar-content"]';
+const MENUS = '[data-keeps-edit-target], [role="menu"], [role="menubar"], [data-slot="menubar"], [data-slot="menubar-content"]';
 
 let lastField: HTMLElement | null = null;
 
@@ -38,7 +38,7 @@ const CHORDS = { cut: "ctrl+x", copy: "ctrl+c", paste: "ctrl+v" } as const;
 const TERMINAL_CHORDS = { cut: "ctrl+shift+c", copy: "ctrl+shift+c", paste: "ctrl+shift+v" } as const;
 
 export const isTextField = (element: Element) => element.matches(FIELD);
-/** Remembers the last text field that had focus (call once per page). */
+/** Remembers the last text field that had focus, outside menus and panels that paste into it (call once per page). */
 export function trackEditTarget(): () => void {
   const onFocus = (e: FocusEvent) => {
     const target = e.target instanceof Element ? e.target : null;
