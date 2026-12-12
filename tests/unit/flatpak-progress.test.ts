@@ -5,7 +5,7 @@ import {
   isFlatpakTableLine,
   parseFlatpakProgress,
   parseFlatpakProgressPercent,
-} from "@/platform/native/flatpak";
+} from "@/core/packages/flatpak";
 
 describe("flatpak progress helpers", () => {
   it("strips ANSI escapes and extra whitespace", () => {

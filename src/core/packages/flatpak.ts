@@ -1,31 +1,42 @@
-import { aptAdminScript } from "@/core/apt/apt-privilege";
+/**
+ * Flatpak: the `flatpak` command line, for the user's own installation, with
+ * Flathub's catalog (`flathub-catalog.ts`). `createFlatpakSource` at the end is
+ * what App Market sees.
+ */
+import { Signal } from "@domicile-desktop/sdk/system";
+import {
+  fetchFlathubHomepage,
+  fetchFlathubJson,
+  getPopularFlathubApps,
+  guessAppsByMimeType,
+  hasFullFlathubCatalog,
+  loadPopularFlathubHits,
+  syncFlathubCatalog,
+} from "@/core/packages/flathub-catalog";
+import {
+  SIMPLE_PLAN,
+  type PackageEntry,
+  type PackageHost,
+  type PackageProgress,
+  type PackageResult,
+  type PackageRunOptions,
+  type PackageRuntime,
+  type PackageSource,
+} from "@/core/ports/package-source";
 import type { FlatpakAppEntry } from "@/core/system/flatpak-entry";
 import {
   DEFAULT_FLATPAK_PERMISSIONS,
   type FlatpakPermissionsState,
 } from "@/core/system/flatpak-permissions";
-import type { Piloti } from "@/platform/shared/piloti";
-import { Signal } from "@domicile-desktop/sdk/system";
-import { hostFiles } from "@/core/files/host-files";
-import { getEngine } from "@/core/ports/engine";
-import { commandExists, runText } from "./exec";
-import { PTY_BRIDGE_PY } from "./pty-bridge";
+import { _ } from "@/core/util/i18n";
+import { PTY_BRIDGE_PY } from "@/core/util/pty-bridge-script";
+import { commandExists, runText } from "@/core/util/run-command";
 import { createTerminalScreen } from "@/core/util/terminal-screen";
-
-export type { FlatpakAppEntry };
 
 export interface FlatpakCapabilities {
   available: boolean;
   hasFlathub: boolean;
   hasUserFlathub: boolean;
-}
-
-export interface FlatpakStreamUpdate {
-  line: string;
-  progress: number | null;
-  stream?: "stdout" | "stderr";
-  /** The screen line this is: a redraw of it replaces what was there. */
-  row?: string;
 }
 
 /** The size programs draw their progress for. */
@@ -155,7 +166,7 @@ export function parseFlatpakSearchOutput(
 }
 
 export async function probeFlatpakCapabilities(
-  piloti: Piloti
+  piloti: PackageHost
 ): Promise<FlatpakCapabilities> {
   const available = await commandExists(piloti, "flatpak");
   if (!available) return { available: false, hasFlathub: false, hasUserFlathub: false };
@@ -176,7 +187,7 @@ export async function probeFlatpakCapabilities(
 }
 
 export async function ensureFlathubRemote(
-  piloti: Piloti
+  piloti: PackageHost
 ): Promise<boolean> {
   try {
     const res = await piloti.processes.run([
@@ -197,7 +208,7 @@ export async function ensureFlathubRemote(
 }
 
 export async function listInstalledFlatpaks(
-  piloti: Piloti
+  piloti: PackageHost
 ): Promise<FlatpakAppEntry[]> {
   const out = await runText(piloti, [
     "flatpak",
@@ -209,29 +220,17 @@ export async function listInstalledFlatpaks(
   return parseFlatpakListOutput(out);
 }
 
-export interface FlatpakRuntime {
-  /** `id/arch/branch`, once per installation. */
-  ref: string;
-  name: string;
-  description?: string;
-  version?: string;
-  /** As flatpak writes it: `1.1 GB`. */
-  size?: string;
-  /** Installed apps that run on it. */
-  apps: number;
-}
-
 /**
  * `flatpak list --runtime --columns=ref,name,description,version,size`, with the
  * output of `flatpak list --app --columns=runtime` to count who uses each.
  */
-export function parseFlatpakRuntimes(runtimes: string, appRuntimes: string): FlatpakRuntime[] {
+export function parseFlatpakRuntimes(runtimes: string, appRuntimes: string): PackageRuntime[] {
   const users = new Map<string, number>();
   for (const line of appRuntimes.split(/\r?\n/)) {
     const ref = line.trim();
     if (ref) users.set(ref, (users.get(ref) ?? 0) + 1);
   }
-  const results = new Map<string, FlatpakRuntime>();
+  const results = new Map<string, PackageRuntime>();
   for (const line of runtimes.split(/\r?\n/)) {
     const [ref, name, description, version, size] = line.split("\t").map((part) => part.trim());
     if (!ref || !name) continue;
@@ -249,7 +248,7 @@ export function parseFlatpakRuntimes(runtimes: string, appRuntimes: string): Fla
   return [...results.values()].sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name));
 }
 
-export async function listFlatpakRuntimes(piloti: Piloti): Promise<FlatpakRuntime[]> {
+export async function listFlatpakRuntimes(piloti: PackageHost): Promise<PackageRuntime[]> {
   const [runtimes, apps] = await Promise.all([
     runText(piloti, ["flatpak", "list", "--runtime", "--columns=ref,name,description,version,size"]),
     runText(piloti, ["flatpak", "list", "--app", "--columns=runtime"]),
@@ -257,257 +256,8 @@ export async function listFlatpakRuntimes(piloti: Piloti): Promise<FlatpakRuntim
   return parseFlatpakRuntimes(runtimes ?? "", apps ?? "");
 }
 
-interface FlathubPopularHit {
-  app_id: string;
-  name: string;
-  summary?: string;
-  icon?: string;
-  main_categories?: string[];
-  installs_last_month?: number;
-  added_at?: number;
-  updated_at?: number;
-}
-
-const POPULAR_FILE = "/usr/share/piloti/flathub-popular.json";
-const CATALOG_CACHE_DIR = ".cache/piloti";
-const CATALOG_CACHE_FILE = ".cache/piloti/flathub-catalog.json";
-const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const MIN_FULL_CATALOG_COUNT = 1000;
-const FLATHUB_PAGE_SIZE = 500;
-const FLATHUB_MAX_PAGES = 20;
-
-let popularHits: readonly FlathubPopularHit[] = [];
-let catalogUpdatedAt = 0;
-let catalogFromUserCache = false;
-let inFlightCatalogSync: Promise<{ updated: boolean; count: number }> | null = null;
-
-function compactFlathubHits(rawHits: unknown[]): FlathubPopularHit[] {
-  const byId = new Map<string, FlathubPopularHit>();
-  for (const item of rawHits) {
-    if (!item || typeof item !== "object") continue;
-    const h = item as Record<string, unknown>;
-    const appId = typeof h.app_id === "string" ? h.app_id.trim() : "";
-    const name = typeof h.name === "string" ? h.name.trim() : "";
-    if (!appId || !name || byId.has(appId)) continue;
-    const summary = typeof h.summary === "string" ? h.summary : undefined;
-    const icon = typeof h.icon === "string" ? h.icon : undefined;
-    const cats = Array.isArray(h.main_categories)
-      ? h.main_categories.filter((c): c is string => typeof c === "string")
-      : typeof h.main_categories === "string"
-        ? [h.main_categories]
-        : undefined;
-    const installs =
-      typeof h.installs_last_month === "number" && Number.isFinite(h.installs_last_month)
-        ? h.installs_last_month
-        : undefined;
-    const addedAt =
-      typeof h.added_at === "number" && Number.isFinite(h.added_at) ? h.added_at : undefined;
-    const updatedAt =
-      typeof h.updated_at === "number" && Number.isFinite(h.updated_at) ? h.updated_at : undefined;
-    byId.set(appId, {
-      app_id: appId,
-      name,
-      ...(summary ? { summary } : {}),
-      ...(icon ? { icon } : {}),
-      ...(cats && cats.length > 0 ? { main_categories: cats } : {}),
-      ...(installs !== undefined ? { installs_last_month: installs } : {}),
-      ...(addedAt !== undefined ? { added_at: addedAt } : {}),
-      ...(updatedAt !== undefined ? { updated_at: updatedAt } : {}),
-    });
-  }
-  return Array.from(byId.values());
-}
-
-/**
- * Reads the cached Flathub catalog (`~/.cache/piloti/flathub-catalog.json`)
- * if present, otherwise falls back to the shipped popular list (512 apps).
- */
-export async function loadPopularFlathubHits(piloti: Pick<Piloti, "files">): Promise<void> {
-  if (popularHits.length > 0) return;
-  const files = hostFiles(piloti);
-  for (const path of [CATALOG_CACHE_FILE, POPULAR_FILE]) {
-    try {
-      const text = (await files.readText(path)).match({
-        Ok: (t) => t,
-        Err: () => "",
-      });
-      if (!text) continue;
-      const parsed = JSON.parse(text) as { updatedAt?: unknown; hits?: unknown };
-      if (Array.isArray(parsed.hits) && parsed.hits.length > 0) {
-        popularHits = parsed.hits as FlathubPopularHit[];
-        if (path === CATALOG_CACHE_FILE) {
-          catalogFromUserCache = true;
-          catalogUpdatedAt = typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0;
-        }
-        return;
-      }
-    } catch {
-      // try fallback
-    }
-  }
-}
-
-/**
- * Downloads the full Flathub catalog into `~/.cache/piloti/flathub-catalog.json`
- * when the cache is missing, incomplete, or older than 24 hours.
- */
-export async function syncFlathubCatalog(
-  piloti: Pick<Piloti, "files"> & Partial<Pick<Piloti, "processes">>,
-  opts?: { force?: boolean; signal?: AbortSignal }
-): Promise<{ updated: boolean; count: number }> {
-  if (
-    !opts?.force &&
-    catalogFromUserCache &&
-    popularHits.length >= MIN_FULL_CATALOG_COUNT &&
-    Date.now() - catalogUpdatedAt < CATALOG_MAX_AGE_MS
-  ) {
-    return { updated: false, count: popularHits.length };
-  }
-  if (inFlightCatalogSync) return inFlightCatalogSync;
-
-  const run = async (): Promise<{ updated: boolean; count: number }> => {
-    const fetchPage = (page: number) =>
-      fetchFlathubJson<{ hits?: unknown[]; totalPages?: number }>(piloti, "/search", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ query: "", hits_per_page: FLATHUB_PAGE_SIZE, page }),
-        signal: opts?.signal,
-      });
-
-    const first = await fetchPage(1);
-    if (!first || !Array.isArray(first.hits) || first.hits.length === 0) {
-      return { updated: false, count: popularHits.length };
-    }
-
-    const allRaw: unknown[] = [...first.hits];
-    let complete = true;
-    const totalPages = Math.min(
-      typeof first.totalPages === "number" ? first.totalPages : 1,
-      FLATHUB_MAX_PAGES
-    );
-
-    for (let start = 2; start <= totalPages; start += 3) {
-      if (opts?.signal?.aborted) {
-        complete = false;
-        break;
-      }
-      const batch: Promise<{ hits?: unknown[] } | null>[] = [];
-      for (let p = start; p < start + 3 && p <= totalPages; p++) {
-        batch.push(fetchPage(p));
-      }
-      const pages = await Promise.all(batch);
-      for (const pageData of pages) {
-        if (pageData && Array.isArray(pageData.hits)) {
-          allRaw.push(...pageData.hits);
-        } else {
-          complete = false;
-        }
-      }
-    }
-
-    const compact = compactFlathubHits(allRaw);
-    if (compact.length === 0) {
-      return { updated: false, count: popularHits.length };
-    }
-
-    // A page missing (failed, or the app closed): show it if it is more than what
-    // there is, but never save it, so the next start downloads again.
-    if (!complete) {
-      if (compact.length <= popularHits.length) return { updated: false, count: popularHits.length };
-      popularHits = compact;
-      catalogFromUserCache = false;
-      return { updated: true, count: compact.length };
-    }
-
-    const now = Date.now();
-    popularHits = compact;
-    catalogUpdatedAt = now;
-    catalogFromUserCache = true;
-
-    try {
-      const files = hostFiles(piloti);
-      await files.createDir(CATALOG_CACHE_DIR);
-      await files.write(
-        CATALOG_CACHE_FILE,
-        new TextEncoder().encode(JSON.stringify({ updatedAt: now, hits: compact }))
-      );
-    } catch {
-      // Non-fatal: in-memory catalog is still updated.
-    }
-
-    return { updated: true, count: compact.length };
-  };
-
-  inFlightCatalogSync = run().finally(() => {
-    inFlightCatalogSync = null;
-  });
-  return inFlightCatalogSync;
-}
-
-/** Whether the whole catalog is here: searching it needs no request. */
-export function hasFullFlathubCatalog(): boolean {
-  return catalogFromUserCache && popularHits.length >= MIN_FULL_CATALOG_COUNT;
-}
-
-export function getPopularFlathubApps(
-  installedIds?: ReadonlySet<string>
-): FlatpakAppEntry[] {
-  return popularHits.filter((h) => h.app_id && h.name).map((hit) => ({
-    appId: hit.app_id,
-    name: hit.name,
-    description: hit.summary,
-    iconUrl: hit.icon,
-    mainCategories: hit.main_categories,
-    origin: "flathub",
-    installed: installedIds?.has(hit.app_id) ?? false,
-    installsLastMonth: hit.installs_last_month,
-    addedAt: hit.added_at,
-    updatedAt: hit.updated_at,
-  }));
-}
-
-/**
- * Flathub's API sends no CORS headers for the desktop's pages, so on Linux the
- * page's `fetch` is refused: `curl` asks instead (`piloti` given).
- */
-async function fetchFlathubJson<T>(
-  piloti: { processes?: Pick<Piloti["processes"], "run"> },
-  pathAndQuery: string,
-  init?: RequestInit
-): Promise<T | null> {
-  const endpoints =
-    typeof window !== "undefined" &&
-      (window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1")
-      ? [`/__flathub${pathAndQuery}`, `https://flathub.org/api/v2${pathAndQuery}`]
-      : [`https://flathub.org/api/v2${pathAndQuery}`, `/__flathub${pathAndQuery}`];
-
-  for (const url of endpoints) {
-    try {
-      const res = await fetch(url, init);
-      if (!res.ok) continue;
-      return (await res.json()) as T;
-    } catch {
-      // try next endpoint
-    }
-  }
-  if (!piloti.processes || init?.signal?.aborted) return null;
-  const argv = ["curl", "-sf", "--max-time", "30"];
-  for (const [name, value] of Object.entries((init?.headers ?? {}) as Record<string, string>)) {
-    argv.push("-H", `${name}: ${value}`);
-  }
-  if (typeof init?.body === "string") argv.push("--data-raw", init.body);
-  argv.push(`https://flathub.org/api/v2${pathAndQuery}`);
-  try {
-    const out = await runText({ processes: piloti.processes }, argv);
-    return out ? (JSON.parse(out) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function searchFlatpaks(
-  piloti: Piloti,
+  piloti: PackageHost,
   query: string,
   installedIds?: ReadonlySet<string>,
   signal?: AbortSignal
@@ -583,11 +333,11 @@ export async function searchFlatpaks(
 }
 
 async function runStreamingFlatpakCommand(
-  piloti: Piloti,
+  piloti: PackageHost,
   argv: string[],
-  onUpdate?: (update: FlatpakStreamUpdate) => void,
+  onUpdate?: (update: PackageProgress) => void,
   signal?: AbortSignal
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   if (signal?.aborted) {
     return { ok: false, canceled: true, error: "Canceled" };
   }
@@ -742,7 +492,7 @@ export interface FlatpakInstallPreview {
 }
 
 export async function probeFlatpakInstallRequirements(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string,
   remote = "flathub"
 ): Promise<FlatpakInstallPreview | null> {
@@ -798,7 +548,7 @@ export async function probeFlatpakInstallRequirements(
     const result = await Promise.race([
       Promise.all([
         readAll(proc.stdout),
-        proc.stderr.cancel().catch(() => {}),
+        readAll(proc.stderr),
         proc.exited.catch(() => null),
       ]).then(([stdout]) => stdout),
       timeout,
@@ -835,12 +585,12 @@ export async function probeFlatpakInstallRequirements(
 }
 
 export async function installFlatpakApp(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string,
   remote = "flathub",
-  onUpdate?: (update: FlatpakStreamUpdate) => void,
+  onUpdate?: (update: PackageProgress) => void,
   signal?: AbortSignal
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   if (!isSafeFlatpakRef(appId) || !isSafeFlatpakRef(remote)) {
     return { ok: false, error: "Invalid flatpak identifier" };
   }
@@ -857,15 +607,15 @@ export async function installFlatpakApp(
 }
 
 export async function uninstallFlatpakApp(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string,
   options?: {
     installation?: string;
     deleteData?: boolean;
-    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    onUpdate?: (update: PackageProgress) => void;
     signal?: AbortSignal;
   }
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   if (!isSafeFlatpakRef(appId)) {
     return { ok: false, error: "Invalid flatpak identifier" };
   }
@@ -932,16 +682,14 @@ export interface FlatpakAppDetails {
 
 const detailsCache = new Map<string, FlatpakAppDetails>();
 
-/** Fetches size, runtime, arch, and homepage metadata for a Flatpak app. */
 /** Finds Flatpak apps whose AppStream metadata declares support for `mimeType`. */
 export async function findFlatpaksByMimeType(
-  piloti: Pick<Piloti, "processes">,
+  piloti: Pick<PackageHost, "processes">,
   mimeType: string
 ): Promise<FlatpakAppEntry[]> {
   const target = mimeType.trim().toLowerCase();
   if (!target) return [];
 
-  if (getEngine().capabilities.systemServices) {
     const py = `
 import glob, gzip, json, os, sys, xml.etree.ElementTree as ET
 mime = sys.argv[1].lower()
@@ -994,36 +742,13 @@ print(json.dumps(out[:50]))
     } catch {
       // fall through to keyword fallback
     }
-  }
 
-  // Fallback / browser demo: match popular hits by MIME subtype keywords
-  const sub = target.split("/")[1] ?? target;
-  const keywords = sub.includes("spreadsheet")
-    ? ["spreadsheet", "calc", "excel", "office"]
-    : sub.includes("document") || sub.includes("word")
-      ? ["document", "writer", "word", "office"]
-      : sub.includes("presentation")
-        ? ["presentation", "impress", "office"]
-        : [sub.replace(/^vnd\./, "").split(".")[0] || sub];
-
-  return popularHits
-    .filter((h) => {
-      const hay = `${h.name} ${h.summary ?? ""} ${h.app_id}`.toLowerCase();
-      return keywords.some((k) => k && hay.includes(k));
-    })
-    .slice(0, 20)
-    .map((hit) => ({
-      appId: hit.app_id,
-      name: hit.name,
-      description: hit.summary ?? "",
-      origin: "flathub",
-      installed: false,
-      ...(hit.icon ? { iconUrl: hit.icon } : {}),
-    }));
+  return guessAppsByMimeType(target);
 }
 
+/** Fetches size, runtime, arch, and homepage metadata for a Flatpak app. */
 export async function getFlatpakAppDetails(
-  piloti: Pick<Piloti, "processes">,
+  piloti: Pick<PackageHost, "processes">,
   appId: string,
   installed: boolean,
   remote = "flathub"
@@ -1032,55 +757,44 @@ export async function getFlatpakAppDetails(
   const cached = detailsCache.get(cacheKey);
   if (cached) return cached;
 
+  // A remote set up for both the user and the system makes flatpak ask which.
+  const commands = installed
+    ? [["info", appId]]
+    : [["remote-info", "--user", remote, appId], ["remote-info", "--system", remote, appId]];
+  let details: FlatpakAppDetails = {};
+  for (const argv of commands) {
+    const out = await runText(piloti, [...IN_ENGLISH, "flatpak", ...argv]);
+    if (!out) continue;
+    details = parseFlatpakInfo(out);
+    break;
+  }
+  const known = Object.keys(details).length > 0;
+  details.homepage ??= await fetchFlathubHomepage(piloti, appId);
+  // Offline, or an app that went away: asked again next time.
+  if (known) detailsCache.set(cacheKey, details);
+  return details;
+}
+
+/** What `flatpak info` and `flatpak remote-info` print, asked in English. */
+export function parseFlatpakInfo(out: string): FlatpakAppDetails {
   const details: FlatpakAppDetails = {};
-  if (getEngine().capabilities.systemServices) {
-    try {
-      const argv = installed
-        ? [...IN_ENGLISH, "flatpak", "info", appId]
-        : [...IN_ENGLISH, "flatpak", "remote-info", remote || "flathub", appId];
-      const res = await piloti.processes.run(argv);
-      const out = res.match({
-        Ok: (ran) => (ran.code === 0 ? ran.stdout ?? "" : ""),
-        Err: () => "",
-      });
-      for (const line of out.split("\n")) {
-        const idx = line.indexOf(":");
-        if (idx <= 0) continue;
-        const key = line.slice(0, idx).trim().toLowerCase();
-        const val = line.slice(idx + 1).trim();
-        if (!val) continue;
-        if (key === "installed" || key === "installed size") {
-          details.installedSize = val;
-        } else if (key === "download" || key === "download size") {
-          details.downloadSize = val;
-        } else if (key === "runtime") {
-          details.runtime = val;
-        } else if (key === "arch") {
-          details.arch = val;
-        } else if (key === "homepage" || key === "url") {
-          details.homepage = val;
-        }
-      }
-    } catch {
-      // ignore flatpak info errors
-    }
+  for (const line of out.split("\n")) {
+    const idx = line.indexOf(":");
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim().toLowerCase();
+    const val = line.slice(idx + 1).trim();
+    if (!val) continue;
+    if (key === "installed" || key === "installed size") details.installedSize = val;
+    else if (key === "download" || key === "download size") details.downloadSize = val;
+    else if (key === "runtime") details.runtime = val;
+    else if (key === "arch") details.arch = val;
+    else if (key === "homepage" || key === "url") details.homepage = val;
   }
-
-  if (!details.homepage) {
-    const appstream = await fetchFlathubJson<{
-      urls?: { homepage?: string };
-    }>(piloti, `/appstream/${encodeURIComponent(appId)}`);
-    if (appstream?.urls?.homepage) {
-      details.homepage = appstream.urls.homepage;
-    }
-  }
-
-  detailsCache.set(cacheKey, details);
   return details;
 }
 
 export async function getFlatpakPermissions(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string
 ): Promise<FlatpakPermissionsState> {
   const merged: FlatpakPermissionsState = { ...DEFAULT_FLATPAK_PERMISSIONS };
@@ -1113,7 +827,7 @@ export async function getFlatpakPermissions(
 }
 
 export async function setFlatpakPermissionOverride(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string,
   permission: keyof FlatpakPermissionsState,
   enabled: boolean
@@ -1158,57 +872,40 @@ export interface FlatpakUpdateEntry {
   branch?: string;
 }
 
-export interface AptUpdatePackage {
-  name: string;
-  currentVersion?: string;
-  newVersion?: string;
-  architecture?: string;
-}
-
+/** Rejects when the remotes could not be asked: that is not "up to date". */
 export async function listFlatpakUpdates(
-  piloti: Piloti
+  piloti: Pick<PackageHost, "processes">
 ): Promise<FlatpakUpdateEntry[]> {
-  try {
-    const res = await piloti.processes.run([
-      "flatpak",
-      "remote-ls",
-      "--updates",
-      "--columns=application,name,version,branch",
-    ]);
-    return res.match({
-      Ok: (ran) => {
-        if (ran.code !== 0 || !ran.stdout) return [];
-        const entries: FlatpakUpdateEntry[] = [];
-        for (const line of ran.stdout.split(/\r?\n/)) {
-          const trimmed = line.trim();
-          if (!trimmed) continue;
-          const cols = trimmed.split("\t").map((c) => c.trim());
-          const appId = cols[0];
-          if (!appId || appId.toLowerCase() === "application") continue;
-          entries.push({
-            appId,
-            name: cols[1] || appId,
-            version: cols[2] || undefined,
-            branch: cols[3] || undefined,
-          });
-        }
-        return entries;
-      },
-      Err: () => [],
-    });
-  } catch {
-    return [];
+  const res = await piloti.processes.run([
+    "flatpak",
+    "remote-ls",
+    "--updates",
+    "--columns=application,name,version,branch",
+  ]);
+  const ran = res.match<{ code?: number; stdout: string; stderr: string }>({
+    Ok: (r) => ({ code: r.code, stdout: r.stdout, stderr: r.stderr }),
+    Err: (error) => ({ code: 1, stdout: "", stderr: String(error) }),
+  });
+  if (ran.code !== 0) {
+    throw new Error(cleanFlatpakOutputLine(ran.stderr.trim().split("\n").pop() ?? "") || `Exit ${ran.code}`);
   }
+  const entries: FlatpakUpdateEntry[] = [];
+  for (const line of ran.stdout.split(/\r?\n/)) {
+    const [appId, name, version, branch] = line.split("\t").map((c) => c.trim());
+    if (!appId || appId.toLowerCase() === "application") continue;
+    entries.push({ appId, name: name || appId, version: version || undefined, branch: branch || undefined });
+  }
+  return entries;
 }
 
 export async function updateFlatpakApp(
-  piloti: Piloti,
+  piloti: PackageHost,
   appId: string,
   options?: {
-    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    onUpdate?: (update: PackageProgress) => void;
     signal?: AbortSignal;
   }
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   if (!isSafeFlatpakRef(appId)) {
     return { ok: false, error: "Invalid flatpak identifier" };
   }
@@ -1221,12 +918,12 @@ export async function updateFlatpakApp(
 }
 
 export async function updateAllFlatpaks(
-  piloti: Piloti,
+  piloti: PackageHost,
   options?: {
-    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    onUpdate?: (update: PackageProgress) => void;
     signal?: AbortSignal;
   }
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   return runStreamingFlatpakCommand(
     piloti,
     ["flatpak", "update", "-y"],
@@ -1235,127 +932,15 @@ export async function updateAllFlatpaks(
   );
 }
 
-export function parseAptUpgradableOutput(stdout: string): AptUpdatePackage[] {
-  const items: AptUpdatePackage[] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("Listing")) continue;
-    // Example: libgtk-4-1/stable 4.14.4+ds-1 amd64 [upgradable from: 4.14.2+ds-1]
-    const match = trimmed.match(
-      /^([^\s/]+)\/[^\s]+\s+(\S+)\s+(\S+)(?:\s+\[upgradable from:\s*([^\]]+)\])?/i
-    );
-    if (match) {
-      items.push({
-        name: match[1],
-        newVersion: match[2],
-        architecture: match[3],
-        currentVersion: match[4]?.trim(),
-      });
-    }
-  }
-  return items;
-}
-
-export async function listAptUpdates(
-  piloti: Piloti
-): Promise<AptUpdatePackage[]> {
-  try {
-    const res = await piloti.processes.run([...IN_ENGLISH, "apt", "list", "--upgradable"]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0 && ran.stdout ? parseAptUpgradableOutput(ran.stdout) : [],
-      Err: () => [],
-    });
-  } catch {
-    return [];
-  }
-}
-
-export async function runAptUpdateAndFlatpakRefresh(
-  piloti: Piloti
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const res = await piloti.processes.run([
-      "sh",
-      "-c",
-      `(${aptAdminScript("update")}) && flatpak update --appstream -y`,
-    ]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0
-          ? { ok: true }
-          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
-      Err: (err) => ({ ok: false, error: String(err) }),
-    });
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-}
-
-export async function runAptUpgrade(
-  piloti: Piloti
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const res = await piloti.processes.run(["sh", "-c", aptAdminScript("upgrade")]);
-    return res.match({
-      Ok: (ran) =>
-        ran.code === 0
-          ? { ok: true }
-          : { ok: false, error: ran.stderr?.trim() || `Exited ${ran.code}` },
-      Err: (err) => ({ ok: false, error: String(err) }),
-    });
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-}
-
-/** Plain `Progress:` lines: the fancy bar needs a scrolling region. */
-const aptInstallArgv = (target: string) => [
-  "pkexec", "apt", "-o", "Dpkg::Progress-Fancy=0", "-o", "APT::Color=0", "install", "-y", "--", target,
-];
-
-/** Installs a Debian APT package by name. Needs polkit (`pkexec`). */
-export async function installAptPackage(
-  piloti: Piloti,
-  packageName: string,
-  onUpdate?: (update: FlatpakStreamUpdate) => void,
-  signal?: AbortSignal
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
-  const pkg = packageName.trim();
-  if (!pkg || !/^[a-z0-9][a-z0-9+.-]+$/i.test(pkg)) {
-    return { ok: false, error: "Invalid APT package name" };
-  }
-  return runStreamingFlatpakCommand(piloti, aptInstallArgv(pkg), onUpdate, signal);
-}
-
-/** Installs a local `.deb` file through apt (resolves its dependencies). Needs polkit (`pkexec`). */
-export async function installDebPackage(
-  piloti: Piloti,
-  debPath: string,
-  onUpdate?: (update: FlatpakStreamUpdate) => void,
-  signal?: AbortSignal
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
-  if (
-    !debPath ||
-    debPath.startsWith("-") ||
-    /[\0\r\n]/.test(debPath) ||
-    !(debPath.startsWith("/") || debPath.startsWith("./") || debPath.startsWith("../")) ||
-    !debPath.toLowerCase().endsWith(".deb")
-  ) {
-    return { ok: false, error: "Invalid local .deb package path" };
-  }
-  return runStreamingFlatpakCommand(piloti, aptInstallArgv(debPath), onUpdate, signal);
-}
-
 /** Installs a `.flatpakref` / `.flatpak` file for the current user. */
 export async function installFlatpakFile(
-  piloti: Piloti,
+  piloti: PackageHost,
   filePath: string,
   options?: {
-    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    onUpdate?: (update: PackageProgress) => void;
     signal?: AbortSignal;
   }
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   if (!filePath || filePath.startsWith("-") || /[\0\r\n]/.test(filePath)) {
     return { ok: false, error: "Invalid flatpak file path" };
   }
@@ -1369,12 +954,12 @@ export async function installFlatpakFile(
 
 /** Refreshes Flatpak AppStream metadata without requiring root privileges. */
 export async function refreshFlatpakAppstream(
-  piloti: Piloti,
+  piloti: PackageHost,
   options?: {
-    onUpdate?: (update: FlatpakStreamUpdate) => void;
+    onUpdate?: (update: PackageProgress) => void;
     signal?: AbortSignal;
   }
-): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+): Promise<PackageResult> {
   return runStreamingFlatpakCommand(
     piloti,
     ["flatpak", "update", "--appstream", "-y"],
@@ -1383,4 +968,156 @@ export async function refreshFlatpakAppstream(
   );
 }
 
-export { DEFAULT_FLATPAK_PERMISSIONS, type FlatpakPermissionsState };
+const ID = "flatpak";
+
+export const flathubIconUrl = (appId: string): string =>
+  `https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/${appId}.png`;
+
+/** A Flatpak app as App Market lists it. */
+export const flatpakEntry = ({ appId, name, description, iconUrl, ...rest }: FlatpakAppEntry): PackageEntry => ({
+  ...rest,
+  source: ID,
+  id: appId,
+  name,
+  summary: description,
+  kind: "app",
+  launchId: appId,
+  iconUrl: iconUrl ?? flathubIconUrl(appId),
+});
+
+/** The info pane's lines about an app. */
+export const flatpakDetails = (entry: PackageEntry, details: FlatpakAppDetails) => ({
+  homepage: details.homepage,
+  page: { label: "Flathub", url: `https://flathub.org/apps/${encodeURIComponent(entry.id)}` },
+  facts: [
+    { label: "Platform", value: details.arch ? `Flatpak · ${details.arch}` : "Flatpak" },
+    ...(details.runtime ? [{ label: "Runtime", value: details.runtime }] : []),
+    ...(details.installedSize || details.downloadSize
+      ? [{ label: "Size", value: (details.installedSize ?? details.downloadSize)! }]
+      : []),
+    { label: "Remote", value: entry.origin ?? "flathub" },
+  ],
+});
+
+/** The same in the demo, where only the commands are made up. */
+export const flathubCatalog = (host: PackageHost): NonNullable<PackageSource["catalog"]> => ({
+  load: () => loadPopularFlathubHits(host),
+  sync: (options) => syncFlathubCatalog(host, options),
+  complete: hasFullFlathubCatalog,
+  entries: () => getPopularFlathubApps().map(flatpakEntry),
+});
+
+export function describeFlatpakAction(action: Parameters<PackageSource["describe"]>[0]): string {
+  switch (action.kind) {
+    case "install":
+      return `flatpak install --user -y ${action.entry.origin ?? "flathub"} ${action.entry.id}`;
+    case "remove":
+      return `flatpak uninstall -y ${action.deleteData ? "--delete-data " : ""}${action.entry.id}`;
+    case "update":
+      return `flatpak update -y ${action.id}`;
+    case "update-all":
+      return "flatpak update -y";
+    case "refresh":
+      return "flatpak update --appstream -y";
+    case "install-file":
+      return `flatpak install --user -y ${action.path}`;
+    case "repair":
+      return "flatpak repair --user";
+  }
+}
+
+export function createFlatpakSource(host: PackageHost): PackageSource {
+  let hasUserFlathub = false;
+
+  /** The status line shows what flatpak says, without its table and its bars. */
+  const follow = ({ onUpdate, signal }: PackageRunOptions) => ({
+    signal,
+    onUpdate: (update: PackageProgress) =>
+      onUpdate?.({
+        ...update,
+        status: isFlatpakTableLine(update.line) ? "" : formatFlatpakStatusMessage(update.line),
+      }),
+  });
+
+  return {
+    id: ID,
+    name: "Flatpak",
+    title: "Applications",
+    can: { links: ["appstream", "flatpak"], deleteData: "Remove application data", installFile: ["flatpak", "flatpakref"] },
+    catalog: flathubCatalog(host),
+    permissions: {
+      read: (id) => getFlatpakPermissions(host, id),
+      set: (id, key, enabled) => setFlatpakPermissionOverride(host, id, key, enabled),
+    },
+
+    async probe() {
+      const caps = await probeFlatpakCapabilities(host);
+      hasUserFlathub = caps.hasUserFlathub;
+      return { available: caps.available, install: { source: "debian", id: "flatpak" } };
+    },
+    listInstalled: async () => (await listInstalledFlatpaks(host)).map(flatpakEntry),
+    listUpdates: async () =>
+      (await listFlatpakUpdates(host)).map(({ appId, ...rest }) => ({ id: appId, ...rest })),
+    search: async (query, signal) =>
+      (await searchFlatpaks(host, query, undefined, signal)).map(flatpakEntry),
+    details: async (entry) =>
+      flatpakDetails(entry, await getFlatpakAppDetails(host, entry.id, entry.installed, entry.origin)),
+    listRuntimes: () => listFlatpakRuntimes(host),
+    findByMimeType: async (mimeType) => (await findFlatpaksByMimeType(host, mimeType)).map(flatpakEntry),
+
+    async plan(action) {
+      // Opening a file says what it is, not that it should be installed.
+      if (action.kind === "install-file") return { ...SIMPLE_PLAN, confirm: true };
+      if (action.kind !== "install") return SIMPLE_PLAN;
+      const preview = await probeFlatpakInstallRequirements(host, action.entry.id, action.entry.origin);
+      if (!preview) return SIMPLE_PLAN;
+      return {
+        ...SIMPLE_PLAN,
+        confirm: preview.requiresRuntime,
+        changes: preview.items.map((item) => ({
+          name: item.ref,
+          change: "install",
+          ...(item.branch ? { to: item.branch } : {}),
+          ...(item.downloadSize ? { size: item.downloadSize } : {}),
+        })),
+      };
+    },
+
+    describe: describeFlatpakAction,
+
+    async run(action, options = {}) {
+      const opts = follow(options);
+      switch (action.kind) {
+        case "install": {
+          const remote = action.entry.origin ?? "flathub";
+          if (remote === "flathub" && !hasUserFlathub) {
+            opts.onUpdate({ line: "Adding Flathub user remote…", progress: null });
+            hasUserFlathub = await ensureFlathubRemote(host);
+          }
+          return installFlatpakApp(host, action.entry.id, remote, opts.onUpdate, opts.signal);
+        }
+        case "remove":
+          return uninstallFlatpakApp(host, action.entry.id, {
+            installation: action.entry.installation,
+            deleteData: action.deleteData,
+            ...opts,
+          });
+        case "update":
+          detailsCache.delete(`${action.id}:1`);
+          return updateFlatpakApp(host, action.id, opts);
+        case "update-all":
+          detailsCache.clear();
+          return updateAllFlatpaks(host, opts);
+        case "refresh": {
+          const result = await refreshFlatpakAppstream(host, opts);
+          if (result.ok) await syncFlathubCatalog(host, { force: true }).catch(() => undefined);
+          return result;
+        }
+        case "install-file":
+          return installFlatpakFile(host, action.path, opts);
+        case "repair":
+          return { ok: false, error: _("Command failed") };
+      }
+    },
+  };
+}

@@ -6,7 +6,6 @@ export * from "./wallpaper";
 export * from "./system-wallpapers";
 export * from "./hardware";
 export * from "./dbus-services";
-export * from "./flatpak";
 export * from "@/core/system/gnome-background";
 export * from "./xwayland";
 export * from "./autostart";

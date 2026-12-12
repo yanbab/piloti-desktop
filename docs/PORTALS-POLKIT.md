@@ -185,7 +185,7 @@ marked (?) are unverified on the VM.
 | Audio volume | Settings, panel | `wpctl`, `pactl` | |
 | Battery, power profiles, brightness | Settings, panel | UPower, power-profiles-daemon, `brightnessctl` | |
 | Media keys / MPRIS | panel | `playerctl` | |
-| Install and update | Applications app | `apt` via `pkexec`, `flatpak` | PackageKit planned |
+| Install and update | App Market | `apt` via `pkexec piloti-packages`, `flatpak` | see LINUX.md, System packages |
 | X11 apps | Domicile | `xwayland-satellite`, `xhost` | root apps need `xhost` |
 | Login | `greetd` greeter (own) / SDDM on the VM | SDDM or greetd | |
 | Keyboard layouts | Settings writes Domicile config | `/etc/default/keyboard` | |
@@ -199,7 +199,7 @@ marked (?) are unverified on the VM.
 | 2 | Passwordless `apt update` / `apt upgrade` for sudo users (section 8) | S | Asked by the user |
 | 3 | Give the file chooser Folders' places, address bar and gvfs | S-M | Most visible inconsistency |
 | 4 | Shared `FolderBrowser` pane used by Folders, portal chooser and the browser's file picker | M-L | Ends the duplicated list code |
-| 5 | PackageKit instead of `pkexec apt` for updates | M | Fewer prompts, progress, polkit rules per action |
+| 5 | Done without PackageKit: own helper and polkit action (LINUX.md, System packages) | | Progress, cancel, exact simulation |
 | 6 | Own polkit agent in a separate process | M | Consistent look and sizing; high review cost |
 | 7 | Bluetooth pane (BlueZ), D-Bus for network | M each | Gaps in Settings |
 | 8 | Own portal daemon | L | Only if Domicile lacks an interface |
@@ -219,6 +219,6 @@ Exact command lines only, no wildcards: with `*`, a user could pass
 maintainer scripts as root, so this is "sudo users may update the system
 without a password", which is a policy choice. Piloti's code must then call
 `sudo -n apt-get update` (falling back to `pkexec`) instead of `pkexec apt update`
-(`ApplicationsApp.tsx`, `platform/native/flatpak.ts`). The alternative for
+(`core/packages/debian.ts`). The alternative for
 GUI use is PackageKit with a polkit rule granting
 `org.freedesktop.packagekit.system-update` to `sudo` members (item 5).

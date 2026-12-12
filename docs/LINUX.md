@@ -106,10 +106,29 @@ Design and security choices:
 
 `/etc/sudoers.d/piloti-apt` (mode 0440, checked with `visudo -cf` by the
 `.deb`'s postinst, which removes it if it is not valid) lets the `sudo` group run
-exactly `apt-get update` and `apt-get -y upgrade`, no wildcard. Applications
-runs them through `sudo -n` when `sudo -n -l` says no password is needed, and
-through `pkexec` otherwise (`core/apt/apt-privilege.ts`). Installing a package
-still asks for the administrator's password.
+exactly `apt-get update` and `apt-get -y upgrade`, no wildcard. App Market runs
+the first through `sudo -n` when `sudo -n -l` says no password is needed, and
+through `pkexec` otherwise (`core/apt/apt-privilege.ts`). It no longer uses the
+second: everything that changes packages goes through the helper below, and asks.
+
+## System packages
+
+App Market installs, updates and removes Debian packages with apt
+(`core/packages/debian.ts`), not PackageKit: apt is always there, and its
+simulation (`apt-get -s`) says exactly what will change, which is shown first.
+
+- Changes run `/usr/libexec/piloti-desktop/piloti-packages` (Python) with
+  `pkexec`: the polkit action `org.piloti.desktop.packages` asks for an
+  administrator's password each time. The helper knows a few verbs, checks the
+  names and passes them after `--`.
+- It downloads first (can be canceled), then runs dpkg, which nothing stops:
+  closing App Market does not leave a package half installed.
+- It asks nothing: a changed configuration file is kept (`--force-confdef
+  --force-confold`). It waits 60 s for the lock of another apt.
+- An interrupted installation (`dpkg --audit`) shows a Repair button:
+  `dpkg --configure -a`, then `apt-get -f install`.
+- Essential packages are refused, by App Market and by `apt-get -y` itself;
+  removing `piloti-desktop` or `domicile` shows a warning.
 
 Root apps (Synaptic) draw through X: Piloti grants `si:localuser:root` on its
 Xwayland display with `xhost` (`x11-xserver-utils`).
@@ -170,7 +189,7 @@ CLI or a private file. Each move is a port with a native and a demo adapter.
 | Time, locale, hostname, user | files or none | `timedate1`, `locale1`, `hostname1`, AccountsService |
 | Open or reveal folders | spawns `nautilus` | `org.freedesktop.FileManager1`, OpenURI |
 | Launcher search | own index | `org.gnome.Shell.SearchProvider2` |
-| Install, update | `flatpak`, `apt` | PackageKit; keep `flatpak` |
+| Install, update | `flatpak`, `apt` (see System packages) | done |
 | Trash, recents, thumbnails | XDG specs | done |
 | Keyboard layouts | Domicile config (Settings ▸ Keyboard writes it and `/etc/default/keyboard`; `check-keyboard.py` repairs it at login) | mirror `input-sources` |
 | Calendar | none | Evolution Data Server (optional) |

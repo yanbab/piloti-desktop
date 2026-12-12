@@ -1,4 +1,4 @@
-/** What Piloti shows and sets for a Flatpak app (`engine-native/flatpak.ts` reads it). */
+/** What Piloti shows and sets for a Flatpak app (`core/packages/flatpak.ts` reads it). */
 export interface FlatpakPermissionsState {
   network: boolean;
   homeFiles: boolean;

@@ -9,6 +9,8 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Not possible, or not yet. */
+  confirmDisabled?: boolean;
   /** Use fixed positioning for shell-level overlays (e.g. Dock, Desktop). */
   fixed?: boolean;
   children?: React.ReactNode;
@@ -26,6 +28,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   destructive = false,
+  confirmDisabled = false,
   fixed = false,
   children,
   onConfirm,
@@ -52,6 +55,7 @@ export function ConfirmDialog({
         <Button
           type="button"
           variant={destructive ? "destructive" : "default"}
+          disabled={confirmDisabled}
           onClick={onConfirm}
         >
           {confirmLabel}

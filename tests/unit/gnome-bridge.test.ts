@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { parseFlatpakListOutput, parseFlatpakSearchOutput } from "@/core/packages/flatpak";
 import {
-  parseFlatpakListOutput,
-  parseFlatpakSearchOutput,
   parseGtk4HintFontMetrics,
   upsertGtkSettingsIni,
 } from "@/platform/native";

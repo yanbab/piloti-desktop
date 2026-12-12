@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseFlatpakRuntimes } from "@/platform/native/flatpak";
+import { parseFlatpakRuntimes } from "@/core/packages/flatpak";
 
 describe("parseFlatpakRuntimes", () => {
   test("counts the apps of each runtime, most used first", () => {

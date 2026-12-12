@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { normalizePosixPath } from "@/platform/native/vfs";
-import { installDebPackage, installFlatpakFile } from "@/platform/native/flatpak";
+import { installFlatpakFile } from "@/core/packages/flatpak";
 import { escapePkillPattern, killAppProcesses } from "@/platform/shared/system-commands";
 import type { Piloti } from "@/platform/shared/piloti";
 
@@ -55,21 +55,15 @@ describe("security guards", () => {
     expect(c2).toEqual([]);
   });
 
-  test("installDebPackage and installFlatpakFile reject option-like or invalid paths and pass --", async () => {
+  test("installFlatpakFile rejects option-like paths and passes --", async () => {
     const { piloti, calls } = mockPilotiRun();
 
-    expect((await installDebPackage(piloti, "-oAPT::Update=1.deb")).ok).toBe(false);
-    expect((await installDebPackage(piloti, "vim")).ok).toBe(false);
-    expect((await installDebPackage(piloti, "/tmp/not-a-deb.txt")).ok).toBe(false);
     expect((await installFlatpakFile(piloti, "-y")).ok).toBe(false);
     expect(calls).toEqual([]);
 
-    expect((await installDebPackage(piloti, "/tmp/pkg.deb")).ok).toBe(true);
     expect((await installFlatpakFile(piloti, "/tmp/app.flatpakref")).ok).toBe(true);
     expect(calls).toEqual([
-      // apt and flatpak run in a pseudo-terminal when python3 is there.
-      ["sh", "-c", 'command -v "$1"', "sh", "python3"],
-      ["pkexec", "apt", "-o", "Dpkg::Progress-Fancy=0", "-o", "APT::Color=0", "install", "-y", "--", "/tmp/pkg.deb"],
+      // In a pseudo-terminal when python3 is there.
       ["sh", "-c", 'command -v "$1"', "sh", "python3"],
       ["flatpak", "install", "--user", "-y", "--", "/tmp/app.flatpakref"],
     ]);

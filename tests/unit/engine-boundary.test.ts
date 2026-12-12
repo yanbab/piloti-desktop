@@ -39,12 +39,12 @@ describe("engine boundary", () => {
 /**
  * Command lines live in the engines: UI code calls a named function
  * (`engine/system-commands.ts`) and never runs a program itself. The plain
- * backends (`core/apps/`) take their host as an argument and may.
+ * backends (`core/apps/`, `core/packages/`) take their host as an argument and may.
  */
 describe("process boundary", () => {
   it("only engine code runs programs", () => {
     const offenders = sources(SRC)
-      .filter((file) => !file.startsWith(path.join(SRC, "core/apps/")))
+      .filter((file) => !/^core\/(apps|packages)\/|^core\/util\/run-command\.ts$/.test(path.relative(SRC, file)))
       .filter((file) => /\bprocesses\??\s*\.(run|spawn|launch)\(/.test(code(file)))
       .map((file) => path.relative(SRC, file));
     expect(offenders).toEqual([]);
@@ -156,8 +156,9 @@ describe("engine kind", () => {
 
 /** A backend an app module can run: no React, no state, nothing of the shell. */
 describe("plain backend boundary", () => {
-  it("core/apps imports no React, UI or platform", () => {
-    const offenders = sources(path.join(SRC, "core/apps"))
+  it("core/apps and core/packages import no React, UI or platform", () => {
+    const offenders = ["core/apps", "core/packages"]
+      .flatMap((dir) => sources(path.join(SRC, dir)))
       .filter((file) => /from "(react|@\/(ui|shell|apps|platform)\/)/.test(code(file)))
       .map((file) => path.relative(SRC, file));
     expect(offenders).toEqual([]);
@@ -212,5 +213,15 @@ describe("layers", () => {
       ...importers("shell", "platform/(native|web)", { types: false }),
       ...importers("apps", "platform/(native|web)", { types: false }),
     ]).toEqual([]);
+  });
+});
+
+/** App Market asks what a source can do, never which one it is. */
+describe("package sources", () => {
+  it("App Market names no source and runs none of their code", () => {
+    const offenders = sources(path.join(SRC, "apps/applications"))
+      .filter((file) => /=== "(flatpak|debian)"|packages\/(debian|apt-parse|flathub-catalog)"/.test(code(file)))
+      .map((file) => path.relative(SRC, file));
+    expect(offenders).toEqual([]);
   });
 });
