@@ -58,7 +58,7 @@ in `piloti-macos.css`.
 | Area | Files |
 |---|---|
 | Window manager, frame | `shell/windows/WindowManager.tsx`, `ui/components/ui/window.tsx`; window contents: `WindowBody.tsx` and `*Surface.tsx` |
-| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` and `builtinExecMap` in `ui/context/WindowsContext.tsx` |
+| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` in `ui/context/windows/use-launching.ts`, `BUILTIN_BY_COMMAND` in `core/windows/launch-plan.ts` |
 | Menus | `shell/menubar/MenuBar.tsx`, `ui/components/elements/AppMenuItems.tsx`, `publishWindowMenuState` (`platform/shared/app-bridge.ts`) |
 | Popups (one at a time) | `ui/hooks/popup-layer.ts` |
 | Right-click menus of files (keys, kept on screen) | `ui/components/ui/point-menu.tsx` |
@@ -75,7 +75,7 @@ in `piloti-macos.css`.
 | Folder views | `ui/components/ui/folder-icon-view.tsx`, `ui/hooks/{use-folder-ops,use-external-file-drop,use-launcher-items}.ts`, `core/files/folder-items.ts` |
 | Icons ([details](#icons)) | `core/xdg/xdg-icon-theme.ts`, `core/icons/{icon-accent-tint,shell-icon-names}.ts` |
 | UI symbols ([details](./SYMBOLIC-ICONS.md)) | `ui/components/ui/symbolic-icon.tsx`, `core/icons/symbolic-icons.ts` |
-| Web browser | `WebViewSurface.tsx`, `BrowserTabsSurface.tsx`, `BrowserTabBar.tsx`; tabs as layout trees (`core/windows/layout/`, held in `WindowsContext.tsx`). A tab is a Domicile browser window; iframes must not move on reorder |
+| Web browser | `WebViewSurface.tsx`, `BrowserTabsSurface.tsx`, `BrowserTabBar.tsx`; tabs as layout trees (`core/windows/layout/`, held in `WindowsContext.tsx`, actions in `ui/context/windows/use-browser-tabs.ts`). A tab is a Domicile browser window; iframes must not move on reorder |
 | Settings | `ui/context/SettingsContext.tsx`, `piloti-settings-ini.ts` |
 | Separate apps | `apps/module-app.tsx` (module runtime); hosts in `platform/shared/app-{shell,module}-host.ts`; `core/apps/module-channel.ts`; list in `core/data/app-modules.ts` |
 | App chrome | `ui/components/elements/` (`AppWindow`, `HeaderBar`, `AppSplitView`…), fed by `shell/windows/WindowAppChrome.tsx`. Apps only lay out content (`tests/unit/app-styling.test.ts`) |

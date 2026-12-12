@@ -1,73 +1,30 @@
-import { STARTUP_TIMEOUT_MS } from "@/core/apps/startup-notification";
-import { getWorkArea } from "@/core/windows/window-presentation";
-import { entryCommand } from "@/core/apps/entry-command";
 import { killAppProcesses, launchDesktopCommand } from "@/platform/shared/system-commands";
-import { readVfsStateJson, VFS_STATE_PATHS, writeVfsStateJson } from "@/core/state/vfs-state";
-import { logAppLaunch } from "@/core/util/perf-log";
+import { nextShellWindowNumber } from "./windows/shell-window-id";
 import * as React from "react";
 import { useDisplays } from "@domicile-desktop/react/displays";
 import { usePiloti } from "@/platform/shared/piloti";
-import { AppReuse } from "@domicile-desktop/sdk/desktop/browser";
 import { useWatch } from "@domicile-desktop/react/use-watch";
 import { useFocusedWindow, useWindows } from "@domicile-desktop/react/windows";
-import {
-  type WindowRequest,
-  WindowRequestKind,
-  WindowState,
-} from "@domicile-desktop/sdk/window-state";
-import {
-  APP_CATALOG,
-} from "@/core/data/catalog";
-import { APP_MODULES, demoAppModuleUrl, resolveAppModuleByUrl } from "@/core/data/app-modules";
+import { type WindowRequest } from "@domicile-desktop/sdk/window-state";
+import { APP_CATALOG } from "@/core/data/catalog";
+import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { restoreModuleWindows } from "@/ui/context/windows/restore-modules";
-import {
-  DOCUMENT_SCOPED_APP_IDS,
-  lookupSpatialWindowBounds,
-} from "@/core/windows/spatial-window-bounds";
-import {
-  openAppModule, sendToAppModule, tellModulesMoved,
-} from "@/platform/shared/desktop-integration";
+import { DOCUMENT_SCOPED_APP_IDS } from "@/core/windows/spatial-window-bounds";
+import { tellModulesMoved } from "@/platform/shared/desktop-integration";
 import { getRunIn } from "@/core/windows/run-mode";
-import { BUILTIN_BY_COMMAND, createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
-import { clientRequestChange, type ClientRequest } from "@/core/windows/client-requests";
-import { closedWindow, reopenOptions, type ClosedWindow } from "@/core/windows/closed-windows";
-import { commandInTerminal, shellLine } from "@/core/windows/command-line";
+import { closedWindow, type ClosedWindow } from "@/core/windows/closed-windows";
 import { focusAfterChange, focusOnWorkspace, rootSurface } from "@/core/windows/focus";
-import { planOpenUrl } from "@/core/windows/open-url";
-import { placeNewWindow } from "@/core/windows/place-window";
-import { newShellWindow } from "@/core/windows/new-shell-window";
 import { mruForget, mruRaise } from "@/core/windows/mru";
 import { rememberBounds } from "@/core/windows/remember-bounds";
 import type { WindowPlacement } from "@/core/windows/types";
 import { moveToWorkspace, removeWorkspace as planWorkspaceRemoval, workspaceAt } from "@/core/windows/workspaces";
-import {
-  canResize,
-  createUntiledSizes,
-  tiled,
-  toggledFullscreen,
-  toggledMaximize,
-  linkedResize,
-  tiledNeighbor,
-} from "@/core/windows/tiling";
+import { canResize, createUntiledSizes, tiled, toggledFullscreen, toggledMaximize, linkedResize, tiledNeighbor } from "@/core/windows/tiling";
 import { allowedChange, changedGeometry, createGeometryLog } from "@/core/windows/geometry";
-import {
-  matchXdgEntryForWaylandWindow,
-  resolveWaylandClientFrame,
-  type XdgDesktopEntry,
-} from "xdg-desktop-entry";
+import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { useAltTab } from "@/ui/context/windows/use-alt-tab";
 import { useSessionPersistence } from "@/ui/context/windows/use-session-persistence";
-import {
-  clearXdgSession,
-  loadXdgSession,
-  type XdgSessionWindow,
-} from "@/core/xdg/xdg-session-management";
-import {
-  clampWindowBounds,
-  clampWorkspace,
-  followClientSize,
-  resolveWaylandOuterConstraints,
-} from "@/core/windows/window-bounds";
+import { clearXdgSession, loadXdgSession, type XdgSessionWindow } from "@/core/xdg/xdg-session-management";
+import { clampWindowBounds, clampWorkspace } from "@/core/windows/window-bounds";
 import { subscribeRenames } from "@/platform/shared/renames";
 import { demoFiles } from "@/core/ports/demo-files";
 import { pathAfterRename } from "@/core/ports/vfs";
@@ -85,10 +42,9 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import type { DesktopWindowInstance, WindowsContextValue, WindowActionsValue, ExternalWindowMeta } from "./windows/types";
 import { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 import { placementOf, scopedSetter, syncShellMeta, useScopedMeta, type FrameMeta } from "./windows/frame-meta";
-import { detachToFrame, moveToFrame, rootOf, syncFrames, updateFrameStack, type FrameRoots } from "@/core/windows/layout/frames";
-import { pinTab, reorderTabs, selectTab } from "@/core/windows/layout/stack";
+import { rootOf, type FrameRoots } from "@/core/windows/layout/frames";
 import { surfacesOf } from "@/core/windows/layout/tree";
-import { patchExternalMeta, upsertBrowserRecord, pruneBrowserRecord } from "./windows/window-meta";
+import { patchExternalMeta, upsertBrowserRecord } from "./windows/window-meta";
 import { resolvePopupWindows, resolveSyncedParentFrames } from "@/core/windows/popups";
 import { combineWindows } from "./windows/combine-windows";
 import { getWindowTitle, getWindowTitlesVersion, subscribeWindowTitles } from "@/core/windows/window-titles";
@@ -97,6 +53,12 @@ import { useStartupNotifications } from "./windows/use-startup-notifications";
 import { useDockRefs } from "./windows/use-dock-refs";
 import { nextZ } from "./windows/z-order";
 import { shareWindows } from "@/core/windows/share-windows";
+import { useExternalWindows } from "./windows/use-external-windows";
+import { useWaylandClient } from "./windows/use-wayland-client";
+import { useBrowserTabs } from "./windows/use-browser-tabs";
+import { useLaunching } from "./windows/use-launching";
+import type { LaunchApp } from "./windows/use-browser-tabs";
+
 export type { DesktopWindowInstance, BrowserTab, ResolvedPopupWindow, WindowsContextValue, WindowActionsValue } from "./windows/types";
 export { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 
@@ -106,8 +68,6 @@ const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["w
 export const WindowsContext = React.createContext<WindowsContextValue | null>(null);
 export const WindowActionsContext =
   React.createContext<WindowActionsValue | null>(null);
-
-let nextShellWinCounter = 1;
 
 export function useWindowsValue(
   settingsCtx: SettingsContextValue,
@@ -195,7 +155,7 @@ export function useWindowsValue(
         for (const rec of savedSession) {
           const def = APP_CATALOG.find((a) => a.id === rec.id);
           if (def?.builtinComponent) {
-            const count = ++nextShellWinCounter;
+            const count = nextShellWindowNumber();
             const minSize = def.minSize ?? { width: 320, height: 240 };
             const clamped = clampWindowBounds(
               { x: rec.x, y: rec.y },
@@ -359,436 +319,61 @@ export function useWindowsValue(
 
   const { unreadyWindowIds, markWindowReady, markWindowUnready } = useWindowReadiness();
 
-  // Sync Domicile `<webview>` browser windows
-  const knownBrowserIdsRef = React.useRef<Set<string>>(new Set());
+  const [focusedWindowId, setFocusedWindowId] = React.useState<string | null>(
+    () =>
+      getEngine().capabilities.simulatedHardware
+        ? "shell:settings-1"
+        : null
+  );
+  const [mruIds, setMruIds] = React.useState<string[]>(() =>
+    getEngine().capabilities.simulatedHardware
+      ? ["shell:settings-1"]
+      : []
+  );
 
-  React.useLayoutEffect(() => {
-    const activeIds = new Set(browserWindows.map((bw) => bw.id));
-    const newEntries = new Map<string, ExternalWindowMeta>();
-    let newlyFocused: {
-      id: string;
-      workspace: number;
-      pinned: boolean;
-    } | null = null;
-
-    const prevGroups = frameRootsRef.current;
-    const tabAdds: Array<[group: string, tab: string]> = [];
-
-    for (const bw of browserWindows) {
-      if (!knownBrowserIdsRef.current.has(bw.id)) {
-        // A page asked for as a tab joins its window instead of opening one.
-        const appModule = resolveAppModuleByUrl(bw.url);
-        const isModule = Boolean(appModule);
-        if (appModule) {
-          const now = Date.now();
-          pendingModuleTabsRef.current = pendingModuleTabsRef.current.filter((p) => p.until > now);
-          const wanted = pendingModuleTabsRef.current.findIndex((p) => p.moduleId === appModule.id);
-          const group = wanted >= 0 ? pendingModuleTabsRef.current[wanted]!.group : undefined;
-          if (group !== undefined) {
-            pendingModuleTabsRef.current.splice(wanted, 1);
-            if (activeIds.has(group) || prevGroups[`browser:${group}`]) {
-              tabAdds.push([`browser:${group}`, `browser:${bw.id}`]);
-              continue;
-            }
-          }
-        }
-        if (!bw.isApp && !isModule && pendingTabGroupsRef.current.length > 0) {
-          const group = pendingTabGroupsRef.current.shift()!;
-          if (activeIds.has(group) || prevGroups[`browser:${group}`]) {
-            tabAdds.push([`browser:${group}`, `browser:${bw.id}`]);
-            continue;
-          }
-        }
-        markWindowUnready(`browser:${bw.id}`, 180);
-        const sessionKey = bw.url ? `web:${bw.url}` : undefined;
-        const restored = sessionKey
-          ? pendingSessionRestoreRef.current.get(sessionKey)
-          : undefined;
-        if (sessionKey && restored) {
-          pendingSessionRestoreRef.current.delete(sessionKey);
-        }
-        const remembered = lookupSpatialWindowBounds(settings.savedWindowBounds, {
-          appId: bw.appId || "webview",
-          browserUrl: bw.url,
-        });
-        const size = {
-          width:
-            appModule?.size?.width ??
-            (bw.width > 200 ? bw.width : Math.min(720, Math.max(520, screenWidth - 220))),
-          height:
-            appModule?.size?.height ??
-            (bw.height > 150 ? bw.height : Math.min(520, Math.max(380, screenHeight - 180))),
-        };
-        const siblings: Array<{ x: number; y: number }> = [];
-        for (const prevBw of browserWindows) {
-          if (prevBw.id === bw.id) continue;
-          if ((prevBw.appId || prevBw.url) !== (bw.appId || bw.url)) continue;
-          const existing = newEntries.get(prevBw.id) ?? browserMetaRef.current[prevBw.id];
-          if (existing && !existing.minimized) siblings.push(existing.position);
-        }
-        const placement = placeNewWindow({
-          screen: { width: screenWidth, height: screenHeight },
-          restored,
-          remembered,
-          size,
-          siblings,
-          limits: {
-            minWidth: appModule?.size?.width ?? 420,
-            minHeight: appModule?.size?.height ?? 300,
-          },
-          workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
-        });
-        const restoredAsBrowser = restored?.payload === "browser";
-        if (restoredAsBrowser && restored?.tabs && restored.tabs.length > 1) {
-          // The window's own page is the active tab; the others follow it.
-          const others = restored.tabs.map((t) => t.url);
-          const at = others.indexOf(bw.url);
-          if (at >= 0) others.splice(at, 1);
-          pendingRestoreTabsRef.current.set(bw.id, others);
-        }
-        const browserApp =
-          !bw.isApp && !isModule && (restoredAsBrowser || pendingBrowserAppRef.current > 0);
-        if (browserApp && !restoredAsBrowser) {
-          pendingBrowserAppRef.current -= 1;
-          if (reopenTabsRef.current) {
-            pendingRestoreTabsRef.current.set(bw.id, reopenTabsRef.current);
-            reopenTabsRef.current = null;
-          }
-        }
-        newEntries.set(bw.id, { ...placement, browserApp, zIndex: nextZ() });
-        newlyFocused = {
-          id: `browser:${bw.id}`,
-          workspace: placement.workspace,
-          pinned: Boolean(placement.pinned),
-        };
-      }
-    }
-    knownBrowserIdsRef.current = activeIds;
-
-    // Drop closed tabs; a closed active tab hands over to its neighbour.
-    const synced = syncFrames(
-      prevGroups,
-      (id) => !id.startsWith("browser:") || activeIds.has(id.slice("browser:".length)),
-      tabAdds,
-    );
-    const nextGroups = synced.roots;
-    if (synced.changed) {
-      frameRootsRef.current = nextGroups;
-      setFrameRoots(nextGroups);
-    }
-
-    setBrowserFavicons((prev) => pruneBrowserRecord(prev, activeIds));
-    setBrowserTitles((prev) => pruneBrowserRecord(prev, activeIds));
-
-    setBrowserMeta((prev) => {
-      let changed = false;
-      const next: Record<string, ExternalWindowMeta> = {};
-      for (const [id, meta] of Object.entries(prev)) {
-        if (activeIds.has(id) || nextGroups[`browser:${id}`]) next[id] = meta;
-        else changed = true;
-      }
-      for (const [id, entry] of newEntries) {
-        if (!next[id]) {
-          next[id] = entry;
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-
-    if (newlyFocused) {
-      const target = newlyFocused;
-      clearLaunchOverlays();
-      if (!target.pinned && target.workspace !== settings.activeWorkspace) {
-        updateSettings({ activeWorkspace: target.workspace });
-      }
-      setFocusedWindowId(target.id);
-      setMruIds((prev) => mruRaise(prev, target.id));
-      piloti.windows.focusShell();
-    }
-  }, [
+  useExternalWindows({
+    piloti,
     browserWindows,
-    clearLaunchOverlays,
-    piloti.windows,
-    markWindowUnready,
-    setBrowserMeta,
-    screenHeight,
-    screenWidth,
-    settings.activeWorkspace,
-    settings.savedWindowBounds,
-    settings.workspaceCount,
-    updateSettings,
-  ]);
-
-  // Sync new Wayland windows and restore remembered geometry per desktopId
-  const knownWaylandIdsRef = React.useRef<Set<string>>(new Set());
-
-  React.useLayoutEffect(() => {
-    const toplevels = waylandWindows.filter((w) => w.parent === undefined);
-    const idsToResolve: string[] = [];
-    const currentIds = new Set(toplevels.map((w) => w.appId));
-    const newEntries = new Map<string, ExternalWindowMeta>();
-    let newlyMapped: {
-      appId: string;
-      workspace: number;
-      pinned: boolean;
-    } | null = null;
-
-    for (const w of toplevels) {
-      if (w.desktopId) idsToResolve.push(w.desktopId);
-      if (!knownWaylandIdsRef.current.has(w.appId)) {
-        const shortId = w.desktopId.replace(/\.desktop$/i, "");
-        const restored =
-          pendingSessionRestoreRef.current.get(w.desktopId) ??
-          pendingSessionRestoreRef.current.get(shortId);
-        if (restored) {
-          pendingSessionRestoreRef.current.delete(w.desktopId);
-          pendingSessionRestoreRef.current.delete(shortId);
-        }
-        const remembered = w.dialog
-          ? undefined
-          : lookupSpatialWindowBounds(settings.savedWindowBounds, {
-              appId: shortId || w.appId,
-              desktopId: w.desktopId,
-              shortId,
-            });
-        const xdgMatch = matchXdgEntryForWaylandWindow(
-          installedXdgAppsRef.current,
-          w.desktopId
-        );
-        const decoMode = windowDecorationModeRef.current;
-        const isCsdWindow =
-          decoMode === "csd" ||
-          (decoMode === "auto" &&
-            resolveWaylandClientFrame(w, xdgMatch));
-        const constraints = resolveWaylandOuterConstraints(w, isCsdWindow, {
-          width: 640,
-          height: 440,
-        });
-        const parentMeta = w.transientFor
-          ? (newEntries.get(w.transientFor) ?? waylandMetaRef.current[w.transientFor])
-          : undefined;
-        const siblings: Array<{ x: number; y: number }> = [];
-        for (const prevW of toplevels) {
-          if (prevW.appId === w.appId) continue;
-          if ((prevW.desktopId || prevW.appId) !== (w.desktopId || w.appId)) continue;
-          const existing = newEntries.get(prevW.appId) ?? waylandMetaRef.current[prevW.appId];
-          if (existing && !existing.minimized) siblings.push(existing.position);
-        }
-        // New windows open a few pixels under the top bar and above the dock.
-        const area = getWorkArea();
-        const dockInset =
-          area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
-        const placement = placeNewWindow({
-          screen: { width: screenWidth, height: screenHeight },
-          restored,
-          remembered,
-          size: constraints.defaultSize,
-          siblings,
-          parent: parentMeta,
-          limits: {
-            topMargin: 8,
-            bottomInset: dockInset + 8,
-            minWidth: constraints.minSize.width,
-            minHeight: constraints.minSize.height,
-            maxWidth: constraints.maxWidth,
-            maxHeight: constraints.maxHeight,
-          },
-          workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
-        });
-
-        newEntries.set(w.appId, { ...placement, zIndex: nextZ() });
-        newlyMapped = {
-          appId: w.appId,
-          workspace: placement.workspace,
-          pinned: Boolean(placement.pinned),
-        };
-      }
-    }
-    knownWaylandIdsRef.current = currentIds;
-
-    setWaylandMeta((prev) => {
-      let changed = false;
-      const next: Record<string, ExternalWindowMeta> = {};
-      for (const [id, meta] of Object.entries(prev)) {
-        if (currentIds.has(id)) next[id] = meta;
-        else changed = true;
-      }
-      for (const [id, entry] of newEntries) {
-        if (!next[id]) {
-          next[id] = entry;
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-
-    if (idsToResolve.length > 0) {
-      ensureWaylandIcons(idsToResolve);
-    }
-
-    if (newlyMapped) {
-      const target = newlyMapped;
-      const wid = `wayland:${target.appId}`;
-      clearLaunchOverlays();
-      if (!target.pinned && target.workspace !== settings.activeWorkspace) {
-        updateSettings({ activeWorkspace: target.workspace });
-      }
-      setFocusedWindowId(wid);
-      setMruIds((prev) => mruRaise(prev, wid));
-      const frame = requestAnimationFrame(() => {
-        piloti.windows.focus(target.appId);
-      });
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [
-    clearLaunchOverlays,
-    piloti.windows,
-    ensureWaylandIcons,
-    setWaylandMeta,
-    screenHeight,
-    screenWidth,
-    settings.activeWorkspace,
-    settings.savedWindowBounds,
-    settings.workspaceCount,
-    updateSettings,
     waylandWindows,
-  ]);
+    settings,
+    updateSettings,
+    screenWidth,
+    screenHeight,
+    clearLaunchOverlays,
+    ensureWaylandIcons,
+    markWindowUnready,
+    installedXdgAppsRef,
+    windowDecorationModeRef,
+    browserMetaRef,
+    waylandMetaRef,
+    setBrowserMeta,
+    setWaylandMeta,
+    frameRootsRef,
+    setFrameRoots,
+    setBrowserFavicons,
+    setBrowserTitles,
+    setFocusedWindowId,
+    setMruIds,
+    pendingBrowserAppRef,
+    pendingModuleTabsRef,
+    pendingRestoreTabsRef,
+    pendingSessionRestoreRef,
+    pendingTabGroupsRef,
+    reopenTabsRef,
+  });
 
-  // A client that changes its size hints after mapping (GTK/Qt dialogs that lay
-  // out late, polkit "Details") must not stay clipped in its first frame.
-  const askedSizeRef = React.useRef<Map<string, { width: number; height: number }>>(new Map());
-  React.useEffect(() => {
-    const updates: Array<[string, { width: number; height: number }]> = [];
-    for (const w of waylandWindows) {
-      if (w.parent !== undefined) continue;
-      const meta = waylandMetaRef.current[w.appId];
-      if (!meta || meta.maximized || meta.fullscreen || meta.tiled) continue;
-      const xdgMatch = matchXdgEntryForWaylandWindow(installedXdgAppsRef.current, w.desktopId);
-      const decoMode = windowDecorationModeRef.current;
-      const isCsd =
-        decoMode === "csd" || (decoMode === "auto" && resolveWaylandClientFrame(w, xdgMatch));
-      const asked = resolveWaylandOuterConstraints(w, isCsd, meta.size).defaultSize;
-      const previous = askedSizeRef.current.get(w.appId) ?? null;
-      askedSizeRef.current.set(w.appId, asked);
-      const next = followClientSize(w, isCsd, meta.size, previous ?? asked);
-      if (next) updates.push([w.appId, next]);
-    }
-    for (const id of Array.from(askedSizeRef.current.keys())) {
-      if (!waylandWindows.some((w) => w.appId === id)) askedSizeRef.current.delete(id);
-    }
-    if (updates.length === 0) return;
-    const area = getWorkArea();
-    const dockInset = area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
-    setWaylandMeta((prev) => {
-      const out = { ...prev };
-      for (const [id, size] of updates) {
-        const cur = out[id];
-        if (!cur) continue;
-        const clamped = clampWindowBounds(cur.position, size, screenWidth, screenHeight, {
-          topMargin: 8,
-          bottomInset: dockInset + 8,
-        });
-        out[id] = { ...cur, size: clamped.size, position: clamped.position };
-      }
-      return out;
-    });
-  }, [waylandWindows, screenWidth, screenHeight, setWaylandMeta]);
-
-  // Listen to Wayland client window requests (Maximize / Fullscreen)
-  React.useEffect(() => {
-    let cancelled = false;
-    let stopListening: (() => void) | undefined;
-
-    (async () => {
-      try {
-        const res = await piloti.windows.requests();
-        const listening = res.match({
-          Ok: (v) => v,
-          Err: (err) => {
-            console.warn("[Piloti] windowRequests subscribe Err", err);
-            return undefined;
-          },
-        });
-        if (cancelled || !listening) return;
-        stopListening = () => listening.stop();
-        const reader = listening.items.getReader();
-
-        while (!cancelled) {
-          const { done, value: req } = await reader.read();
-          if (done || !req || cancelled) break;
-          console.info(
-            "[Piloti] windowRequest",
-            WindowRequestKind[req.kind] ?? req.kind,
-            req
-          );
-          // Domicile's SDK doesn't name kinds 4 (minimize), 5 and 6 (passed on) yet.
-          const kind = req.kind as number;
-          const request: ClientRequest | undefined =
-            req.kind === WindowRequestKind.Maximize ? "maximize"
-            : req.kind === WindowRequestKind.Unmaximize ? "unmaximize"
-            : req.kind === WindowRequestKind.Fullscreen ? "fullscreen"
-            : req.kind === WindowRequestKind.Unfullscreen ? "unfullscreen"
-            : kind === 4 ? "minimize"
-            : undefined;
-          if (request) {
-            setWaylandMeta((prev) => {
-              const cur = prev[req.appId];
-              const change = cur && clientRequestChange(request, cur, nextZ);
-              return change ? { ...prev, [req.appId]: { ...cur, ...change } } : prev;
-            });
-          }
-          if (request === "unfullscreen" || kind === 5 || kind === 6) {
-            for (const listener of clientWindowRequestListenersRef.current) {
-              listener(req);
-            }
-          }
-        }
-      } catch (err) {
-        console.warn("[Piloti] windowRequests stream error", err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      stopListening?.();
-    };
-  }, [piloti.windows, setWaylandMeta]);
-
-  const lastWaylandStateRef = React.useRef<Map<string, string>>(new Map());
-
-  // Synchronize xdg_toplevel Tiled / Maximized / Fullscreen states so GTK4/Libadwaita CSD apps adapt cleanly
-  React.useEffect(() => {
-    const toplevels = waylandWindows.filter((w) => w.parent === undefined);
-    const activeIds = new Set(toplevels.map((w) => w.appId));
-    for (const id of Array.from(lastWaylandStateRef.current.keys())) {
-      if (!activeIds.has(id)) lastWaylandStateRef.current.delete(id);
-    }
-    for (const w of toplevels) {
-      const meta = waylandMeta[w.appId];
-      const maximized = Boolean(meta?.maximized);
-      const fullscreen = Boolean(meta?.fullscreen);
-      const stateKey = `${maximized ? 1 : 0}:${fullscreen ? 1 : 0}`;
-      if (lastWaylandStateRef.current.get(w.appId) === stateKey) continue;
-      const states: WindowState[] = [
-        WindowState.TiledLeft,
-        WindowState.TiledRight,
-        WindowState.TiledTop,
-        WindowState.TiledBottom,
-      ];
-      if (fullscreen) {
-        states.unshift(WindowState.Fullscreen);
-      } else if (maximized) {
-        states.unshift(WindowState.Maximized);
-      }
-      try {
-        piloti.windows.setStates(w.appId, states);
-        lastWaylandStateRef.current.set(w.appId, stateKey);
-      } catch {
-        // ignore
-      }
-    }
-  }, [piloti.windows, waylandMeta, waylandWindows]);
+  useWaylandClient({
+    piloti,
+    waylandWindows,
+    waylandMeta,
+    waylandMetaRef,
+    setWaylandMeta,
+    installedXdgAppsRef,
+    windowDecorationModeRef,
+    clientWindowRequestListenersRef,
+    screenWidth,
+    screenHeight,
+  });
 
   const syncedParentFrames = React.useMemo(
     () => resolveSyncedParentFrames(waylandWindows),
@@ -875,18 +460,6 @@ export function useWindowsValue(
       settings.windowDecorationMode,
       syncedParentFrames,
     ],
-  );
-
-  const [focusedWindowId, setFocusedWindowId] = React.useState<string | null>(
-    () =>
-      getEngine().capabilities.simulatedHardware
-        ? "shell:settings-1"
-        : null
-  );
-  const [mruIds, setMruIds] = React.useState<string[]>(() =>
-    getEngine().capabilities.simulatedHardware
-      ? ["shell:settings-1"]
-      : []
   );
 
   React.useEffect(() => {
@@ -1013,186 +586,28 @@ export function useWindowsValue(
     [piloti.browser, piloti.windows, markWindowReady]
   );
 
-  const openBrowserTab = React.useCallback(
-    (windowId: string, rawUrl?: string) => {
-      if (!windowId.startsWith("browser:")) return;
-      const url =
-        normalizeWebUrl(rawUrl ?? "") ??
-        (!compositor ? BROWSER_DEMO_HOME_URL : BROWSER_HOME_URL);
-      pendingTabGroupsRef.current.push(windowId.slice("browser:".length));
-      piloti.browser.open(url);
-    },
-    [piloti.browser, compositor]
-  );
+  // For the fallback when an app module cannot be started.
+  const launchAppRef = React.useRef<LaunchApp | null>(null);
 
-  const openModuleTab = React.useCallback(
-    (windowId: string, moduleId: string) => {
-      if (!windowId.startsWith("browser:")) return;
-      if (!compositor) {
-        const mod = APP_MODULES.find((m) => m.id === moduleId);
-        if (!mod) return;
-        pendingModuleTabsRef.current.push({
-          group: windowId.slice("browser:".length),
-          moduleId,
-          until: Date.now() + STARTUP_TIMEOUT_MS,
-        });
-        piloti.browser.openApp(demoAppModuleUrl(moduleId), {
-          id: mod.appId ?? mod.id,
-          reuse: AppReuse.New,
-        });
-        return;
-      }
-      pendingModuleTabsRef.current.push({
-        group: windowId.slice("browser:".length),
-        moduleId,
-        // A module starts as a process of its own: give it time.
-        until: Date.now() + STARTUP_TIMEOUT_MS,
-      });
-      void openAppModule(piloti, moduleId)
-        .catch(() => false)
-        .then((opened) => {
-          if (opened) return;
-          // Not installed as a module (a shell built without its apps): it
-          // can't be a tab, so it opens in the shell rather than not at all.
-          pendingModuleTabsRef.current = pendingModuleTabsRef.current.filter(
-            (p) => p.moduleId !== moduleId,
-          );
-          console.warn(`[Piloti] app module ${moduleId} is not installed: opening it in the shell`);
-          launchAppRef.current?.(moduleId, { inShell: true });
-        });
-    },
-    [piloti, compositor]
-  );
-
-  // The other tabs of a restored Browser window open once it exists.
-  React.useEffect(() => {
-    const pending = pendingRestoreTabsRef.current;
-    if (pending.size === 0) return;
-    const live = new Set(browserWindows.map((bw) => bw.id));
-    for (const [id, urls] of [...pending]) {
-      if (!live.has(id)) continue;
-      pending.delete(id);
-      for (const url of urls) {
-        const mod = resolveAppModuleByUrl(url);
-        if (mod) openModuleTab(`browser:${id}`, mod.id);
-        else openBrowserTab(`browser:${id}`, url);
-      }
-    }
-  }, [browserWindows, openBrowserTab, openModuleTab]);
-
-  const selectBrowserTab = React.useCallback((windowId: string, tabId: string) => {
-    const tab = `browser:${tabId}`;
-    setFrameRoots((prev) => updateFrameStack(prev, windowId, tab, (stack) => selectTab(stack, tab)) ?? prev);
-  }, []);
-
-  const reorderBrowserTabs = React.useCallback((windowId: string, tabIds: string[]) => {
-    const tabs = tabIds.map((id) => `browser:${id}`);
-    setFrameRoots((prev) => updateFrameStack(prev, windowId, tabs[0], (stack) => reorderTabs(stack, tabs)) ?? prev);
-  }, []);
-
-  const pinBrowserTab = React.useCallback((windowId: string, tabId: string, pinned: boolean) => {
-    const tab = `browser:${tabId}`;
-    setFrameRoots((prev) => updateFrameStack(prev, windowId, tab, (stack) => pinTab(stack, tab, pinned)) ?? prev);
-  }, []);
-
-  const detachBrowserTab = React.useCallback(
-    (windowId: string, tabId: string, at?: { x: number; y: number }): string | undefined => {
-      const group = windowId.slice("browser:".length);
-      const meta = browserMetaRef.current[group];
-      if (!meta) return undefined;
-      const newKey = `${tabId}~${Date.now().toString(36)}`;
-      const next = detachToFrame(frameRootsRef.current, windowId, `browser:${tabId}`, `browser:${newKey}`);
-      if (!next) return undefined;
-      frameRootsRef.current = next;
-      setFrameRoots(next);
-      const clamped = clampWindowBounds(
-        at ?? { x: meta.position.x + 36, y: meta.position.y + 36 },
-        meta.size,
-        screenWidth,
-        screenHeight,
-        { minWidth: 420, minHeight: 300 }
-      );
-      setBrowserMeta((prev) => ({
-        ...prev,
-        [newKey]: {
-          ...meta,
-          position: clamped.position,
-          size: clamped.size,
-          minimized: false,
-          maximized: false,
-          fullscreen: false,
-          tiled: null,
-          zIndex: nextZ(),
-        },
-      }));
-      setFocusedWindowId(`browser:${newKey}`);
-      setMruIds((prev) => [`browser:${newKey}`, ...prev]);
-      return `browser:${newKey}`;
-    },
-    [setBrowserMeta, screenWidth, screenHeight]
-  );
-
-  const moveBrowserTab = React.useCallback(
-    (fromWindowId: string, tabId: string, toWindowId: string, index: number) => {
-      if (!fromWindowId.startsWith("browser:") || !toWindowId.startsWith("browser:")) return;
-      const from = fromWindowId.slice("browser:".length);
-      const to = toWindowId.slice("browser:".length);
-      const moved = moveToFrame(frameRootsRef.current, fromWindowId, toWindowId, `browser:${tabId}`, index);
-      if (!moved) return;
-      frameRootsRef.current = moved.roots;
-      setFrameRoots(moved.roots);
-      setBrowserMeta((prev) => {
-        const target = prev[to];
-        const next = { ...prev };
-        if (moved.fromEmptied) delete next[from];
-        if (target) next[to] = { ...target, minimized: false, zIndex: nextZ() };
-        return next;
-      });
-      setFocusedWindowId(toWindowId);
-      setMruIds((prev) => [toWindowId, ...prev.filter((id) => id !== toWindowId && !(moved.fromEmptied && id === fromWindowId))]);
-    },
-    [setBrowserMeta]
-  );
-
-  /** Pages closed as tabs, newest last, for "Reopen Closed Tab". */
-  const closedTabsRef = React.useRef<string[] | null>(null);
-  // Read on first use, so Ctrl+Shift+T also works after a restart.
-  const closedTabs = React.useCallback(() => {
-    if (!closedTabsRef.current) {
-      const saved = readVfsStateJson<string[]>(VFS_STATE_PATHS.closedTabs);
-      closedTabsRef.current = Array.isArray(saved) ? saved.filter((url) => typeof url === "string") : [];
-    }
-    return closedTabsRef.current;
-  }, []);
-  const saveClosedTabs = React.useCallback((urls: string[]) => {
-    closedTabsRef.current = urls;
-    writeVfsStateJson(VFS_STATE_PATHS.closedTabs, urls);
-  }, []);
-  const browserWindowsRef = React.useRef(browserWindows);
-  browserWindowsRef.current = browserWindows;
-
-  const reopenClosedBrowserTab = React.useCallback(
-    (windowId: string): boolean => {
-      const urls = closedTabs();
-      const url = urls.at(-1);
-      if (!url) return false;
-      saveClosedTabs(urls.slice(0, -1));
-      openBrowserTab(windowId, url);
-      return true;
-    },
-    [closedTabs, openBrowserTab, saveClosedTabs]
-  );
-
-  const closeBrowserTab = React.useCallback(
-    (windowId: string, tabId: string) => {
-      const closedUrl = browserWindowsRef.current.find((bw) => bw.id === tabId)?.url;
-      if (closedUrl) saveClosedTabs([...closedTabs().slice(-19), closedUrl]);
-      const tabs = surfacesOf(frameRootsRef.current[windowId] ?? null);
-      if (tabs.length <= 1) closeWindow(windowId);
-      else piloti.browser.close(tabId);
-    },
-    [closeWindow, closedTabs, piloti.browser, saveClosedTabs]
-  );
+  const { closeBrowserTab, detachBrowserTab, moveBrowserTab, openBrowserTab, openModuleTab, pinBrowserTab, reopenClosedBrowserTab, reorderBrowserTabs, selectBrowserTab } =
+    useBrowserTabs({
+      piloti,
+      browserWindows,
+      compositor,
+      screenWidth,
+      screenHeight,
+      closeWindow,
+      launchAppRef,
+      browserMetaRef,
+      setBrowserMeta,
+      frameRootsRef,
+      setFrameRoots,
+      setFocusedWindowId,
+      setMruIds,
+      pendingModuleTabsRef,
+      pendingRestoreTabsRef,
+      pendingTabGroupsRef,
+    });
 
   const minimizeWindow = React.useCallback(
     (windowId: string) => {
@@ -1406,7 +821,6 @@ export function useWindowsValue(
     ]
   );
 
-  const repeatedRef = React.useRef(createRepeatGuard());
 
   // A document window follows its file, so opening it again finds the window.
   React.useEffect(
@@ -1432,259 +846,32 @@ export function useWindowsValue(
     [piloti],
   );
 
-  // For the fallback when an app module cannot be started.
-  const launchAppRef = React.useRef<
-    ((appId: string, options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean; inShell?: boolean }) => void) | null
-  >(null);
-  const launchApp = React.useCallback(
-    (
-      appId: string,
-      options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean; inShell?: boolean }
-    ) => {
-      const definition = APP_CATALOG.find((a) => a.id === appId);
-      const plan = planLaunch(appId, options ?? {}, {
-        windows: combinedWindowsRef.current,
-        definition,
-        programs: installedXdgApps,
-        runIn: getRunIn,
-        systemServices: getEngine().capabilities.systemServices,
-        browserUrl:
-          normalizeWebUrl(options?.payload ?? "") ??
-          (!compositor ? BROWSER_DEMO_HOME_URL : BROWSER_HOME_URL),
-      });
-      if (plan.kind === "instead") {
-        launchAppRef.current?.(plan.appId, plan.options);
-        return;
-      }
-      clearLaunchOverlays();
-      logAppLaunch(appId, options?.payload);
-
-      switch (plan.kind) {
-        case "focus": {
-          // Applications is told about a link by message, not through the payload read at start.
-          const link = appId === "applications" ? options?.payload : undefined;
-          const { patch } = plan;
-          if (patch && !link) {
-            setShellWindows((prev) =>
-              prev.map((w) => (w.id === plan.windowId ? { ...w, ...patch } : w))
-            );
-          }
-          if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
-          focusWindow(plan.windowId);
-          if (link) {
-            const open = combinedWindowsRef.current.find((w) => w.id === plan.windowId);
-            if (resolveAppModuleByUrl(open?.browserUrl)) {
-              void sendToAppModule(piloti, appId, link).catch(() => {});
-            } else {
-              window.dispatchEvent(
-                new CustomEvent("piloti:app-action", {
-                  detail: { windowId: plan.windowId, actionId: `piloti:open-path:${link}` },
-                }),
-              );
-            }
-          }
-          return;
-        }
-        case "browser":
-          // Our own browser window (the web view used by web apps, with its
-          // address bar and extensions), not an external browser.
-          beginStartupNotification("browser");
-          pendingBrowserAppRef.current += 1;
-          piloti.browser.open(plan.url);
-          return;
-        case "module":
-          if (repeatedRef.current(`module:${plan.builtin}::${options?.payload ?? ""}`)) return;
-          beginStartupNotification(appId);
-          void openAppModule(piloti, plan.builtin, options?.payload)
-            .catch(() => false)
-            .then((opened) => {
-              // No module installed: open it in the shell after all.
-              if (!opened) launchAppRef.current?.(appId, { ...options, inShell: true });
-            });
-          return;
-        case "shell": {
-          const catalogEntry =
-            definition ?? APP_CATALOG.find((a) => a.id === plan.builtin) ?? APP_CATALOG[0];
-          const resolvedAppId = definition?.id ?? plan.builtin;
-          const newWin = newShellWindow({
-            id: `shell:${plan.builtin}-${++nextShellWinCounter}`,
-            appId: resolvedAppId,
-            builtin: plan.builtin,
-            definition: catalogEntry,
-            payload: options?.payload,
-            isolated: plan.isolated,
-            forceCsd: options?.forceCsd,
-            remembered: lookupSpatialWindowBounds(settings.savedWindowBounds, {
-              appId: resolvedAppId,
-              payload: options?.payload,
-            }),
-            windows: combinedWindowsRef.current,
-            screen: { width: screenWidth, height: screenHeight },
-            workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
-            zIndex: nextZ(),
-          });
-          beginStartupNotification(resolvedAppId);
-          if (newWin.workspace !== settings.activeWorkspace) {
-            updateSettings({ activeWorkspace: newWin.workspace });
-          }
-          combinedWindowsRef.current = [...combinedWindowsRef.current, newWin];
-          setShellWindows((prev) => {
-            if (
-              !options?.forceNew &&
-              prev.some((w) => w.appId === resolvedAppId && (!DOCUMENT_SCOPED_APP_IDS.has(appId) || !options?.payload || w.payload === options.payload))
-            ) {
-              return prev;
-            }
-            return [...prev, newWin];
-          });
-          setFocusedWindowId(newWin.id);
-          setMruIds((prev) => [newWin.id, ...prev]);
-          piloti.windows.focusShell();
-          return;
-        }
-        case "program": {
-          if (plan.argv[0] === "kitty" && plan.argv[1] === "-e" && plan.argv.length > 2) {
-            launchApp("terminal", { payload: `exec:${shellLine(plan.argv.slice(2))}`, forceNew: true });
-            return;
-          }
-          // A Linux process, with XDG startup notification.
-          if (!options?.forceNew && repeatedRef.current(`${appId.toLowerCase()}::${options?.payload ?? ""}`)) {
-            return;
-          }
-          beginStartupNotification(appId);
-          launchDesktopCommand(piloti, plan.argv);
-        }
-      }
-    },
-    [
-      beginStartupNotification,
-      clearLaunchOverlays,
+  const { launchApp, launchXdgApp, openFileWithXdgApp, openWebUrl, reopenLastClosedWindow } =
+    useLaunching({
       piloti,
-      focusWindow,
-      installedXdgApps,
       compositor,
-      openBrowserTab,
-      screenHeight,
-      screenWidth,
-      settings.activeWorkspace,
-      settings.savedWindowBounds,
-      settings.workspaceCount,
-      updateSettings,
-    ]
-  );
-
-  launchAppRef.current = launchApp;
-
-  const reopenLastClosedWindow = React.useCallback((): boolean => {
-    const last = closedWindowsRef.current.pop();
-    if (!last) return false;
-    if (last.appId === "browser") reopenTabsRef.current = last.otherTabs ?? null;
-    launchApp(last.appId, reopenOptions(last));
-    return true;
-  }, [launchApp]);
-
-  const openWebUrl = React.useCallback(
-    (
-      rawUrl: string,
-      options?: { asApp?: boolean; appId?: string; title?: string }
-    ) => {
-      const normalized = normalizeWebUrl(rawUrl);
-      if (!normalized) return;
-      clearLaunchOverlays();
-      const plan = planOpenUrl(normalized, options ?? {}, {
-        windows: combinedWindows,
-        webApps: settings.installedWebApps,
-      });
-      if (plan.kind === "focus") {
-        focusWindow(plan.windowId);
-        return;
-      }
-      console.info("[Piloti] openWebUrl", normalized);
-      beginStartupNotification(plan.notify);
-      if (plan.title) {
-        pendingWebTitlesRef.current.set(plan.appId ?? normalized, plan.title);
-        pendingWebTitlesRef.current.set(normalized, plan.title);
-      }
-      if (plan.kind === "app") {
-        piloti.browser.openApp(normalized, { id: plan.appId ?? normalized, reuse: AppReuse.Focus });
-      } else if (plan.kind === "tab") {
-        openBrowserTab(plan.windowId, normalized);
-        focusWindow(plan.windowId);
-      } else {
-        if (!plan.appId) pendingBrowserAppRef.current += 1;
-        piloti.browser.open(normalized);
-      }
-    },
-    [
-      openBrowserTab,
-      beginStartupNotification,
-      clearLaunchOverlays,
-      combinedWindows,
-      piloti.browser,
-      focusWindow,
-      settings.installedWebApps,
-    ]
-  );
-
-  const launchXdgApp = React.useCallback(
-    (entry: XdgDesktopEntry, actionId?: string) => {
-      clearLaunchOverlays();
-      logAppLaunch(entry.desktopId, actionId);
-      const execCmd = entry.execArgv[0];
-      if (execCmd === "piloti-webapp" && entry.execArgv[1]) {
-        openWebUrl(entry.execArgv[1], {
-          asApp: true,
-          title: entry.name,
-        });
-        return;
-      }
-      if (execCmd && BUILTIN_BY_COMMAND[execCmd]) {
-        launchApp(BUILTIN_BY_COMMAND[execCmd]);
-        return;
-      }
-      if (!systemServices) {
-        const lower = `${entry.desktopId} ${entry.appId}`.toLowerCase();
-        if (lower.includes("settings") || lower.includes("controlcenter")) {
-          launchApp("settings", { forceCsd: true });
-          return;
-        }
-      }
-      if (entry.terminal || (execCmd === "kitty" && entry.execArgv[1] === "-e")) {
-        const cmd = entryCommand(entry, actionId);
-        const inner = cmd && commandInTerminal(cmd.argv);
-        if (inner && inner.length > 0) {
-          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
-          return;
-        }
-      }
-      // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
-      launchXdgEntry(entry, actionId);
-    },
-    [
-      clearLaunchOverlays,
       systemServices,
-      launchApp,
+      settings,
+      updateSettings,
+      screenWidth,
+      screenHeight,
+      installedXdgApps,
       launchXdgEntry,
-      openWebUrl,
-    ]
-  );
-
-  const openFileWithXdgApp = React.useCallback(
-    (entry: XdgDesktopEntry, path: string) => {
-      clearLaunchOverlays();
-      logAppLaunch(entry.desktopId);
-      if (entry.terminal) {
-        const cmd = entryCommand(entry, undefined, [path]);
-        const inner = cmd && commandInTerminal(cmd.argv);
-        if (inner && inner.length > 0) {
-          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
-          return;
-        }
-      }
-      launchXdgEntry(entry, undefined, [path]);
-    },
-    [clearLaunchOverlays, launchApp, launchXdgEntry]
-  );
+      clearLaunchOverlays,
+      beginStartupNotification,
+      focusWindow,
+      openBrowserTab,
+      combinedWindows,
+      combinedWindowsRef,
+      setShellWindows,
+      setFocusedWindowId,
+      setMruIds,
+      launchAppRef,
+      closedWindowsRef,
+      pendingBrowserAppRef,
+      pendingWebTitlesRef,
+      reopenTabsRef,
+    });
 
   const toggleOverview = React.useCallback(() => {
     resetAltTabRef.current();
