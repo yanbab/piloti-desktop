@@ -33,7 +33,11 @@ const KINDS: readonly { title: string; types: readonly [string, ...string[]] }[]
 
 export function DefaultAppsPane() {
   const piloti = usePiloti();
-  const { installedXdgApps } = useApps();
+  const { installedXdgApps, getAppIconUrl } = useApps();
+  const icon = (desktopId: string) => {
+    const url = getAppIconUrl(installedXdgApps.find((a) => a.desktopId === desktopId)?.icon ?? desktopId);
+    return url ? <img src={url} alt="" className="size-4 shrink-0" /> : null;
+  };
   const [config, setConfig] = React.useState<MimeAppsConfig>();
 
   const reload = React.useCallback(() => loadMimeAppsConfig(piloti).then(setConfig), [piloti]);
@@ -67,11 +71,13 @@ export function DefaultAppsPane() {
                     onValueChange={(id) => id && void choose(types, String(id))}
                   >
                     <SelectTrigger variant="borderless" aria-label={_(title)}>
+                      {icon(current)}
                       <SelectValue placeholder={_("None installed")} />
                     </SelectTrigger>
                     <SelectContent>
                       {items.map((item) => (
                         <SelectItem key={item.value} value={item.value}>
+                          {icon(item.value)}
                           {item.label}
                         </SelectItem>
                       ))}

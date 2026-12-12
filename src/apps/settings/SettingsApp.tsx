@@ -123,7 +123,7 @@ const PANES: {
   // Group 3: System (alphabetical)
   {
     id: "default-apps",
-    label: "Default Apps",
+    label: "Applications",
     subtitle: "Web, mail, files & media",
     icon: <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} />,
   },

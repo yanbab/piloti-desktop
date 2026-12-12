@@ -27,6 +27,7 @@ import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
+import { pulseIcon } from "@/ui/fx/open-pulse";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import {
   DRAG_THRESHOLD,
@@ -1177,6 +1178,7 @@ export function IconGrid({
               }
               if (settings.fileActivationMode !== "double" || item.kind === "desktop-entry") {
                 captureLaunchOriginFromElement(e.currentTarget);
+                pulseIcon(e.currentTarget);
                 activateItem(item);
               }
             }}
@@ -1184,6 +1186,7 @@ export function IconGrid({
               e.stopPropagation();
               if (settings.fileActivationMode === "double" && item.kind !== "desktop-entry") {
                 captureLaunchOriginFromElement(e.currentTarget);
+                pulseIcon(e.currentTarget);
                 activateItem(item);
               }
             }}

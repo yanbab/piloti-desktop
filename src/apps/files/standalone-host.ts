@@ -160,6 +160,15 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       writeIconCache({ installed: [...installed], theme: look.theme, accent: look.accent, icons: drawn });
     }, 500);
   };
+  // Icons arrive one by one; drawing every view again for each is slow with a
+  // full folder, so they are drawn in batches.
+  let drawing: ReturnType<typeof setTimeout> | undefined;
+  const drawSoon = () => {
+    drawing ??= setTimeout(() => {
+      drawing = undefined;
+      apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
+    }, 50);
+  };
   const loadIcon = (name: string) => {
     if (icons.has(name)) return;
     const cache = icons;
@@ -168,7 +177,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
     const done = () => {
       if (cache !== icons) return;
       pending.delete(name);
-      apps.set({ ...apps.get(), icons: apps.get().icons + 1 });
+      drawSoon();
       saveSoon();
     };
     void (async () => {

@@ -1,4 +1,7 @@
 import * as React from "react";
+import { usePiloti } from "@/platform/shared/piloti";
+import { readNetworkState, type NetworkState } from "@/platform/shared/system-commands";
+import { CableIcon } from "lucide-react";
 import { countRender } from "@/core/util/render-stats";
 import { usePortalRequests } from "@domicile-desktop/react/portals";
 import { PortalKind, type PortalRequest } from "@domicile-desktop/sdk/portal";
@@ -51,6 +54,43 @@ const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
 
 /** Stays mounted while closed (built once); `open` says when it is shown. */
 // Memoised: the menu bar re-renders on every focus change, and this is always mounted.
+/** The wired connection, on a computer with an Ethernet port. Opens its settings. */
+function WiredPill() {
+  const piloti = usePiloti();
+  const { systemServices } = useCapabilities();
+  const { setControlPanelOpen, launchApp } = useWindowActions();
+  const [network, setNetwork] = React.useState<NetworkState | null>(null);
+  React.useEffect(() => {
+    if (!systemServices) return;
+    let gone = false;
+    void readNetworkState(piloti).then((state) => !gone && setNetwork(state), () => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [piloti, systemServices]);
+  if (!network?.wired.length) return null;
+  const connected = network.wired.some((d) => d.connected);
+  return (
+    <button
+      type="button"
+      data-slot="control-pill"
+      title={connected ? _("Connected") : _("Not connected")}
+      onClick={() => {
+        setControlPanelOpen(false);
+        launchApp("settings", { payload: "network" });
+      }}
+      className={cn(
+        "col-span-2 flex min-w-0 items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+        connected ? "bg-ui-accent text-white" : "bg-black/6 text-ui-label dark:bg-white/8",
+      )}
+    >
+      <CableIcon aria-hidden className="size-[18px] shrink-0" />
+      <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
+      <span className="ml-auto truncate text-ui-small opacity-80">{connected ? _("Connected") : _("Not connected")}</span>
+    </button>
+  );
+}
+
 export const ControlPanel = React.memo(function ControlPanel({ open = true }: { open?: boolean }) {
   countRender("ControlPanel");
   const portalRequests = usePortalRequests() ?? NO_REQUESTS;
@@ -351,6 +391,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 
       {/* Quick Settings Grid */}
       <div className="grid grid-cols-2 gap-2">
+        <WiredPill />
         {/* Wi-Fi Split Pill (Toggle + Inline Network Picker) */}
         <div
           data-slot="control-pill" className={cn(
