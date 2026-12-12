@@ -27,6 +27,8 @@ import {
 import { parseIniText, serializeIniText } from "@/core/config/ini";
 import { MENU_STATE_EVENT } from "@/platform/shared/app-bridge";
 import { openDesktopSettings, type ModuleSettingsHost } from "@/platform/shared/app-module-desktop";
+import { setEmblems } from "@/platform/native/gio";
+import { MANAGED_GNOME_EMBLEMS, setEmblemPersist } from "@/platform/shared/emblems";
 import { createNativeVfs, type NativeVfsHost } from "@/platform/shared/app-module-vfs";
 import { setSettingsBackend } from "@/core/state/settings";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
@@ -148,6 +150,13 @@ export async function createAppModuleHost(
   addEventListener("pagehide", flush);
 
   const vfs = createNativeVfs(domicile);
+  // Emblems set in this window go into the file, as in the shell: kept in
+  // memory only, the next listing of the folder would take them off again.
+  setEmblemPersist((path, names) =>
+    setEmblems(domicile.processes, path, names, MANAGED_GNOME_EMBLEMS).catch((error: unknown) =>
+      console.warn("[piloti] cannot set emblems of", path, error),
+    ),
+  );
   const watchDir = (dir: string, onChange: () => void) =>
     retainVfsWatch(vfs, `${home}/${dir}`, onChange);
   setSettingsBackend(await moduleSettings(files, appId, watchDir));
