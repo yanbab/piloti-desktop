@@ -1,0 +1,170 @@
+#!/usr/bin/python3 -I
+"""App Market's changes to the system packages, run as root through pkexec
+(org.piloti.desktop.packages.policy). Only the commands below: package names are
+checked, and they are arguments of apt-get, never text of a shell line.
+
+  piloti-packages install [--no-remove] NAME...
+  piloti-packages install-file /path/to/file.deb
+  piloti-packages update-only [--no-remove] NAME...
+  piloti-packages upgrade
+  piloti-packages remove NAME...
+  piloti-packages purge NAME...
+  piloti-packages repair
+
+Output: what apt-get prints, plus its status lines (`pmstatus:`, `dlstatus:`...).
+`cancel` on the standard input, or its end (the window closed), stops the
+download. Once dpkg has started nothing does: stopping it would leave packages
+half installed. Exit 130 when canceled.
+"""
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+
+NAME = re.compile(r"[a-z0-9][a-z0-9+.-]*[a-z0-9+](:[a-z0-9-]+)?")
+CANCELED = 130
+
+APT = [
+    "/usr/bin/apt-get", "-y", "-q",
+    "-o", "APT::Color=0",
+    "-o", "Dpkg::Progress-Fancy=0",
+    "-o", "Dpkg::Use-Pty=0",
+    # Another program (apt in a terminal, automatic updates) may hold the lock.
+    "-o", "DPkg::Lock::Timeout=60",
+    # Configuration questions: keep the file the user changed, else take the new one.
+    "-o", "Dpkg::Options::=--force-confdef",
+    "-o", "Dpkg::Options::=--force-confold",
+]
+ENV = {
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LC_ALL": "C.UTF-8",
+    "HOME": "/root",
+    "DEBIAN_FRONTEND": "noninteractive",
+    "APT_LISTCHANGES_FRONTEND": "none",
+    "NEEDRESTART_MODE": "l",
+}
+
+
+def usage():
+    sys.stderr.write("usage: piloti-packages install|install-file|update-only|upgrade|remove|purge|repair [--no-remove] [NAME...]\n")
+    sys.exit(2)
+
+
+def commands(argv):
+    """The command lines to run: (argv, whether it only downloads)."""
+    if not argv:
+        usage()
+    verb, args = argv[0], argv[1:]
+    if verb == "repair" and not args:
+        return [
+            (["/usr/bin/dpkg", "--configure", "-a", "--force-confdef", "--force-confold"], False),
+            (APT + ["-f", "install"], False),
+        ]
+    if verb == "upgrade" and not args:
+        what = ["upgrade"]
+    else:
+        options = []
+        if args[:1] == ["--no-remove"] and verb in ("install", "update-only"):
+            options, args = ["--no-remove"], args[1:]
+        if not args:
+            usage()
+        if verb == "install-file":
+            path = args[0]
+            if len(args) != 1 or not path.startswith("/") or not path.lower().endswith(".deb") or "\n" in path:
+                usage()
+        elif not all(NAME.fullmatch(name) for name in args):
+            sys.stderr.write("Invalid package name\n")
+            sys.exit(2)
+        what = {
+            "install": ["install"],
+            "install-file": ["install"],
+            "update-only": ["install", "--only-upgrade"],
+            "remove": ["remove"],
+            "purge": ["purge"],
+        }.get(verb) or usage()
+        what = what + options + ["--"] + args
+    return [(APT + ["--download-only"] + what, True), (APT + what, False)]
+
+
+class Runner:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.process = None
+        self.canceled = False
+
+    def say(self, line):
+        """Nobody may be reading any more: the work goes on."""
+        with self.lock:
+            try:
+                sys.stdout.buffer.write(line if line.endswith(b"\n") else line + b"\n")
+                sys.stdout.buffer.flush()
+            except (OSError, ValueError):
+                pass
+
+    def watch_input(self):
+        while True:
+            try:
+                line = sys.stdin.buffer.readline()
+            except (OSError, ValueError):
+                line = b""
+            if not line or line.strip() == b"cancel":
+                break
+        with self.lock:
+            self.canceled = True
+            if self.process:
+                self.process.terminate()
+
+    def run(self, argv, stoppable):
+        read_fd, write_fd = os.pipe()
+        if argv[0].endswith("apt-get"):
+            argv = argv[:1] + ["-o", "APT::Status-Fd=%d" % write_fd] + argv[1:]
+        with self.lock:
+            if self.canceled:
+                os.close(read_fd)
+                os.close(write_fd)
+                return CANCELED
+            # In its own session: closing the desktop does not take dpkg down.
+            process = subprocess.Popen(
+                argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                pass_fds=(write_fd,), env=ENV, cwd="/", start_new_session=True,
+            )
+            self.process = process if stoppable else None
+        os.close(write_fd)
+
+        def relay_status():
+            with os.fdopen(read_fd, "rb") as status:
+                for line in status:
+                    self.say(line)
+
+        thread = threading.Thread(target=relay_status, daemon=True)
+        thread.start()
+        for line in process.stdout:
+            self.say(line)
+        code = process.wait()
+        # A daemon started by a package may keep the pipe open: do not wait for it.
+        thread.join(1)
+        with self.lock:
+            self.process = None
+            if stoppable and self.canceled:
+                return CANCELED
+        return code
+
+
+def main():
+    for number in (signal.SIGHUP, signal.SIGPIPE, signal.SIGTERM, signal.SIGINT):
+        # A handler, not SIG_IGN: apt-get would inherit that and could not be stopped.
+        signal.signal(number, lambda *_: None)
+    steps = commands(sys.argv[1:])
+    runner = Runner()
+    threading.Thread(target=runner.watch_input, daemon=True).start()
+    for argv, stoppable in steps:
+        code = runner.run(argv, stoppable)
+        if code:
+            sys.stdout.flush()
+            os._exit(code if 0 < code < 256 else 1)
+    os._exit(0)
+
+
+main()
