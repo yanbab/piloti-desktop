@@ -1,3 +1,4 @@
+import { WEBVIEW_GUEST_FOCUS_EVENT } from "@domicile-desktop/sdk/webview-element";
 import { dismissOpenPopups } from "@/shell/windows/dismiss-popups";
 import { watchPopupLayer } from "@/ui/hooks/popup-layer";
 import { runEditCommand } from "@/ui/edit/edit-commands";
@@ -250,13 +251,19 @@ export const MenuBar = React.memo(function MenuBar() {
     // A click in an app's window gives it the keyboard, but its press never
     // reaches the shell: close the menu then.
     let stopWatching: (() => void) | undefined;
+    // A module's or web page's view only says that it took the focus.
+    const onGuestFocus = () => dismissOpenPopups();
     const stop = () => {
+      document.removeEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus, true);
       stopWatching?.();
       stopWatching = undefined;
     };
     const unwatch = watchPopupLayer((open) => {
       stop();
       if (open) {
+        // Already focused, a click in it would say nothing.
+        if (document.activeElement?.tagName === "WEBVIEW") (document.activeElement as HTMLElement).blur();
+        document.addEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus, true);
         let shellHasIt = false;
         stopWatching = piloti.windows.on("change", () => {
           if (piloti.windows.focused === undefined) shellHasIt = true;
