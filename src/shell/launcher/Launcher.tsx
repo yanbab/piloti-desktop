@@ -66,116 +66,18 @@ import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 
 /** Height of the menu bar above the floating area. */
 const MENU_BAR_HEIGHT = 30;
-import {
-  readVfsStateJson,
-  VFS_STATE_PATHS,
-  writeVfsStateJson,
-} from "@/core/state/vfs-state";
+import { filterAndSort, filterAndSortByName, normalizeSearch, scoreMatch } from "@/core/launcher/search";
+import { loadQueryHistory, loadRecentLaunches, readLauncherState, saveQueryHistory, saveRecentLaunch, writeLauncherStatePatch } from "@/shell/launcher/launcher-state";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
-
-const MAX_RECENT_LAUNCHES = 6;
-const MAX_QUERY_HISTORY = 20;
-
-interface LauncherPersistedState {
-  width?: number;
-  queryHistory?: string[];
-  recentLaunches?: string[];
-  height?: number;
-  offset?: { x: number; y: number };
-}
-
-function readLauncherState(): LauncherPersistedState {
-  const fromVfs = readVfsStateJson<LauncherPersistedState>(
-    VFS_STATE_PATHS.launcher
-  );
-  return fromVfs && typeof fromVfs === "object" ? fromVfs : {};
-}
 
 const MIN_WIDTH = 312;
 /** More rows than the tallest launcher shows. */
 const FIRST_DRAWN_ITEMS = 40;
 
-function writeLauncherStatePatch(patch: Partial<LauncherPersistedState>): void {
-  try {
-    const current = readLauncherState();
-    writeVfsStateJson(VFS_STATE_PATHS.launcher, { ...current, ...patch });
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function loadQueryHistory(): string[] {
-  const list = readLauncherState().queryHistory;
-  return Array.isArray(list)
-    ? list.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-    : [];
-}
-
-function saveQueryHistory(query: string, prev: readonly string[]): string[] {
-  const trimmed = query.trim();
-  if (!trimmed) return [...prev];
-  const next = [trimmed, ...prev.filter((q) => q !== trimmed)].slice(
-    0,
-    MAX_QUERY_HISTORY
-  );
-  writeLauncherStatePatch({ queryHistory: next });
-  return next;
-}
-
-function loadRecentLaunches(): string[] {
-  const list = readLauncherState().recentLaunches;
-  return Array.isArray(list)
-    ? list.filter((x): x is string => typeof x === "string")
-    : [];
-}
-
-function saveRecentLaunch(key: string, prev: readonly string[]): string[] {
-  const next = [key, ...prev.filter((k) => k !== key)].slice(
-    0,
-    MAX_RECENT_LAUNCHES
-  );
-  writeLauncherStatePatch({ recentLaunches: next });
-  return next;
-}
-
-function normalizeSearch(raw: string): string {
-  return raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
 /** The web address typed, if the query is one (the address bar's reading). */
 function detectValidUrl(raw: string): string | null {
   const input = classifyAddressInput(raw, VFS_HOME);
   return input.kind === "url" ? input.url : null;
-}
-
-/**
- * Scores how well search tokens match a primary title and optional keywords.
- * Returns -1 when any token fails to match.
- */
-function scoreMatch(
-  tokens: readonly string[],
-  primary: string,
-  secondary = ""
-): number {
-  if (tokens.length === 0) return 0;
-  const p = normalizeSearch(primary);
-  const s = normalizeSearch(secondary);
-  const combined = s ? `${p} ${s}` : p;
-
-  let score = 0;
-  for (const token of tokens) {
-    if (!combined.includes(token)) return -1;
-    if (p === token) score += 100;
-    else if (p.startsWith(token)) score += 60;
-    else if (p.includes(` ${token}`) || p.includes(`-${token}`)) score += 40;
-    else if (p.includes(token)) score += 20;
-    else score += 5;
-  }
-  return score;
 }
 
 interface PaletteEntry {
@@ -186,20 +88,6 @@ interface PaletteEntry {
   hint?: string;
   onSelect: () => void;
 }
-
-function filterAndSort(entries: PaletteEntry[]): PaletteEntry[] {
-  return entries
-    .filter((e) => e.score >= 0)
-    .sort((a, b) => b.score - a.score);
-}
-
-/** Best matches first; equal scores (e.g. an empty search) in A–Z order. */
-function filterAndSortByName(entries: PaletteEntry[]): PaletteEntry[] {
-  return entries
-    .filter((e) => e.score >= 0)
-    .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
-}
-
 
 let persistedLauncherQuery = "";
 
