@@ -80,7 +80,7 @@ const BUILTIN_MIME_DEFAULTS: ReadonlyArray<readonly [pattern: string, desktopIds
   ["inode/directory", ["nautilus.desktop"]],
   ["image/*", ["images.desktop", "browser.desktop"]],
   ["text/html", ["browser.desktop", "texts.desktop"]],
-  ["application/pdf", ["images.desktop", "browser.desktop"]],
+  ["application/pdf", ["browser.desktop", "images.desktop"]],
   ["audio/*", ["browser.desktop"]],
   ["video/*", ["browser.desktop"]],
   ["text/*", ["texts.desktop"]],
@@ -251,12 +251,15 @@ export function resolveAppsForMime(
   }
   for (const t of types) pushAll(config.added[t]);
 
+  // Our own apps keep the order of `BUILTIN_MIME_DEFAULTS`, whatever their entries declare.
+  const ours: string[] = [];
   if (installed) {
     for (const entry of installed) {
       if (entry.hidden || entry.noDisplay) continue;
       // Only what the entry declares: `image/png` alone does not open `image/jpeg`.
       if (entry.mimeTypes.some((p) => types.some((t) => mimeMatchesPattern(p, t)))) {
-        pushAll([entry.desktopId]);
+        if (toOption(entry.desktopId, installed).builtinAppId) ours.push(entry.desktopId);
+        else pushAll([entry.desktopId]);
       }
     }
   }
@@ -264,6 +267,7 @@ export function resolveAppsForMime(
   for (const [pattern, ids] of BUILTIN_MIME_DEFAULTS) {
     if (types.some((t) => mimeMatchesPattern(pattern, t))) pushAll(ids);
   }
+  pushAll(ours);
 
   // One option per application: `texts.desktop`, `piloti-texts.desktop` and former names.
   const seen = new Set<string>();

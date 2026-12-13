@@ -3,7 +3,8 @@
  * Domicile gives each pointer move to the surface under the pointer, so once
  * it leaves the app's window the app hears nothing more, not even the release.
  * As a compositor does (Wayland's `start_drag`), the shell then owns the drag:
- * a layer over the whole screen takes the pointer, the shell draws the items
+ * a layer over the whole screen takes the pointer (until then, strips around the
+ * app's window: the pointer may go straight into another app's), the shell draws the items
  * and lights its targets, and tells a module window under the pointer where
  * the drag is (`over`, `leave`) and where it was dropped (`drop`), so the
  * module lights and fills its own folders, the source's included.
@@ -61,6 +62,7 @@ export function followAppDrag(
   const items = pathItems(paths, appNames);
   let ghost: HTMLElement | null = null;
   let layer: HTMLElement | null = null;
+  const strips = surround(frame);
   let frameId = 0;
   let last = { x: 0, y: 0 };
   let module: { instance: string; sentAt: number } | null = null;
@@ -103,6 +105,7 @@ export function followAppDrag(
       layer.dataset.dragLayer = "";
       layer.style.cssText = "position:fixed;inset:0;z-index:2147483645;cursor:default";
       document.body.appendChild(layer);
+      strips.remove();
       ghost = makeGhost(items[0]!.name, items.length, icon);
       tell({ state: "outside" });
     }
@@ -110,7 +113,8 @@ export function followAppDrag(
     frameId ||= requestAnimationFrame(place);
   };
   const onUp = (e: PointerEvent) => {
-    if (!layer) return;
+    // Released at once, before any move out of the app's window was heard.
+    if (!layer && overFrame(e.clientX, e.clientY)) return;
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
     stop();
     // Whether the items leave the app's folder: it then keeps them hidden
@@ -150,12 +154,32 @@ export function followAppDrag(
     if (module) toModule(module.instance, { state: "leave" });
     ghost?.remove();
     layer?.remove();
+    strips.remove();
     if (layer) endItemDragBroadcast();
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("keydown", onKey, true);
   current = { source, stop };
+}
+
+/** Four strips over all of the screen but `frame`: there, the shell hears the pointer. */
+function surround(frame: Element): HTMLElement {
+  const { left, top, right, bottom } = frame.getBoundingClientRect();
+  const group = document.createElement("div");
+  group.dataset.dragStrips = "";
+  for (const inset of [
+    `0 0 calc(100% - ${top}px) 0`,
+    `${bottom}px 0 0 0`,
+    `${top}px calc(100% - ${left}px) calc(100% - ${bottom}px) 0`,
+    `${top}px 0 calc(100% - ${bottom}px) ${right}px`,
+  ]) {
+    const strip = document.createElement("div");
+    strip.style.cssText = `position:fixed;z-index:2147483645;inset:${inset}`;
+    group.appendChild(strip);
+  }
+  document.body.appendChild(group);
+  return group;
 }
 
 /**
