@@ -196,7 +196,8 @@ export function mountModuleApp(
         setKeyTyper((chord) => typeKeyChord(domicile, chord));
         setApp({
           render,
-          drawn: () => module.publish({ ready: true }),
+          // A window started in advance says it once it has what to open.
+          drawn: () => module.given ?? module.publish({ ready: true }),
           chrome: { appId: options.appId, decorations: options.decorations },
         });
       })().catch((error) => console.error(`[piloti] ${options.appId} could not start`, error));

@@ -46,6 +46,8 @@ export interface ModuleWindowState {
   dragRegions?: Rect[];
   /** Its titlebar's height: the shell centres its window controls in it. */
   titlebarHeight?: number;
+  /** Started in advance, it waits for an `open` message. */
+  waiting?: boolean;
   /** What the shell should keep the module told about. */
   watch?: readonly WatchKey[];
 }
@@ -124,6 +126,8 @@ export type ShellMessage =
   | { to: string; type: "action"; actionId: string }
   /** Send the state again: the shell has just met this window. */
   | { to: string; type: "sync" }
+  /** What a window started in advance is to open ("": nothing in particular). */
+  | { to: string; type: "open"; path: string }
   /** Whether the shell lays its window controls over the module's titlebar (not as a tab). */
   | { to: string; type: "overlay"; visible: boolean }
   /** The desktop's windows, for a module that watches them. */
@@ -250,6 +254,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
   const dragListeners = new Set<(event: AppDragEvent) => void>();
   const watching = new Set<WatchKey>();
+  let opened: ((path: string | null) => void) | null = null;
 
   const run = async (words: string[]) => {
     if (typeof dbus.call === "function") {
@@ -301,6 +306,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     }
     if (message?.to !== id) return;
     if (message.type === "sync") void send();
+    else if (message.type === "open") opened?.(message.path || null);
     else if (message.type === "action") listeners.forEach((l) => l(message.actionId));
     else if (message.type === "overlay") overlayListeners.forEach((l) => l(message.visible !== false));
     else if (message.type === "drag") {
@@ -314,7 +320,8 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     }
   };
 
-  void dbus.match({ bus: Bus.Session, ...IPC_SIGNAL }).then((result) =>
+  const signals = dbus.match({ bus: Bus.Session, ...IPC_SIGNAL });
+  void signals.then((result) =>
     result.match({
       Err: async (e) => console.warn("[piloti] cannot hear the shell:", e.message),
       Ok: async ({ items }) => {
@@ -344,6 +351,16 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onAction(listener: (actionId: string) => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    /** Says this window waits, and resolves with what the shell gives it to open. */
+    async waitForOpen(): Promise<string | null> {
+      const path = new Promise<string | null>((resolve) => (opened = resolve));
+      await signals;
+      void publish({ waiting: true });
+      const given = await path;
+      opened = null;
+      void publish({ waiting: false });
+      return given;
     },
     onOverlay(listener: (visible: boolean) => void) {
       overlayListeners.add(listener);

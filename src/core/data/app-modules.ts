@@ -124,6 +124,9 @@ export function moduleDocument(url: string | undefined): string | null {
 export const moduleInstance = (url: string | undefined): string | null =>
   /#[^#]*&i=([a-z0-9-]+)$/.exec(url ?? "")?.[1] ?? null;
 
+/** Asked of a window started in advance: wait for what to open. No path starts so. */
+export const SPARE_REQUEST = "piloti:wait";
+
 export const MODULE_MOVES_DIR = ".cache/piloti/moves";
 export const MODULE_MOVES_FILE = `${MODULE_MOVES_DIR}/moves.json`;
 

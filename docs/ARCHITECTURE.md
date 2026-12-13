@@ -117,6 +117,11 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   Launcher, menu bar, Folders, shortcuts); `use-startup-notifications.ts` ends it
   when a ready window of the app appears. Launches the shell does not make need
   Domicile's launch tokens (`_docs/domicile-startup-notification.md`).
+- A Folders window waits in advance (`platform/shared/spare-module.ts`,
+  `ui/context/windows/use-spare-module.ts`): `openAppModule` gives it the folder
+  to open before it starts a process. `WindowsContext` leaves it out of its
+  windows until then; its URL says it waits, so a reloaded shell closes the one
+  left by the last. One whose page died is closed and another window opens.
 - Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor, Logs) have no tab bar, no
   "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
 - Windows keep their DOM order and are hidden with CSS, so iframes don't reload.

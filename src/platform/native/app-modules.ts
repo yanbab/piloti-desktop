@@ -1,7 +1,8 @@
 /** Starts one of our apps as a Domicile app module (see docs/ARCHITECTURE.md). */
-import { MODULE_MOVES_DIR, MODULE_MOVES_FILE, type ModuleMove, APP_MODULES } from "@/core/data/app-modules";
+import { MODULE_MOVES_DIR, MODULE_MOVES_FILE, type ModuleMove, APP_MODULES, SPARE_REQUEST } from "@/core/data/app-modules";
 import { hostFiles } from "@/core/files/host-files";
 import type { Piloti } from "@/platform/shared/piloti";
+import { claimSpare, expectSpare, hasSpare, SPARE_APP } from "@/platform/shared/spare-module";
 
 /** Leaves `path` where the module's window looks for what to open. */
 export async function sendToAppModule(piloti: Piloti, appId: string, path: string): Promise<void> {
@@ -50,6 +51,9 @@ async function moduleInstalled(piloti: Piloti, entry: string): Promise<boolean> 
 export async function openAppModule(piloti: Piloti, appId: string, path?: string): Promise<boolean> {
   const mod = APP_MODULES.find((m) => m.id === appId);
   if (!mod) return false;
+  const wait = path === SPARE_REQUEST;
+  const claim = () => !wait && claimSpare(piloti, mod.id, path ?? "", () => void openAppModule(piloti, appId, path));
+  if (claim()) return true;
   const entry = `${mod.dir}/${mod.id}.js`;
   if (!(await moduleInstalled(piloti, entry))) return false;
   // Modules take no arguments yet: the file to open is left where they look.
@@ -59,6 +63,9 @@ export async function openAppModule(piloti: Piloti, appId: string, path?: string
   openings.set(mod.id, opening);
   const turn = opening.turn.then(async () => {
     if (opening.startedAt) await requestTaken(piloti, mod.id, opening.startedAt);
+    // One may have come while this opening waited for its turn.
+    if (claim() || (wait && hasSpare())) return;
+    if (wait) expectSpare();
     await sendToAppModule(piloti, mod.id, path ?? "");
     opening.startedAt = Date.now();
     piloti.processes.launch(["domicile", "open", "--app", entry]);
@@ -67,6 +74,10 @@ export async function openAppModule(piloti: Piloti, appId: string, path?: string
   await turn;
   return true;
 }
+
+/** Starts a window that waits for the next opening of its app (`spare-module.ts`). */
+export const startSpareModule = (piloti: Piloti): Promise<boolean> =>
+  hasSpare() ? Promise.resolve(true) : openAppModule(piloti, SPARE_APP, SPARE_REQUEST);
 
 let moves: ModuleMove[] = [];
 

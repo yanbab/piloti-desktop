@@ -8,6 +8,7 @@ export {
   startPilotiPolkitAgent,
   openAppModule,
   sendToAppModule,
+  startSpareModule,
   tellModulesMoved,
 } from "@/platform/native";
 export type {
