@@ -17,6 +17,7 @@ import { Bus } from "@domicile-desktop/sdk/system";
 import { chooseFilesWithPortal } from "@/platform/shared/portal-file-chooser";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import { createModuleApps } from "@/core/apps/module-apps";
+import { createModuleState } from "@/core/apps/module-state";
 import { createModuleShell } from "@/core/apps/module-shell";
 import { createShellCalls, SHELL_API_VERSION } from "@/core/ports/shell-calls";
 import {
@@ -41,6 +42,8 @@ import type { Vfs } from "@/core/ports/vfs";
 import type { SettingsBackend } from "@/core/ports/settings";
 
 const STATE_DIR = ".local/state/piloti";
+/** How long a closing window waits for its last state to be written. */
+const LAST_WRITE_MS = 2000;
 const APP_SETTINGS = ".config/piloti/apps";
 
 export type ModuleFiles = NativeVfsHost["files"];
@@ -138,34 +141,17 @@ export async function createAppModuleHost(
   const { files } = domicile;
   const home = (await files.stat(".")).unwrapOr(undefined as never)?.realPath ?? "";
 
-  const state = new Map<string, unknown>();
-  await Promise.all(
-    stateKeys.map(async (key) => {
-      const raw = await readModuleText(files, `${STATE_DIR}/${key}.json`);
-      if (!raw) return;
-      try {
-        state.set(key, JSON.parse(raw));
-      } catch {
-        /* ignore corrupt state */
-      }
-    }),
+  const state = await createModuleState(
+    {
+      read: (key) => readModuleText(files, `${STATE_DIR}/${key}.json`),
+      async write(key, text) {
+        await files.createDir(STATE_DIR);
+        await must(files.write(`${STATE_DIR}/${key}.json`, text), key);
+      },
+    },
+    stateKeys,
   );
-
-  const pending = new Set<string>();
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const flush = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    for (const key of pending) {
-      const text = JSON.stringify(state.get(key));
-      void files
-        .createDir(STATE_DIR)
-        .then(() => must(files.write(`${STATE_DIR}/${key}.json`, text), key))
-        .catch((error) => console.warn(`[piloti] could not save ${key}`, error));
-    }
-    pending.clear();
-  };
-  addEventListener("pagehide", flush);
+  addEventListener("pagehide", () => void state.flush());
 
   const vfs = createNativeVfs(domicile);
   // Emblems set in this window go into the file, as in the shell: kept in
@@ -249,14 +235,10 @@ export async function createAppModuleHost(
       }),
     apps: createModuleApps(domicile, (appId, options) => channel.call("apps.launch", [appId, options])),
     readState: (key, isValid) => {
-      const value = state.get(key);
+      const value = state.read(key);
       return isValid(value) ? value : null;
     },
-    writeState: (key, value) => {
-      state.set(key, value);
-      pending.add(key);
-      timer ??= setTimeout(flush, 400);
-    },
+    writeState: state.write,
     close: () => window.close(),
     chooseFiles: (options) => chooseFilesWithPortal(domicile.dbus, options),
   };
@@ -283,6 +265,8 @@ export async function createAppModuleHost(
     home,
     /** This window's name in the shell. */
     instance,
+    /** What the app remembers; a window about to close waits until it is written. */
+    state: { pending: state.pending, flush: state.flush },
     publish: (patch: ModuleWindowState) => void channel.publish(patch),
     /** The shell says whether its window controls lie over this window's titlebar. */
     onOverlay: (listener: (visible: boolean) => void) => channel.onOverlay(listener),
@@ -365,8 +349,19 @@ export async function createModuleDocumentHost(
       return v === "true" || v === "1";
     },
     guardClose(mustAsk, ask) {
+      let leaving = false;
       const onBeforeUnload = (event: BeforeUnloadEvent) => {
-        if (!mustAsk()) return;
+        if (leaving) return;
+        if (!mustAsk()) {
+          // The page would be gone before its last state is written.
+          if (!module.state.pending()) return;
+          event.preventDefault();
+          event.returnValue = "";
+          leaving = true;
+          const late = new Promise((resolve) => setTimeout(resolve, LAST_WRITE_MS));
+          void Promise.race([module.state.flush(), late]).then(() => window.close());
+          return;
+        }
         // The shell answers "stay"; the app then asks in its own window.
         event.preventDefault();
         event.returnValue = "";
