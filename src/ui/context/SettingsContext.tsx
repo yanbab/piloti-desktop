@@ -885,15 +885,15 @@ export function useSettingsValue(options?: {
         backgroundCss: settings.wallpaperId,
       };
     }
-    return WALLPAPERS.find((w) => w.id === settings.wallpaperId) ?? WALLPAPERS[0];
+    return WALLPAPERS.find((w) => w.id === settings.wallpaperId) ?? WALLPAPERS[0]!;
   }, [settings.wallpaperId]);
 
   const activePictureUri =
     selectGnomePictureUri(settings.gnomeBackground, resolvedTheme) ||
     settings.customWallpaperUrl ||
-    (resolvedTheme === "dark" && activeWallpaper?.imageUrlDark
+    (resolvedTheme === "dark" && activeWallpaper.imageUrlDark
       ? activeWallpaper.imageUrlDark
-      : activeWallpaper?.imageUrl) ||
+      : activeWallpaper.imageUrl) ||
     "";
   const localPicturePath = fileUriToLocalPath(activePictureUri);
   const isLocalPictureUri = Boolean(localPicturePath);
@@ -1021,16 +1021,16 @@ export function useSettingsValue(options?: {
       ...resolveBackgroundRenderSpec({
         wallpaperId: settings.wallpaperId,
         customWallpaperUrl:
-          settings.customWallpaperUrl || resolvedActiveWallpaper?.imageUrl || "",
+          settings.customWallpaperUrl || resolvedActiveWallpaper.imageUrl || "",
         wallpaperColorMode: settings.wallpaperColorMode ?? "solid",
         gnomeBackground: settings.gnomeBackground,
         activeWallpaper: resolvedActiveWallpaper,
         resolvedTheme,
         resolvedPictureSrc:
           resolvedPictureSrc ||
-          (resolvedTheme === "dark" && resolvedActiveWallpaper?.imageUrlDark
+          (resolvedTheme === "dark" && resolvedActiveWallpaper.imageUrlDark
             ? resolvedActiveWallpaper.imageUrlDark
-            : resolvedActiveWallpaper?.imageUrl) ||
+            : resolvedActiveWallpaper.imageUrl) ||
           "",
       }),
     }),

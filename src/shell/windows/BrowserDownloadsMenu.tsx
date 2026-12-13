@@ -153,7 +153,7 @@ export function BrowserDownloadsMenu() {
           );
         })}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => openPath(downloadFolder(newestFirst[0].path))}>
+        <DropdownMenuItem onClick={() => openPath(downloadFolder(newestFirst[0]!.path))}>
           {_("Open Downloads Folder")}
         </DropdownMenuItem>
         <DropdownMenuItem

@@ -206,9 +206,9 @@ function sameBrowserTabs(a?: BrowserTab[], b?: BrowserTab[]): boolean {
   if (!a || !b || a.length !== b.length) return false;
   return a.every(
     (tab, i) =>
-      tab.id === b[i].id &&
-      tab.title === b[i].title &&
-      tab.iconUrl === b[i].iconUrl &&
-      tab.url === b[i].url
+      tab.id === b[i]?.id &&
+      tab.title === b[i]?.title &&
+      tab.iconUrl === b[i]?.iconUrl &&
+      tab.url === b[i]?.url
   );
 }

@@ -472,7 +472,7 @@ export function createBrowserDomicile(hostFallbackFiles?: Domicile["files"]): Do
           let idx = 0;
           if (command[0] === "env" || command[0] === "/usr/bin/env") {
             idx = 1;
-            while (idx < command.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(command[idx])) {
+            while (idx < command.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(command[idx]!)) {
               idx++;
             }
           }

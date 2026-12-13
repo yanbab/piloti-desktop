@@ -115,7 +115,7 @@ export function dispatchPilotiShellCommand(
   const args = rawArgs.map((s) => s.trim()).filter((s) => s.length > 0);
   if (args.length === 0) return false;
 
-  const head = args[0].toLowerCase();
+  const head = args[0]!.toLowerCase();
   const rest = args.slice(1);
 
   if (head === "open") {

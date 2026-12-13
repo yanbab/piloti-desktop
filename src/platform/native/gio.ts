@@ -9,8 +9,9 @@ export function parseGioMetadataInfo(stdout: string): Record<string, string> {
   for (const rawLine of stdout.split(/\r?\n/)) {
     const match = /^\s*(metadata::[A-Za-z0-9_.:-]+)\s*:\s*(.*)$/.exec(rawLine);
     if (!match) continue;
-    const val = match[2].trim();
-    if (val) out[match[1]] = val;
+    const [, key = "", value = ""] = match;
+    const val = value.trim();
+    if (val) out[key] = val;
   }
   return out;
 }

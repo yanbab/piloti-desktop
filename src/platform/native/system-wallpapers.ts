@@ -26,7 +26,7 @@ export async function listSystemWallpapers(piloti: Piloti): Promise<WallpaperOpt
   const files = (listed ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
   const existing = new Set(files);
   // Files named by an XML may live elsewhere (`/usr/share/pixmaps`...).
-  const named = [...xmlFiles.flatMap((f) => [...f.text.matchAll(/<filename(?:-dark)?>\s*([^<\s][^<]*?)\s*<\/filename(?:-dark)?>/gi)].map((m) => m[1]))]
+  const named = [...xmlFiles.flatMap((f) => [...f.text.matchAll(/<filename(?:-dark)?>\s*([^<\s][^<]*?)\s*<\/filename(?:-dark)?>/gi)].map((m) => m[1]!))]
     .filter((p) => p.startsWith("/") && !existing.has(p));
   if (named.length > 0) {
     const found = await runText(piloti, [

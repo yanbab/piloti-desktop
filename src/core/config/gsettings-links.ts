@@ -27,7 +27,7 @@ export function parseGSettingsLinks(text: string): GSettingsLink[] {
   for (const [section, entries] of Object.entries(ini)) {
     if (section.startsWith("values:")) continue;
     for (const [key, spec] of Object.entries(entries)) {
-      const [schema, gnomeKey, type, flag] = spec.split(/\s+/);
+      const [schema, gnomeKey, type = "", flag] = spec.split(/\s+/);
       const kind = KINDS[type];
       if (!schema || !gnomeKey || !kind) continue;
       const values = ini[`values:${id(section, key)}`];

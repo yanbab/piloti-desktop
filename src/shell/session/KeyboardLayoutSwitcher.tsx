@@ -80,9 +80,9 @@ export function KeyboardLayoutSwitcher({
   }
 
   const activeId =
-    (liveLayouts.length > 0 ? picked || live.active : value) || layouts[0].id;
+    (liveLayouts.length > 0 ? picked || live.active : value) || layouts[0]!.id;
   const activeLayout =
-    layouts.find((kb) => kb.id === activeId) ?? layouts[0];
+    layouts.find((kb) => kb.id === activeId) ?? layouts[0]!;
 
   const handleSelect = (nextId: string) => {
     setPicked(nextId);

@@ -601,7 +601,7 @@ function AnimationSpeedRow({ speed, disabled }: { speed: number; disabled: boole
   );
   const [dragged, setDragged] = React.useState<number>();
   const index = dragged ?? nearest;
-  const first = (value: number | readonly number[]) => (typeof value === "number" ? value : value[0]);
+  const first = (value: number | readonly number[]) => (typeof value === "number" ? value : (value[0] ?? 0));
   return (
     <GroupedFormRow>
       <GroupedFormRowLabel>

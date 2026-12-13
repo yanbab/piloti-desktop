@@ -53,8 +53,8 @@ export function useFocusTrap(
         container.focus({ preventScroll: true });
         return;
       }
-      const first = list[0];
-      const last = list[list.length - 1];
+      const first = list[0]!;
+      const last = list[list.length - 1]!;
       const current = document.activeElement as HTMLElement | null;
 
       if (!current || !container.contains(current)) {

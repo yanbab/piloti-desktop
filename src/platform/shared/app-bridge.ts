@@ -116,7 +116,7 @@ export function applyThemeToDocument(
   }
 
   const accent =
-    ACCENT_COLORS.find((c) => c.id === theme.accentColor) ?? ACCENT_COLORS[0];
+    ACCENT_COLORS.find((c) => c.id === theme.accentColor) ?? ACCENT_COLORS[0]!;
   root.style.setProperty("--ui-active-accent", accent.hex);
   if (theme.fontSansFamily) {
     root.style.setProperty(

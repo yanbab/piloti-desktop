@@ -244,7 +244,7 @@ export function useGlobalAppMenu({
         launchApp("console", { payload: mod });
       } else if (actionId.startsWith("launch:")) {
         const target = actionId.split(":")[1];
-        launchApp(target);
+        if (target) launchApp(target);
       } else if (
         actionId === "shell:launcher" ||
         actionId === "shell:palette"

@@ -106,7 +106,7 @@ export function createNativeVfs(domicile: NativeVfsHost, watchOptions?: WatchHub
     const worker = async () => {
       while (next < entries.length) {
         const index = next++;
-        const entry = entries[index];
+        const entry = entries[index]!;
         const path = joinPath(dir, entry.name);
         if (entry.fileType !== SYMLINK) {
           out[index] = { name: entry.name, path, kind: entry.fileType === DIRECTORY ? ("directory" as const) : ("file" as const) };

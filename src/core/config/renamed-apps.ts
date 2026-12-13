@@ -14,7 +14,7 @@ export const formerAppId = (id: string): string | undefined =>
 export function renameBoundsKeys<T>(bounds: Record<string, T>): Record<string, T> {
   return Object.fromEntries(
     Object.entries(bounds).map(([key, value]) => {
-      const [app, ...rest] = key.split(":");
+      const [app = "", ...rest] = key.split(":");
       return [[currentAppId(app), ...rest].join(":"), value];
     }),
   );

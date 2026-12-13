@@ -295,7 +295,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           selectedIds.length === 1
         ) {
           e.preventDefault();
-          setRenamingId(selectedIds[0]);
+          setRenamingId(selectedIds[0]!);
         } else if (
           e.key === "Enter" &&
           !e.ctrlKey &&
@@ -306,7 +306,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           !(e.target as HTMLElement | null)?.closest('[role="grid"]')
         ) {
           e.preventDefault();
-          handleActivateItem(selectedItems[0]);
+          handleActivateItem(selectedItems[0]!);
         } else if (
           e.key === "Delete" &&
           e.shiftKey &&
@@ -421,7 +421,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           destructive
           title={
             confirmPermanentDelete.length === 1
-              ? _("Delete \"%s\" permanently?", confirmPermanentDelete[0].name)
+              ? _("Delete \"%s\" permanently?", confirmPermanentDelete[0]!.name)
               : _("Delete %d items permanently?", confirmPermanentDelete.length)
           }
           description={_("This action cannot be undone.")}

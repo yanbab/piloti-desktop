@@ -76,7 +76,7 @@ function tokenize(source: string): Token[] {
   let i = 0;
 
   while (i < source.length) {
-    const ch = source[i];
+    const ch = source[i]!;
     if (/\s/.test(ch)) {
       i++;
       continue;
@@ -115,17 +115,17 @@ function tokenize(source: string): Token[] {
       const start = i;
       if (ch === "0" && (source[i + 1] === "x" || source[i + 1] === "X")) {
         i += 2;
-        while (i < source.length && /[0-9a-fA-F_]/.test(source[i])) i++;
+        while (i < source.length && /[0-9a-fA-F_]/.test(source[i]!)) i++;
       } else {
-        while (i < source.length && /[0-9_]/.test(source[i])) i++;
+        while (i < source.length && /[0-9_]/.test(source[i]!)) i++;
         if (source[i] === ".") {
           i++;
-          while (i < source.length && /[0-9_]/.test(source[i])) i++;
+          while (i < source.length && /[0-9_]/.test(source[i]!)) i++;
         }
         if (source[i] === "e" || source[i] === "E") {
           i++;
           if (source[i] === "+" || source[i] === "-") i++;
-          while (i < source.length && /[0-9_]/.test(source[i])) i++;
+          while (i < source.length && /[0-9_]/.test(source[i]!)) i++;
         }
       }
       tokens.push({ kind: "num", value: source.slice(start, i).replace(/_/g, "") });
@@ -134,7 +134,7 @@ function tokenize(source: string): Token[] {
 
     if (/[A-Za-z_$]/.test(ch)) {
       const start = i;
-      while (i < source.length && /[A-Za-z0-9_$]/.test(source[i])) i++;
+      while (i < source.length && /[A-Za-z0-9_$]/.test(source[i]!)) i++;
       tokens.push({ kind: "id", value: source.slice(start, i) });
       continue;
     }
@@ -567,7 +567,7 @@ class Parser {
                     (vals) => {
                       const resolved: unknown[] = [];
                       vals.forEach((v, idx) => {
-                        if (args[idx].spread && Array.isArray(v)) resolved.push(...v);
+                        if (args[idx]?.spread && Array.isArray(v)) resolved.push(...v);
                         else resolved.push(v);
                       });
                       return (fn as (...a: unknown[]) => unknown).apply(
@@ -580,7 +580,7 @@ class Parser {
                     const vals = chainAll(args.map((a) => a.fn(env))) as unknown[];
                     const resolved: unknown[] = [];
                     vals.forEach((v, idx) => {
-                      if (args[idx].spread && Array.isArray(v)) resolved.push(...v);
+                      if (args[idx]?.spread && Array.isArray(v)) resolved.push(...v);
                       else resolved.push(v);
                     });
                     return (fn as (...a: unknown[]) => unknown).apply(
@@ -682,7 +682,7 @@ class Parser {
         chain(chainAll(items.map((item) => item.fn(env))), (vals) => {
           const arr: unknown[] = [];
           vals.forEach((v, idx) => {
-            if (items[idx].spread && Array.isArray(v)) arr.push(...v);
+            if (items[idx]?.spread && Array.isArray(v)) arr.push(...v);
             else arr.push(v);
           });
           return arr;
@@ -732,7 +732,7 @@ class Parser {
         chain(chainAll(props.map((p) => p.fn(env))), (vals) => {
           const obj: Record<string, unknown> = {};
           vals.forEach((v, idx) => {
-            const prop = props[idx];
+            const prop = props[idx]!;
             if (prop.spread) Object.assign(obj, v);
             else obj[prop.key] = v;
           });

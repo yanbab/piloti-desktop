@@ -48,7 +48,7 @@ export function BrowserFileChooser({
     try {
       if (ans.kind === PortalAnswerKind.FileChooser && ans.chosen.paths.length > 0) {
         event.choose(
-          event.mode === "open-multiple" ? ans.chosen.paths : [ans.chosen.paths[0]]
+          event.mode === "open-multiple" ? ans.chosen.paths : ans.chosen.paths.slice(0, 1)
         );
       } else {
         event.cancel();

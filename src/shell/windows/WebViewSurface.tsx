@@ -1,6 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { updateCompositorConfig, withExtensions } from "@/core/config/compositor-config";
 import { hostFiles } from "@/core/files/host-files";
+import { parseCssRgb } from "@/core/util/css-rgb";
 import { looksLikeUrl, webSearchUrl } from "@/core/util/web-search";
 import { BROWSER_HOME_URL } from "@/core/windows/browser-url";
 import { BROWSER_PAGE_TITLES, browserPageOf, shownAddress } from "@/core/windows/browser-pages";
@@ -185,30 +186,9 @@ const MENU_COMMANDS = new Set<BrowserCommand["kind"]>([
 ]);
 
 function darkenThemeColor(cssColor: string): string {
-  const raw = cssColor.trim();
-  let r: number;
-  let g: number;
-  let b: number;
-  const hex3 = raw.match(/^#([\da-f]{3})$/i);
-  const hex6 = raw.match(/^#([\da-f]{6})$/i);
-  const rgb = raw.match(
-    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([\d.]+))?\s*\)$/i
-  );
-  if (hex3) {
-    r = Number.parseInt(hex3[1][0] + hex3[1][0], 16);
-    g = Number.parseInt(hex3[1][1] + hex3[1][1], 16);
-    b = Number.parseInt(hex3[1][2] + hex3[1][2], 16);
-  } else if (hex6) {
-    r = Number.parseInt(hex6[1].slice(0, 2), 16);
-    g = Number.parseInt(hex6[1].slice(2, 4), 16);
-    b = Number.parseInt(hex6[1].slice(4, 6), 16);
-  } else if (rgb) {
-    r = Math.min(255, Number.parseInt(rgb[1], 10));
-    g = Math.min(255, Number.parseInt(rgb[2], 10));
-    b = Math.min(255, Number.parseInt(rgb[3], 10));
-  } else {
-    return "#1c1c20";
-  }
+  const color = parseCssRgb(cssColor);
+  if (!color) return "#1c1c20";
+  const { r, g, b } = color;
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const factor = luminance > 0.5 ? 0.18 : luminance > 0.25 ? 0.38 : 0.75;
   const base = 18;

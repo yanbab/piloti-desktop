@@ -6,8 +6,8 @@ export const BROWSER_ZOOM_STEPS = [
 /** The next zoom step up (1) or down (-1) from `current`, clamped to the steps. */
 export function nextBrowserZoom(current: number, direction: 1 | -1): number {
   const steps = BROWSER_ZOOM_STEPS;
-  if (direction > 0) return steps.find((s) => s > current + 0.001) ?? steps[steps.length - 1];
-  for (let i = steps.length - 1; i >= 0; i--) if (steps[i] < current - 0.001) return steps[i];
+  if (direction > 0) return steps.find((s) => s > current + 0.001) ?? steps[steps.length - 1]!;
+  for (let i = steps.length - 1; i >= 0; i--) if (steps[i]! < current - 0.001) return steps[i]!;
   return steps[0];
 }
 

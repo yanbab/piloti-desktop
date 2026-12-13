@@ -715,9 +715,9 @@ export function findTypeAheadItemId(
     item.name.toLowerCase().startsWith(needle)
   );
   if (matches.length === 0) return null;
-  if (!currentId) return matches[0].id;
+  if (!currentId) return matches[0]!.id;
   const idx = matches.findIndex((item) => item.id === currentId);
-  return matches[(idx + 1) % matches.length].id;
+  return matches[(idx + 1) % matches.length]!.id;
 }
 
 export interface GridRect {

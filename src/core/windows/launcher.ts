@@ -129,7 +129,7 @@ export function createLauncher(getHost: () => LaunchHost, repeated = createRepea
           id: `shell:${plan.builtin}-${host.nextWindowNumber()}`,
           appId: resolvedAppId,
           builtin: plan.builtin,
-          definition: definition ?? APP_CATALOG.find((a) => a.id === plan.builtin) ?? APP_CATALOG[0],
+          definition: definition ?? APP_CATALOG.find((a) => a.id === plan.builtin) ?? APP_CATALOG[0]!,
           payload: request.payload,
           isolated: plan.isolated,
           forceCsd: request.forceCsd,

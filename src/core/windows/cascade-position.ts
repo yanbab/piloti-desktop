@@ -7,7 +7,7 @@ export function computeCenteredOrCascadedPosition(
   rememberedPosition?: { x: number; y: number }
 ): { x: number; y: number } {
   if (existingPositions.length > 0) {
-    const last = existingPositions[existingPositions.length - 1];
+    const last = existingPositions[existingPositions.length - 1]!;
     return { x: last.x + 24, y: last.y + 24 };
   }
   if (rememberedPosition) {

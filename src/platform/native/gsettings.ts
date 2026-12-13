@@ -7,7 +7,7 @@ export function parseGtk4HintFontMetrics(content: string): boolean {
     if (!line || line.startsWith("#") || line.startsWith(";")) continue;
     const match = /^gtk-hint-font-metrics\s*=\s*(.+)$/i.exec(line);
     if (match) {
-      const val = match[1].trim().toLowerCase();
+      const val = match[1]!.trim().toLowerCase();
       return val === "true" || val === "1" || val === "yes";
     }
   }

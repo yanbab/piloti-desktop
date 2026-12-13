@@ -134,7 +134,7 @@ export function normalizeGnomeColor(raw: string): string | null {
   // Older GSettings/GdkColor values can use 16-bit per channel hex: #rrrrggggbbbb
   const hex12 = /^#([\da-f]{4})([\da-f]{4})([\da-f]{4})$/i.exec(val);
   if (hex12) {
-    return `#${hex12[1].slice(0, 2)}${hex12[2].slice(0, 2)}${hex12[3].slice(0, 2)}`.toLowerCase();
+    return `#${hex12[1]!.slice(0, 2)}${hex12[2]!.slice(0, 2)}${hex12[3]!.slice(0, 2)}`.toLowerCase();
   }
 
   const hex3 = /^#([\da-f])([\da-f])([\da-f])$/i.exec(val);
@@ -231,7 +231,7 @@ export function parseGnomeBackgroundXml(
   );
   if (sizeMatches.length > 0) {
     sizeMatches.sort((a, b) => Number(b[1]) - Number(a[1]));
-    bestPath = sizeMatches[0][2]?.trim() ?? "";
+    bestPath = sizeMatches[0]?.[2]?.trim() ?? "";
   } else {
     bestPath = inner.replace(/<[^>]+>/g, "").trim();
   }

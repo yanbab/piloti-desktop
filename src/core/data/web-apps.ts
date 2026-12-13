@@ -1,3 +1,4 @@
+import { parseCssRgb } from "@/core/util/css-rgb";
 import appData from "./app.json";
 
 export interface InstalledWebApp {
@@ -80,16 +81,16 @@ const NAMED_HTML_ENTITIES: Record<string, string> = {
 function decodeHtmlEntities(raw: string): string {
   return raw.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (full, entity: string) => {
     const lower = entity.toLowerCase();
-    if (lower in NAMED_HTML_ENTITIES) {
-      return NAMED_HTML_ENTITIES[lower];
+    if (Object.hasOwn(NAMED_HTML_ENTITIES, lower)) {
+      return NAMED_HTML_ENTITIES[lower]!;
     }
     if (lower.startsWith("#x")) {
       const code = Number.parseInt(lower.slice(2), 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
     }
     if (lower.startsWith("#")) {
       const code = Number.parseInt(lower.slice(1), 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
     }
     return full;
   });
@@ -278,7 +279,7 @@ export function parseHtmlThemeColor(
     const metaRegex = /<meta\b([^>]*\bname\s*=\s*["']theme-color["'][^>]*)>/gi;
     let match: RegExpExecArray | null;
     while ((match = metaRegex.exec(html)) !== null) {
-      const attrs = match[1];
+      const attrs = match[1]!;
       const contentMatch = attrs.match(/\bcontent\s*=\s*["']([^"']+)["']/i);
       if (!contentMatch?.[1]?.trim()) continue;
       const mediaMatch = attrs.match(/\bmedia\s*=\s*["']([^"']+)["']/i);
@@ -307,33 +308,9 @@ export function parseHtmlThemeColor(
  */
 export function getContrastForeground(cssColor?: string | null): string | null {
   if (!cssColor) return null;
-  const raw = cssColor.trim();
-  let r: number;
-  let g: number;
-  let b: number;
-
-  const hex3 = raw.match(/^#([\da-f]{3})$/i);
-  const hex6 = raw.match(/^#([\da-f]{6})$/i);
-  const rgb = raw.match(
-    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([\d.]+))?\s*\)$/i
-  );
-
-  if (hex3) {
-    r = Number.parseInt(hex3[1][0] + hex3[1][0], 16);
-    g = Number.parseInt(hex3[1][1] + hex3[1][1], 16);
-    b = Number.parseInt(hex3[1][2] + hex3[1][2], 16);
-  } else if (hex6) {
-    r = Number.parseInt(hex6[1].slice(0, 2), 16);
-    g = Number.parseInt(hex6[1].slice(2, 4), 16);
-    b = Number.parseInt(hex6[1].slice(4, 6), 16);
-  } else if (rgb) {
-    if (rgb[4] !== undefined && Number.parseFloat(rgb[4]) <= 0.05) return null;
-    r = Math.min(255, Number.parseInt(rgb[1], 10));
-    g = Math.min(255, Number.parseInt(rgb[2], 10));
-    b = Math.min(255, Number.parseInt(rgb[3], 10));
-  } else {
-    return null;
-  }
+  const color = parseCssRgb(cssColor);
+  if (!color || color.alpha <= 0.05) return null;
+  const { r, g, b } = color;
 
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance > 0.58 ? "#1d1d20" : "#ffffff";

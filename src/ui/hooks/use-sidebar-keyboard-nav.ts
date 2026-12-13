@@ -85,7 +85,7 @@ export function useSidebarKeyboardNav<T extends string>({
             setPendingId(null);
             pendingRef.current = null;
           }
-          focusables[0].focus();
+          focusables[0]!.focus();
         }
       }
     },

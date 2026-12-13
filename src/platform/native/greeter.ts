@@ -60,7 +60,7 @@ export function computeUserInitials(displayName: string, username: string): stri
   const source = (displayName || username || "U").trim();
   const parts = source.split(/[\s._-]+/).filter(Boolean);
   if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
   }
   return source.slice(0, 2).toUpperCase();
 }
@@ -70,7 +70,7 @@ function pickGradientForUsername(username: string): string {
   for (let i = 0; i < username.length; i += 1) {
     hash = (hash * 31 + username.charCodeAt(i)) >>> 0;
   }
-  return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
+  return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length]!;
 }
 
 /**
@@ -87,7 +87,7 @@ export function parsePasswdUsers(
     if (!line || line.startsWith("#")) continue;
     const fields = line.split(":");
     if (fields.length < 7) continue;
-    const [username, , uidStr, , gecos, homeDir, shell] = fields;
+    const [username, , uidStr = "", , gecos = "", homeDir, shell] = fields;
     const uid = Number.parseInt(uidStr, 10);
     if (!Number.isFinite(uid) || uid < 1000 || uid >= 65534) continue;
     if (!username || username === "nobody") continue;
@@ -121,7 +121,7 @@ export function parseAdminUsernames(groupText: string): Set<string> {
     if (!line || line.startsWith("#")) continue;
     const fields = line.split(":");
     if (fields.length < 4) continue;
-    const [groupName, , , members] = fields;
+    const [groupName, , , members = ""] = fields;
     if (groupName === "sudo" || groupName === "wheel" || groupName === "adm") {
       for (const m of members.split(",")) {
         const clean = m.trim();

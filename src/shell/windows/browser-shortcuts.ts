@@ -97,7 +97,8 @@ export function browserTabTarget(
     next = command.index < 0 ? ids.length - 1 : command.index;
     if (next >= ids.length) return null;
   } else return null;
-  return ids[next] === activeId ? null : ids[next];
+  const target = ids[next] ?? null;
+  return target === activeId ? null : target;
 }
 
 /** Asks one tab's page to reload (the tab menu): `detail.tabId`. */

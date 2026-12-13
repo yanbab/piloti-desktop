@@ -30,7 +30,7 @@ export async function createNativeEmblemStorage(vfs: Pick<Vfs, "readText">): Pro
   const initial: EmblemMap = {};
   for (const path of saved ?? []) initial[path] = ["favorite"];
   const storage = memoryEmblemStorage(initial, (map) => {
-    const favorites = Object.keys(map).filter((path) => map[path].includes("favorite"));
+    const favorites = Object.keys(map).filter((path) => map[path]?.includes("favorite"));
     writeVfsStateJson(VFS_STATE_PATHS.favorites, favorites.sort());
   });
   // Folders, in its own process, changes the same list.

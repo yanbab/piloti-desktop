@@ -345,8 +345,7 @@ export function IconGrid({
     () => (drag?.active ? new Set(drag.draggedIds) : null),
     [drag],
   );
-  const primarySelectedId =
-    selectedIds.length > 0 ? selectedIds[selectedIds.length - 1] : null;
+  const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
 
   React.useEffect(() => {
     const el = containerRef.current;

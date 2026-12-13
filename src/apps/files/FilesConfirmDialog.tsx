@@ -24,8 +24,8 @@ export function FilesConfirmDialog({
           : action.items.length === 1
             ? _(
                 "Delete \"%s\" permanently?",
-                action.items[0].name ??
-                  action.items[0].path.split("/").pop() ??
+                action.items[0]?.name ??
+                  action.items[0]?.path.split("/").pop() ??
                   "",
               )
             : _(

@@ -342,7 +342,7 @@ export function parseGlobs2(content: string): SharedMimeGlob[] {
     if (!line || line.startsWith("#")) continue;
     const parts = line.split(":");
     if (parts.length < 3) continue;
-    const weight = Number.parseInt(parts[0], 10);
+    const weight = Number.parseInt(parts[0]!, 10);
     const mimeType = parts[1]?.trim();
     const pattern = parts.slice(2).join(":").trim();
     if (!Number.isFinite(weight) || !mimeType || !pattern) continue;

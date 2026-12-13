@@ -36,7 +36,7 @@ async function subdirs(files: XdgFileReader, dir: string): Promise<{ name: strin
 function qtStyleName(file: string): string | null {
   const match = /^(?:lib)?(.+)\.so$/.exec(file);
   if (!match) return null;
-  const name = match[1].replace(/-?style$/, "");
+  const name = match[1]!.replace(/-?style$/, "");
   return name && !/^qt[56]ct$/.test(name) ? name : null;
 }
 

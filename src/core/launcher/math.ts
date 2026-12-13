@@ -26,7 +26,7 @@ function tokenizeMath(input: string): Token[] | null {
   const tokens: Token[] = [];
   let i = 0;
   while (i < input.length) {
-    const ch = input[i];
+    const ch = input[i]!;
     if (/\s/.test(ch)) {
       i += 1;
       continue;
@@ -133,9 +133,9 @@ export function evaluateLauncherMath(
     tokens.some(
       (t) =>
         t.kind === "op" ||
-        (t.kind === "id" && (t.value in FUNCTIONS || t.value in CONSTANTS)),
+        (t.kind === "id" && (Object.hasOwn(FUNCTIONS, t.value) || Object.hasOwn(CONSTANTS, t.value))),
     );
-  if (!hasOperatorOrFn || (tokens.length === 1 && tokens[0].kind === "num" && !hasLeadingEq && !/^0[xb]/i.test(expr))) {
+  if (!hasOperatorOrFn || (tokens.length === 1 && tokens[0]?.kind === "num" && !hasLeadingEq && !/^0[xb]/i.test(expr))) {
     return null;
   }
 
@@ -144,7 +144,7 @@ export function evaluateLauncherMath(
   function parseExpression(): number {
     let left = parseTerm();
     while (pos < tokens!.length) {
-      const t = tokens![pos];
+      const t = tokens![pos]!;
       if (t.kind === "op" && (t.value === "+" || t.value === "-")) {
         pos += 1;
         const right = parseTerm();
@@ -159,7 +159,7 @@ export function evaluateLauncherMath(
   function parseTerm(): number {
     let left = parsePower();
     while (pos < tokens!.length) {
-      const t = tokens![pos];
+      const t = tokens![pos]!;
       if (
         t.kind === "op" &&
         (t.value === "*" || t.value === "/" || t.value === "%")
@@ -212,8 +212,8 @@ export function evaluateLauncherMath(
     }
     if (t.kind === "id") {
       pos += 1;
-      if (t.value in CONSTANTS) {
-        return CONSTANTS[t.value];
+      if (Object.hasOwn(CONSTANTS, t.value)) {
+        return CONSTANTS[t.value]!;
       }
       const fn = FUNCTIONS[t.value];
       const open = tokens![pos];

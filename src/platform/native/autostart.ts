@@ -53,7 +53,7 @@ export function parseAutostartCondition(
   const parts = raw.trim().split(/\s+/);
   const kind = parts[0];
   if (kind === "GSettings" && parts.length >= 3) {
-    return { kind: "gsettings", schema: parts[1], key: parts[2] };
+    return { kind: "gsettings", schema: parts[1]!, key: parts[2]! };
   }
   if ((kind === "if-exists" || kind === "unless-exists") && parts.length >= 2) {
     return { kind, relPath: parts.slice(1).join(" ") };

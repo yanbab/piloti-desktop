@@ -24,7 +24,7 @@ export function startNavHistory(entry: NavEntry): NavHistory {
 }
 
 export function currentNavEntry(h: NavHistory): NavEntry {
-  return h.entries[h.index];
+  return h.entries[h.index]!;
 }
 
 /**
@@ -62,7 +62,7 @@ export function navMenuEntries(
   const out: { entry: NavEntry; delta: number }[] = [];
   const step = direction === "back" ? -1 : 1;
   for (let i = h.index + step; i >= 0 && i < h.entries.length && out.length < limit; i += step) {
-    out.push({ entry: h.entries[i], delta: i - h.index });
+    out.push({ entry: h.entries[i]!, delta: i - h.index });
   }
   return out;
 }
