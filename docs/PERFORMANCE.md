@@ -152,6 +152,31 @@ the last two rows; worst frame in ms, first / second round.
 - Idle with one window: shell and GPU process under 1 % of a core together.
 - Memory used: 1.2 GB with one window, 1.7 GB with 9 (2.4 GB in all).
 
+## 0e. Opening an app window (2026-12-13)
+
+VM, home folder (9 items), from the click on the Dock to the folder's items on
+screen. Median of 9 openings after a first one, timed inside the page; a round
+varies by 20 % from one run to the next.
+
+| | v0.31.0 | After |
+|---|---|---|
+| Items on screen | 1556 to 1766 ms | 1064 ms |
+| File and process calls while opening | 620 | 130 |
+
+- Each app read the whole icon theme (400 folders) for its 100 interface icons,
+  again on every settings change and every minute. The shell now leaves them in
+  `~/.cache/piloti/symbolic-icons.json`; an app scans only without that file.
+- Folders scanned it a second time to list the applications, whose files it also
+  read before showing anything: later now, and without icons.
+- App icons come from the shell's index (`openXdgIconThemeIndex`).
+- The folder is asked for while the settings are read (`prepare` in
+  `app-module-host.ts`): asked after the first drawing, its answers waited for
+  that drawing to end (200 ms). It is now in the first frame.
+- Sound, Wi-Fi, Bluetooth and zod are out of Folders' code (1109 to 978 KB).
+
+What is left, about: 50 ms to start, 120 for the process, 230 for the page,
+300 to load the code, 250 for settings and folder, 100 to draw.
+
 ## 1. What runs in the main shell process
 
 One renderer, one main thread, for: menubar, dock, launcher, overview, Alt-Tab,

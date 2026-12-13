@@ -992,3 +992,20 @@ export type {
 export function iconThemeChain(active: string): string[] {
   return [...new Set([active, "Adwaita", "Papirus", "hicolor"])];
 }
+
+/** The shell's index of the current theme, from the home folder. */
+const SAVED_INDEX = ".cache/piloti/icon-index.json";
+
+/**
+ * The icons of `active`, for an app in its own process: the index the shell
+ * keeps, one file, else a scan of the theme's hundreds of folders.
+ */
+export async function openXdgIconThemeIndex(files: XdgFileReader, active: string): Promise<XdgIconThemeIndex> {
+  const themes = iconThemeChain(active);
+  const raw = await files.readText(SAVED_INDEX).then(
+    (res) => res.match({ Ok: (text): string | null => text, Err: () => null }),
+    () => null,
+  );
+  const saved = raw ? deserializeXdgIconThemeIndex(themes.join("|"), raw) : null;
+  return saved ?? buildXdgIconThemeIndex(files, themes);
+}

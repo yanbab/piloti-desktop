@@ -5,7 +5,6 @@
  */
 import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
-import { appIconThemes } from "@/core/apps/describe-apps";
 import type { AppDragEvent } from "@/core/apps/module-channel";
 import { resolveTheme } from "@/core/config/appearance";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
@@ -17,9 +16,9 @@ import type { Apps } from "@/core/ports/apps";
 import type { ShellHost, ShellWindow } from "@/core/ports/shell-host";
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
 import {
-  buildXdgIconThemeIndex,
   loadXdgIconDataUrl,
   lookupXdgIconPath,
+  openXdgIconThemeIndex,
 } from "@/core/xdg/xdg-icon-theme";
 import type { MimeAppOption } from "@/core/xdg/xdg-mimeapps";
 import { AppIconProvider } from "@/ui/components/app-icons";
@@ -68,7 +67,9 @@ function writeIconCache(cache: IconCache): void {
   }
 }
 
-type IconFiles = Parameters<typeof buildXdgIconThemeIndex>[0];
+const APPS_AFTER_MS = 800;
+
+type IconFiles = Parameters<typeof openXdgIconThemeIndex>[0];
 type UserDirFiles = Parameters<typeof discoverXdgUserDirs>[0];
 
 export interface StandaloneFilesPort {
@@ -124,10 +125,13 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
     xdgUserDirs: [],
     icons: 0,
   });
-  void port.apps
-    .list()
-    .then((installedXdgApps) => apps.set({ ...apps.get(), installedXdgApps }))
-    .catch(() => undefined);
+  // The apps are for menus: their dozens of files wait until the folder is on screen.
+  setTimeout(() => {
+    void port.apps
+      .list()
+      .then((installedXdgApps) => apps.set({ ...apps.get(), installedXdgApps }))
+      .catch(() => undefined);
+  }, APPS_AFTER_MS);
   void discoverXdgUserDirs(port.files).then((xdgUserDirs) => apps.set({ ...apps.get(), xdgUserDirs }));
 
   // Icons as the shell draws them: the theme's folder for this mode and accent,
@@ -146,7 +150,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
     };
   };
   let look = iconLook();
-  let index: ReturnType<typeof buildXdgIconThemeIndex> | null = null;
+  let index: ReturnType<typeof openXdgIconThemeIndex> | null = null;
   let icons = new Map<string, string | null>();
   // The icons of the look before, shown until the new ones are read.
   let previous = new Map<string, string | null>();
@@ -186,7 +190,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       await ready;
       if (cache !== icons) return;
       const { theme, accent } = look;
-      const themes = await (index ??= buildXdgIconThemeIndex(port.files, appIconThemes({ iconTheme: theme })));
+      const themes = await (index ??= openXdgIconThemeIndex(port.files, theme));
       const path = lookupXdgIconPath(themes, name, 64, 1);
       if (!path) return;
       const config = iconAccentConfigFromIndex(themes);

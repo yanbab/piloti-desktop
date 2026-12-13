@@ -38,6 +38,35 @@ export async function setSymbolicIconResolver(next: SymbolicIconResolver | "load
   notify();
 }
 
+/**
+ * The answers as text, for the apps in their own process: reading the theme
+ * takes them hundreds of calls at each window. Null until they are all in.
+ */
+export function savedSymbolicIcons(): string | null {
+  const names = Object.keys(SYMBOLIC_ICONS) as SymbolicIconName[];
+  if (mode === "off" || !names.every((name) => answers.has(name))) return null;
+  return JSON.stringify(Object.fromEntries(names.map((name) => [name, answers.get(name)])));
+}
+
+/** Takes what `savedSymbolicIcons` gave. False if it isn't the whole set: read the theme. */
+export function restoreSymbolicIcons(text: string | null): boolean {
+  let saved: Record<string, unknown> | null = null;
+  try {
+    saved = JSON.parse(text ?? "null") as Record<string, unknown> | null;
+  } catch {
+    return false; // half written
+  }
+  if (!saved || typeof saved !== "object") return false;
+  const names = Object.keys(SYMBOLIC_ICONS) as SymbolicIconName[];
+  const valid = (url: unknown) => url === null || (typeof url === "string" && url.startsWith("data:image/"));
+  if (!names.every((name) => valid(saved[name]))) return false;
+  generation += 1;
+  mode = "themed";
+  for (const name of names) answers.set(name, saved[name] as string | null);
+  notify();
+  return true;
+}
+
 /** A data URL; null to draw the fallback glyph; undefined while loading. */
 export function getSymbolicIcon(name: SymbolicIconName): string | null | undefined {
   return mode === "off" ? null : answers.get(name);

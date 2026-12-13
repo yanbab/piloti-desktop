@@ -35,6 +35,7 @@ import { createNativeVfs, type NativeVfsHost } from "@/platform/shared/app-modul
 import { setSettingsBackend } from "@/core/state/settings";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
 import type { AppHost, DocumentHost } from "@/core/ports/app-host";
+import type { Vfs } from "@/core/ports/vfs";
 import type { SettingsBackend } from "@/core/ports/settings";
 
 const STATE_DIR = ".local/state/piloti";
@@ -109,6 +110,11 @@ export interface ModuleHostOptions {
   appId: string;
   /** The state keys the app reads, loaded before it mounts. */
   stateKeys?: readonly string[];
+  /**
+   * Called as soon as files can be read, with what the window was opened with:
+   * what its first drawing shows can be read while the settings are.
+   */
+  prepare?: (vfs: Vfs, openFile: string | null) => void;
 }
 
 export type ModuleDomicile = NativeVfsHost &
@@ -117,7 +123,7 @@ export type ModuleDomicile = NativeVfsHost &
 
 export async function createAppModuleHost(
   domicile: ModuleDomicile,
-  { appId, stateKeys = [] }: ModuleHostOptions,
+  { appId, stateKeys = [], prepare }: ModuleHostOptions,
 ) {
   const { files } = domicile;
   const home = (await files.stat(".")).unwrapOr(undefined as never)?.realPath ?? "";
@@ -161,6 +167,17 @@ export async function createAppModuleHost(
   );
   const watchDir = (dir: string, onChange: () => void) =>
     retainVfsWatch(vfs, `${home}/${dir}`, onChange);
+  const takeRequest = async (): Promise<string | null> => {
+    const request = `.cache/piloti/${appId}-open`;
+    const path = (await readModuleText(files, request))?.trim() || null;
+    if (path) await files.write(request, "").catch(() => {});
+    return path;
+  };
+  let openFile = prepare ? takeRequest() : null;
+  // Read together: a window opens once all of them are in.
+  const desktopSettings = openDesktopSettings(domicile, home, watchDir);
+  const userDirsText = readModuleText(files, ".config/user-dirs.dirs");
+  const ownSettings = moduleSettings(files, appId, watchDir);
   if (appId === "files") {
     const favorites = `${STATE_DIR}/favorites.json`;
     await files.createDir(STATE_DIR).catch(() => {});
@@ -172,7 +189,9 @@ export async function createAppModuleHost(
       }),
     );
   }
-  setSettingsBackend(await moduleSettings(files, appId, watchDir));
+  // Once emblems have their place: a listing brings them along.
+  if (prepare) void openFile?.then((path) => prepare(vfs, path));
+  setSettingsBackend(await ownSettings);
 
   // Menus: the app uses the same window events as in the shell, under the name
   // the shell finds in this module's URL.
@@ -217,9 +236,9 @@ export async function createAppModuleHost(
     chooseFiles: (options) => chooseFilesWithPortal(domicile.dbus, options),
   };
 
-  const desktop = await openDesktopSettings(domicile, home, watchDir);
+  const desktop = await desktopSettings;
   // The real Desktop folder from ~/.config/user-dirs.dirs (e.g. "Bureau").
-  const userDirs = await readModuleText(files, ".config/user-dirs.dirs");
+  const userDirs = await userDirsText;
   const desktopDir =
     /^XDG_DESKTOP_DIR="?\$HOME\/([^"\n]+)"?/m.exec(userDirs ?? "")?.[1]?.replace(/\/+$/, "") ?? "Desktop";
   host.userDir = () => `${home}/${desktopDir}`;
@@ -254,11 +273,10 @@ export async function createAppModuleHost(
     desktop,
     watchDir,
     /** The file the shell asked this window to open, once. */
-    async takeOpenFile(): Promise<string | null> {
-      const request = `.cache/piloti/${appId}-open`;
-      const path = (await readModuleText(files, request))?.trim() || null;
-      if (path) await files.write(request, "").catch(() => {});
-      return path;
+    takeOpenFile(): Promise<string | null> {
+      const first = openFile;
+      openFile = null;
+      return first ?? takeRequest();
     },
   };
 }

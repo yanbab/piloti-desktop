@@ -30,6 +30,19 @@ async function requestTaken(piloti: Piloti, appId: string, startedAt: number): P
   }
 }
 
+/** Entries seen on disk: a package may add one later, none goes away. */
+const installed = new Set<string>();
+
+async function moduleInstalled(piloti: Piloti, entry: string): Promise<boolean> {
+  if (installed.has(entry)) return true;
+  const found = await hostFiles(piloti).stat(entry).then(
+    (res) => res.match({ Ok: () => true, Err: () => false }),
+    () => false,
+  );
+  if (found) installed.add(entry);
+  return found;
+}
+
 /**
  * Opens the app in its own window, with `path` as the file to open. False when
  * its module isn't installed (a shell run from a checkout).
@@ -38,12 +51,7 @@ export async function openAppModule(piloti: Piloti, appId: string, path?: string
   const mod = APP_MODULES.find((m) => m.id === appId);
   if (!mod) return false;
   const entry = `${mod.dir}/${mod.id}.js`;
-  const files = hostFiles(piloti);
-  const installed = await files.stat(entry).then(
-    (res) => res.match({ Ok: () => true, Err: () => false }),
-    () => false,
-  );
-  if (!installed) return false;
+  if (!(await moduleInstalled(piloti, entry))) return false;
   // Modules take no arguments yet: the file to open is left where they look.
   // There is one place per app, so openings take turns: the next file would
   // replace one its window has not read yet.

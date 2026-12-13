@@ -1,3 +1,4 @@
+import { startFolder } from "@/apps/files/start-folder";
 import { APPS_ROOT, appIdKey, parseAppsLocation, uninstallLink } from "@/core/apps/app-link";
 import { createInstalledApps } from "@/core/apps/installed-apps";
 import { flatpakIdOf, isBuiltinDuplicate, isHiddenByDefault, isUtilityEntry, overrideDesktopText } from "@/core/apps/apps-visibility";
@@ -207,13 +208,7 @@ export function FilesApp({
   const mainViewRef = React.useRef<HTMLDivElement | null>(null);
   const openFolderPaths = useOpenFolderPaths();
 
-  const [currentPath, setCurrentPath] = React.useState<string>(() => {
-    if (initialPath?.startsWith("reveal:")) {
-      return parentPath(normalizeVfsPath(initialPath.slice("reveal:".length)));
-    }
-    if (parseAppsLocation(initialPath)) return WEB_VFS_APPS_URI;
-    return initialPath ? normalizeVfsPath(initialPath) : WEB_VFS_HOME;
-  });
+  const [currentPath, setCurrentPath] = React.useState<string>(() => startFolder(initialPath));
   // The app an `apps://<id>` location asks to have selected, until it is listed.
   // Entries a user hid (`NoDisplay=true`), loaded when hidden items are shown,
   // and the hide/show changes made here (desktop id → hidden) until the shell re-lists.

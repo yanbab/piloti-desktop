@@ -1,6 +1,6 @@
 import * as React from "react";
-import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePiloti } from "@/platform/shared/piloti";
+import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Piloti, usePiloti } from "@/platform/shared/piloti";
 import { listFsDir } from "@/platform/shared/fs-bridge";
 import { retainVfsWatch, vfsKeys } from "@/platform/shared/vfs-query";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
@@ -43,16 +43,30 @@ export function useVfsQuery<T>(key: QueryKey, watchPath: string | null, load: ()
 export function useVfsList(dir: string | null) {
   const piloti = usePiloti();
   const client = useQueryClient();
-  const key = vfsKeys.list(dir ?? "");
-  return useVfsQuery<WebVfsEntry[]>(key, dir, () =>
-    listFsDir(piloti, dir!, {
-      includeHidden: true,
-      // A first load shows names at once; a refresh keeps what it has.
-      onNames: (entries) => {
-        if (client.getQueryData(key) === undefined) client.setQueryData(key, entries);
-      },
-    }),
-  );
+  return useVfsQuery<WebVfsEntry[]>(vfsKeys.list(dir ?? ""), dir, () => loadVfsList(client, piloti, dir!));
+}
+
+function loadVfsList(client: QueryClient, piloti: Piloti, dir: string, onNames?: () => void) {
+  const key = vfsKeys.list(dir);
+  return listFsDir(piloti, dir, {
+    includeHidden: true,
+    // A first load shows names at once; a refresh keeps what it has.
+    onNames: (entries) => {
+      if (client.getQueryData(key) === undefined) client.setQueryData(key, entries);
+      onNames?.();
+    },
+  });
+}
+
+/**
+ * Starts reading a folder before the view that shows it (`useVfsList`) is
+ * drawn. Resolves once its names are in, or it could not be read.
+ */
+export function prefetchVfsList(client: QueryClient, piloti: Piloti, dir: string): Promise<void> {
+  return new Promise((resolve) => {
+    const queryFn = () => loadVfsList(client, piloti, dir, resolve);
+    void client.prefetchQuery({ queryKey: vfsKeys.list(dir), queryFn }).then(() => resolve());
+  });
 }
 
 /** Refreshes `key` (a `vfsKeys` entry) now, e.g. after the shell's own change. */

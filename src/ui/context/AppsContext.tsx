@@ -17,7 +17,7 @@ import { getEngine } from "@/core/ports/engine";
 import { XDG_ICON_BASE_DIRS, XDG_PIXMAPS_DIRS } from "@/core/xdg/xdg-basedir";
 import { readIconFoldersStamp } from "@/platform/shared/system-commands";
 import { PILOTI_VERSION } from "@/core/util/version";
-import { setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
+import { savedSymbolicIcons, setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
 import {
   APP_GRID_ICON_CANDIDATES,
   SHELL_XDG_ICON_GROUPS,
@@ -34,6 +34,7 @@ import {
   whenStateReady,
   VFS_STATE_PATHS,
   writeVfsStateJson,
+  writeVfsStateText,
 } from "@/core/state/vfs-state";
 import { logBootEvent, startBootPhase } from "@/core/util/perf-log";
 import {
@@ -403,7 +404,11 @@ export function useAppsValue(
               const path = lookupXdgSymbolicIconPath(iconIndexState, candidates);
               return path ? loadXdgIconDataUrl(hostFiles(piloti), path) : undefined;
             }
-    );
+    ).then(() => {
+      // The apps in their own process take them from there (`apps/module-app.tsx`).
+      const saved = savedSymbolicIcons();
+      if (saved) writeVfsStateText(VFS_STATE_PATHS.symbolicIconsCache, saved);
+    });
   }, [themedSymbols, iconIndexState, piloti]);
 
   React.useEffect(() => {
