@@ -31,7 +31,7 @@ export function systemKeyboard(keymaps: readonly KeymapEntry[], selected: string
 
 /** Whether the file's content already says this. */
 export function isSystemKeyboard(content: string, wanted: SystemKeyboard): boolean {
-  const value = (key: string) => new RegExp(`^\\s*${key}\\s*=\\s*"?([^"#\\n]*)`, "m").exec(content)?.[1].trim() ?? "";
+  const value = (key: string) => new RegExp(`^\\s*${key}\\s*=\\s*"?([^"#\\n]*)`, "m").exec(content)?.[1]?.trim() ?? "";
   const count = wanted.layouts.split(",").length;
   const variants = value("XKBVARIANT").split(",");
   return (

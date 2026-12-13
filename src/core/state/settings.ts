@@ -57,7 +57,7 @@ export function settingsPathForSchema(schema: string): string {
     return SHELL_SETTINGS_PATH;
   }
   const builtIn = /^org\.piloti\.([^.]+)/.exec(schema);
-  return appSettingsPath(builtIn ? builtIn[1] : schema);
+  return appSettingsPath(builtIn?.[1] ?? schema);
 }
 
 export interface KeyfileLayout {
@@ -98,7 +98,7 @@ export function keyfileSettingsBackend(
 
   /** Applies changes to one file's schemas, then writes it once. */
   const saveFile = (path: string, changes: readonly SettingChange[]) => {
-    const ini = { ...load(changes[0].schema) };
+    const ini = { ...load(changes[0]!.schema) };
     for (const { schema, key, value } of changes) {
       const name = sectionOf(schema);
       const section = { ...(ini[name] ?? {}) };

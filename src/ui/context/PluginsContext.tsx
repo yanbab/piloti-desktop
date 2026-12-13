@@ -284,7 +284,7 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
                   : {};
               if (key in entries) {
                 try {
-                  return JSON.parse(entries[key]) as T;
+                  return JSON.parse(entries[key]!) as T;
                 } catch {
                   return entries[key] as unknown as T;
                 }

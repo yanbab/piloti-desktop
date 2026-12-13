@@ -1421,7 +1421,7 @@ export async function compressVfsEntries(
     const content = entry.content ?? "";
     const base64Match = content.match(/^data:[^;]*;base64,(.*)$/s);
     if (base64Match) {
-      zip.file(relPath, base64Match[1], { base64: true });
+      zip.file(relPath, base64Match[1]!, { base64: true });
     } else {
       zip.file(relPath, content);
     }
@@ -1431,8 +1431,8 @@ export async function compressVfsEntries(
     addEntryToZip(target, target.name);
   }
 
-  const parentPath = targets[0].parentPath || WEB_VFS_HOME;
-  const baseName = targets.length === 1 ? targets[0].name : "Archive";
+  const parentPath = targets[0]!.parentPath || WEB_VFS_HOME;
+  const baseName = targets.length === 1 ? targets[0]!.name : "Archive";
   const zipName = uniqueChildName(entries, parentPath, baseName, ".zip");
   const zipPath = `${parentPath === "/" ? "" : parentPath}/${zipName}`;
   const b64 = await zip.generateAsync({ type: "base64" });
@@ -1459,7 +1459,7 @@ export async function extractVfsZip(zipPath: string): Promise<WebVfsEntry | null
   const content = zipEntry.content ?? "";
   const base64Match = content.match(/^data:[^;]*;base64,(.*)$/s);
   const zip = await JSZip.loadAsync(
-    base64Match ? base64Match[1] : content,
+    base64Match ? base64Match[1]! : content,
     base64Match ? { base64: true } : undefined,
   );
 
@@ -1574,7 +1574,7 @@ export function setVfsEntryMetadata(
   const entries = loadVfs();
   const idx = entries.findIndex((e) => e.path === normalized);
   if (idx < 0) return;
-  const current = entries[idx];
+  const current = entries[idx]!;
   const nextMeta = { ...(current.metadata ?? {}), ...patch };
   const nextEntries = [...entries];
   nextEntries[idx] = { ...current, metadata: nextMeta };

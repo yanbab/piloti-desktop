@@ -50,7 +50,7 @@ export function framePushed(frame: string, url: string | null): void {
 }
 
 export function canFrameGoBack(frame: string): boolean {
-  return index >= 0 && entries[index].frame === frame;
+  return entries[index]?.frame === frame;
 }
 
 export function canFrameGoForward(frame: string): boolean {
@@ -59,7 +59,10 @@ export function canFrameGoForward(frame: string): boolean {
 
 /** The address `frame` shows at the current entry, when known. */
 function frameUrlAt(frame: string, at: number): string | null {
-  for (let i = at; i >= 0; i--) if (entries[i].frame === frame) return entries[i].url;
+  for (let i = at; i >= 0; i--) {
+    const entry = entries[i];
+    if (entry?.frame === frame) return entry.url;
+  }
   return initialUrls.get(frame) ?? null;
 }
 
@@ -96,12 +99,12 @@ export function frameHistoryList(
 ): { delta: number; url: string | null }[] {
   const out: { delta: number; url: string | null }[] = [];
   if (direction === "back") {
-    for (let d = 1; index - d + 1 >= 0 && entries[index - d + 1].frame === frame; d++) {
+    for (let d = 1; entries[index - d + 1]?.frame === frame; d++) {
       out.push({ delta: -d, url: frameUrlAt(frame, index - d) });
     }
   } else {
-    for (let d = 1; entries[index + d]?.frame === frame; d++) {
-      out.push({ delta: d, url: entries[index + d].url });
+    for (let d = 1, entry = entries[index + d]; entry?.frame === frame; entry = entries[index + ++d]) {
+      out.push({ delta: d, url: entry.url });
     }
   }
   return out;

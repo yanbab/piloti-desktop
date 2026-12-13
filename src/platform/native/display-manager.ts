@@ -57,8 +57,8 @@ export async function readDisplayManagerState(
       id: spec.id,
       label: spec.label,
       ...(spec.subtitle ? { subtitle: spec.subtitle } : {}),
-      unit: spec.units[0],
-      binary: spec.binaries[0],
+      unit: spec.units[0] ?? "",
+      binary: spec.binaries[0] ?? "",
     }));
     return { installed, currentId: demoCurrentId };
   }

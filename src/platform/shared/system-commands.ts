@@ -139,7 +139,7 @@ export async function listArchiveEntries(
 /** Starts the first of these programs that is installed; `false` if none is. */
 async function launchFirst(piloti: Piloti, commands: readonly string[][]): Promise<boolean> {
   for (const argv of commands) {
-    if (await commandExists(piloti, argv[0])) {
+    if (argv[0] && (await commandExists(piloti, argv[0]))) {
       launchDesktopCommand(piloti, argv);
       return true;
     }

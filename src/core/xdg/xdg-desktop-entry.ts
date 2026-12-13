@@ -90,7 +90,7 @@ function unescapeXdgValue(raw: string): string {
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
     if (ch === "\\" && i + 1 < raw.length) {
-      const next = raw[++i];
+      const next = raw[++i]!;
       out += ESCAPE_MAP[next] ?? next;
     } else {
       out += ch;
@@ -126,8 +126,8 @@ function splitXdgList(raw: string | undefined): string[] {
 function getLocaleFallbacks(locale?: string): string[] {
   const raw = (locale || getContentLocale()).replace("-", "_");
 
-  const [withoutEncoding] = raw.split(".");
-  const [langCountry, modifier] = withoutEncoding.split("@");
+  const [withoutEncoding = ""] = raw.split(".");
+  const [langCountry = "", modifier] = withoutEncoding.split("@");
   const [lang, country] = langCountry.split("_");
 
   const candidates: string[] = [];
@@ -177,7 +177,7 @@ function parseIniGroups(content: string): Record<string, Record<string, string>>
     const eqIdx = line.indexOf("=");
     if (eqIdx <= 0) continue;
 
-    groups[current][line.slice(0, eqIdx).trim()] = line.slice(eqIdx + 1).trim();
+    groups[current]![line.slice(0, eqIdx).trim()] = line.slice(eqIdx + 1).trim();
   }
   return groups;
 }
@@ -190,7 +190,7 @@ export function tokenizeExec(execLine: string): string[] {
   let hasChars = false;
 
   for (let i = 0; i < unescaped.length; i++) {
-    const ch = unescaped[i];
+    const ch = unescaped[i]!;
     if (inQuotes) {
       if (ch === "\\" && i + 1 < unescaped.length) {
         current += unescaped[++i];
@@ -265,7 +265,7 @@ function expandExecArgv(
     for (let i = 0; i < token.length; i++) {
       const ch = token[i];
       if (ch === "%" && i + 1 < token.length) {
-        const code = token[++i];
+        const code = token[++i]!;
         if (code === "%") {
           expanded += "%";
         } else if (code === "c") {
@@ -290,7 +290,7 @@ function expandExecArgv(
 
   if (argv[0] === "env" || argv[0] === "/usr/bin/env") {
     let idx = 1;
-    while (idx < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[idx])) {
+    while (idx < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[idx]!)) {
       idx++;
     }
     if (idx < argv.length) return argv.slice(idx);

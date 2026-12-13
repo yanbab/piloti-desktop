@@ -170,7 +170,7 @@ export function addressSuggestions(
     if (words.length === 0) {
       if (!p.bookmarked) continue;
       score = 0;
-    } else if (bare.startsWith(words.join(" ")) || hostOf(p.url).startsWith(words[0])) {
+    } else if (bare.startsWith(words.join(" ")) || hostOf(p.url).startsWith(words[0]!)) {
       score = 100;
     } else if (words.every((w) => haystack.includes(w))) {
       score = 40;

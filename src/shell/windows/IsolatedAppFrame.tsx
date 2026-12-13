@@ -151,15 +151,13 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
     const onFileDropWindow = (detail: ShellEventMap["piloti:file-drop-window"]) => {
       if (!live.current.active) return;
       if (!detail || detail.windowId !== windowId) return;
+      // Not in a page of its own, the app hears of it as the shell's windows do.
+      if (!isHttpRuntime) return;
       for (const actionId of droppedActions(detail)) {
-        if (isHttpRuntime) {
-          iframeRef.current?.contentWindow?.postMessage(
-            { type: "piloti:app-action", actionId } satisfies ShellToAppMessage,
-            "*",
-          );
-        } else {
-          emitShellEvent("piloti:app-action", { windowId, actionId });
-        }
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: "piloti:app-action", actionId } satisfies ShellToAppMessage,
+          "*",
+        );
       }
     };
     const offAppAction = onShellEvent("piloti:app-action", onAppAction);

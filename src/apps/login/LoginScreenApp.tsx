@@ -147,12 +147,12 @@ function loadGreeterState(): SavedGreeterState {
     lastLoggedUserId:
       typeof saved?.lastLoggedUserId === "string" && saved.lastLoggedUserId
         ? saved.lastLoggedUserId
-        : DEMO_GREETER_USERS[0].id,
+        : DEMO_GREETER_USERS[0]!.id,
     keyboardLayout: validKb,
     sessionId:
       typeof saved?.sessionId === "string" && saved.sessionId
         ? saved.sessionId
-        : DEMO_SESSION_OPTIONS[0].id,
+        : DEMO_SESSION_OPTIONS[0]!.id,
   };
 }
 
@@ -225,13 +225,13 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         if (realUsers.length > 0) {
           setUsers(realUsers);
           setSelectedUserId((prev) =>
-            realUsers.some((u) => u.id === prev) ? prev : realUsers[0].id,
+            realUsers.some((u) => u.id === prev) ? prev : realUsers[0]!.id,
           );
           setLastLoggedUserId((prev) =>
-            realUsers.some((u) => u.id === prev) ? prev : realUsers[0].id,
+            realUsers.some((u) => u.id === prev) ? prev : realUsers[0]!.id,
           );
           // The pictures chosen in Settings; the screen does not wait for them.
-          void loadPictures(piloti, realUsers[0].username).then((found) => active && setPictures(found));
+          void loadPictures(piloti, realUsers[0]!.username).then((found) => active && setPictures(found));
         } else if (mode === "greeter") {
           setUsers([]);
           setView("other-user");
@@ -239,7 +239,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         if (realSessions.length > 0) {
           setSessions(realSessions);
           setSessionId((prev) =>
-            realSessions.some((s) => s.id === prev) ? prev : realSessions[0].id,
+            realSessions.some((s) => s.id === prev) ? prev : realSessions[0]!.id,
           );
         }
       })
@@ -301,7 +301,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         gradient: "from-sky-400 via-blue-500 to-indigo-600",
       };
     }
-    return users[0] ?? DEMO_GREETER_USERS[0];
+    return users[0] ?? DEMO_GREETER_USERS[0]!;
   }, [manualUsername, selectedUserId, users]);
 
   const keyboardLayouts = React.useMemo(() => {
@@ -321,7 +321,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
   const activeSession =
     sessions.find((s) => s.id === sessionId) ??
     sessions[0] ??
-    DEMO_SESSION_OPTIONS[0];
+    DEMO_SESSION_OPTIONS[0]!;
 
   const localeTag =
     getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US";

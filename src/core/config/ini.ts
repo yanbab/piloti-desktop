@@ -18,8 +18,7 @@ export function parseIniText(raw: string): IniRecord {
     if (eqIdx > 0) {
       const key = trimmed.slice(0, eqIdx).trim();
       const val = trimmed.slice(eqIdx + 1).trim();
-      if (!result[currentSection]) result[currentSection] = {};
-      result[currentSection][key] = val;
+      (result[currentSection] ??= {})[key] = val;
     }
   }
   return result;

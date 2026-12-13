@@ -94,6 +94,7 @@ export function changeKeymap(
   change: Partial<Pick<KeymapEntry, "layout" | "variant" | "model">>,
 ): KeymapEntry[] {
   const before = keymaps[index];
+  if (!before) return [...keymaps];
   const after = { ...before, ...change };
   // Another layout has other variants.
   if (after.layout !== before.layout && change.variant === undefined) after.variant = "";

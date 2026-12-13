@@ -87,7 +87,7 @@ export function formatGtkAccel(raw: string | undefined): string | undefined {
   while (true) {
     const match = modRegex.exec(rest);
     if (!match) break;
-    const mod = match[1].toLowerCase();
+    const mod = match[1]!.toLowerCase();
     if (mod === "primary" || mod === "control" || mod === "ctrl") {
       if (!modifiers.includes("Ctrl")) modifiers.push("Ctrl");
     } else if (mod === "shift") {
@@ -137,7 +137,7 @@ export function parseDbusIntrospectXml(xml: string): {
   const childNodes: string[] = [];
 
   for (const match of xml.matchAll(/<interface\s+name=["']([^"']+)["']/g)) {
-    interfaces.push(match[1]);
+    interfaces.push(match[1]!);
   }
   for (const match of xml.matchAll(/<node\s+name=["']([^"']+)["']/g)) {
     const name = match[1];

@@ -27,7 +27,7 @@ export function parseX11DisplaySockets(listing: string): number[] {
     const trimmed = token.trim();
     const m = /^X(\d+)$/.exec(trimmed);
     if (m) {
-      nums.add(Number.parseInt(m[1], 10));
+      nums.add(Number.parseInt(m[1]!, 10));
     }
   }
   return Array.from(nums).sort((a, b) => a - b);
@@ -51,7 +51,7 @@ export function parseRunningSatelliteDisplay(psOutput: string): string | null {
   for (const line of psOutput.split(/\r?\n/)) {
     if (!line.includes("xwayland-satellite")) continue;
     const m = /(?:^|\s)(:\d+)(?:\s|$)/.exec(line);
-    if (m) return m[1];
+    if (m?.[1]) return m[1];
   }
   return null;
 }

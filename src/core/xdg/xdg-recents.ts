@@ -56,7 +56,7 @@ export function parseRecentlyUsedXbel(xml: string): XdgRecentItem[] {
     const body = match[2] ?? "";
     const hrefMatch = /\bhref="([^"]+)"/i.exec(attrs);
     if (!hrefMatch) continue;
-    const uri = unescapeXml(hrefMatch[1]);
+    const uri = unescapeXml(hrefMatch[1]!);
     const added = /\badded="([^"]+)"/i.exec(attrs)?.[1] ?? "";
     const modified = /\bmodified="([^"]+)"/i.exec(attrs)?.[1] ?? "";
     const visited = /\bvisited="([^"]+)"/i.exec(attrs)?.[1] ?? modified ?? added;
@@ -64,7 +64,7 @@ export function parseRecentlyUsedXbel(xml: string): XdgRecentItem[] {
     items.push({
       uri,
       path: uriToPosixPath(uri),
-      mimeType: mimeMatch ? unescapeXml(mimeMatch[1]) : "application/octet-stream",
+      mimeType: mimeMatch ? unescapeXml(mimeMatch[1]!) : "application/octet-stream",
       added,
       modified,
       visited,

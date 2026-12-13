@@ -19,7 +19,7 @@ export function formatMenuShortcut(shortcut: string, model: "mac" | "pc"): strin
   // Mac style with Apple key symbols (no spaces)
   if (/[⌘⌥⇧⌃]/.test(shortcut)) {
     const match = shortcut.match(/^([⌃⌥⇧⌘]+)\s*(.+)$/);
-    return match ? `${match[1]}${match[2].replace(/\s+/g, "")}` : shortcut.replace(/\s+/g, "");
+    return match ? `${match[1]}${match[2]!.replace(/\s+/g, "")}` : shortcut.replace(/\s+/g, "");
   }
   const normalized = shortcut.replace(/\+\+/g, "+PLUS");
   const parts = normalized.split("+").filter(Boolean);

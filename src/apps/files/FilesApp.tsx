@@ -681,7 +681,7 @@ export function FilesApp({
     },
     openSelected: () => {
       if (selectedItems.length === 1) {
-        handleActivateItem(selectedItems[0]);
+        handleActivateItem(selectedItems[0]!);
       }
     },
     cutSelected: () => {
@@ -707,7 +707,7 @@ export function FilesApp({
     },
     renameSelected: () => {
       if (selectedItems.length === 1 && !isTrashView && !isVirtualView) {
-        setRenamingId(selectedItems[0].id);
+        setRenamingId(selectedItems[0]!.id);
       }
     },
     trashSelected: () => {

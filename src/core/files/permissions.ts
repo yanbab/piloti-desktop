@@ -44,7 +44,7 @@ export function recursiveChmodSpec(mode: number): string {
 export function parseStatLine(line: string, userId: number) {
   const parts = line.trim().split("|");
   if (parts.length !== 8) return null;
-  const raw = Number.parseInt(parts[0], 16);
+  const raw = Number.parseInt(parts[0]!, 16);
   const uid = Number(parts[1]);
   if (!Number.isFinite(raw) || !Number.isFinite(uid)) return null;
   const ms = (value: string) => {
@@ -53,12 +53,12 @@ export function parseStatLine(line: string, userId: number) {
   };
   return {
     mode: raw & 0o7777,
-    owner: parts[3],
-    group: parts[4],
+    owner: parts[3]!,
+    group: parts[4]!,
     ownedByUser: uid === userId,
-    accessedMs: ms(parts[5]),
-    modifiedMs: ms(parts[6]),
-    createdMs: ms(parts[7]),
+    accessedMs: ms(parts[5]!),
+    modifiedMs: ms(parts[6]!),
+    createdMs: ms(parts[7]!),
   };
 }
 

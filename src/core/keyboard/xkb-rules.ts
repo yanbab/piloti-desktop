@@ -34,7 +34,7 @@ export function parseXkbRules(text: string): XkbRules {
     }
     const row = line.match(/^\s*(\S+)\s+(.+?)\s*$/);
     if (!row) continue;
-    const [, id, rest] = row;
+    const [, id = "", rest = ""] = row;
     if (section === "model") {
       rules.models.push({ id, description: rest });
     } else if (section === "layout") {
@@ -42,7 +42,8 @@ export function parseXkbRules(text: string): XkbRules {
     } else if (section === "variant") {
       const variant = rest.match(/^([^:\s]+):\s*(.+)$/);
       if (!variant) continue;
-      (rules.variants[variant[1]] ??= []).push({ id, description: variant[2] });
+      const [, layout = "", description = ""] = variant;
+      (rules.variants[layout] ??= []).push({ id, description });
     }
   }
   rules.layouts.sort((a, b) => a.description.localeCompare(b.description));

@@ -65,8 +65,8 @@ export function md5Hex(input: string): string {
         F = C ^ (B | ~D);
         g = (7 * i) % 16;
       }
-      const sum = (A + F + MD5_K[i] + M[g]) >>> 0;
-      const s = MD5_SHIFTS[i];
+      const sum = (A + F + MD5_K[i]! + M[g]!) >>> 0;
+      const s = MD5_SHIFTS[i]!;
       const rotated = ((sum << s) | (sum >>> (32 - s))) >>> 0;
       A = D;
       D = C;
@@ -162,7 +162,7 @@ const CRC_TABLE = (() => {
 
 function crc32(bytes: Uint8Array): number {
   let c = 0xffffffff;
-  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 

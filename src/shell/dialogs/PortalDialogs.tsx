@@ -285,7 +285,7 @@ function ScreenCastPortalDialog({
             onClick={() => {
               const chosen: CastSource[] = Array.from(selected)
                 .map((i) => request.body.sources[i])
-                .filter(Boolean);
+                .filter((source) => source !== undefined);
               onAnswer(PortalAnswer.ScreenCast(chosen));
             }}
           >
@@ -385,7 +385,7 @@ export function FileChooserPortalDialog({
     if (body.mode === FileChooserMode.Save) {
       paths = [`${cwd.replace(/\/$/, "")}/${saveName.trim()}`];
     } else if (body.mode === FileChooserMode.SaveFiles) {
-      paths = selectedPaths.length > 0 ? [selectedPaths[0]] : [cwd];
+      paths = [selectedPaths[0] ?? cwd];
     } else if (body.directory) {
       paths = selectedPaths.length > 0 ? selectedPaths : [cwd];
     } else {

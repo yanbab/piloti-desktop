@@ -172,7 +172,7 @@ export function useFilesShortcuts(files: FilesShortcuts) {
         !isVirtualView
       ) {
         e.preventDefault();
-        setRenamingId(selectedIds[0]);
+        setRenamingId(selectedIds[0]!);
       } else if (
         e.key === "Enter" &&
         !e.ctrlKey &&
@@ -182,7 +182,7 @@ export function useFilesShortcuts(files: FilesShortcuts) {
         selectedIds.length === 1 &&
         !(e.target as HTMLElement | null)?.closest('[role="grid"], [role="treegrid"]')
       ) {
-        if (latestActionsRef.current.openShown(selectedIds[0])) e.preventDefault();
+        if (latestActionsRef.current.openShown(selectedIds[0]!)) e.preventDefault();
       } else if (
         e.key === "Delete" &&
         e.shiftKey &&

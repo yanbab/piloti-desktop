@@ -256,7 +256,7 @@ export function KeyboardPane() {
   const remove = (at: number) => {
     if (!keymaps || keymaps.length < 2) return;
     const next = keymaps.filter((_km, i) => i !== at);
-    apply(next, at === index ? next[0].name : keymaps[index].name);
+    apply(next, at === index ? next[0]!.name : keymaps[index]!.name);
   };
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }));
@@ -265,7 +265,7 @@ export function KeyboardPane() {
     const from = keymaps.findIndex((km) => km.name === active.id);
     const to = keymaps.findIndex((km) => km.name === over.id);
     if (from < 0 || to < 0) return;
-    apply(arrayMove(keymaps, from, to), keymaps[index].name);
+    apply(arrayMove(keymaps, from, to), keymaps[index]!.name);
   };
 
   const add = (layout: string, variant: string) => {

@@ -144,7 +144,7 @@ export function parseDisplayManagerProbe(stdout: string): DisplayManagerState {
     if (!val) continue;
     const colon = val.indexOf(":");
     const unit = (colon >= 0 ? val.slice(0, colon) : val).trim();
-    const binary = (colon >= 0 ? val.slice(colon + 1) : "").trim() || spec.binaries[0];
+    const binary = (colon >= 0 ? val.slice(colon + 1) : "").trim() || (spec.binaries[0] ?? "");
     if (!unit) continue;
     installed.push({
       id: spec.id,

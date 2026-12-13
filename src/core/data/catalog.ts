@@ -42,7 +42,7 @@ export function resolveUiAccentHex(
   interfaceTheme?: string
 ): string {
   const custom = customAccentHex?.trim();
-  const accent = ACCENT_COLORS.find((c) => c.id === accentColor) ?? ACCENT_COLORS[0];
+  const accent = ACCENT_COLORS.find((c) => c.id === accentColor) ?? ACCENT_COLORS[0]!;
   const hex =
     custom && /^#[0-9a-fA-F]{6}$/.test(custom)
       ? custom
@@ -54,7 +54,7 @@ export function resolveUiAccentHex(
 function softenAccentHex(hex: string): string {
   const grey = [170, 170, 178];
   return `#${[1, 3, 5]
-    .map((i, c) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.7 + grey[c] * 0.3))
+    .map((i, c) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.7 + grey[c]! * 0.3))
     .map((v) => v.toString(16).padStart(2, "0"))
     .join("")}`;
 }

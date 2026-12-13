@@ -26,13 +26,16 @@ export interface NetworkState {
 
 /** One line of `nmcli -t`: fields split on ":", with `\:` and `\\` inside them. */
 export function nmcliFields(line: string): string[] {
-  const fields = [""];
+  const fields: string[] = [];
+  let field = "";
   for (let i = 0; i < line.length; i++) {
-    if (line[i] === "\\" && i + 1 < line.length) fields[fields.length - 1] += line[++i];
-    else if (line[i] === ":") fields.push("");
-    else fields[fields.length - 1] += line[i];
+    if (line[i] === "\\" && i + 1 < line.length) field += line[++i];
+    else if (line[i] === ":") {
+      fields.push(field);
+      field = "";
+    } else field += line[i];
   }
-  return fields;
+  return [...fields, field];
 }
 
 async function nmcli(host: Host, ...args: string[]): Promise<{ ok: boolean; out: string; error: string }> {

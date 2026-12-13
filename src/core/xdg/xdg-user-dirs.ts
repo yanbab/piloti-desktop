@@ -141,7 +141,7 @@ export function parseXdgUserDirs(
     const match = /^XDG_([A-Z]+)_DIR$/.exec(varName);
     if (!match) continue;
 
-    const key = match[1];
+    const key = match[1]!;
     if (!USER_DIR_SPEC_BY_KEY.has(key)) continue;
 
     const value = unquoteShellValue(line.slice(eqIdx + 1)).replace(/\/+$/, "");

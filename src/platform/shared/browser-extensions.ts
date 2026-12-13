@@ -98,7 +98,7 @@ export function parseChromeWebStoreExtensionId(rawUrl?: string): string | null {
       return null;
     }
     const match = u.pathname.match(/\/detail\/(?:[^/]+\/)?([a-p]{32})(?:\/|$)/i);
-    return match ? match[1].toLowerCase() : null;
+    return match?.[1]?.toLowerCase() ?? null;
   } catch {
     return null;
   }

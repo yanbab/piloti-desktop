@@ -5,6 +5,7 @@ import type { AppDragEvent, ModuleRequest } from "@/core/apps/module-channel";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import type { ShellReply } from "@/core/ports/shell-calls";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
+import { droppedActions } from "@/core/files/dropped-paths";
 import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 /** What an app in the demo's iframe asks the page around it, beyond a module's requests. */
@@ -115,7 +116,7 @@ export function applyThemeToDocument(
   }
 
   const accent =
-    ACCENT_COLORS.find((c) => c.id === theme.accentColor) ?? ACCENT_COLORS[0];
+    ACCENT_COLORS.find((c) => c.id === theme.accentColor) ?? ACCENT_COLORS[0]!;
   root.style.setProperty("--ui-active-accent", accent.hex);
   if (theme.fontSansFamily) {
     root.style.setProperty(
@@ -188,8 +189,16 @@ export function useIsolatedAppBridge(
       onActionRef.current?.(detail.actionId);
     };
 
+    // Drawn by the shell itself, an app hears of a drop on its window here; a
+    // module or a frame is told by what holds it.
+    const onFileDrop = (detail: ShellEventMap["piloti:file-drop-window"]) => {
+      if (!windowId || detail.windowId !== windowId) return;
+      for (const actionId of droppedActions(detail)) onActionRef.current?.(actionId);
+    };
+
     window.addEventListener("message", onMessage);
     const offCustomAction = onShellEvent("piloti:app-action", onCustomAction);
+    const offFileDrop = onShellEvent("piloti:file-drop-window", onFileDrop);
     window.addEventListener("pointerdown", onPointerDown, true);
     if (windowId) {
       postToShell({ type: "piloti:ready", windowId });
@@ -197,6 +206,7 @@ export function useIsolatedAppBridge(
     return () => {
       window.removeEventListener("message", onMessage);
       offCustomAction();
+      offFileDrop();
       window.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [windowId]);

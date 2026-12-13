@@ -43,7 +43,7 @@ export function useLauncherItems(
       enabled
         ? items.map((item) =>
             isLauncherItem(item) && contents[item.path]
-              ? toLauncherItem(item, contents[item.path])
+              ? toLauncherItem(item, contents[item.path]!)
               : item
           )
         : items,

@@ -128,7 +128,7 @@ function parseIniGroups(content: string): Record<string, Record<string, string>>
     const eqIdx = line.indexOf("=");
     if (eqIdx <= 0) continue;
 
-    groups[current][line.slice(0, eqIdx).trim()] = line.slice(eqIdx + 1).trim();
+    groups[current]![line.slice(0, eqIdx).trim()] = line.slice(eqIdx + 1).trim();
   }
   return groups;
 }

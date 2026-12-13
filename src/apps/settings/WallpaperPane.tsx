@@ -455,6 +455,7 @@ export function WallpaperPane() {
         return;
       }
       const file = files[0];
+      if (!file) return;
       const safeName = file.name.replace(/[/\\]/g, "_") || `wallpaper-${Date.now()}.png`;
       const targetPath = `${picturesDir.replace(/\/+$/, "")}/${safeName}`;
       const buf = new Uint8Array(await file.arrayBuffer());

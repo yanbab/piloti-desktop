@@ -15,5 +15,5 @@ export function formatFileSize(bytes: number, locale: string = getLocale()): str
     unit += 1;
   }
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
-  return `${number} ${_(UNITS[unit])}`;
+  return `${number} ${_(UNITS[unit]!)}`;
 }
