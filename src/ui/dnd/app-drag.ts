@@ -15,7 +15,7 @@ import type { AppDragEvent } from "@/core/apps/module-channel";
 import { sendToModule } from "@/platform/shared/module-ipc";
 import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
-import { broadcastItemDrag, endItemDragBroadcast, pathItems, routeItemDrop } from "@/ui/dnd/item-drop";
+import { broadcastItemDrag, endItemDragBroadcast, pathItems, resolveTopDropTarget, routeItemDrop } from "@/ui/dnd/item-drop";
 import { liftGhost } from "@/ui/fx/drag-feedback";
 
 /** How often a module under the drag hears where it is. */
@@ -33,15 +33,14 @@ export function endAppDrag(source: string): void {
   if (current?.source === source) current.stop();
 }
 
-/** The module window under a point (`data-module-instance` on its view), and the point in it. */
-function moduleAt(x: number, y: number): { instance: string; x: number; y: number } | null {
-  for (const el of document.elementsFromPoint(x, y)) {
-    const instance = el.getAttribute("data-module-instance");
-    if (!instance) continue;
-    const r = el.getBoundingClientRect();
-    return { instance, x: x - r.left, y: y - r.top };
-  }
-  return null;
+/** The module window that would take a drop at a point, and the point in it: one covered there does not count. */
+function moduleAt(x: number, y: number, paths: readonly string[]): { instance: string; x: number; y: number } | null {
+  const target = resolveTopDropTarget(x, y, paths);
+  if (target?.kind !== "module") return null;
+  const view = document.querySelector(`[data-module-instance="${CSS.escape(target.instance)}"]`);
+  if (!view) return null;
+  const r = view.getBoundingClientRect();
+  return { instance: target.instance, x: x - r.left, y: y - r.top };
 }
 
 /**
@@ -69,14 +68,17 @@ export function followAppDrag(
 
   const toModule = (instance: string, event: AppDragEvent) =>
     sendToModule(piloti, { to: instance, type: "drag", ...event });
-  const overFrame = (x: number, y: number) => {
+  const own = frame.closest("[data-window-id]") ?? frame;
+  const overFrame = ({ clientX: x, clientY: y, target }: PointerEvent) => {
     const r = frame.getBoundingClientRect();
-    return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+    if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return false;
+    // Another window, or the Dock, may cover it there.
+    return !(target instanceof Element) || target.contains(own) || own.contains(target);
   };
   const place = () => {
     frameId = 0;
     if (ghost) ghost.style.translate = `${last.x}px ${last.y}px`;
-    const under = moduleAt(last.x, last.y);
+    const under = moduleAt(last.x, last.y, paths);
     if (module && module.instance !== under?.instance) {
       toModule(module.instance, { state: "leave" });
       module = null;
@@ -99,7 +101,7 @@ export function followAppDrag(
       return;
     }
     // Still in the app's window, before the shell took it: the app draws it.
-    if (!layer && overFrame(e.clientX, e.clientY)) return;
+    if (!layer && overFrame(e)) return;
     if (!layer) {
       layer = document.createElement("div");
       layer.dataset.dragLayer = "";
@@ -114,13 +116,13 @@ export function followAppDrag(
   };
   const onUp = (e: PointerEvent) => {
     // Released at once, before any move out of the app's window was heard.
-    if (!layer && overFrame(e.clientX, e.clientY)) return;
+    if (!layer && overFrame(e)) return;
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
     stop();
     // Whether the items leave the app's folder: it then keeps them hidden
     // until they are gone, rather than showing them back for a moment.
     let moved = false;
-    const under = moduleAt(point.x, point.y);
+    const under = moduleAt(point.x, point.y, paths);
     if (under) {
       // Apps are linked to, never moved.
       moved = !appNames && !point.copy && under.instance !== source;
