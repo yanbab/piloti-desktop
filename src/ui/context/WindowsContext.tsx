@@ -706,24 +706,27 @@ export function useWindowsValue(
         { width: screenWidth, height: screenHeight },
       );
 
+      // Two windows side by side share a border: moving it resizes both. Not when
+      // one is dragged out, which gives it its first size back.
+      const neighbor =
+        targetWin?.tiled && patch.size
+          ? tiledNeighbor(targetWin.tiled, targetWin.workspace, combinedWindows)
+          : undefined;
+      const linked = targetWin?.tiled && neighbor && linkedResize(targetWin.tiled, targetWin, change, neighbor);
+
       if (targetWin) {
+        const saved = rememberBounds(settings.savedWindowBounds, targetWin, primaryMonitorName, {
+          position: change.position ?? targetWin.position,
+          size: change.size ?? targetWin.size,
+        });
         updateSettings({
-          savedWindowBounds: rememberBounds(settings.savedWindowBounds, targetWin, primaryMonitorName, {
-            position: change.position ?? targetWin.position,
-            size: change.size ?? targetWin.size,
-          }),
+          savedWindowBounds:
+            neighbor && linked ? rememberBounds(saved, neighbor, primaryMonitorName, linked) : saved,
         });
       }
       geometryLogRef.current.add(windowId, targetWin?.appId || windowId, change);
       patchWindow(windowId, (cur) => changedGeometry(cur, change, Boolean(patch.size)));
-
-      // Two windows side by side share a border: moving it resizes both. Not when
-      // one is dragged out, which gives it its first size back.
-      if (targetWin?.tiled && patch.size) {
-        const neighbor = tiledNeighbor(targetWin.tiled, targetWin.workspace, combinedWindows);
-        const linked = neighbor && linkedResize(targetWin.tiled, targetWin, change, neighbor);
-        if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked, true));
-      }
+      if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked, true));
     },
     [
       combinedWindows,

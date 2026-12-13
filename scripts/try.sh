@@ -167,7 +167,7 @@ run_vm() {
     ssh "$VM" "mkdir -p '$VM_DIR'"
     rsync -az --no-perms --executability --delete \
       --exclude node_modules --exclude dist --exclude .git --exclude _docs \
-      --exclude test-results --exclude docs/demo --exclude packaging/live-iso/build --exclude '/.*' \
+      --exclude test-results --exclude docs/demo --exclude packaging/live-iso --exclude '/.*' \
       "$src"/ "$VM:$VM_DIR"/
     revision="$(git -C "$src" describe --tags --long 2>/dev/null | sed 's/^v[^-]*-\([0-9]*\)-.*/\1/')"
     ref="--local ${revision:-0}"
