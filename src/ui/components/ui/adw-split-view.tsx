@@ -384,7 +384,15 @@ export function AdwSplitView({
                 {menu?.("left")}
               </div>
               {!showCompact && !crowdedTitle && (
-                <span className="pointer-events-none absolute inset-x-10 truncate text-center text-ui-body font-medium tracking-tight whitespace-nowrap text-ui-label">
+                <span
+                  // Centred on the sidebar, not on what is left beside the host's buttons.
+                  style={
+                    hostInset !== undefined
+                      ? { left: Math.max(40, hostInset - 8) - hostInset, right: 31 }
+                      : undefined
+                  }
+                  className="pointer-events-none absolute inset-x-10 truncate text-center text-ui-body font-medium tracking-tight whitespace-nowrap text-ui-label"
+                >
                   {title}
                 </span>
               )}
