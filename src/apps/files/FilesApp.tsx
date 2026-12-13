@@ -52,7 +52,7 @@ import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
-import { onShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
@@ -1574,11 +1574,7 @@ export function FilesApp({
                       menuState={viewMenuState}
                       onAction={(actionId) => {
                         if (!windowId) return;
-                        window.dispatchEvent(
-                          new CustomEvent("piloti:app-action", {
-                            detail: { windowId, actionId },
-                          })
-                        );
+                        emitShellEvent("piloti:app-action", { windowId, actionId });
                       }}
                       computerModel={settings.computerModel}
                     />

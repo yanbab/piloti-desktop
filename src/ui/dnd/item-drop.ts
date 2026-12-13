@@ -4,6 +4,7 @@
  * highlight and take the drop. Targets are found by data attributes, so a
  * view needs no registration.
  */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { appLinkName } from "@/core/files/app-items";
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
@@ -154,11 +155,7 @@ export function routeItemDrop(
   if (target.kind === "sidebar-bookmarks") {
     const dirs = items.filter((i) => i.kind === "directory" && i.path.startsWith("/"));
     if (dirs.length === 0) return "blocked";
-    window.dispatchEvent(
-      new CustomEvent("piloti:sidebar-bookmark-drop", {
-        detail: { paths: dirs.map((d) => d.path), clientX: point.x, clientY: point.y },
-      }),
-    );
+    emitShellEvent("piloti:sidebar-bookmark-drop", { paths: dirs.map((d) => d.path), clientX: point.x, clientY: point.y });
     return "external";
   }
   // Past the Dock, an app is only linked to: in a folder, or by a module's Folders.
@@ -210,8 +207,6 @@ export function routeItemDrop(
   );
   if (options.onDropItems) options.onDropItems([...items], destPath, { copy: point.copy });
   else options.onDropItem?.(primary, point.x, point.y);
-  window.dispatchEvent(
-    new CustomEvent("piloti:folder-drop-anim", { detail: { path: destPath } }),
-  );
+  emitShellEvent("piloti:folder-drop-anim", { path: destPath });
   return "external";
 }

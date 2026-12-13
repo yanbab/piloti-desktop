@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { followDrag, hideDragImage } from "@/ui/dnd/follow-drag";
 import * as React from "react";
 import { PlusIcon } from "@/ui/components/ui/symbols";
@@ -101,16 +102,12 @@ function OverviewWorkspacesBar({
                     // screen only has its windows go back to their places.
                     if (!active) {
                       const rect = e.currentTarget.getBoundingClientRect();
-                      window.dispatchEvent(
-                        new CustomEvent("piloti:workspace-zoom-from-thumb", {
-                          detail: {
-                            left: rect.left,
-                            top: rect.top,
-                            width: rect.width,
-                            height: rect.height,
-                          },
-                        }),
-                      );
+                      emitShellEvent("piloti:workspace-zoom-from-thumb", {
+                        left: rect.left,
+                        top: rect.top,
+                        width: rect.width,
+                        height: rect.height,
+                      });
                       updateSettings({ activeWorkspace: ws });
                     }
                     setOverviewOpen(false);

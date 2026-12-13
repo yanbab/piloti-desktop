@@ -1,4 +1,5 @@
 /** Opening apps, web addresses and files. */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { nextShellWindowNumber } from "./shell-window-id";
 import { launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
@@ -122,11 +123,7 @@ export function useLaunching(host: UseLaunchingHost) {
             if (resolveAppModuleByUrl(open?.browserUrl)) {
               void sendToAppModule(piloti, appId, link).catch(() => {});
             } else {
-              window.dispatchEvent(
-                new CustomEvent("piloti:app-action", {
-                  detail: { windowId: plan.windowId, actionId: `piloti:open-path:${link}` },
-                }),
-              );
+              emitShellEvent("piloti:app-action", { windowId: plan.windowId, actionId: `piloti:open-path:${link}` });
             }
           }
           return;

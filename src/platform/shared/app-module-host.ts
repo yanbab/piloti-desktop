@@ -3,6 +3,7 @@
  * `files`, `processes` and `dbus`. Paths are relative to the home folder, so
  * nothing here needs to know where it is.
  */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import {
   documentHash,
   MODULE_MOVES_DIR,
@@ -184,9 +185,7 @@ export async function createAppModuleHost(
       if (windowId === instance) void channel.publish({ menu: state });
     });
     channel.onAction((actionId) => {
-      window.dispatchEvent(
-        new CustomEvent("piloti:app-action", { detail: { windowId: instance, actionId } }),
-      );
+      emitShellEvent("piloti:app-action", { windowId: instance, actionId });
     });
   }
 

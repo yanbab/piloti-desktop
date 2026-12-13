@@ -161,11 +161,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
             "*",
           );
         } else {
-          window.dispatchEvent(
-            new CustomEvent("piloti:app-action", {
-              detail: { windowId, actionId },
-            }),
-          );
+          emitShellEvent("piloti:app-action", { windowId, actionId });
         }
       }
     };

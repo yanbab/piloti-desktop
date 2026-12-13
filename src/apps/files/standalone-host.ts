@@ -3,6 +3,7 @@
  * reads the settings, apps and icons itself and asks the shell, over the
  * module's channel or `postMessage`, to launch and open.
  */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
 import { appIconThemes } from "@/core/apps/describe-apps";
 import type { AppDragEvent } from "@/core/apps/module-channel";
@@ -247,7 +248,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       const target = resolveTopDropTarget(event.x, event.y, event.paths);
       const dest = target?.kind === "vfs" ? target.destPath : undefined;
       const actionId = droppedPathsAction(event.paths, event.copy, dest, event.appNames);
-      dispatchEvent(new CustomEvent("piloti:app-action", { detail: { windowId: port.windowId, actionId } }));
+      emitShellEvent("piloti:app-action", { windowId: port.windowId, actionId });
     }
   });
 

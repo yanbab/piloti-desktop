@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import * as React from "react";
 import { selectAll } from "@/core/windows/select-all";
@@ -207,16 +208,14 @@ export function useGlobalAppMenu({
         window.setTimeout(() => {
           selectAll(focusedWindowId);
           // An app in its own process selects for itself.
-          window.dispatchEvent(
-            new CustomEvent("piloti:app-action", { detail: { windowId: focusedWindowId, actionId } }),
-          );
+          emitShellEvent("piloti:app-action", { windowId: focusedWindowId, actionId });
         }, 0);
       } else if (actionId === "desktop:new-folder") {
-        window.dispatchEvent(new CustomEvent("piloti:desktop-new-folder"));
+        emitShellEvent("piloti:desktop-new-folder");
       } else if (actionId === "desktop:new-text-file") {
-        window.dispatchEvent(new CustomEvent("piloti:desktop-new-file"));
+        emitShellEvent("piloti:desktop-new-file");
       } else if (actionId === "desktop:align-icons") {
-        window.dispatchEvent(new CustomEvent("piloti:desktop-align-icons"));
+        emitShellEvent("piloti:desktop-align-icons");
       } else if (actionId === "shell:fullscreen") {
         if (typeof document !== "undefined") {
           if (document.fullscreenElement) {
@@ -228,9 +227,9 @@ export function useGlobalAppMenu({
       } else if (actionId === "launch:wallpaper") {
         launchApp("settings", { payload: "wallpaper" });
       } else if (actionId === "files:new-folder") {
-        window.dispatchEvent(new CustomEvent("piloti:files-new-folder"));
+        emitShellEvent("piloti:files-new-folder");
       } else if (actionId === "files:new-text-file") {
-        window.dispatchEvent(new CustomEvent("piloti:files-new-file"));
+        emitShellEvent("piloti:files-new-file");
       } else if (actionId === "shell:screenshot") {
         void backendsCtx.takeScreenshot();
       } else if (actionId === "shell:record") {
@@ -258,11 +257,7 @@ export function useGlobalAppMenu({
         setControlPanelOpen((v) => !v);
       } else if (focusedWindowId) {
         // Anything else is the app's own.
-        window.dispatchEvent(
-          new CustomEvent("piloti:app-action", {
-            detail: { windowId: focusedWindowId, actionId },
-          }),
-        );
+        emitShellEvent("piloti:app-action", { windowId: focusedWindowId, actionId });
       }
     },
     [

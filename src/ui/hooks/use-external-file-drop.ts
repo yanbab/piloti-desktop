@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
 import { importFsFiles } from "@/platform/shared/fs-bridge";
 import { recordCreated } from "@/platform/shared/fs-undo";
@@ -45,9 +46,7 @@ export function useExternalFileDrop(
       void importFsFiles(piloti, destPath, e.dataTransfer.files).then((created) => {
         recordCreated({ piloti }, created, "Create");
         onImported?.();
-        window.dispatchEvent(
-          new CustomEvent("piloti:folder-drop-anim", { detail: { path: destPath } }),
-        );
+        emitShellEvent("piloti:folder-drop-anim", { path: destPath });
       });
     },
   };

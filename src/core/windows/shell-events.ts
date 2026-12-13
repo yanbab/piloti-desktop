@@ -7,6 +7,8 @@
  * Iframe ↔ shell postMessage types (`piloti:fs-read`, `piloti:app-action`…) live
  * in `app-bridge.ts`, not here.
  */
+import type { WebVfsEntry } from "@/core/files/vfs-paths";
+
 export interface ShellEventMap {
   /** Ask the shell to close a window with its close animation. */
   "piloti:request-animated-close": { windowId: string };
@@ -30,6 +32,31 @@ export interface ShellEventMap {
   "piloti:open-clipboard-history": undefined;
   /** Paste into the focused window, as Edit ▸ Paste does. */
   "piloti:paste-into-window": undefined;
+  /** A menu command or shortcut for the app of a window. */
+  "piloti:app-action": { windowId: string | null; actionId: string };
+  /** The desktop's own commands, from its menus. */
+  "piloti:desktop-new-folder": undefined;
+  "piloti:desktop-new-file": undefined;
+  "piloti:desktop-new-from-template": WebVfsEntry;
+  "piloti:desktop-align-icons": undefined;
+  "piloti:desktop-copy": undefined;
+  "piloti:desktop-cut": undefined;
+  "piloti:desktop-paste": undefined;
+  "piloti:desktop-open-terminal": undefined;
+  /** Folders' own commands, from the menu bar. */
+  "piloti:files-new-folder": undefined;
+  "piloti:files-new-file": undefined;
+  "piloti:open-launcher": undefined;
+  "piloti:open-path": { path: string };
+  /** Folders dropped on Folders' sidebar, to bookmark. */
+  "piloti:sidebar-bookmark-drop": { paths: string[]; clientX: number; clientY: number };
+  /** Something landed in this folder: its icon plays. */
+  "piloti:folder-drop-anim": { path: string };
+  /** An app module asks to be moved, or for a window action. */
+  "piloti:module-drag-window": { instance: string } & Record<string, unknown>;
+  "piloti:module-window-action": { instance: string; action: string };
+  /** A workspace was chosen in the Overview: zoom from its thumbnail. */
+  "piloti:workspace-zoom-from-thumb": { left: number; top: number; width: number; height: number };
 }
 
 export type ShellEventName = keyof ShellEventMap;

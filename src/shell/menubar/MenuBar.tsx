@@ -342,7 +342,7 @@ export const MenuBar = React.memo(function MenuBar() {
         sendShortcut(genericEditItems()[index]![1]);
       } else if (bare && (command === "copy" || command === "cut" || command === "paste")) {
         // The desktop's own clipboard: its files, not text.
-        window.dispatchEvent(new CustomEvent(`piloti:desktop-${command}`));
+        emitShellEvent(`piloti:desktop-${command}`);
       } else if (bare && (command === "undo" || command === "redo")) {
         void (command === "undo" ? undoFileOperation() : redoFileOperation());
       } else if (command === "selectAll") {

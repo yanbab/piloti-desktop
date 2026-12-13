@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { _ } from "@/core/util/i18n";
 import * as React from "react";
 import { useWatch } from "@domicile-desktop/react/use-watch";
@@ -351,13 +352,11 @@ export function useNotifications(piloti: Piloti, settings: DesktopSettings, lock
       pilotiToastManager.close(toToastId(id));
       const isDomicile = domicileNotifs.some((n) => n.id === id);
       if (action === "launcher" && typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("piloti:open-launcher"));
+        emitShellEvent("piloti:open-launcher");
       } else if (typeof window !== "undefined") {
         const path = parseOpenAction(action);
         if (path) {
-          window.dispatchEvent(
-            new CustomEvent("piloti:open-path", { detail: { path } })
-          );
+          emitShellEvent("piloti:open-path", { path });
         }
       }
       if (isDomicile) {

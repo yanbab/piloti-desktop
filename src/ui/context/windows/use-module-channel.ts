@@ -1,4 +1,5 @@
 /** The shell's side of its app module windows: menus, size, and what they watch. */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
 import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import type { ModuleDropDetail } from "@/ui/dnd/item-drop";
@@ -154,11 +155,11 @@ export function useModuleChannel(
         }
         if (request.do === "drag-window") {
           // The window manager moves the window; the shield keeps the pointer in the shell.
-          window.dispatchEvent(new CustomEvent("piloti:module-drag-window", { detail: { instance: id, ...request } }));
+          emitShellEvent("piloti:module-drag-window", { instance: id, ...request });
           return;
         }
         if (request.do === "window-action") {
-          window.dispatchEvent(new CustomEvent("piloti:module-window-action", { detail: { instance: id, action: request.action } }));
+          emitShellEvent("piloti:module-window-action", { instance: id, action: request.action });
           return;
         }
         // Opens: `useModuleOpenRequests`; calls: `useModuleCalls`.

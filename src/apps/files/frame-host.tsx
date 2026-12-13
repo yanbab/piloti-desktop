@@ -1,4 +1,5 @@
 /** Folders in the demo's iframe: the page around it holds the windows, settings and apps. */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
 import { parseAppDragEvent } from "@/core/apps/module-channel";
 import { hostFiles } from "@/core/files/host-files";
@@ -27,7 +28,7 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
     if (relaying.current) return;
     relaying.current = true;
     try {
-      dispatchEvent(new CustomEvent("piloti:app-action", { detail: { windowId, actionId } }));
+      emitShellEvent("piloti:app-action", { windowId, actionId });
     } finally {
       relaying.current = false;
     }

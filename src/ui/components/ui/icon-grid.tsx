@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
@@ -1215,11 +1216,7 @@ export function IconGrid({
                 e.stopPropagation();
                 void importFsFiles(piloti, item.path, e.dataTransfer.files).then((created) => {
                   recordCreated({ piloti }, created, "Create");
-                  window.dispatchEvent(
-                    new CustomEvent("piloti:folder-drop-anim", {
-                      detail: { path: item.path },
-                    }),
-                  );
+                  emitShellEvent("piloti:folder-drop-anim", { path: item.path });
                 });
               }
             }}
