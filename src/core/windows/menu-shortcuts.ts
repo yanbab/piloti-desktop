@@ -1,3 +1,5 @@
+const PC_KEYS: Record<string, string> = { PLUS: "+", Meta: "Super", Left: "←", Right: "→", Up: "↑", Down: "↓" };
+
 export function formatMenuShortcut(shortcut: string, model: "mac" | "pc"): string {
   if (!shortcut) return shortcut;
   if (model === "pc") {
@@ -10,7 +12,7 @@ export function formatMenuShortcut(shortcut: string, model: "mac" | "pc"): strin
       .replace(/\+$/g, "")
       .split("+")
       .filter(Boolean)
-      .map((p) => (p === "PLUS" ? "+" : p))
+      .map((p) => PC_KEYS[p] ?? p)
       .join("+");
     return pc;
   }

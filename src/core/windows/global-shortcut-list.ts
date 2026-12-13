@@ -23,8 +23,8 @@ export const GLOBAL_SHORTCUTS: readonly { title: string; items: readonly (readon
       ["Minimize", "Alt+M"],
       ["Maximize", "Alt+F"],
       ["Full screen", "F11"],
-      ["Tile left", "Alt+["],
-      ["Tile right", "Alt+]"],
+      ["Tile left", "Meta+Alt+Left"],
+      ["Tile right", "Meta+Alt+Right"],
     ],
   },
   {
@@ -64,8 +64,8 @@ export const GRABBED_CHORDS: readonly string[] = [
   "Alt+w",
   "Alt+m",
   "Alt+f",
-  "Alt+bracketleft",
-  "Alt+bracketright",
+  "Meta+Alt+Left",
+  "Meta+Alt+Right",
   "F3",
   "F11",
   "Print",
@@ -96,8 +96,6 @@ const KEYSYMS: Record<string, string> = {
   ArrowDown: "Down",
   Enter: "Return",
   PrintScreen: "Print",
-  "[": "bracketleft",
-  "]": "bracketright",
   "`": "grave",
 };
 

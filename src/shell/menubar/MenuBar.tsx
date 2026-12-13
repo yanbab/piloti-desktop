@@ -442,8 +442,8 @@ export const MenuBar = React.memo(function MenuBar() {
       const id = focusedWindowId;
       add([win], _("Minimize"), () => toggleMinimizeWindow(id), { shortcut: "Alt+M" });
       add([win], focusedWindow?.maximized ? _("Restore") : _("Maximize"), () => toggleMaximizeWindow(id), { shortcut: "Alt+F" });
-      add([win], _("Left Side"), () => tileWindow(id, "left"), { shortcut: "Alt+[" });
-      add([win], _("Right Side"), () => tileWindow(id, "right"), { shortcut: "Alt+]" });
+      add([win], _("Left Side"), () => tileWindow(id, "left"), { shortcut: "Meta+Alt+Left" });
+      add([win], _("Right Side"), () => tileWindow(id, "right"), { shortcut: "Meta+Alt+Right" });
       add([win], _("Close"), () =>
         emitShellEvent("piloti:request-animated-close", { windowId: id }),
         { shortcut: "Alt+W" });
@@ -874,7 +874,7 @@ export const MenuBar = React.memo(function MenuBar() {
                 >
                   {_("Left Side")}
                   <MenuShortcutLabel
-                    shortcut="Alt+["
+                    shortcut="Meta+Alt+Left"
                     model={settings.computerModel}
                   />
                 </MenubarItem>
@@ -884,7 +884,7 @@ export const MenuBar = React.memo(function MenuBar() {
                 >
                   {_("Right Side")}
                   <MenuShortcutLabel
-                    shortcut="Alt+]"
+                    shortcut="Meta+Alt+Right"
                     model={settings.computerModel}
                   />
                 </MenubarItem>

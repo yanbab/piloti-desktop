@@ -37,7 +37,7 @@ This README and the [website](https://yanbab.github.io/piloti-desktop/) share th
 - <kbd>Alt</kbd> + <kbd>Space</kbd> or <kbd>Meta</kbd> + <kbd>K</kbd>: Launcher (search apps, windows, actions, URLs)
 - <kbd>Alt</kbd> + <kbd>Tab</kbd>: cycle open windows with live thumbnails
 - <kbd>Meta</kbd> + <kbd>↑</kbd> or <kbd>F3</kbd>: Overview
-- <kbd>Alt</kbd> + <kbd>[</kbd> / <kbd>]</kbd>: tile the focused window left or right
+- <kbd>Meta</kbd> + <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd>: tile the focused window left or right
 - <kbd>Alt</kbd> + <kbd>,</kbd>: Settings
 
 ## Apps
