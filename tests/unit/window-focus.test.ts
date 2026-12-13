@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { focusAfterChange, focusOnWorkspace, rootSurface, topWindow } from "@/core/windows/focus";
+import { focusAfterChange, focusOnWorkspace, mayTakeKeyboard, rootSurface, topWindow } from "@/core/windows/focus";
 import { workspaceAt } from "@/core/windows/workspaces";
 
 const win = (id: string, zIndex: number, more: { workspace?: number; minimized?: boolean; pinned?: boolean } = {}) => ({
@@ -45,5 +45,22 @@ describe("focus", () => {
 
   test("stepping stays among the workspaces there are", () => {
     expect([0, 2, 9].map((target) => workspaceAt(target, 3))).toEqual([1, 2, 3]);
+  });
+});
+
+describe("a view that has just drawn", () => {
+  const node = (...inside: string[]) => ({ name: "", contains: (n: { name: string }) => inside.includes(n.name) });
+  const view = Object.assign(node("view"), { name: "view" });
+  const body = Object.assign(node("view"), { name: "body" });
+
+  test("takes the keyboard from itself, its window or nothing", () => {
+    expect(mayTakeKeyboard(view, view, body)).toBe(true);
+    expect(mayTakeKeyboard(Object.assign(node("view"), { name: "window" }), view, body)).toBe(true);
+    expect(mayTakeKeyboard(body, view, body)).toBe(true);
+    expect(mayTakeKeyboard(null, view, body)).toBe(true);
+  });
+
+  test("leaves it to a field or a menu elsewhere", () => {
+    expect(mayTakeKeyboard(Object.assign(node(), { name: "launcher" }), view, body)).toBe(false);
   });
 });

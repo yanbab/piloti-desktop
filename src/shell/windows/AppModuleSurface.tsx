@@ -19,6 +19,7 @@ import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { isCloseOnLeft, useWindowContext, WindowControls } from "@/ui/components/ui/window";
 import { BrowserNewTabButton } from "@/shell/windows/BrowserNewTabButton";
+import { mayTakeKeyboard } from "@/core/windows/focus";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import {
@@ -335,6 +336,17 @@ export function AppModuleSurface({
   }, [isModule, win.browserWindowId]);
   const { regions, titlebarHeight } = useModuleOverlay(win.browserUrl, isCsd && !tabbed);
   const drawn = useModuleDrawn(moduleInstance(win.browserUrl));
+  // A view focused before its page was there may not pass the keys on, and a
+  // click in a view that has the focus changes nothing: take it again once drawn.
+  const focusedRef = React.useRef(isFocused);
+  focusedRef.current = isFocused;
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!drawn || !view || !focusedRef.current) return;
+    if (!mayTakeKeyboard<Node>(document.activeElement, view, document.body)) return;
+    if (document.activeElement === view) view.blur();
+    view.focus({ preventScroll: true });
+  }, [drawn]);
   // Behind a view still loading: the colour it is about to draw.
   const background = mod?.id === "terminal" ? "bg-(--ui-terminal-background)" : "bg-ui-window";
   if (mod?.csd) {
