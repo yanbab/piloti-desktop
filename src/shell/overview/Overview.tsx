@@ -51,11 +51,11 @@ function OverviewWorkspacesBar({
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        transition: slideTransition(),
+        transition: slideTransition("transform", "opacity"),
       }}
       className={cn(
         "relative flex w-full shrink-0 items-center justify-center px-6 pt-[42px] pb-3 ui-material-hud",
-        !shown && "-translate-y-full",
+        !shown && "-translate-y-full opacity-0",
       )}
     >
       <div className="flex max-w-full items-center gap-4 overflow-x-auto px-3 py-2.5">
@@ -270,10 +270,19 @@ function WorkspaceOverview() {
   // The cards (and their icons) travel with their windows: they start on the
   // window's frame, one frame before they head for their place.
   const [arrived, setArrived] = React.useState(false);
+  const [settled, setSettled] = React.useState(false);
   React.useEffect(() => {
-    if (!overviewOpen) return setArrived(false);
+    if (!overviewOpen) {
+      setArrived(false);
+      setSettled(false);
+      return;
+    }
     const frame = requestAnimationFrame(() => setArrived(true));
-    return () => cancelAnimationFrame(frame);
+    const timer = window.setTimeout(() => setSettled(true), FX_DURATION.scale);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [overviewOpen]);
 
   const activeWindows = React.useMemo(
@@ -344,10 +353,13 @@ function WorkspaceOverview() {
                   e.stopPropagation();
                   closeWindow(win.id);
                 } else if (
-                  e.key === "ArrowRight" ||
-                  e.key === "ArrowDown" ||
-                  e.key === "ArrowLeft" ||
-                  e.key === "ArrowUp"
+                  !e.metaKey &&
+                  !e.ctrlKey &&
+                  !e.altKey &&
+                  (e.key === "ArrowRight" ||
+                    e.key === "ArrowDown" ||
+                    e.key === "ArrowLeft" ||
+                    e.key === "ArrowUp")
                 ) {
                   e.preventDefault();
                   const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
@@ -399,7 +411,10 @@ function WorkspaceOverview() {
                   .map((property) => fxTransition(FX_DURATION.scale, "settle", property))
                   .join(", "),
               }}
-              className="group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent outline-none hover-fill:ring-white/85 focus-visible:ring-white select-none"
+              className={cn(
+                "group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent outline-none select-none",
+                settled && overviewOpen && "hover-fill:ring-white/85 focus-visible:ring-ui-accent",
+              )}
             >
               <HoverCloseButton
                 closeOnLeft={closeOnLeft}

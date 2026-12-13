@@ -22,7 +22,7 @@ export function indexDataFiles(root = DATA_FILES_DIR) {
       if (entry.isDirectory()) {
         dirs.push(vfsPath);
         walk(fullPath, vfsPath);
-      } else {
+      } else if (entry.isFile()) {
         files.push(vfsPath);
         sizes[vfsPath] = fs.statSync(fullPath).size;
       }

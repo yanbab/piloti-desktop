@@ -52,7 +52,7 @@ export function placeNewWindow(window: NewWindow): Omit<WindowPlacement, "zIndex
     pinned: restored?.pinned ?? false,
     tiled: null,
     workspace: clampWorkspace(
-      restored ? restored.workspace : (remembered?.workspace ?? workspaces.active),
+      restored ? restored.workspace : workspaces.active,
       workspaces.count,
     ),
   };

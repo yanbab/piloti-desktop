@@ -22,6 +22,7 @@
   --ui-purple: #cb30e0;
   --ui-pink: #ff2d55;
   --ui-red: #ff383c;
+  --ui-destructive: var(--ui-red);
   --ui-orange: #ff8d28;
   --ui-yellow: #ffcc00;
   --ui-green: #34c759;
@@ -81,6 +82,7 @@
   --ui-purple: #db34f2;
   --ui-pink: #ff375f;
   --ui-red: #ff4245;
+  --ui-destructive: var(--ui-red);
   --ui-orange: #ff9230;
   --ui-yellow: #ffd600;
   --ui-green: #30d158;

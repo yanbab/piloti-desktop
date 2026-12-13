@@ -49,7 +49,6 @@ import { WEB_APPS_XDG_DIR, webAppDesktopFileName } from "@/core/xdg/xdg-web-apps
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { type AppSymbolName, type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
 import { _ } from "@/core/util/i18n";
-import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
@@ -1934,7 +1933,6 @@ export function FilesApp({
           onCancel={() => setConfirmAction(null)}
         />
       )}
-      <UndoSnackbar active={!windowId || focusedWindowId === windowId} />
     </AppSplitView>
   );
 }

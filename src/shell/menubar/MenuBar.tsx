@@ -16,7 +16,8 @@ import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { findMatchingWebApp } from "@/core/data/web-apps";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/components/ui/dropdown-menu";
-import { Menubar, MenubarBadge, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { Menubar, MenubarBadge, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { getWindowMenuItems, subscribeWindowPresentation } from "@/core/windows/window-presentation";
 import { useApps, useSystemActions, useSystemBackendsSelector, useWindowActions, useWindowManagerSelector, useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
@@ -334,14 +335,28 @@ export const MenuBar = React.memo(function MenuBar() {
   // A menu discovered over D-Bus is shown as the app exports it: the shell adds
   // none of its own entries or menus to it, nor moves any.
   const discovered = Boolean(exportedMenu && exportedMenu.sections.length > 0);
+  const localBarSections = appMenus.filter((section) => section.title !== "View");
+  const hasRemote = Boolean(remoteMenu && remoteMenu.sections.length > 0);
   const barSections =
     remoteMenu?.sections.filter(
       (s) => discovered || (!isTitle(s.title, helpNames) && !isTitle(s.title, windowNames)),
     ) ?? [];
   // The app's menus that don't fit go under a "»" button at their end.
   const barRef = React.useRef<HTMLDivElement | null>(null);
-  const shownSections = useMenuOverflow(barRef, barSections.map((s) => s.title));
+  const shownSections = useMenuOverflow(
+    barRef,
+    hasRemote ? barSections.map((s) => s.title) : localBarSections.map((s) => _(s.title)),
+  );
   const hiddenSections = barSections.slice(shownSections);
+  const hiddenLocalSections = localBarSections.slice(shownSections);
+  const pluginWindowItems = React.useSyncExternalStore(
+    subscribeWindowPresentation,
+    getWindowMenuItems,
+    getWindowMenuItems,
+  );
+  const visiblePluginWindowItems = focusedWindowId
+    ? pluginWindowItems.filter((item) => item.visible?.(focusedWindowId) ?? true)
+    : [];
   // Its loose entries, without the separators that would start or end the menu.
   const discoveredActions = (discovered ? exportedMenu!.appActions : []).filter(
     (entry, i, all) => entry.kind !== "separator" || (i > 0 && i < all.length - 1),
@@ -564,6 +579,77 @@ export const MenuBar = React.memo(function MenuBar() {
     }
   };
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const active = document.activeElement;
+      const inEmptyBarSearch =
+        active instanceof HTMLInputElement &&
+        active.value === "" &&
+        Boolean(active.closest('[data-menu="launcher"], [data-slot="menubar-content"]'));
+      if (
+        !inEmptyBarSearch &&
+        (active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement ||
+          (active instanceof HTMLElement && active.isContentEditable))
+      ) {
+        return;
+      }
+      if (active instanceof Element) {
+        if (e.key === "ArrowRight" && active.getAttribute("aria-haspopup") === "menu" && active.closest("[data-slot='menubar-content']")) {
+          return;
+        }
+        if (e.key === "ArrowLeft" && active.closest("[data-slot='dropdown-menu-sub-content'], [data-slot='menubar-sub-content']")) {
+          return;
+        }
+      }
+      const header = headerRef.current;
+      const bar = barRef.current;
+      const right = rightClusterRef.current;
+      if (!header || !bar || !right) return;
+      const barTop = bar.getBoundingClientRect().top;
+      const leftTriggers = Array.from(bar.querySelectorAll<HTMLElement>('[data-slot="menubar-trigger"]')).filter(
+        (el) => el.getBoundingClientRect().top < barTop + 28,
+      );
+      const rightTriggers = Array.from(right.querySelectorAll<HTMLElement>('[data-menubar-nav]'));
+      const triggers = [...leftTriggers, ...rightTriggers];
+      if (triggers.length === 0) return;
+
+      const openPopup = document.querySelector<HTMLElement>(
+        '[data-slot="menubar-content"], [data-menu="launcher"], [data-menu="control-panel"], [data-menu="clock"]',
+      );
+      const openTrigger = triggers.find((el) => el.hasAttribute("data-popup-open"));
+      const focusedTrigger = active instanceof HTMLElement ? triggers.find((el) => el === active) : undefined;
+      const inBarPopup =
+        openPopup !== null &&
+        active instanceof Element &&
+        (openPopup.contains(active) || header.contains(active));
+      const currentTrigger = focusedTrigger ?? (inBarPopup || openTrigger ? openTrigger : undefined);
+      if (!currentTrigger) return;
+
+      const idx = triggers.indexOf(currentTrigger);
+      if (idx === -1) return;
+      const delta = e.key === "ArrowRight" ? 1 : -1;
+      const inLeft = idx < leftTriggers.length;
+      const nextIdx = (idx + delta + triggers.length) % triggers.length;
+      const nextInLeft = nextIdx < leftTriggers.length;
+      // Let Base UI Menubar handle moves that stay within the left Menubar.
+      if (inLeft && nextInLeft && !(idx === 0 && delta === -1) && !(idx === leftTriggers.length - 1 && delta === 1)) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      const target = triggers[nextIdx]!;
+      const hasOpen = Boolean(openTrigger || openPopup);
+      target.focus({ preventScroll: true });
+      if (hasOpen) target.click();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
   return (
     <header
       ref={headerRef}
@@ -749,12 +835,11 @@ export const MenuBar = React.memo(function MenuBar() {
                 )}
               </>
             )
-            : appMenus
-              .filter((section) => section.title !== "View")
-              .map((section) => {
-                return (
+            : (
+              <>
+                {localBarSections.slice(0, shownSections).map((section) => (
                   <MenubarMenu key={section.title}>
-                    <MenubarTrigger>{_(section.title)}</MenubarTrigger>
+                    <MenubarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{_(section.title)}</MenubarTrigger>
                     <MenubarContent>
                       <AppMenuItems
                         items={section.items}
@@ -764,8 +849,31 @@ export const MenuBar = React.memo(function MenuBar() {
                       />
                     </MenubarContent>
                   </MenubarMenu>
-                );
-              })}
+                ))}
+                {hiddenLocalSections.length > 0 && (
+                  <MenubarMenu>
+                    <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
+                      <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
+                    </MenubarTrigger>
+                    <MenubarContent>
+                      {hiddenLocalSections.map((section) => (
+                        <MenubarSub key={section.title}>
+                          <MenubarSubTrigger>{_(section.title)}</MenubarSubTrigger>
+                          <MenubarSubContent>
+                            <AppMenuItems
+                              items={section.items}
+                              menuState={publishedMenuState}
+                              onAction={handleMenuAction}
+                              computerModel={settings.computerModel}
+                            />
+                          </MenubarSubContent>
+                        </MenubarSub>
+                      ))}
+                    </MenubarContent>
+                  </MenubarMenu>
+                )}
+              </>
+            )}
 
           {/* Edit Menu (generic one only when the app has no Edit menu of its own) */}
           {!discovered && (hasRemoteSections ? !appHasEdit : !activeAppDef.menus.some((m) => m.title === "Edit")) && (
@@ -954,6 +1062,26 @@ export const MenuBar = React.memo(function MenuBar() {
                     {renderRemoteMenuItems(appWindowItems, settings.computerModel)}
                   </>
                 )}
+                {focusedWindowId && visiblePluginWindowItems.length > 0 && (
+                  <>
+                    <MenubarSeparator />
+                    {visiblePluginWindowItems.map((item) =>
+                      item.checked ? (
+                        <MenubarCheckboxItem
+                          key={item.id}
+                          checked={item.checked(focusedWindowId)}
+                          onCheckedChange={() => item.onSelect(focusedWindowId)}
+                        >
+                          {_(item.label)}
+                        </MenubarCheckboxItem>
+                      ) : (
+                        <MenubarItem key={item.id} onClick={() => item.onSelect(focusedWindowId)}>
+                          {_(item.label)}
+                        </MenubarItem>
+                      ),
+                    )}
+                  </>
+                )}
               </MenubarContent>
             </MenubarMenu>
           )}
@@ -968,7 +1096,7 @@ export const MenuBar = React.memo(function MenuBar() {
               }}
             >
               <MenubarTrigger>{_("Help")}</MenubarTrigger>
-              <MenubarContent className="w-[22rem]" initialFocus={helpSearchInputRef}>
+              <MenubarContent className="w-[22rem]">
                 <HelpMenuSearch
                   commands={menuCommands}
                   model={settings.computerModel}

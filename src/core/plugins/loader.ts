@@ -101,9 +101,23 @@ export async function discoverPlugins(
       return null;
     }
 
-    // Folder plugin: optional manifest.json, auto-detects style.css and index.js
+    // Folder plugin: one readDir instead of probing 7+ paths sequentially.
+    let childEntries: Array<{ name: string; fileType: number }> = [];
+    try {
+      const dirRes = await files.readDir(entryPath);
+      childEntries = dirRes.match({ Ok: (list) => list, Err: () => [] });
+    } catch {
+      childEntries = [];
+    }
+    const fileNames = new Set(childEntries.filter((c) => c.fileType !== 1).map((c) => c.name));
+    const dirNames = new Set(childEntries.filter((c) => c.fileType === 1).map((c) => c.name));
+    const hasChild = async (rel: string): Promise<boolean> => {
+      const clean = rel.replace(/^\.?\//, "");
+      return clean.includes("/") ? fileExists(files, `${entryPath}/${clean}`) : fileNames.has(clean);
+    };
+
     const manifestPath = `${entryPath}/manifest.json`;
-    const manifestText = await readOptionalText(files, manifestPath);
+    const manifestText = fileNames.has("manifest.json") ? await readOptionalText(files, manifestPath) : null;
     let manifest: PluginManifest | null = null;
     let parseError: string | undefined;
 
@@ -121,40 +135,36 @@ export async function discoverPlugins(
 
     let stylePath: string | undefined;
     if (manifest?.style) {
-      const candidate = normalizeRelativeChild(entryPath, manifest.style);
-      if (await fileExists(files, candidate)) stylePath = candidate;
-    } else if (await fileExists(files, `${entryPath}/style.css`)) {
+      if (await hasChild(manifest.style)) stylePath = normalizeRelativeChild(entryPath, manifest.style);
+    } else if (fileNames.has("style.css")) {
       stylePath = `${entryPath}/style.css`;
     }
 
     let gtk4StylePath: string | undefined;
     if (manifest?.gtk4Style) {
-      const candidate = normalizeRelativeChild(entryPath, manifest.gtk4Style);
-      if (await fileExists(files, candidate)) gtk4StylePath = candidate;
-    } else if (await fileExists(files, `${entryPath}/gtk4.css`)) {
+      if (await hasChild(manifest.gtk4Style)) gtk4StylePath = normalizeRelativeChild(entryPath, manifest.gtk4Style);
+    } else if (fileNames.has("gtk4.css")) {
       gtk4StylePath = `${entryPath}/gtk4.css`;
-    } else if (await fileExists(files, `${entryPath}/gtk-4.0/gtk.css`)) {
+    } else if (dirNames.has("gtk-4.0") && (await fileExists(files, `${entryPath}/gtk-4.0/gtk.css`))) {
       gtk4StylePath = `${entryPath}/gtk-4.0/gtk.css`;
     }
 
     let gtk3StylePath: string | undefined;
     if (manifest?.gtk3Style) {
-      const candidate = normalizeRelativeChild(entryPath, manifest.gtk3Style);
-      if (await fileExists(files, candidate)) gtk3StylePath = candidate;
-    } else if (await fileExists(files, `${entryPath}/gtk3.css`)) {
+      if (await hasChild(manifest.gtk3Style)) gtk3StylePath = normalizeRelativeChild(entryPath, manifest.gtk3Style);
+    } else if (fileNames.has("gtk3.css")) {
       gtk3StylePath = `${entryPath}/gtk3.css`;
-    } else if (await fileExists(files, `${entryPath}/gtk-3.0/gtk.css`)) {
+    } else if (dirNames.has("gtk-3.0") && (await fileExists(files, `${entryPath}/gtk-3.0/gtk.css`))) {
       gtk3StylePath = `${entryPath}/gtk-3.0/gtk.css`;
     }
 
     let scriptPath: string | undefined;
     const declaredScript = manifest?.script || manifest?.main;
     if (declaredScript) {
-      const candidate = normalizeRelativeChild(entryPath, declaredScript);
-      if (await fileExists(files, candidate)) scriptPath = candidate;
-    } else if (await fileExists(files, `${entryPath}/index.js`)) {
+      if (await hasChild(declaredScript)) scriptPath = normalizeRelativeChild(entryPath, declaredScript);
+    } else if (fileNames.has("index.js")) {
       scriptPath = `${entryPath}/index.js`;
-    } else if (await fileExists(files, `${entryPath}/index.mjs`)) {
+    } else if (fileNames.has("index.mjs")) {
       scriptPath = `${entryPath}/index.mjs`;
     }
 

@@ -6,7 +6,6 @@ import {
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
-import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import {
   useApps,
   useSystemActions,
@@ -434,7 +433,6 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           onCancel={() => setConfirmPermanentDelete(null)}
         />
       )}
-      <UndoSnackbar active={focusedWindowId === null} />
     </div>
   );
 });

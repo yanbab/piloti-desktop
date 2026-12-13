@@ -26,6 +26,16 @@ describe("evaluateLauncherMath", () => {
     expect(evaluateLauncherMath("1,5 * 2", "en-US")).toBeNull();
   });
 
+  it("converts length, mass, temperature, data, time, and speed units", () => {
+    expect(evaluateLauncherMath("10 km to m", "en-US")?.result).toBe("10,000 m");
+    expect(evaluateLauncherMath("100 f in c", "en-US")?.rawValue).toBeCloseTo(37.777778, 5);
+    expect(evaluateLauncherMath("2 gb to mb", "en-US")?.result).toBe("2,000 MB");
+    expect(evaluateLauncherMath("1 gib to mib", "en-US")?.result).toBe("1,024 MiB");
+    expect(evaluateLauncherMath("90 min in h", "en-US")?.result).toBe("1.5 h");
+    expect(evaluateLauncherMath("1,5 kg en g", "fr-FR")?.result).toBe("1\u202f500 g");
+    expect(evaluateLauncherMath("10 km to kg", "en-US")).toBeNull();
+  });
+
   it("returns null for plain numbers, text queries, or division by zero", () => {
     expect(evaluateLauncherMath("42")).toBeNull();
     expect(evaluateLauncherMath("firefox")).toBeNull();

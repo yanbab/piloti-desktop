@@ -53,6 +53,7 @@ export function ClockMenu({ ref }: { ref?: React.Ref<HTMLButtonElement> }) {
         alignOffset={5}
         sideOffset={6}
         initialFocus={todayRef}
+        data-menu="clock"
         aria-label={_("Calendar")}
         className="mr-px w-[272px] p-0"
       >
