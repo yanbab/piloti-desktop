@@ -4,6 +4,9 @@ import { hostFiles } from "@/core/files/host-files";
 import { parseCssRgb } from "@/core/util/css-rgb";
 import { looksLikeUrl, webSearchUrl } from "@/core/util/web-search";
 import { BROWSER_HOME_URL } from "@/core/windows/browser-url";
+import { fileUrl, planBrowserDrop } from "@/core/windows/browser-files";
+import { demoFiles } from "@/core/ports/demo-files";
+import { DropShield } from "@/shell/windows/DropShield";
 import { BROWSER_PAGE_TITLES, browserPageOf, shownAddress } from "@/core/windows/browser-pages";
 import { BrowserPageView } from "@/apps/browser-pages/BrowserPageView";
 import { useBrowserPagesHost } from "@/shell/windows/browser-pages-host";
@@ -651,7 +654,7 @@ export function WebViewSurface({
       if (input.kind === "path") {
         void piloti.vfs.stat(input.path).catch(() => null).then((stat) => {
           if (stat?.kind === "directory") void openPath(input.path, { kind: "directory" });
-          else if (stat) goTo(`file://${input.path}`);
+          else if (stat) goTo(fileUrl(input.path));
         });
         return;
       }
@@ -663,6 +666,36 @@ export function WebViewSurface({
       if (normalized) goTo(normalized);
     },
   });
+
+  // Files dropped on the page.
+  const dropRef = React.useRef<(paths: readonly string[]) => void>(() => undefined);
+  dropRef.current = (paths) => {
+    const drop = planBrowserDrop(paths);
+    const addressOf = (path: string) => {
+      if (compositor) return fileUrl(path);
+      const entry = demoFiles().entry(path);
+      return entry ? demoFiles().pageUrl(entry) : null;
+    };
+    const here = drop.here && addressOf(drop.here);
+    if (here) goTo(here);
+    for (const path of drop.tabs) {
+      const url = addressOf(path);
+      if (url) openBrowserTab(win.id, url);
+    }
+    for (const path of drop.elsewhere) {
+      void piloti.vfs.stat(path).catch(() => null).then((stat) => {
+        if (stat) void openPath(path, { kind: stat.kind === "directory" ? "directory" : "file" });
+      });
+    }
+  };
+  const takesDrops = isBrowserApp && active;
+  React.useEffect(() => {
+    if (!takesDrops) return;
+    return onShellEvent("piloti:file-drop-window", (detail) => {
+      if (detail.windowId !== win.id) return;
+      dropRef.current((detail.items ?? [detail.item]).flatMap((i) => (i?.path ? [i.path] : [])));
+    });
+  }, [takesDrops, win.id]);
 
   const stepDemoHistory = (delta: number) => {
     const url = goFrame(frameId, delta);
@@ -1378,7 +1411,8 @@ export function WebViewSurface({
         </HeaderBar>
       </AppChromeProvider>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div data-drop-window-id={takesDrops ? win.id : undefined} className="relative min-h-0 flex-1 overflow-hidden">
+        {takesDrops && <DropShield windowId={win.id} />}
         {browserPage && (
           <div className="absolute inset-0 z-10">
             <BrowserPageView page={browserPage} host={pagesHost} />
