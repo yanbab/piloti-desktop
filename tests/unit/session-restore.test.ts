@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { APP_MODULES, documentHash, initAppModules } from "@/core/data/app-modules";
-import { createSessionRestore } from "@/core/windows/session-restore";
+import { createSessionRestore, otherTabs, tabsStillOpen } from "@/core/windows/session-restore";
 import type { XdgSessionWindow } from "@/core/xdg/xdg-session-management";
 
 const page = (id: string) =>
@@ -35,5 +35,26 @@ describe("windows of the last session", () => {
     const session = createSessionRestore(0);
     session.add(record(page("files") + documentHash("/a", "old-1"), 1));
     expect(session.takePage(page("files"), 10 * 60_000)).toBeUndefined();
+  });
+
+  test("after a reload, pages still open go back to their window as tabs", () => {
+    const tabs = (...urls: string[]) => urls.map((url) => ({ url }));
+    const main = { ...record("/doc", 1), tabs: tabs("/doc", "/new", "/doc") };
+    expect(otherTabs(main)).toEqual(["/new", "/doc"]);
+    const page = (id: string, url: string) => ({ id, url });
+    const pages = [page("a", "/doc"), page("b", "/new"), page("c", "/doc"), page("d", "/new")];
+    // `/new` is also a window of its own: one of the two stays one.
+    expect([...tabsStillOpen([main, record("/new", 2)], pages)]).toEqual([["d", "a"], ["c", "a"]]);
+    // At login the pages are not there: nothing to take back.
+    expect(tabsStillOpen([main], [page("a", "/doc")]).size).toBe(0);
+  });
+
+  test("windows still awaited stay in the saved session, for two minutes", () => {
+    const restore = createSessionRestore(0);
+    restore.add(record("/a", 1));
+    restore.add(record("/b", 2));
+    restore.takePage("/a", 10);
+    expect(restore.awaited(20).map((r) => r.id)).toEqual([record("/b", 2).id]);
+    expect(restore.awaited(120_001)).toEqual([]);
   });
 });

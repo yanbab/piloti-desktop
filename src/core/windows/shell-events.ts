@@ -19,6 +19,8 @@ export interface ShellEventMap {
    * to keep the window open (e.g. to show its own confirmation).
    */
   "piloti:before-close-window": { windowId: string };
+  /** Give the keyboard to the focused window, even if it was focused already (a click in the Dock). */
+  "piloti:keyboard-to-window": undefined;
   /** Print the focused window (or `windowId`). */
   "piloti:print-focused": { windowId?: string } | undefined;
   /**
