@@ -16,11 +16,6 @@ export interface AppSecurityPreferences {
 
 export type AppPermissionsMap = Record<string, AppSecurityPreferences>;
 
-export const DEFAULT_APP_SECURITY_PREFS: AppSecurityPreferences = {
-  notifications: true,
-  search: true,
-};
-
 export function readAppPermissionsMap(): AppPermissionsMap {
   const raw = readVfsStateJson<AppPermissionsMap>(
     VFS_STATE_PATHS.appPermissions,

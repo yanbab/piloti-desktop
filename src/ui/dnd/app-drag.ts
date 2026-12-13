@@ -27,9 +27,6 @@ interface AppDrag {
 
 let current: AppDrag | null = null;
 
-/** The app whose drag the shell follows, if any (its window id). */
-export const appDragSource = (): string | null => current?.source ?? null;
-
 /** Ends the drag `source` reported, if it is the one followed. */
 export function endAppDrag(source: string): void {
   if (current?.source === source) current.stop();

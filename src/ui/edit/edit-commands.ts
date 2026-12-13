@@ -1,3 +1,4 @@
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 /**
  * Edit menu commands that work in any web view of Domicile: a text field, a
  * CodeMirror editor, a terminal or any editable region. Chromium's
@@ -30,8 +31,6 @@ let typeChord: ((chord: string) => Promise<void>) | null = null;
 export function setKeyTyper(typer: (chord: string) => Promise<void>): void {
   typeChord = typer;
 }
-
-export const hasKeyTyper = () => typeChord !== null;
 
 const CHORDS = { cut: "ctrl+x", copy: "ctrl+c", paste: "ctrl+v" } as const;
 /** A terminal's: plain Ctrl+C belongs to the program, and it cannot cut. */
@@ -166,14 +165,13 @@ export function installSuperClipboardKeys(): () => void {
 /** Handles `edit:*` actions the shell sends to a module window. */
 export function installEditActions(windowId: string): () => void {
   const stopTracking = trackEditTarget();
-  const onAction = (e: Event) => {
-    const detail = (e as CustomEvent).detail ?? {};
+  const onAction = (detail: ShellEventMap["piloti:app-action"]) => {
     const command = EDIT_ACTIONS[detail.actionId as string];
     if (command && detail.windowId === windowId) void runEditCommand(command);
   };
-  window.addEventListener("piloti:app-action", onAction);
+  const offAction = onShellEvent("piloti:app-action", onAction);
   return () => {
     stopTracking();
-    window.removeEventListener("piloti:app-action", onAction);
+    offAction();
   };
 }

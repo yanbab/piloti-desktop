@@ -1,3 +1,4 @@
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
@@ -232,8 +233,7 @@ export function IconGrid({
   const prevOpenFilePathsRef = React.useRef<Set<string> | null>(null);
 
   React.useEffect(() => {
-    const onFolderDrop = (e: Event) => {
-      const detail = (e as CustomEvent<{ path?: string }>).detail;
+    const onFolderDrop = (detail: ShellEventMap["piloti:folder-drop-anim"]) => {
       const norm = detail?.path?.replace(/\/+$/, "") || "/";
       if (!norm) return;
       setFolderDropNonces((prev) => ({
@@ -241,9 +241,7 @@ export function IconGrid({
         [norm]: (prev[norm] ?? 0) + 1,
       }));
     };
-    window.addEventListener("piloti:folder-drop-anim", onFolderDrop);
-    return () =>
-      window.removeEventListener("piloti:folder-drop-anim", onFolderDrop);
+    return onShellEvent("piloti:folder-drop-anim", onFolderDrop);
   }, []);
 
   React.useEffect(() => {
@@ -531,16 +529,7 @@ export function IconGrid({
   }, [focusItemButton, items, primarySelectedId, renamingId]);
 
   React.useEffect(() => {
-    const onGlobalFileDrag = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          active?: boolean;
-          item?: { path?: string };
-          items?: Array<{ path?: string }>;
-          clientX?: number;
-          clientY?: number;
-        }>
-      ).detail;
+    const onGlobalFileDrag = (detail: ShellEventMap["piloti:file-drag"]) => {
       if (
         !detail?.active ||
         typeof detail.clientX !== "number" ||
@@ -564,9 +553,7 @@ export function IconGrid({
       const found = topTarget?.kind === "vfs" ? topTarget.destPath : null;
       setHoveredDropPath((prev) => (prev === found ? prev : found));
     };
-    window.addEventListener("residence:file-drag", onGlobalFileDrag);
-    return () =>
-      window.removeEventListener("residence:file-drag", onGlobalFileDrag);
+    return onShellEvent("piloti:file-drag", onGlobalFileDrag);
   }, []);
 
   const dragEnabled =
@@ -1215,11 +1202,7 @@ export function IconGrid({
                 e.stopPropagation();
                 void importFsFiles(piloti, item.path, e.dataTransfer.files).then((created) => {
                   recordCreated({ piloti }, created, "Create");
-                  window.dispatchEvent(
-                    new CustomEvent("piloti:folder-drop-anim", {
-                      detail: { path: item.path },
-                    }),
-                  );
+                  emitShellEvent("piloti:folder-drop-anim", { path: item.path });
                 });
               }
             }}

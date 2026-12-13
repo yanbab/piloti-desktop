@@ -170,7 +170,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
       "piloti:desktop-new-file": () =>
         void createFsTextFile(piloti, desktopDirPath).then((c) => editCreated(c, "New Text File")),
       "piloti:desktop-new-from-template": (e) => {
-        const template = (e as CustomEvent<WebVfsEntry | undefined>).detail;
+        const template = (e as CustomEvent<WebVfsEntry>).detail;
         if (template) {
           void createFsFileFromTemplate(piloti, desktopDirPath, template).then((c) =>
             editCreated(c, "New File"),
@@ -194,8 +194,7 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
   const updateSettings = useUpdateSettings();
   React.useEffect(() => {
     const onAlignIcons = () => updateSettings({ desktopIconPositions: {} });
-    window.addEventListener("piloti:desktop-align-icons", onAlignIcons);
-    return () => window.removeEventListener("piloti:desktop-align-icons", onAlignIcons);
+    return onShellEvent("piloti:desktop-align-icons", onAlignIcons);
   }, [updateSettings]);
 
   React.useEffect(

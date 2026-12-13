@@ -1,3 +1,4 @@
+import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
 import { importFsFiles } from "@/platform/shared/fs-bridge";
 import { recordCreated } from "@/platform/shared/fs-undo";
@@ -32,22 +33,16 @@ export function useExternalFileDrop(
       const row = (e.target as Element).closest?.("[data-vfs-drop-path]");
       const destPath = row?.getAttribute("data-vfs-drop-path") || dirPath;
       // Spatial views place the new icons where they were dropped.
-      window.dispatchEvent(
-        new CustomEvent("residence:desktop-drop-position", {
-          detail: {
+      emitShellEvent("piloti:desktop-drop-position", {
             destPath,
             names: Array.from(e.dataTransfer.files, (f) => f.name),
             clientX: e.clientX,
             clientY: e.clientY,
-          },
-        }),
-      );
+          });
       void importFsFiles(piloti, destPath, e.dataTransfer.files).then((created) => {
         recordCreated({ piloti }, created, "Create");
         onImported?.();
-        window.dispatchEvent(
-          new CustomEvent("piloti:folder-drop-anim", { detail: { path: destPath } }),
-        );
+        emitShellEvent("piloti:folder-drop-anim", { path: destPath });
       });
     },
   };

@@ -270,10 +270,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       color: true,
       columns: () => termRef.current?.cols ?? 80,
       onEnv: (env) => {
-        void saveEnv(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), env).catch(() => undefined);
+        void saveEnv(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), env).catch((error: unknown) => console.warn("[Piloti] could not save the shell env", error));
       },
       onAliases: (aliases) => {
-        void saveAliases(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), aliases).catch(() => undefined);
+        void saveAliases(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), aliases).catch((error: unknown) => console.warn("[Piloti] could not save the shell aliases", error));
       },
     }),
   );
@@ -535,7 +535,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       const historyPath = shellCommands.resolve(SHELL_HISTORY);
       const repl = createRepl({
         history,
-        onHistory: (list) => void saveHistory(vfs, historyPath, list).catch(() => undefined),
+        onHistory: (list) => void saveHistory(vfs, historyPath, list).catch((error: unknown) => console.warn("[Piloti] could not save the command history", error)),
         write: (t) => term.write(t),
         scope: () => scopeRef.current(),
         prompt: () => {

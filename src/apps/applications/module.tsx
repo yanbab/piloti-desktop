@@ -1,4 +1,5 @@
 /** Applications as a Domicile app module, once `$HOME` is known (`main.tsx`). */
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { DomicileProvider } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
@@ -38,11 +39,7 @@ export const start: AppMain = (root, domicile) =>
       module.watchDir(".cache/piloti", () => {
         void module.takeOpenFile().then((link) => {
           if (!link) return;
-          window.dispatchEvent(
-            new CustomEvent("piloti:app-action", {
-              detail: { windowId: instance, actionId: `piloti:open-path:${link}` },
-            }),
-          );
+          emitShellEvent("piloti:app-action", { windowId: instance, actionId: `piloti:open-path:${link}` });
         });
       });
       return () => (

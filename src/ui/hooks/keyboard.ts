@@ -36,7 +36,7 @@ const NONE: KeymapState = { active: "", keymaps: [] };
 /** Switches to the keymap with this name; a name the config lacks is ignored. */
 export function selectKeymap(piloti: Piloti, name: string): void {
   if (typeof piloti.keyboard?.selectKeymap !== "function") return;
-  void piloti.keyboard.selectKeymap(KeymapChoice.Named(name)).catch(() => undefined);
+  void piloti.keyboard.selectKeymap(KeymapChoice.Named(name)).catch((error: unknown) => console.warn("[Piloti] could not switch the keyboard layout", error));
 }
 
 /** The live keymaps; empty without system services. */

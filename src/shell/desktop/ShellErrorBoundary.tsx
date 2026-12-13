@@ -28,12 +28,10 @@ export class ShellErrorBoundary extends React.Component<
 
   componentDidMount() {
     window.addEventListener("vite:preloadError", this.handlePreloadError);
-    window.addEventListener("residence:bsod", this.handlePreloadError);
   }
 
   componentWillUnmount() {
     window.removeEventListener("vite:preloadError", this.handlePreloadError);
-    window.removeEventListener("residence:bsod", this.handlePreloadError);
   }
 
   private handlePreloadError = (event: Event) => {

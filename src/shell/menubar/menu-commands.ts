@@ -12,9 +12,6 @@ export interface MenuCommand {
   run: () => void;
 }
 
-/** Shell event that opens the Help menu with its search field focused (see `shell-events.ts`). */
-export const OPEN_COMMAND_HUD_EVENT = "piloti:open-command-hud";
-
 export function cleanMenuLabel(label: string): string {
   // GTK/DBus mnemonic marker "_" ("_Open" -> "Open", "__" -> "_"), trailing ellipsis kept.
   return label.replace(/__/g, "\u0000").replace(/_/g, "").replace(/\u0000/g, "_").trim();

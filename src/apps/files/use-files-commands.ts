@@ -9,6 +9,7 @@ import { publishWindowMenuState } from "@/platform/shared/app-bridge";
 import { setVfsClipboard } from "@/core/files/vfs-clipboard";
 import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { redoFileOperation, undoFileOperation, useFileUndoState } from "@/platform/shared/fs-undo";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 /** What the keyboard and the menu bar call: the window's latest actions. */
 export interface FilesActions {
@@ -427,10 +428,7 @@ export function useFilesMenuBar(files: FilesMenuBar) {
 
   React.useEffect(() => {
     if (!windowId) return;
-    const onAppAction = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ windowId?: string; actionId?: string }>
-      ).detail;
+    const onAppAction = (detail: ShellEventMap["piloti:app-action"]) => {
       if (!detail?.actionId) return;
       if (detail.windowId && detail.windowId !== windowId) return;
       const dropped = parseDroppedPaths(detail.actionId);
@@ -544,8 +542,7 @@ export function useFilesMenuBar(files: FilesMenuBar) {
           break;
       }
     };
-    window.addEventListener("piloti:app-action", onAppAction);
-    return () => window.removeEventListener("piloti:app-action", onAppAction);
+    return onShellEvent("piloti:app-action", onAppAction);
   }, [
     setEditingLocation,
     setShowHidden,

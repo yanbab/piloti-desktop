@@ -1,4 +1,4 @@
-import { emitShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 /**
  * Select All (Edit menu and Ctrl/Cmd+A): a text field selects its text, an
@@ -68,13 +68,13 @@ export function installSelectAll(focusedWindowId: () => string | null): () => vo
 /** The same in an app's own page: the shell sends it the menu's Select All. */
 export function installModuleSelectAll(instance: string): () => void {
   const stop = installSelectAll(() => instance);
-  const onAction = (e: Event) => {
-    const { windowId, actionId } = (e as CustomEvent).detail ?? {};
+  const onAction = (detail: ShellEventMap["piloti:app-action"]) => {
+    const { windowId, actionId } = detail ?? {};
     if (windowId === instance && actionId === "edit:select-all") selectAll(instance);
   };
-  window.addEventListener("piloti:app-action", onAction);
+  const offAction = onShellEvent("piloti:app-action", onAction);
   return () => {
     stop();
-    window.removeEventListener("piloti:app-action", onAction);
+    offAction();
   };
 }

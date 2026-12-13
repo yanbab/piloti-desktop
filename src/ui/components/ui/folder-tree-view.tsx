@@ -65,6 +65,7 @@ import {
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 const INDENT_PX = 16;
 const HEADER_PX = 28;
@@ -343,15 +344,7 @@ export function FolderTreeView({
 
   // The folder under any dragged item (from here or elsewhere) lights up.
   React.useEffect(() => {
-    const onItemDrag = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          active?: boolean;
-          items?: { path: string }[];
-          clientX?: number;
-          clientY?: number;
-        }>
-      ).detail;
+    const onItemDrag = (detail: ShellEventMap["piloti:file-drag"]) => {
       if (!detail?.active || detail.clientX === undefined || detail.clientY === undefined) {
         setDropPath(null);
         return;
@@ -363,8 +356,7 @@ export function FolderTreeView({
       );
       setDropPath(target?.kind === "vfs" ? target.destPath : null);
     };
-    window.addEventListener("residence:file-drag", onItemDrag);
-    return () => window.removeEventListener("residence:file-drag", onItemDrag);
+    return onShellEvent("piloti:file-drag", onItemDrag);
   }, []);
 
   // Hovering a closed folder opens it.
@@ -392,12 +384,11 @@ export function FolderTreeView({
   // A folder that received a drop plays its animation.
   const [dropNonces, setDropNonces] = React.useState<Record<string, number>>({});
   React.useEffect(() => {
-    const onFolderDrop = (e: Event) => {
-      const path = (e as CustomEvent<{ path?: string }>).detail?.path;
+    const onFolderDrop = (detail: ShellEventMap["piloti:folder-drop-anim"]) => {
+      const path = detail?.path;
       if (path) setDropNonces((prev) => ({ ...prev, [path]: (prev[path] ?? 0) + 1 }));
     };
-    window.addEventListener("piloti:folder-drop-anim", onFolderDrop);
-    return () => window.removeEventListener("piloti:folder-drop-anim", onFolderDrop);
+    return onShellEvent("piloti:folder-drop-anim", onFolderDrop);
   }, []);
 
   const endDrag = (commit: boolean) => {

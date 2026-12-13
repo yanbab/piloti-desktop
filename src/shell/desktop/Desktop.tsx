@@ -1,7 +1,7 @@
 import { PartBoundary } from "@/ui/components/ui/part-boundary";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { onShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
@@ -241,9 +241,7 @@ function DesktopSurface() {
         <ContextMenuContent className="w-max min-w-60">
           <ContextMenuItem
             onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("piloti:desktop-new-folder")
-              )
+              emitShellEvent("piloti:desktop-new-folder")
             }
           >
             {_("New Folder")}
@@ -253,9 +251,7 @@ function DesktopSurface() {
             <ContextMenuSubContent className="min-w-44">
               <ContextMenuItem
                 onClick={() =>
-                  window.dispatchEvent(
-                    new CustomEvent("piloti:desktop-new-file")
-                  )
+                  emitShellEvent("piloti:desktop-new-file")
                 }
               >
                 {_("New Text File")}
@@ -270,12 +266,7 @@ function DesktopSurface() {
                       <ContextMenuItem
                         key={tmpl.path}
                         onClick={() =>
-                          window.dispatchEvent(
-                            new CustomEvent(
-                              "piloti:desktop-new-from-template",
-                              { detail: tmpl }
-                            )
-                          )
+                          emitShellEvent("piloti:desktop-new-from-template", tmpl)
                         }
                       >
                         {_(label)}
@@ -289,7 +280,7 @@ function DesktopSurface() {
           <ContextMenuItem
             disabled={!clipboard || clipboard.paths.length === 0}
             onClick={() =>
-              window.dispatchEvent(new CustomEvent("piloti:desktop-paste"))
+              emitShellEvent("piloti:desktop-paste")
             }
           >
             {_("Paste")}
@@ -297,9 +288,7 @@ function DesktopSurface() {
           <ContextMenuSeparator />
           <ContextMenuItem
             onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent("piloti:desktop-open-terminal")
-              )
+              emitShellEvent("piloti:desktop-open-terminal")
             }
           >
             {_("Open in Terminal")}
@@ -522,10 +511,10 @@ function DomicileShellCommandBridge() {
               }
             }
           },
-          Err: () => undefined,
+          Err: async (error) => console.warn("[Piloti] shell commands are not listened to", error),
         });
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => console.warn("[Piloti] shell command listener stopped", error));
 
     return () => {
       stopped = true;

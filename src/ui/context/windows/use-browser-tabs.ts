@@ -7,7 +7,15 @@ import { AppReuse } from "@domicile-desktop/sdk/desktop/browser";
 import { APP_MODULES, demoAppModuleUrl, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { openAppModule } from "@/platform/shared/desktop-integration";
 import { tiled } from "@/core/windows/tiling";
-import { clampWindowBounds } from "@/core/windows/window-bounds";
+import {
+  closedTabsFrom,
+  detachedTabPlacement,
+  mruAfterTabMove,
+  placementsAfterTabMove,
+  rememberClosedTab,
+  takeClosedTab,
+} from "@/core/windows/browser-tabs";
+import { mruRaise } from "@/core/windows/mru";
 import type { ExternalWindowMeta } from "./types";
 import { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
 import { detachToFrame, moveToFrame, updateFrameStack, type FrameRoots } from "@/core/windows/layout/frames";
@@ -152,28 +160,10 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
       if (!next) return undefined;
       frameRootsRef.current = next;
       setFrameRoots(next);
-      const clamped = clampWindowBounds(
-        at ?? { x: meta.position.x + 36, y: meta.position.y + 36 },
-        meta.size,
-        screenWidth,
-        screenHeight,
-        { minWidth: 420, minHeight: 300 }
-      );
-      setBrowserMeta((prev) => ({
-        ...prev,
-        [newKey]: {
-          ...meta,
-          position: clamped.position,
-          size: clamped.size,
-          minimized: false,
-          maximized: false,
-          fullscreen: false,
-          tiled: null,
-          zIndex: nextZ(),
-        },
-      }));
+      const detached = detachedTabPlacement(meta, at, { width: screenWidth, height: screenHeight }, nextZ());
+      setBrowserMeta((prev) => ({ ...prev, [newKey]: detached }));
       setFocusedWindowId(`browser:${newKey}`);
-      setMruIds((prev) => [`browser:${newKey}`, ...prev]);
+      setMruIds((prev) => mruRaise(prev, `browser:${newKey}`));
       return `browser:${newKey}`;
     },
     [setBrowserMeta, screenWidth, screenHeight, browserMetaRef, frameRootsRef, setFocusedWindowId, setFrameRoots, setMruIds]
@@ -188,15 +178,10 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
       if (!moved) return;
       frameRootsRef.current = moved.roots;
       setFrameRoots(moved.roots);
-      setBrowserMeta((prev) => {
-        const target = prev[to];
-        const next = { ...prev };
-        if (moved.fromEmptied) delete next[from];
-        if (target) next[to] = { ...target, minimized: false, zIndex: nextZ() };
-        return next;
-      });
+      const zIndex = nextZ();
+      setBrowserMeta((prev) => placementsAfterTabMove(prev, { from, to, fromEmptied: moved.fromEmptied }, zIndex));
       setFocusedWindowId(toWindowId);
-      setMruIds((prev) => [toWindowId, ...prev.filter((id) => id !== toWindowId && !(moved.fromEmptied && id === fromWindowId))]);
+      setMruIds((prev) => mruAfterTabMove(prev, { fromWindowId, toWindowId, fromEmptied: moved.fromEmptied }));
     },
     [setBrowserMeta, frameRootsRef, setFocusedWindowId, setFrameRoots, setMruIds]
   );
@@ -206,8 +191,7 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
   // Read on first use, so Ctrl+Shift+T also works after a restart.
   const closedTabs = React.useCallback(() => {
     if (!closedTabsRef.current) {
-      const saved = readVfsStateJson<string[]>(VFS_STATE_PATHS.closedTabs);
-      closedTabsRef.current = Array.isArray(saved) ? saved.filter((url) => typeof url === "string") : [];
+      closedTabsRef.current = closedTabsFrom(readVfsStateJson(VFS_STATE_PATHS.closedTabs));
     }
     return closedTabsRef.current;
   }, []);
@@ -220,11 +204,10 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
 
   const reopenClosedBrowserTab = React.useCallback(
     (windowId: string): boolean => {
-      const urls = closedTabs();
-      const url = urls.at(-1);
-      if (!url) return false;
-      saveClosedTabs(urls.slice(0, -1));
-      openBrowserTab(windowId, url);
+      const taken = takeClosedTab(closedTabs());
+      if (!taken) return false;
+      saveClosedTabs(taken.rest);
+      openBrowserTab(windowId, taken.url);
       return true;
     },
     [closedTabs, openBrowserTab, saveClosedTabs]
@@ -233,7 +216,7 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
   const closeBrowserTab = React.useCallback(
     (windowId: string, tabId: string) => {
       const closedUrl = browserWindowsRef.current.find((bw) => bw.id === tabId)?.url;
-      if (closedUrl) saveClosedTabs([...closedTabs().slice(-19), closedUrl]);
+      if (closedUrl) saveClosedTabs(rememberClosedTab(closedTabs(), closedUrl));
       const tabs = surfacesOf(frameRootsRef.current[windowId] ?? null);
       if (tabs.length <= 1) closeWindow(windowId);
       else piloti.browser.close(tabId);

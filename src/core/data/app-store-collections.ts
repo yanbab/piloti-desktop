@@ -401,19 +401,3 @@ export const COLLECTION_APPS: CollectionAppEntry[] = [
     collection: "kde-apps",
   },
 ];
-
-export const COLLECTION_APP_IDS_BY_COLLECTION: Record<
-  CollectionId,
-  Set<string>
-> = {
-  "core-apps": new Set(
-    COLLECTION_APPS.filter((a) => a.collection === "core-apps").map((a) => a.appId)
-  ),
-  "circle-apps": new Set(
-    COLLECTION_APPS.filter((a) => a.collection === "circle-apps").map((a) => a.appId)
-  ),
-  "kde-apps": new Set(
-    COLLECTION_APPS.filter((a) => a.collection === "kde-apps").map((a) => a.appId)
-  ),
-};
-

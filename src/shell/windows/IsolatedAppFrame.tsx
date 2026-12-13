@@ -7,7 +7,7 @@ import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
 import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import { recordAppReady } from "@/core/util/perf-log";
-import { emitShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { createRoot, type Root } from "react-dom/client";
 import {
   useSettingsSelector,
@@ -137,10 +137,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
   }, [sendThemeSync]);
 
   React.useEffect(() => {
-    const onAppAction = (e: Event) => {
+    const onAppAction = (detail: ShellEventMap["piloti:app-action"]) => {
       if (!live.current.active) return;
-      const detail = (e as CustomEvent<{ windowId?: string; actionId?: string }>)
-        .detail;
       if (!detail || detail.windowId !== windowId || !detail.actionId) return;
       const win = iframeRef.current?.contentWindow;
       if (!win) return;
@@ -150,9 +148,8 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
       };
       win.postMessage(msg, "*");
     };
-    const onFileDropWindow = (e: Event) => {
+    const onFileDropWindow = (detail: ShellEventMap["piloti:file-drop-window"]) => {
       if (!live.current.active) return;
-      const detail = (e as CustomEvent<FileDropWindowDetail>).detail;
       if (!detail || detail.windowId !== windowId) return;
       for (const actionId of droppedActions(detail)) {
         if (isHttpRuntime) {
@@ -161,19 +158,15 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
             "*",
           );
         } else {
-          window.dispatchEvent(
-            new CustomEvent("piloti:app-action", {
-              detail: { windowId, actionId },
-            }),
-          );
+          emitShellEvent("piloti:app-action", { windowId, actionId });
         }
       }
     };
-    window.addEventListener("piloti:app-action", onAppAction);
-    window.addEventListener("residence:file-drop-window", onFileDropWindow);
+    const offAppAction = onShellEvent("piloti:app-action", onAppAction);
+    const offFileDropWindow = onShellEvent("piloti:file-drop-window", onFileDropWindow);
     return () => {
-      window.removeEventListener("piloti:app-action", onAppAction);
-      window.removeEventListener("residence:file-drop-window", onFileDropWindow);
+      offAppAction();
+      offFileDropWindow();
     };
   }, [isHttpRuntime, windowId]);
 

@@ -80,15 +80,3 @@ export async function playSoundThemeEvent(
 
   return true;
 }
-
-/**
- * Plays a short two-tone desktop alert chime via the Web Audio API,
- * respecting the current output volume (0-100) and mute state.
- */
-export async function playAlertSound(
-  volumePct = 75,
-  muted = false
-): Promise<boolean> {
-  return playSoundThemeEvent("alert", volumePct, muted);
-}
-

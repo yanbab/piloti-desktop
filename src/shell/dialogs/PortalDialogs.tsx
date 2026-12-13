@@ -1,4 +1,12 @@
 import { VFS_HOME } from "@/core/state/vfs-home";
+import {
+  useSystemActions,
+  useSystemBackendsSelector,
+  useWindowActions,
+  useWindowManagerSelector,
+  useDesktopSettings,
+  useUpdateSettings,
+} from "@/ui/context/DesktopStateContext";
 import * as React from "react";
 import { useVfsList } from "@/ui/hooks/use-vfs";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -698,6 +706,7 @@ function AppChooserPortalDialog({
   onAnswer: (ans: PortalAnswer) => void;
 }) {
   const piloti = usePiloti();
+  const { pushNotification } = useSystemActions();
   const { realFilesystem } = useCapabilities();
   const { installedXdgApps } = useApps();
   const [selected, setSelected] = React.useState(
@@ -713,7 +722,10 @@ function AppChooserPortalDialog({
         : `${choice}.desktop`;
       void setDefaultMimeApp(piloti, request.body.contentType,
         desktopId
-      ).catch(() => undefined);
+      ).catch((error: unknown) => {
+        console.warn("[Piloti] could not set the default app", error);
+        pushNotification({ appName: "Piloti", summary: _("Could not set the default app"), body: String(error) });
+      });
     }
     onAnswer(PortalAnswer.AppChooser(choice));
   };

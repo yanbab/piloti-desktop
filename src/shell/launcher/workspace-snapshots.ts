@@ -49,14 +49,3 @@ export function saveWorkspaceSnapshot(
   }
   return next;
 }
-
-export function deleteWorkspaceSnapshot(id: string): WorkspaceSnapshot[] {
-  const next = loadWorkspaceSnapshots().filter((s) => s.id !== id);
-  try {
-    writeVfsStateJson(VFS_STATE_PATHS.workspaceSnapshots, next);
-  } catch {
-    // ignore storage errors
-  }
-  return next;
-}
-

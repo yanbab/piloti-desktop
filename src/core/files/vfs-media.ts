@@ -39,12 +39,3 @@ export function getVfsImageThumbnailUrl(
   }
   return undefined;
 }
-
-
-export function isZipVfsFile(name: string, content?: string): boolean {
-  return (
-    name.toLowerCase().endsWith(".zip") ||
-    Boolean(content?.startsWith("data:application/zip;"))
-  );
-}
-
