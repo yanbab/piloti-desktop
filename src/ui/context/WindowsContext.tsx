@@ -1008,6 +1008,7 @@ export function useWindowsValue(
     overviewOpen,
     setOverviewOpen,
     toggleOverview,
+    launcherOpen,
     setLauncherOpen,
     setControlPanelOpen,
     altTabStore,

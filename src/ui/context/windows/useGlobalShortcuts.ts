@@ -2,6 +2,7 @@ import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
 import { GRABBED_CHORDS, isGrabbedChord } from "@/core/windows/global-shortcut-list";
 import { emitShellEvent } from "@/core/windows/shell-events";
+import { beginLauncherTypeahead, cancelLauncherTypeahead } from "./launcher-typeahead";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
 export interface UseGlobalShortcutsParams {
@@ -11,6 +12,7 @@ export interface UseGlobalShortcutsParams {
   overviewOpen: boolean;
   setOverviewOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleOverview: () => void;
+  launcherOpen: boolean;
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
   altTabStore: { get: () => { open: boolean } };
@@ -43,6 +45,7 @@ export function useGlobalShortcuts({
   overviewOpen,
   setOverviewOpen,
   toggleOverview,
+  launcherOpen,
   setLauncherOpen,
   setControlPanelOpen,
   altTabStore,
@@ -99,6 +102,8 @@ export function useGlobalShortcuts({
         lockSession();
       } else if (chord === "Meta") {
         piloti.windows.focusShell();
+        if (launcherOpen) cancelLauncherTypeahead();
+        else beginLauncherTypeahead();
         setLauncherOpen((v) => !v);
       } else if (chord === "Alt+Tab") {
         piloti.windows.focusShell();
@@ -173,6 +178,7 @@ export function useGlobalShortcuts({
     cycleAppWindows,
     focusedWindowId,
     launchApp,
+    launcherOpen,
     lockSession,
     locked,
     moveWindowByWorkspaceDelta,

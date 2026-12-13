@@ -1288,6 +1288,7 @@
   "Cannot overwrite this image format.": "Impossible d’écraser ce format d’image.",
   "Failed to save image.": "Échec de l’enregistrement de l’image.",
   "System packages up to date": "Les paquets système sont à jour",
+  "This folder does not exist": "Ce dossier n’existe pas",
   "Cannot open folder": "Impossible d’ouvrir le dossier",
   "File operation failed": "Échec de l’opération sur le fichier",
   "Empty Trash?": "Vider la corbeille ?",

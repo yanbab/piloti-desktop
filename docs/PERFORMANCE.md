@@ -130,6 +130,28 @@ VM, three module windows, instrumented builds of the commit before #118 and of
 In the web demo (production build, four windows, three runs) the first opening
 went from 311-358 ms to 15-57 ms.
 
+## 0d. Stalls again, on v0.30.0 + 32 commits (2026-12-13)
+
+VM, 1280x800, from Devtools ▸ Rendu (the shell's stall list). Two rounds, except
+the last two rows; worst frame in ms, first / second round.
+
+| Scenario | Worst frame | Before |
+|---|---|---|
+| Launcher opened 5 times | 627 / 234 | not measured |
+| Overview opened 3 times | 1147 / 536 | not comparable |
+| Settings ▸ Wallpaper opened | 1334 / 564 | 670 |
+| One Folders window | 300 / 162 | not measured |
+| 4 Folders windows in a row | 279 | 1275 |
+| Alt-Tab 10 times, 9 windows | 331 | not comparable |
+
+- Every stall has no script: painting, as in section 7.
+- The engine logged one screen refresh that never finished within 1000 ms during
+  these runs: the worst values may include it.
+- Folders window on screen with its names: 1.4 to 1.6 s for 2 files, 2.2 to
+  2.8 s for 5,000. Most of it is starting the window's process.
+- Idle with one window: shell and GPU process under 1 % of a core together.
+- Memory used: 1.2 GB with one window, 1.7 GB with 9 (2.4 GB in all).
+
 ## 1. What runs in the main shell process
 
 One renderer, one main thread, for: menubar, dock, launcher, overview, Alt-Tab,

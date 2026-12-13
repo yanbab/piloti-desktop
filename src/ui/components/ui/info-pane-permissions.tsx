@@ -8,6 +8,7 @@ import {
   type PermissionBit,
 } from "@/core/files/permissions";
 import { useVfsFileInfo } from "@/ui/hooks/use-vfs";
+import { VFS_HOME } from "@/core/state/vfs-home";
 import { Button } from "@/ui/components/ui/button";
 import { Switch } from "@/ui/components/ui/switch";
 import { InfoPaneSection } from "@/ui/components/ui/info-pane";
@@ -54,6 +55,9 @@ export function InfoPanePermissions({ path, isFolder }: { path: string; isFolder
     !info.ownedByUser && info.owner === "root"
       ? _("System file")
       : _("Owner: %s", info.owner);
+  // Without write (or read) on the home folder no app can save in it any more:
+  // the next session may not even start. One click must not do that.
+  const isHome = path.replace(/\/+$/, "") === VFS_HOME;
   const bits = isFolder ? FOLDER_BITS : FILE_BITS;
 
   return (
@@ -68,12 +72,13 @@ export function InfoPanePermissions({ path, isFolder }: { path: string; isFolder
             size="sm"
             aria-label={_(label)}
             checked={hasPermission(info.mode, "owner", bit)}
-            disabled={busy || !info.ownedByUser}
+            // Can still be turned back on.
+            disabled={busy || !info.ownedByUser || (isHome && hasPermission(info.mode, "owner", bit))}
             onCheckedChange={(on) => void change(withPermission(info.mode, "owner", bit, on))}
           />
         </div>
       ))}
-      {isFolder && info.ownedByUser && (
+      {isFolder && info.ownedByUser && !isHome && (
         <div className="ui-form-row">
           <Button
             variant="secondary"

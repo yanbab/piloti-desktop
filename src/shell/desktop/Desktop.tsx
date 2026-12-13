@@ -1,3 +1,4 @@
+import { focusBeforeLauncher } from "@/ui/context/windows/launcher-typeahead";
 import { PartBoundary } from "@/ui/components/ui/part-boundary";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -537,7 +538,7 @@ function ShellFocusAndContextGuard() {
   React.useEffect(() => {
     const isPopoverOpen = launcherOpen || controlPanelOpen;
     if (isPopoverOpen && !wasPopoverOpenRef.current) {
-      const active = document.activeElement;
+      const active = focusBeforeLauncher() ?? document.activeElement;
       if (active instanceof HTMLElement && active !== document.body) {
         previousFocusRef.current = active;
       }

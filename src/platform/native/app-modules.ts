@@ -10,6 +10,26 @@ export async function sendToAppModule(piloti: Piloti, appId: string, path: strin
   await files.write(`.cache/piloti/${appId}-open`, path);
 }
 
+/** How long a starting window has to take its file: past it, it never will. */
+const TAKE_TIMEOUT_MS = 8000;
+const TAKE_POLL_MS = 100;
+
+/** Per app: the opening under way, and when the last window was started. */
+const openings = new Map<string, { turn: Promise<unknown>; startedAt: number }>();
+
+/** Waits until the window started last has taken its file (it empties the request). */
+async function requestTaken(piloti: Piloti, appId: string, startedAt: number): Promise<void> {
+  const files = hostFiles(piloti);
+  while (Date.now() - startedAt < TAKE_TIMEOUT_MS) {
+    const left = await files.readText(`.cache/piloti/${appId}-open`).then(
+      (res) => res.match({ Ok: (text) => text, Err: () => "" }),
+      () => "",
+    );
+    if (!left.trim()) return;
+    await new Promise((resolve) => setTimeout(resolve, TAKE_POLL_MS));
+  }
+}
+
 /**
  * Opens the app in its own window, with `path` as the file to open. False when
  * its module isn't installed (a shell run from a checkout).
@@ -25,8 +45,18 @@ export async function openAppModule(piloti: Piloti, appId: string, path?: string
   );
   if (!installed) return false;
   // Modules take no arguments yet: the file to open is left where they look.
-  await sendToAppModule(piloti, mod.id, path ?? "");
-  piloti.processes.launch(["domicile", "open", "--app", entry]);
+  // There is one place per app, so openings take turns: the next file would
+  // replace one its window has not read yet.
+  const opening = openings.get(mod.id) ?? { turn: Promise.resolve(), startedAt: 0 };
+  openings.set(mod.id, opening);
+  const turn = opening.turn.then(async () => {
+    if (opening.startedAt) await requestTaken(piloti, mod.id, opening.startedAt);
+    await sendToAppModule(piloti, mod.id, path ?? "");
+    opening.startedAt = Date.now();
+    piloti.processes.launch(["domicile", "open", "--app", entry]);
+  });
+  opening.turn = turn.catch(() => undefined);
+  await turn;
   return true;
 }
 
