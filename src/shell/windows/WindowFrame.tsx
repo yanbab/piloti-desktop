@@ -120,7 +120,8 @@ export const WindowFrame = React.memo(function WindowFrame({
       onContextValue={onContextValue}
       windowRef={windowRef}
       position={win.position}
-      onPositionChange={(position) => api.geometry(id, { position })}
+      // With the size, it is a resize: a tiled window stays in its half.
+      onPositionChange={(position, size) => api.geometry(id, size ? { position, size } : { position })}
       size={win.size}
       onSizeChange={(size) => api.geometry(id, { size })}
       minSize={win.minSize}

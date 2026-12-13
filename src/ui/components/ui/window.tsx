@@ -303,7 +303,8 @@ function Window({
   bounds?: "parent"
   position?: WindowPosition
   defaultPosition?: WindowPosition
-  onPositionChange?: (position: WindowPosition) => void
+  /** `resizedTo`: the corner follows a resize (to this size) by the top or left edge, nobody moved the window. */
+  onPositionChange?: (position: WindowPosition, resizedTo?: WindowSize) => void
   resizable?: boolean
   size?: WindowSize
   defaultSize?: WindowSize
@@ -349,27 +350,27 @@ function Window({
     }
   }, [dragging, resizing])
 
-  function move(next: WindowPosition) {
+  function move(next: WindowPosition, resizedTo?: WindowSize) {
     if (position === undefined) setUncontrolledPosition(next)
-    onPositionChange?.(next)
+    onPositionChange?.(next, resizedTo)
   }
 
   // Where the top-left corner should land once the new size is laid out.
   // A window centered by its classes moves as it grows, so the offset that
   // keeps the opposite edges in place is only known after layout.
-  const anchor = React.useRef<WindowPosition | null>(null)
+  const anchor = React.useRef<{ corner: WindowPosition; size: WindowSize } | null>(null)
   function setFrame(next: WindowSize, corner: WindowPosition) {
-    anchor.current = corner
+    anchor.current = { corner, size: next }
     if (size === undefined) setUncontrolledSize(next)
     onSizeChange?.(next)
   }
   React.useLayoutEffect(() => {
     const node = element.current
-    const corner = anchor.current
-    if (!node || !corner) return
+    if (!node || !anchor.current) return
+    const { corner, size: resizedTo } = anchor.current
     anchor.current = null
     const next = { x: corner.x - node.offsetLeft, y: corner.y - node.offsetTop }
-    if (next.x !== current.x || next.y !== current.y) move(next)
+    if (next.x !== current.x || next.y !== current.y) move(next, resizedTo)
   })
 
   // `hidden` lags behind `minimized` so the window stays visible while it

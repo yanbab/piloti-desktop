@@ -80,6 +80,14 @@ function isPressOnKeepingSurface(details: unknown): details is { cancel?: () => 
   return target instanceof Element && target.closest(`[${KEEPS_POPUPS_ATTRIBUTE}]`) !== null;
 }
 
+/** The app that had the keyboard can still take it back this long after a menu opened. */
+const EARLY_FOCUS_OUT_MS = 400;
+
+/** Whether Base UI closes because the focus left, not for a press or a key. */
+function isFocusOut(details: unknown): details is { reason: string; cancel?: () => void } {
+  return typeof details === "object" && details !== null && (details as { reason?: unknown }).reason === "focus-out";
+}
+
 /**
  * Open state for a menu root that may be controlled or not, registered on the
  * popup layer. Returns the props to pass to the Base UI root.
@@ -88,12 +96,20 @@ export function usePopupSurfaceState<Details>(props: {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean, details: Details) => void;
+  /** Its `onOpenChange` hears an early loss of focus too (the calendar takes it back). */
+  hearsEarlyFocusOut?: boolean;
 }): { open: boolean; onOpenChange: (open: boolean, details: Details) => void } {
-  const { open: openProp, defaultOpen, onOpenChange } = props;
+  const { open: openProp, defaultOpen, onOpenChange, hearsEarlyFocusOut = false } = props;
   const [inner, setInner] = React.useState(defaultOpen ?? false);
   const open = openProp ?? inner;
+  const openedAt = React.useRef(0);
   const handleOpenChange = React.useCallback(
     (next: boolean, details: Details) => {
+      if (next) openedAt.current = performance.now();
+      else if (!hearsEarlyFocusOut && isFocusOut(details) && performance.now() - openedAt.current < EARLY_FOCUS_OUT_MS) {
+        details.cancel?.();
+        return;
+      }
       if (!next && isPressOnKeepingSurface(details)) {
         details.cancel?.();
         return;
@@ -101,7 +117,7 @@ export function usePopupSurfaceState<Details>(props: {
       if (openProp === undefined) setInner(next);
       onOpenChange?.(next, details);
     },
-    [onOpenChange, openProp]
+    [hearsEarlyFocusOut, onOpenChange, openProp]
   );
   usePopupSurface(open, () => handleOpenChange(false, undefined as Details));
   return { open, onOpenChange: handleOpenChange };
