@@ -864,7 +864,6 @@ export function useWindowsValue(
       beginStartupNotification,
       focusWindow,
       openBrowserTab,
-      combinedWindows,
       combinedWindowsRef,
       setShellWindows,
       setFocusedWindowId,

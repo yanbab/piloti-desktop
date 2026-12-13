@@ -58,7 +58,7 @@ in `piloti-macos.css`.
 | Area | Files |
 |---|---|
 | Window manager, frame | `shell/windows/WindowManager.tsx`, `ui/components/ui/window.tsx`; window contents: `WindowBody.tsx` and `*Surface.tsx` |
-| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` in `ui/context/windows/use-launching.ts`, `BUILTIN_BY_COMMAND` in `core/windows/launch-plan.ts` |
+| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `shell/windows/WindowBody.tsx`, `launchApp` in `core/windows/launcher.ts`, `BUILTIN_BY_COMMAND` in `core/windows/launch-plan.ts` |
 | Menus | `shell/menubar/MenuBar.tsx`, `ui/components/elements/AppMenuItems.tsx`, `publishWindowMenuState` (`platform/shared/app-bridge.ts`) |
 | Popups (one at a time) | `ui/hooks/popup-layer.ts` |
 | Right-click menus of files (keys, kept on screen) | `ui/components/ui/point-menu.tsx` |
