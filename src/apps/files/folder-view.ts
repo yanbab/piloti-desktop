@@ -131,7 +131,7 @@ export function useFolderView(folder: string | null) {
           else {
             void piloti.vfs
               .setMetadata(target, { [METADATA_KEY]: JSON.stringify(next) })
-              .catch(() => {});
+              .catch((error: unknown) => console.warn("[Piloti] could not save the folder's view", error));
           }
         },
       };

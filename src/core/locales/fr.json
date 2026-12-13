@@ -993,6 +993,7 @@
   "Test notification": "Notification de test",
   "A normal notification.": "Une notification normale.",
   "An urgent notification.": "Une notification urgente.",
+  "Could not set the default app": "Impossible de définir l’application par défaut",
   "Could not open %s": "Impossible d’ouvrir %s",
   "Could not eject %s": "Impossible d’éjecter %s",
   "Restart Piloti": "Redémarrer Piloti",

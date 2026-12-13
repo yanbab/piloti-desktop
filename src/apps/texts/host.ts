@@ -33,7 +33,7 @@ export async function createDomicileEditorHost(
     writeEditorPrefs: (values) => {
       texts.Editor = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v)]));
       void files.createDir(".config/piloti-texts").catch(() => {});
-      void files.write(TEXTS_INI, serializeIniText(texts)).catch(() => {});
+      void files.write(TEXTS_INI, serializeIniText(texts)).catch((error: unknown) => console.warn("[Piloti] could not save the Text Editor settings", error));
     },
     onPrintFocused: () => () => {},
   };

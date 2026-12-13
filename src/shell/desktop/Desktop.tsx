@@ -522,10 +522,10 @@ function DomicileShellCommandBridge() {
               }
             }
           },
-          Err: () => undefined,
+          Err: async (error) => console.warn("[Piloti] shell commands are not listened to", error),
         });
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => console.warn("[Piloti] shell command listener stopped", error));
 
     return () => {
       stopped = true;
