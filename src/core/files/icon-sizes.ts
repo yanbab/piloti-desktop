@@ -6,12 +6,3 @@
 export const ICON_SIZES = [16, 32, 48, 64, 80, 96, 112, 128] as const;
 
 export type IconSize = (typeof ICON_SIZES)[number];
-
-/** The closest size of the scale (never below 16). */
-export function snapIconSize(px: number): IconSize {
-  let best: IconSize = ICON_SIZES[0];
-  for (const size of ICON_SIZES) {
-    if (Math.abs(size - px) < Math.abs(best - px)) best = size;
-  }
-  return best;
-}

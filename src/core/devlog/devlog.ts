@@ -42,7 +42,6 @@ export const devlogWants = (level: DevlogLevel): boolean => rank(level) >= rank(
 export function setDevlogVerbose(verbose: boolean): void {
   minLevel = verbose ? "debug" : "info";
 }
-export const isDevlogVerbose = (): boolean => minLevel === "debug";
 
 function notify(): void {
   if (notifyQueued) return;
@@ -88,27 +87,10 @@ export function readDevlog(after = 0, limit = 500): DevlogRead {
   return { entries: newer.slice(0, Math.max(1, Math.min(limit, MAX_ENTRIES))), lastId: nextId - 1 };
 }
 
-export const subscribeDevlog = (listener: () => void): (() => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-export function clearDevlog(): void {
-  entries = [];
-  notify();
-}
-
 /** Test helper: back to an empty, quiet log. */
 export function resetDevlog(): void {
   entries = [];
   nextId = 1;
   minLevel = "info";
   listeners.clear();
-}
-
-/** One line of a file, as DevTools copies it. */
-export function formatDevlogLine(e: DevlogEntry): string {
-  const time = new Date(e.ts).toISOString().slice(11, 23);
-  const took = e.ms === undefined ? "" : ` (${e.ms} ms)`;
-  return `${time} ${e.level.toUpperCase().padEnd(5)} ${e.category.padEnd(7)} ${e.message}${took}`;
 }

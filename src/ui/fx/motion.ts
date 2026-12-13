@@ -57,11 +57,6 @@ export type FxDurationName = keyof typeof BASE_DURATION;
 
 let speed = 1;
 
-/** The animation speed from the settings: 2 is twice as fast. */
-export function fxSpeed(): number {
-  return speed;
-}
-
 /** `ms` at the current animation speed, for timings outside `FX_DURATION`. */
 export function fxScaled(ms: number): number {
   return Math.round(ms / speed);

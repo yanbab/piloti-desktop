@@ -31,8 +31,6 @@ export function setKeyTyper(typer: (chord: string) => Promise<void>): void {
   typeChord = typer;
 }
 
-export const hasKeyTyper = () => typeChord !== null;
-
 const CHORDS = { cut: "ctrl+x", copy: "ctrl+c", paste: "ctrl+v" } as const;
 /** A terminal's: plain Ctrl+C belongs to the program, and it cannot cut. */
 const TERMINAL_CHORDS = { cut: "ctrl+shift+c", copy: "ctrl+shift+c", paste: "ctrl+shift+v" } as const;

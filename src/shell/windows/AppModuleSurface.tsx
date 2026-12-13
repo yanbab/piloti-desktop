@@ -227,10 +227,6 @@ function NewTabSlot({ side, win }: { side: "left" | "right"; win: DesktopWindowI
   return <BrowserNewTabButton windowId={win.id} appId={win.appId} compact />;
 }
 
-export function isAppModuleWindow(win: DesktopWindowInstance) {
-  return Boolean(win.browserIsApp && win.browserUrl?.startsWith("domicile://app-"));
-}
-
 /**
  * Our own frame around an isolated app module: standard titlebar (controls,
  * window menu, title), no address bar; the module's page fills the rest.

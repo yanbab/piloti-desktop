@@ -244,13 +244,3 @@ export function installConsoleCapture(): void {
 export function getConsoleEntries(): readonly ConsoleLogEntry[] {
   return entries;
 }
-
-export function clearConsoleEntries(): void {
-  entries = [];
-  notifyListeners();
-}
-
-export function subscribeConsoleEntries(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}

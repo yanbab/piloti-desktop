@@ -1,7 +1,5 @@
 export type ConsoleSectionId = "tests" | "data" | "rendering";
 
-export const SECTION_IDS: readonly ConsoleSectionId[] = ["tests", "data", "rendering"];
-
 /** Also the section ids saved or sent by older versions. */
 export function resolveConsoleSection(id: string | null | undefined): ConsoleSectionId | null {
   switch (id) {

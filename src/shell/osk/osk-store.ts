@@ -10,7 +10,6 @@ function set(next: boolean) {
   for (const listener of listeners) listener();
 }
 
-export const showOnScreenKeyboard = () => set(true);
 export const hideOnScreenKeyboard = () => set(false);
 export const toggleOnScreenKeyboard = () => set(!open);
 

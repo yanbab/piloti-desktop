@@ -48,30 +48,6 @@ export function windowKind(
   return "shell";
 }
 
-export const windowKindLabel = (kind: WindowKind): string =>
-  ({
-    shell: _("Shell"),
-    frame: _("Iframe"),
-    module: _("App module"),
-    "web-app": _("Web app"),
-    "web-page": _("Web page"),
-    wayland: _("Wayland"),
-    x11: _("X11 (XWayland)"),
-    simulated: _("Simulated Wayland"),
-  })[kind];
-
-export const windowKindHint = (kind: WindowKind): string =>
-  ({
-    shell: _("Drawn by the shell's React tree, in the shell's process"),
-    frame: _("A built-in app in its own iframe (browser demo)"),
-    module: _("A Domicile app module, in its own process"),
-    "web-app": _("An installed web app, in its own Domicile web view"),
-    "web-page": _("A web page, in a Domicile web view"),
-    wayland: _("A native Wayland client"),
-    x11: _("An X11 client, through xwayland-satellite"),
-    simulated: _("A native client simulated by the browser demo"),
-  })[kind];
-
 /**
  * What the public API calls a window (`piloti.desktop.windows`): a Wayland or
  * X11 client (`native`), an app module (its own process, or the demo's

@@ -13,15 +13,6 @@ export type FrameRoots = Readonly<Record<string, LayoutNode>>;
 /** A frame's tree; one with no record holds only the view it is named after. */
 export const rootOf = (roots: FrameRoots, frame: string): LayoutNode => roots[frame] ?? stackOf(frame);
 
-/** Which frame each view is in (views of frames with no record are left out). */
-export function frameIndex(roots: FrameRoots): Map<SurfaceId, string> {
-  const index = new Map<SurfaceId, string>();
-  for (const [frame, root] of Object.entries(roots)) {
-    for (const surface of surfacesOf(root)) index.set(surface, frame);
-  }
-  return index;
-}
-
 /** The stack new tabs join: the root, or the stack of the first view that shows. */
 function mainStackPath(root: LayoutNode): NodePath {
   if (root.kind === "stack") return [];
