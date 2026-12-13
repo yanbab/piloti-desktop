@@ -299,6 +299,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const menuHandlersRef = React.useRef({
     newDoc: () => {},
     openDoc: () => {},
+    openDropped: (_path: string) => {},
     save: () => {},
     saveAs: () => {},
     findReplace: () => {},
@@ -335,11 +336,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       handlePrint();
     } else if (actionId.startsWith("piloti:open-path:")) {
       const droppedPath = actionId.slice("piloti:open-path:".length).trim();
-      if (droppedPath) {
-        setFilePath(host.normalizePath(droppedPath));
-      }
+      if (droppedPath) menuHandlersRef.current.openDropped(droppedPath);
     }
-  }, [handlePrint, host]);
+  }, [handlePrint]);
 
   React.useEffect(() => {
     const onPrintFocused = (detail: { windowId?: string } | undefined) => {
@@ -954,6 +953,22 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   );
   openFileRef.current = handleOpenFile;
 
+  /** A file dropped on the window, kept while the edits it would replace are asked about. */
+  const droppedPathRef = React.useRef<string | null>(null);
+  const requestOpenDropped = (path: string) => {
+    const target = host.normalizePath(path);
+    if (target === filePathRef.current) return;
+    if (!isDirtyRef.current) return handleOpenFile(target);
+    droppedPathRef.current = target;
+    setPendingDiscardAction("open");
+  };
+  const openAfterDiscard = () => {
+    const dropped = droppedPathRef.current;
+    droppedPathRef.current = null;
+    if (dropped) handleOpenFile(dropped);
+    else showOpenDialog();
+  };
+
   const openFindReplace = React.useCallback(() => {
     setFindOpen(true);
     setReplaceOpen(true);
@@ -967,6 +982,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   menuHandlersRef.current = {
     newDoc: requestNew,
     openDoc: requestOpen,
+    openDropped: requestOpenDropped,
     save: () => void handleSave(),
     saveAs: () => setFileDialogMode("save"),
     findReplace: openFindReplace,
@@ -1592,7 +1608,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
         {pendingDiscardAction && (
           <UnsavedChangesDialog
-            onCancel={() => setPendingDiscardAction(null)}
+            onCancel={() => {
+              droppedPathRef.current = null;
+              setPendingDiscardAction(null);
+            }}
             onDiscard={() => {
               const action = pendingDiscardAction;
               setPendingDiscardAction(null);
@@ -1603,7 +1622,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                showOpenDialog();
+                openAfterDiscard();
               }
             }}
             onSave={async () => {
@@ -1617,7 +1636,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               } else if (action === "new") {
                 resetToNewDocument();
               } else {
-                showOpenDialog();
+                openAfterDiscard();
               }
             }}
           />

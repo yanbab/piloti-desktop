@@ -97,13 +97,14 @@ export const Launcher = React.memo(function Launcher() {
   const openItem = React.useCallback(
     (item: LauncherItem) => {
       const { launchKey } = item;
-      if (launchKey) setRecentLaunches((prev) => saveRecentLaunch(launchKey, prev));
-      if (searchQuery.trim()) setQueryHistory((prev) => saveQueryHistory(searchQuery, prev));
+      // Saved here, not in a state updater: React runs those while it renders.
+      if (launchKey) setRecentLaunches(saveRecentLaunch(launchKey, recentLaunches));
+      if (searchQuery.trim()) setQueryHistory(saveQueryHistory(searchQuery, queryHistory));
       setHistoryIndex(-1);
       setLauncherOpen(false);
       item.run();
     },
-    [searchQuery, setLauncherOpen],
+    [queryHistory, recentLaunches, searchQuery, setLauncherOpen],
   );
 
   const firstItem = sections[0]?.items[0];
