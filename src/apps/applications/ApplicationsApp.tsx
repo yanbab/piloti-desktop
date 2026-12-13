@@ -62,6 +62,7 @@ import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { InfoPane, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 export interface ApplicationsAppProps {
   windowId?: string;
@@ -567,8 +568,7 @@ export function ApplicationsApp({
   }, [logOpen, refreshing, sortMode, windowId]);
 
   React.useEffect(() => {
-    const onAction = (e: Event) => {
-      const detail = (e as CustomEvent<{ windowId?: string; actionId?: string }>).detail;
+    const onAction = (detail: ShellEventMap["piloti:app-action"]) => {
       if (!detail?.actionId) return;
       if (detail.windowId && detail.windowId !== windowId) return;
       if (detail.actionId.startsWith("piloti:open-path:")) {
@@ -584,8 +584,7 @@ export function ApplicationsApp({
         }
       }
     };
-    window.addEventListener("piloti:app-action", onAction);
-    return () => window.removeEventListener("piloti:app-action", onAction);
+    return onShellEvent("piloti:app-action", onAction);
   }, [ask, handlePayload, windowId]);
 
   const sidebarKeys: (SidebarKey & { separatorAfter?: boolean })[] = [

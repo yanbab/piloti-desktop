@@ -23,6 +23,7 @@ import {
   useWindowManagerSelector,
   type DesktopWindowInstance,
 } from "@/ui/context/DesktopStateContext";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 void initAppModules();
 
@@ -116,17 +117,17 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
       clearTimeout(timer);
       setShown(false);
     };
-    const onWindowDrag = (e: Event) => {
-      const d = (e as CustomEvent<{ instance: string; on: boolean }>).detail;
+    const onWindowDrag = (detail: ShellEventMap["piloti:module-drag-window"]) => {
+      const d = detail;
       if (d.instance !== instance) return;
       clearTimeout(timer);
       if (!d.on) return setShown(false);
       setShown(true);
       timer = setTimeout(off, 15_000);
     };
-    window.addEventListener("piloti:module-drag-window", onWindowDrag);
+    const offWindowDrag = onShellEvent("piloti:module-drag-window", onWindowDrag);
     return () => {
-      window.removeEventListener("piloti:module-drag-window", onWindowDrag);
+      offWindowDrag();
       clearTimeout(timer);
     };
   }, [instance]);
@@ -140,13 +141,7 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
       over = false;
       sendToModule(piloti, { to: instance, type: "drag", state: "leave" });
     };
-    const onDrag = (e: Event) => {
-      const detail = (e as CustomEvent<{
-        active?: boolean;
-        clientX?: number;
-        clientY?: number;
-        items?: readonly { path?: string }[];
-      }>).detail;
+    const onDrag = (detail: ShellEventMap["piloti:file-drag"]) => {
       const rect = document
         .querySelector(`[data-module-instance="${CSS.escape(instance)}"]`)
         ?.getBoundingClientRect();
@@ -175,9 +170,9 @@ function DropShield({ instance }: { instance: string | null | undefined }) {
         y: detail.clientY - rect.top,
       });
     };
-    window.addEventListener("residence:file-drag", onDrag);
+    const offDrag = onShellEvent("piloti:file-drag", onDrag);
     return () => {
-      window.removeEventListener("residence:file-drag", onDrag);
+      offDrag();
       leave();
     };
   }, [instance, piloti]);

@@ -21,17 +21,6 @@ export type DropTarget =
 
 type HitElement = Pick<Element, "hasAttribute" | "getAttribute">;
 
-/** Items dropped on a module's view (`residence:file-drop-module`), in its coordinates. */
-export interface ModuleDropDetail {
-  instance: string;
-  paths: string[];
-  x: number;
-  y: number;
-  copy: boolean;
-  /** The paths are apps' `.desktop` files, to link to: the apps' names. */
-  appNames?: string[];
-}
-
 /**
  * Items for bare paths (from an app on its own), as drop targets take them.
  * With `appNames`, the paths are apps' `.desktop` files (`dragPayload`).
@@ -108,15 +97,11 @@ export function broadcastItemDrag(
   clientX: number,
   clientY: number,
 ): void {
-  window.dispatchEvent(
-    new CustomEvent("residence:file-drag", {
-      detail: { active: true, item: primary, items, clientX, clientY },
-    }),
-  );
+  emitShellEvent("piloti:file-drag", { active: true, item: primary, items, clientX, clientY });
 }
 
 export function endItemDragBroadcast(): void {
-  window.dispatchEvent(new CustomEvent("residence:file-drag", { detail: { active: false } }));
+  emitShellEvent("piloti:file-drag", { active: false });
 }
 
 /**
@@ -145,11 +130,7 @@ export function routeItemDrop(
   if (!target) return "none";
   if (target.kind === "blocked") return "blocked";
   if (target.kind === "dock") {
-    window.dispatchEvent(
-      new CustomEvent("residence:file-drop-dock", {
-        detail: { appId: target.appId, item: primary, items, clientX: point.x, clientY: point.y },
-      }),
-    );
+    emitShellEvent("piloti:file-drop-dock", { appId: target.appId, item: primary, items, clientX: point.x, clientY: point.y });
     return "external";
   }
   if (target.kind === "sidebar-bookmarks") {
@@ -169,25 +150,17 @@ export function routeItemDrop(
     const view = document.querySelector(`[data-module-instance="${CSS.escape(target.instance)}"]`);
     const rect = view?.getBoundingClientRect();
     if (!rect) return "none";
-    window.dispatchEvent(
-      new CustomEvent<ModuleDropDetail>("residence:file-drop-module", {
-        detail: {
+    emitShellEvent("piloti:file-drop-module", {
           instance: target.instance,
           ...dragPayload(items),
           x: point.x - rect.left,
           y: point.y - rect.top,
           copy: point.copy,
-        },
-      }),
-    );
+        });
     return "external";
   }
   if (target.kind === "window") {
-    window.dispatchEvent(
-      new CustomEvent("residence:file-drop-window", {
-        detail: { windowId: target.windowId, item: primary, items, copy: point.copy },
-      }),
-    );
+    emitShellEvent("piloti:file-drop-window", { windowId: target.windowId, item: primary, items, copy: point.copy });
     return "external";
   }
   const { destPath } = target;
@@ -195,16 +168,12 @@ export function routeItemDrop(
     return "same-dir";
   }
   if (!options.onDropItems && !options.onDropItem) return "blocked";
-  window.dispatchEvent(
-    new CustomEvent("residence:desktop-drop-position", {
-      detail: {
+  emitShellEvent("piloti:desktop-drop-position", {
         destPath,
         names: items.map((d) => (d.appFile ? appLinkName(d.name) : d.name)),
         clientX: point.x,
         clientY: point.y,
-      },
-    }),
-  );
+      });
   if (options.onDropItems) options.onDropItems([...items], destPath, { copy: point.copy });
   else options.onDropItem?.(primary, point.x, point.y);
   emitShellEvent("piloti:folder-drop-anim", { path: destPath });

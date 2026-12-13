@@ -6,6 +6,7 @@ import { mountModuleApp } from "@/apps/module-app";
 import { watchDocumentFocus } from "@/apps/document-focus";
 import type { TerminalHost } from "@/apps/terminal/host";
 import { XtermTerminalApp } from "@/apps/terminal/XtermTerminalApp";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 // The Terminal has no toolbar, only a strip for the shell's controls; the shell lays them over it
 // (`csd: true` in core/data/app-modules.ts).
@@ -39,20 +40,19 @@ export const start: AppMain = mountModuleApp(
       globals: { piloti: { vfs: app.vfs, files, processes }, files },
       watchFocus: watchDocumentFocus,
       onSelectAll: (listener) => {
-        const onAction = (e: Event) => {
-          const { windowId, actionId } = (e as CustomEvent).detail ?? {};
+        const onAction = (detail: ShellEventMap["piloti:app-action"]) => {
+          const { windowId, actionId } = detail ?? {};
           if (windowId === instance && actionId === "edit:select-all") listener();
         };
-        addEventListener("piloti:app-action", onAction);
-        return () => removeEventListener("piloti:app-action", onAction);
+        return onShellEvent("piloti:app-action", onAction);
       },
       onFind: (listener) => {
-        const onAction = (e: Event) => {
-          const { windowId, actionId } = (e as CustomEvent).detail ?? {};
+        const onAction = (detail: ShellEventMap["piloti:app-action"]) => {
+          const { windowId, actionId } = detail ?? {};
           if (windowId === instance && actionId === "terminal:find") listener();
         };
-        addEventListener("piloti:app-action", onAction);
-        return () => removeEventListener("piloti:app-action", onAction);
+        const offAction = onShellEvent("piloti:app-action", onAction);
+        return () => offAction();
       },
       simulatedProcesses: false,
     };

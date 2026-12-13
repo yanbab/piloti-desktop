@@ -1,4 +1,4 @@
-import { emitShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import * as React from "react";
 import { selectAll } from "@/core/windows/select-all";
@@ -279,15 +279,15 @@ export function useGlobalAppMenu({
   const handleRef = React.useRef(handleMenuAction);
   handleRef.current = handleMenuAction;
   React.useEffect(() => {
-    const on = (e: Event) => {
-      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+    const on = (detail: ShellEventMap["piloti:module-window-action"]) => {
+      const action = detail?.action;
       if (action === "new-window") handleRef.current("app:new-window");
       else if (action === "new-tab") handleRef.current("app:new-tab");
       // The double-clicked window is the focused one.
       else if (action === "zoom") handleRef.current("window:zoom");
     };
-    window.addEventListener("piloti:module-window-action", on);
-    return () => window.removeEventListener("piloti:module-window-action", on);
+    const off = onShellEvent("piloti:module-window-action", on);
+    return off;
   }, []);
 
   return { activeAppDef, handleMenuAction };

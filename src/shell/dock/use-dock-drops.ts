@@ -12,6 +12,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { addDockFolder, effectiveDockFolders, placeDockFolder, removeDockFolder, resolveDefaultDockFolders } from "@/shell/dock/dock-folders";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 export const DROP_FOLDER_SLOT_ATTR = "data-drop-folder-slot";
 
@@ -159,16 +160,7 @@ export function useDockDrops(host: DockDropsHost) {
       const r = sep.getBoundingClientRect();
       return verticalRef.current ? y >= r.bottom : x >= r.right;
     };
-    const handleFileDrag = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          active: boolean;
-          item?: IconGridItem;
-          items?: IconGridItem[];
-          clientX?: number;
-          clientY?: number;
-        }>
-      ).detail;
+    const handleFileDrag = (detail: ShellEventMap["piloti:file-drag"]) => {
       if (
         !detail?.active ||
         !detail.item ||
@@ -234,16 +226,7 @@ export function useDockDrops(host: DockDropsHost) {
       setDropTargetAppId(opens ? hoveredId : null);
     };
 
-    const handleFileDrop = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          appId?: string;
-          item?: IconGridItem;
-          items?: IconGridItem[];
-          clientX?: number;
-          clientY?: number;
-        }>
-      ).detail;
+    const handleFileDrop = (detail: ShellEventMap["piloti:file-drop-dock"]) => {
       setDropTargetAppId(null);
       const droppedItems = detail?.items?.length
         ? detail.items
@@ -322,11 +305,11 @@ export function useDockDrops(host: DockDropsHost) {
       }
     };
 
-    window.addEventListener("residence:file-drag", handleFileDrag);
-    window.addEventListener("residence:file-drop-dock", handleFileDrop);
+    const offHandleFileDrag = onShellEvent("piloti:file-drag", handleFileDrag);
+    const offHandleFileDrop = onShellEvent("piloti:file-drop-dock", handleFileDrop);
     return () => {
-      window.removeEventListener("residence:file-drag", handleFileDrag);
-      window.removeEventListener("residence:file-drop-dock", handleFileDrop);
+      offHandleFileDrag();
+      offHandleFileDrop();
       endPlacing();
     };
   }, [addFolderToDock, launchApp, placeFolderInDock, piloti, setDropTargetAppId]);

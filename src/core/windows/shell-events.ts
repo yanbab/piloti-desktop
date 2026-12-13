@@ -7,6 +7,8 @@
  * Iframe ↔ shell postMessage types (`piloti:fs-read`, `piloti:app-action`…) live
  * in `app-bridge.ts`, not here.
  */
+import type { IconGridItem } from "@/core/files/desktop-icons";
+import type { FileDropWindowDetail, ModuleDropDetail } from "@/core/files/dropped-paths";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
 
 export interface ShellEventMap {
@@ -48,12 +50,34 @@ export interface ShellEventMap {
   "piloti:files-new-file": undefined;
   "piloti:open-launcher": undefined;
   "piloti:open-path": { path: string };
+  /** Where the items being dragged are; `active: false` when the drag ends. */
+  "piloti:file-drag": {
+    active: boolean;
+    item?: IconGridItem;
+    items?: readonly IconGridItem[];
+    clientX?: number;
+    clientY?: number;
+  };
+  /** Items dropped on a Dock entry. */
+  "piloti:file-drop-dock": {
+    appId: string;
+    item: IconGridItem;
+    items: readonly IconGridItem[];
+    clientX: number;
+    clientY: number;
+  };
+  /** Items dropped on a window. */
+  "piloti:file-drop-window": FileDropWindowDetail;
+  /** Items dropped on an app module's view. */
+  "piloti:file-drop-module": ModuleDropDetail;
+  /** Where items landed in a folder, so a spatial view places them there. */
+  "piloti:desktop-drop-position": { destPath: string; names: string[]; clientX: number; clientY: number };
   /** Folders dropped on Folders' sidebar, to bookmark. */
   "piloti:sidebar-bookmark-drop": { paths: string[]; clientX: number; clientY: number };
   /** Something landed in this folder: its icon plays. */
   "piloti:folder-drop-anim": { path: string };
   /** An app module asks to be moved, or for a window action. */
-  "piloti:module-drag-window": { instance: string } & Record<string, unknown>;
+  "piloti:module-drag-window": { instance: string; on: boolean; x?: number; y?: number };
   "piloti:module-window-action": { instance: string; action: string };
   /** A workspace was chosen in the Overview: zoom from its thumbnail. */
   "piloti:workspace-zoom-from-thumb": { left: number; top: number; width: number; height: number };

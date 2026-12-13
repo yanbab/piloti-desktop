@@ -39,7 +39,18 @@ export function parseDroppedPaths(
   }
 }
 
-/** What the shell says when items are dropped on a window (`residence:file-drop-window`). */
+/** Items dropped on a module's view (`piloti:file-drop-module`), in its coordinates. */
+export interface ModuleDropDetail {
+  instance: string;
+  paths: string[];
+  x: number;
+  y: number;
+  copy: boolean;
+  /** The paths are apps' `.desktop` files, to link to: the apps' names. */
+  appNames?: string[];
+}
+
+/** What the shell says when items are dropped on a window (`piloti:file-drop-window`). */
 export interface FileDropWindowDetail {
   windowId: string;
   item?: { path?: string };

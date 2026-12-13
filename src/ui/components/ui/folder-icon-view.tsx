@@ -14,6 +14,7 @@ import {
   placeNamesNear,
   positionsById,
 } from "@/core/files/desktop-icons";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 /**
  * - `flow`: sorted items, wrapped.
@@ -110,15 +111,7 @@ export function FolderIconView({
   // Files arriving from elsewhere land where they were dropped.
   React.useEffect(() => {
     if (!spatial) return;
-    const onDropPosition = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          destPath?: string;
-          names?: string[];
-          clientX?: number;
-          clientY?: number;
-        }>
-      ).detail;
+    const onDropPosition = (detail: ShellEventMap["piloti:desktop-drop-position"]) => {
       const root = rootRef.current;
       if (!root || detail?.destPath !== dirPath || !detail?.names?.length) return;
       const { clientX, clientY } = detail;
@@ -141,8 +134,7 @@ export function FolderIconView({
       const now = latest.current;
       now.save(placeNamesNear(now.items, now.positions, detail.names, cell, metrics, align));
     };
-    window.addEventListener("residence:desktop-drop-position", onDropPosition);
-    return () => window.removeEventListener("residence:desktop-drop-position", onDropPosition);
+    return onShellEvent("piloti:desktop-drop-position", onDropPosition);
   }, [align, arrangement, cellHeight, cellWidth, dirPath, grid.padding, spatial]);
 
   // A renamed icon keeps its cell.

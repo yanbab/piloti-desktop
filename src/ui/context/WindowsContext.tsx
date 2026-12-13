@@ -58,6 +58,7 @@ import { useWaylandClient } from "./windows/use-wayland-client";
 import { useBrowserTabs } from "./windows/use-browser-tabs";
 import { useLaunching } from "./windows/use-launching";
 import type { LaunchApp } from "./windows/use-browser-tabs";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 export type { DesktopWindowInstance, BrowserTab, ResolvedPopupWindow, WindowsContextValue, WindowActionsValue } from "./windows/types";
 export { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
@@ -126,9 +127,7 @@ export function useWindowsValue(
 
   React.useEffect(() => {
     const onOpenLauncher = () => setLauncherOpen(true);
-    window.addEventListener("piloti:open-launcher", onOpenLauncher);
-    return () =>
-      window.removeEventListener("piloti:open-launcher", onOpenLauncher);
+    return onShellEvent("piloti:open-launcher", onOpenLauncher);
   }, []);
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
   const [aboutOpen, setAboutOpen] = React.useState(false);
@@ -1080,8 +1079,8 @@ export function useWindowsValue(
   );
 
   React.useEffect(() => {
-    const onOpenPath = (e: Event) => {
-      const filePath = (e as CustomEvent<{ path?: string }>).detail?.path;
+    const onOpenPath = (detail: ShellEventMap["piloti:open-path"]) => {
+      const filePath = detail?.path;
       if (!filePath) return;
       if (!realFilesystem) {
         const entry = demoFiles().entry(filePath);
@@ -1104,8 +1103,7 @@ export function useWindowsValue(
       }
       launchDesktopCommand(piloti, ["xdg-open", filePath]);
     };
-    window.addEventListener("piloti:open-path", onOpenPath);
-    return () => window.removeEventListener("piloti:open-path", onOpenPath);
+    return onShellEvent("piloti:open-path", onOpenPath);
   }, [piloti, realFilesystem, launchApp, openWebUrl]);
 
   const value = React.useMemo<WindowsContextValue>(

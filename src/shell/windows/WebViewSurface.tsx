@@ -6,7 +6,7 @@ import { BROWSER_PAGE_TITLES, browserPageOf, shownAddress } from "@/core/windows
 import { BrowserPageView } from "@/apps/browser-pages/BrowserPageView";
 import { useBrowserPagesHost } from "@/shell/windows/browser-pages-host";
 import * as React from "react";
-import { onShellEvent } from "@/core/windows/shell-events";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
 import { classifyAddressInput } from "@/core/address/input";
 import { VFS_HOME } from "@/core/state/vfs-home";
@@ -992,10 +992,7 @@ export function WebViewSurface({
       }
     };
     const onPrintFocused = () => triggerPrint();
-    const onAppAction = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ windowId?: string; actionId?: string }>
-      ).detail;
+    const onAppAction = (detail: ShellEventMap["piloti:app-action"]) => {
       if (!detail || (detail.windowId && detail.windowId !== win.id)) return;
       if (detail.actionId === "file:print") triggerPrint();
       if (!active) return;
@@ -1013,10 +1010,10 @@ export function WebViewSurface({
       }
     };
     const offPrintFocused = onShellEvent("piloti:print-focused", onPrintFocused);
-    window.addEventListener("piloti:app-action", onAppAction);
+    const offAppAction = onShellEvent("piloti:app-action", onAppAction);
     return () => {
       offPrintFocused();
-      window.removeEventListener("piloti:app-action", onAppAction);
+      offAppAction();
     };
   }, [isFocusedTab, active, compositor, win.id, win.browserWindowId, openBrowserTab, closeBrowserTab, reopenClosedBrowserTab, launchApp]);
   const installedApps = settings.installedWebApps ?? [];

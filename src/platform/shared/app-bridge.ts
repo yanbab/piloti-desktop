@@ -5,6 +5,7 @@ import type { AppDragEvent, ModuleRequest } from "@/core/apps/module-channel";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import type { ShellReply } from "@/core/ports/shell-calls";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
+import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 
 /** What an app in the demo's iframe asks the page around it, beyond a module's requests. */
 export type FrameRequest =
@@ -181,24 +182,21 @@ export function useIsolatedAppBridge(
       }
     };
 
-    const onCustomAction = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ windowId?: string; actionId?: string }>
-      ).detail;
+    const onCustomAction = (detail: ShellEventMap["piloti:app-action"]) => {
       if (!detail?.actionId) return;
       if (detail.windowId && windowId && detail.windowId !== windowId) return;
       onActionRef.current?.(detail.actionId);
     };
 
     window.addEventListener("message", onMessage);
-    window.addEventListener("piloti:app-action", onCustomAction);
+    const offCustomAction = onShellEvent("piloti:app-action", onCustomAction);
     window.addEventListener("pointerdown", onPointerDown, true);
     if (windowId) {
       postToShell({ type: "piloti:ready", windowId });
     }
     return () => {
       window.removeEventListener("message", onMessage);
-      window.removeEventListener("piloti:app-action", onCustomAction);
+      offCustomAction();
       window.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [windowId]);
@@ -284,12 +282,7 @@ export function useWindowMenuState(
     setState(windowId ? (windowMenuStateMap.get(windowId) ?? NO_MENU_STATE) : NO_MENU_STATE);
     if (!windowId) return;
     const onUpdate = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          windowId?: string;
-          state?: Record<string, AppMenuItemState>;
-        }>
-      ).detail;
+      const detail = (e as CustomEvent<{ windowId?: string; state?: Record<string, AppMenuItemState> }>).detail;
       if (detail?.windowId === windowId && detail.state) {
         setState(detail.state);
       }
@@ -304,10 +297,9 @@ export function useWindowMenuState(
 
 /** Menu actions chosen for `windowId`'s app. Returns stop. */
 export function onAppAction(windowId: string, listener: (actionId: string) => void): () => void {
-  const onEvent = (e: Event) => {
-    const { windowId: to, actionId } = (e as CustomEvent).detail ?? {};
+  const onEvent = (detail: ShellEventMap["piloti:app-action"]) => {
+    const { windowId: to, actionId } = detail ?? {};
     if (actionId && (!to || to === windowId)) listener(actionId);
   };
-  window.addEventListener("piloti:app-action", onEvent);
-  return () => window.removeEventListener("piloti:app-action", onEvent);
+  return onShellEvent("piloti:app-action", onEvent);
 }

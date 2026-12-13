@@ -7,7 +7,7 @@ import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { currentTopZ } from "@/ui/context/windows/z-order";
-import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { usePiloti } from "@/platform/shared/piloti";
 import { WindowRequestKind } from "@domicile-desktop/sdk/window-state";
 import { moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
@@ -400,8 +400,8 @@ export function WindowManager() {
   // A module's titlebar control dragged past the threshold: the window follows
   // the pointer (the page reports where it is, in its own coordinates).
   React.useEffect(() => {
-    const onModuleDrag = (e: Event) => {
-      const d = (e as CustomEvent<{ instance: string; on: boolean; x?: number; y?: number }>).detail;
+    const onModuleDrag = (detail: ShellEventMap["piloti:module-drag-window"]) => {
+      const d = detail;
       if (!d.on || d.x === undefined || d.y === undefined) return;
       const win = workspaceWindowsRef.current.find((w) => moduleInstance(w.browserUrl) === d.instance);
       const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
@@ -410,8 +410,7 @@ export function WindowManager() {
       focusWindowRef.current(win.id);
       windowHandlesRef.current.get(win.id)?.startMove(rect.left + d.x, rect.top + d.y);
     };
-    window.addEventListener("piloti:module-drag-window", onModuleDrag);
-    return () => window.removeEventListener("piloti:module-drag-window", onModuleDrag);
+    return onShellEvent("piloti:module-drag-window", onModuleDrag);
   }, []);
 
   React.useEffect(() => {
@@ -643,15 +642,7 @@ export function WindowManager() {
 
   React.useEffect(() => {
     let cleanupTimer = 0;
-    const onZoomFromThumb = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{
-          left?: number;
-          top?: number;
-          width?: number;
-          height?: number;
-        }>
-      ).detail;
+    const onZoomFromThumb = (detail: ShellEventMap["piloti:workspace-zoom-from-thumb"]) => {
       const stage = workspaceStageRef.current;
       if (!stage || !detail || !detail.width || !detail.height) return;
       const stageRect = stage.getBoundingClientRect();
@@ -678,13 +669,10 @@ export function WindowManager() {
         delete stage.dataset.zooming;
       }, FX_DURATION.overview + 20);
     };
-    window.addEventListener("piloti:workspace-zoom-from-thumb", onZoomFromThumb);
+    const offZoomFromThumb = onShellEvent("piloti:workspace-zoom-from-thumb", onZoomFromThumb);
     return () => {
       window.clearTimeout(cleanupTimer);
-      window.removeEventListener(
-        "piloti:workspace-zoom-from-thumb",
-        onZoomFromThumb,
-      );
+      offZoomFromThumb();
     };
   }, []);
 

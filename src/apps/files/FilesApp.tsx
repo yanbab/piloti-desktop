@@ -52,7 +52,7 @@ import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
-import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
+import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
@@ -916,15 +916,13 @@ export function FilesApp({
     );
 
   React.useEffect(() => {
-    const onBookmarkDrop = (e: Event) => {
-      const detail = (e as CustomEvent<{ paths?: string[] }>).detail;
+    const onBookmarkDrop = (detail: ShellEventMap["piloti:sidebar-bookmark-drop"]) => {
       if (!detail?.paths?.length) return;
       for (const p of detail.paths) {
         addBookmark(p);
       }
     };
-    window.addEventListener("piloti:sidebar-bookmark-drop", onBookmarkDrop);
-    return () => window.removeEventListener("piloti:sidebar-bookmark-drop", onBookmarkDrop);
+    return onShellEvent("piloti:sidebar-bookmark-drop", onBookmarkDrop);
   }, [addBookmark]);
 
   // Listed only when the host shares something.
@@ -1112,11 +1110,11 @@ export function FilesApp({
       const focused = !windowId || s.focusedWindowId === windowId;
       if (!s.isTrashView && !s.isVirtualView && focused) s.handleNewTextFile();
     };
-    window.addEventListener("piloti:files-new-folder", onNewFolder);
-    window.addEventListener("piloti:files-new-file", onNewFile);
+    const offNewFolder = onShellEvent("piloti:files-new-folder", onNewFolder);
+    const offNewFile = onShellEvent("piloti:files-new-file", onNewFile);
     return () => {
-      window.removeEventListener("piloti:files-new-folder", onNewFolder);
-      window.removeEventListener("piloti:files-new-file", onNewFile);
+      offNewFolder();
+      offNewFile();
     };
   }, [windowId]);
 
