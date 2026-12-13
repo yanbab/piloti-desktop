@@ -3,12 +3,6 @@ import { topmostItems } from "@/core/files/folder-tree";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
 
-/** The address a folder under a mounted location is shown with (`smb://nas/share/dir`), if it is one. */
-export function shownRemote(shown: { uri: string; path: string } | null, path: string): string | null {
-  if (!shown || (path !== shown.path && !path.startsWith(`${shown.path}/`))) return null;
-  return shown.uri.replace(/\/+$/, "") + path.slice(shown.path.length);
-}
-
 export const ICON_ZOOM_LEVELS = [
   { cellWidth: 148, cellHeight: 24, iconSize: 16 },
   { cellWidth: 158, cellHeight: 30, iconSize: 24 },
