@@ -121,7 +121,7 @@ export function useLaunching(host: UseLaunchingHost) {
           if (link) {
             const open = combinedWindowsRef.current.find((w) => w.id === plan.windowId);
             if (resolveAppModuleByUrl(open?.browserUrl)) {
-              void sendToAppModule(piloti, appId, link).catch(() => {});
+              void sendToAppModule(piloti, appId, link).catch((error) => console.warn("[Piloti] link not given to the running app", error));
             } else {
               emitShellEvent("piloti:app-action", { windowId: plan.windowId, actionId: `piloti:open-path:${link}` });
             }

@@ -119,7 +119,7 @@ export async function setStreamAudio(piloti: Piloti, id: string, volume: number,
 
 /** Makes an output (an `AudioSinkInfo.name`) the default for new streams. */
 export async function setDefaultAudioSink(piloti: Piloti, sinkId: string): Promise<void> {
-  await soundFor(piloti).server.setDefault(sinkId).catch(() => undefined);
+  await soundFor(piloti).server.setDefault(sinkId).catch((error) => console.warn("[Piloti] audio output not changed", error));
 }
 
 const latestWifiDevice = new WeakMap<object, WifiDevice>();
@@ -166,13 +166,13 @@ export function watchSystemWifi(
 
 export async function setSystemWifiEnabled(piloti: Piloti, enabled: boolean): Promise<void> {
   const device = latestWifiDevice.get(piloti);
-  if (device) await setWifiEnabled(piloti, device, enabled).catch(() => undefined);
+  if (device) await setWifiEnabled(piloti, device, enabled).catch((error) => console.warn("[Piloti] Wi-Fi not switched", error));
 }
 
 /** Asks for a scan; the networks it finds arrive through `watchSystemWifi`. */
 export async function scanSystemWifi(piloti: Piloti): Promise<void> {
   const device = latestWifiDevice.get(piloti);
-  if (device) await scanWifi(piloti, device).catch(() => undefined);
+  if (device) await scanWifi(piloti, device).catch((error) => console.warn("[Piloti] Wi-Fi scan failed", error));
 }
 
 /**
@@ -251,7 +251,7 @@ export async function setSystemBrightness(piloti: Piloti, percentage: number): P
     set = brightnessSetter(piloti);
     brightnessSetters.set(piloti, set);
   }
-  await set(Math.max(0.1, Math.min(1, percentage / 100))).catch(() => undefined);
+  await set(Math.max(0.1, Math.min(1, percentage / 100))).catch((error) => console.warn("[Piloti] brightness not set", error));
 }
 
 /** Calls `onLevel` (0 to 100) now and when the backlight changes, whoever changed it; returns a stop function. */
@@ -314,7 +314,7 @@ export function watchSystemBluetooth(
 
 export async function setSystemBluetoothPowered(piloti: Piloti, powered: boolean): Promise<void> {
   const adapter = bluetoothAdapters.get(piloti);
-  if (adapter) await setPowered(piloti, adapter, powered).catch(() => undefined);
+  if (adapter) await setPowered(piloti, adapter, powered).catch((error) => console.warn("[Piloti] Bluetooth not switched", error));
 }
 
 export async function setSystemBluetoothConnected(

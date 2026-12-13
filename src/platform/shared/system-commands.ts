@@ -220,7 +220,7 @@ export function killAppProcesses(piloti: Host, app: AppProcess): void {
 
 /** Types a chord (`ctrl+shift+t`) into whatever has the keyboard, as real input. */
 export async function typeKeyChord(piloti: Runner, chord: string): Promise<void> {
-  await piloti.processes.run(["domicile", "key", chord]).catch(() => undefined);
+  await piloti.processes.run(["domicile", "key", chord]).catch((error) => console.warn("[Piloti] key not typed", error));
 }
 
 /**
@@ -247,13 +247,13 @@ export async function stopForeignPolkitAgent(piloti: Runner): Promise<void> {
 export function spawnProgram(piloti: Piloti, argv: readonly string[]): void {
   void x11Environment(piloti)
     .then((env) => piloti.processes.spawn(argv, { env }))
-    .catch(() => undefined);
+    .catch((error) => console.warn("[Piloti] program not started", error));
 }
 
 /** A line of `sh`, as typed in Piloti Shell. */
 /** Opens a file or folder with its default application, as any program would. */
 export function openWithDefaultApp(piloti: Runner, path: string): void {
-  void piloti.processes.run(inAppScope(["xdg-open", path])).catch(() => undefined);
+  void piloti.processes.run(inAppScope(["xdg-open", path])).catch((error) => console.warn("[Piloti] not opened", error));
 }
 
 export function runShellLine(piloti: Runner, line: string) {
