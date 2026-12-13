@@ -1,186 +1,69 @@
-import { startFolder } from "@/apps/files/start-folder";
-import { APPS_ROOT, appIdKey, parseAppsLocation, uninstallLink } from "@/core/apps/app-link";
-import { createInstalledApps } from "@/core/apps/installed-apps";
-import { flatpakIdOf, isBuiltinDuplicate, isHiddenByDefault, isUtilityEntry, overrideDesktopText } from "@/core/apps/apps-visibility";
-import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
-import { readFsTextFile, writeFsTextFile } from "@/platform/shared/fs-bridge";
-import { ensureXdgApplicationsDir } from "@/platform/shared/web-apps-store";
+import { APPS_ROOT, appIdKey, uninstallLink } from "@/core/apps/app-link";
+import { flatpakIdOf } from "@/core/apps/apps-visibility";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
-import { HeaderSearch } from "@/ui/components/ui/header-search";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/apps/files/folder-view";
-import { FILES_SETTINGS, filesViewMenuItems, FOLDER_OPEN_DELAY_MS, ICON_ZOOM_LEVELS, LIST_ZOOM_LEVELS, NO_ENTRIES, shownRemote, SOUND_SETTINGS } from "@/apps/files/files-constants";
-import { useGtkBookmarks } from "@/apps/files/use-gtk-bookmarks";
+import { FILES_SETTINGS, FOLDER_OPEN_DELAY_MS, ICON_ZOOM_LEVELS, LIST_ZOOM_LEVELS, NO_ENTRIES, SOUND_SETTINGS } from "@/apps/files/files-constants";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
 import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
 import { useFolderTree } from "@/ui/hooks/use-folder-tree";
 import { topmostItems } from "@/core/files/folder-tree";
 import * as React from "react";
-import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsStat, useVfsWatch } from "@/ui/hooks/use-vfs";
+import { useVfsQuery, useVfsEntryDates } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { PointMenu } from "@/ui/components/ui/point-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon } from "lucide-react";
-import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
-import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
-import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, ServerIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
+import { AlertCircleIcon, FolderIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { useLauncherItems } from "@/ui/hooks/use-launcher-items";
-import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
-import { formatListColumns, LIST_COLUMN_IDS, parseListColumns, toggleListColumn, withLocationColumn } from "@/core/files/list-columns";
+import { useInfoPane } from "@/ui/components/ui/info-pane";
+import { formatListColumns, parseListColumns, withLocationColumn } from "@/core/files/list-columns";
 import { readDirAccessFlags, type DirEntryAccess } from "@/platform/shared/system-commands";
-import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
-import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
+import { AppSplitView } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import { useExternalFileDrop } from "@/ui/hooks/use-external-file-drop";
 import { useFolderOps } from "@/ui/hooks/use-folder-ops";
 import { entryVisual, folderEntriesToItems } from "@/core/files/folder-items";
-import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import { FileItemContextMenu, type FileItemContextMenuState } from "@/apps/files/FileItemContextMenu";
-import { Button } from "@/ui/components/ui/button";
-import { Slider } from "@/ui/components/ui/slider";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/components/ui/dropdown-menu";
-import { MENU_ITEM_CLASS } from "@/ui/components/ui/menu-styles";
 import { useFilesHost } from "@/ui/components/files-host";
-import { WEB_APPS_XDG_DIR, webAppDesktopFileName } from "@/core/xdg/xdg-web-apps";
-import { useWindowMenuState } from "@/platform/shared/app-bridge";
-import { type AppSymbolName, type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
+import { type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
 import { _ } from "@/core/util/i18n";
 import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
-import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
-import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
+import { onShellEvent } from "@/core/windows/shell-events";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
-import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
-import { getWebAppFaviconUrl, resolveWebAppTitle } from "@/core/data/web-apps";
 import { registerOpenFolderPath, useOpenFolderPaths } from "@/ui/components/folder-icons";
-import { cn } from "@/core/util/utils";
-import { classifyAddressInput, tildePath } from "@/core/address/input";
-import { gvfsListing, isRemoteLocation, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
+import { tildePath } from "@/core/address/input";
 import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
-import { pathSuggestions } from "@/core/address/path-suggestions";
-import { AddressBar } from "@/ui/components/address-bar/AddressBar";
-import { useAddressField } from "@/ui/components/address-bar/use-address-field";
 import { getEmblems, subscribeEmblems, toggleEmblem } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
 import { setVfsClipboard } from "@/core/files/vfs-clipboard";
 import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
-import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
-import { createFsFileFromTemplate, createFsFolder, createFsTextFile, emptyFsTrash, listFsComputerEntries, listFsNetworkEntries, mountFsLocation, mountFsComputerEntry, listFsFavoriteEntries, listFsRecentEntries, RECENTLY_USED_XBEL_PATH, listFsTemplates, subscribeFsErrors } from "@/platform/shared/fs-bridge";
-import { onFileUndoApplied, recordCreated, restoreWithUndo, useFileUndoState } from "@/platform/shared/fs-undo";
+import { WEB_VFS_HOME, type WebVfsEntry } from "@/core/files/vfs-paths";
+import { createFsFileFromTemplate, createFsFolder, createFsTextFile, emptyFsTrash, mountFsComputerEntry, listFsTemplates, subscribeFsErrors } from "@/platform/shared/fs-bridge";
+import { recordCreated, restoreWithUndo, useFileUndoState } from "@/platform/shared/fs-undo";
 import { playEventSound } from "@/platform/shared/event-sounds";
-import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
 import { useFilesMenuBar, useFilesShortcuts, type FilesActions } from "./use-files-commands";
+import { ColumnsMenu } from "./ColumnsMenu";
+import { FilesBottomBar } from "./FilesBottomBar";
+import { FilesConfirmDialog, type FilesConfirmation } from "./FilesConfirmDialog";
+import { FilesHeader } from "./FilesHeader";
+import { useFilesLocation, useFolderHistory } from "./use-files-location";
+import { useFilesSidebar } from "./use-files-sidebar";
+import { useFolderListing } from "./use-folder-listing";
+import { useHiddenApps } from "./use-hidden-apps";
+import { listApps } from "@/core/apps/apps-listing";
+import { isVirtualLocation, locationKind, openDocumentPaths, planItemOpening } from "@/core/files/folder-location";
 import { FilesInfoPane } from "./FilesInfoPane";
 import { FolderBackgroundMenu } from "./FolderBackgroundMenu";
-
-interface XdgPlaceItem {
-  id: string;
-  label: string;
-  path: string;
-  icon: React.ReactNode;
-}
-
-const WEB_VFS_APPS_URI = APPS_ROOT;
-
-/** Where the image mounts a VMware host's shared folders. */
-const VM_SHARES_PATH = "/mnt/hgfs";
-
-function buildXdgPlaces(): XdgPlaceItem[] {
-  return [
-  {
-    id: "home",
-    label: "Home",
-    path: WEB_VFS_HOME,
-    icon: <HomeIcon className="size-4" />,
-  },
-  {
-    id: "favorites",
-    label: "Favorites",
-    path: WEB_VFS_FAVORITES_URI,
-    icon: <LucideStarIcon className="size-4" />,
-  },
-  {
-    id: "recents",
-    label: "Recents",
-    path: WEB_VFS_RECENTS_URI,
-    icon: <ClockIcon className="size-4" />,
-  },
-  {
-    id: "trash",
-    label: "Trash",
-    path: WEB_VFS_TRASH,
-    icon: <Trash2Icon className="size-4" />,
-  },
-  {
-    id: "applications",
-    label: "Applications",
-    path: WEB_VFS_APPS_URI,
-    icon: <LayoutGridIcon className="size-4" />,
-  },
-  {
-    id: "computer",
-    label: "Computer",
-    path: WEB_VFS_COMPUTER_URI,
-    icon: <LaptopIcon className="size-4" />,
-  },
-  {
-    id: "network",
-    label: "Network",
-    path: WEB_VFS_NETWORK_URI,
-    icon: <GlobeIcon className="size-4" />,
-  },
-  ];
-}
-
-function buildDefaultXdgBookmarks(
-  dirPath: (key: "DESKTOP" | "DOCUMENTS" | "DOWNLOAD" | "MUSIC" | "PICTURES" | "VIDEOS") => string,
-) {
-  const entries = [
-    { key: "DESKTOP" as const, label: "Desktop", icon: <MonitorIcon className="size-4" /> },
-    { key: "DOCUMENTS" as const, label: "Documents", icon: <FileTextIcon className="size-4" /> },
-    { key: "DOWNLOAD" as const, label: "Downloads", icon: <DownloadIcon className="size-4" /> },
-    { key: "MUSIC" as const, label: "Music", icon: <MusicIcon className="size-4" /> },
-    { key: "PICTURES" as const, label: "Pictures", icon: <ImageIcon className="size-4" /> },
-    { key: "VIDEOS" as const, label: "Videos", icon: <VideoIcon className="size-4" /> },
-  ];
-  return entries
-    .map((e) => ({ ...e, path: dirPath(e.key) }))
-    .filter((e) => e.path !== WEB_VFS_HOME)
-    .sort((a, b) => _(a.label).localeCompare(_(b.label)));
-}
 
 const lastFsErrorNotified = { key: "", time: 0 };
 
 const itemCount = (n: number) => (n === 1 ? _("%d item", n) : _("%d items", n));
-
-function EmptyTrashButton({
-  disabled,
-  onRequestEmpty,
-}: {
-  disabled: boolean;
-  onRequestEmpty: () => void;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant="secondary"
-      disabled={disabled}
-      onClick={onRequestEmpty}
-    >
-      {_("Empty Trash")}
-    </Button>
-  );
-}
-
-/** A `.desktop` file's path; some are listed relative to the home folder. */
-const inHome = (path: string | undefined): string | undefined =>
-  path && (path.startsWith("/") ? path : `${WEB_VFS_HOME}/${path}`);
 
 export function FilesApp({
   initialPath,
@@ -200,111 +83,30 @@ export function FilesApp({
   const { drives, mount: mountDrive, eject: ejectDrive } = useDrives(notify);
   const { openPath, openPathWith } = host.useOpenPath();
 
-  const viewMenuState = useWindowMenuState(windowId ?? null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
-  const sidebarRef = React.useRef<HTMLElement | null>(null);
   const mainViewRef = React.useRef<HTMLDivElement | null>(null);
   const openFolderPaths = useOpenFolderPaths();
 
-  const [currentPath, setCurrentPath] = React.useState<string>(() => startFolder(initialPath));
-  // The app an `apps://<id>` location asks to have selected, until it is listed.
-  // Entries a user hid (`NoDisplay=true`), loaded when hidden items are shown,
-  // and the hide/show changes made here (desktop id → hidden) until the shell re-lists.
-  const [hiddenApps, setHiddenApps] = React.useState<XdgDesktopEntry[]>([]);
-  const [appHiddenOverrides, setAppHiddenOverrides] = React.useState<Record<string, boolean>>({});
-  const [wantedApp, setWantedApp] = React.useState<string | null>(() => parseAppsLocation(initialPath)?.id ?? null);
+  const location = useFilesLocation({
+    initialPath,
+    piloti,
+    realFilesystem,
+    notify,
+    openWebUrl,
+    onFilter: (text) => {
+      setSearchOpen(true);
+      setSearchQuery(text);
+    },
+  });
+  const { currentPath, go, selectedIds, setSelectedIds, wantedApp, setWantedApp, mountLocation } = location;
+  const { remoteAddress, loginFor, field: locationField } = location;
 
   React.useEffect(() => {
     return registerOpenFolderPath(currentPath);
   }, [currentPath]);
 
-  // The location field: a path (`~` for home) with its subfolders suggested
-  // as it is typed; Tab completes. An address opens the browser; other text
-  // filters the folder.
-  // A remote location being mounted that asked for a login.
-  const [loginFor, setLoginFor] = React.useState<{ uri: string; name: string; fields: readonly ("user" | "domain" | "password")[]; rejected?: boolean } | null>(null);
-  // The address a mounted location was opened with, shown instead of its gvfs-fuse folder.
-  const [remoteShown, setRemoteShown] = React.useState<{ uri: string; path: string } | null>(null);
-  const mountLocation = React.useCallback(
-    (uri: string, name: string, credentials?: GvfsCredentials) => {
-      void mountFsLocation(piloti, uri, credentials).then((result) => {
-        if (result.status === "mounted") {
-          setLoginFor(null);
-          setRemoteShown({ uri, path: result.path });
-          setCurrentPath(result.path);
-          setSelectedIds([]);
-        } else if (result.status === "listing") {
-          // A server with shares and no folder: Folders lists them itself.
-          setLoginFor(null);
-          setRemoteShown(null);
-          setCurrentPath(uri);
-          setSelectedIds([]);
-        } else if (result.status === "auth") {
-          setLoginFor({ uri, name, fields: result.fields, rejected: result.rejected });
-        } else {
-          setLoginFor(null);
-          notify({ appName: _("Folders"), summary: _("Could not open %s", name), body: result.message });
-        }
-      });
-    },
-    [piloti, notify],
-  );
-
-  const locationField = useAddressField({
-    value: shownRemote(remoteShown, currentPath) ?? tildePath(currentPath, WEB_VFS_HOME),
-    suggest: (draft, untouched) =>
-      untouched ? [] : pathSuggestions(draft, piloti.vfs, WEB_VFS_HOME),
-    // Enter goes to what is typed (`/` stays `/`); Tab or Right completes.
-    enterCompletes: false,
-    onSubmit: ({ suggestion, text }) => {
-      const raw = text.trim();
-      if (suggestion?.target.kind === "path") {
-        setCurrentPath(suggestion.target.path);
-        setSelectedIds([]);
-        return;
-      }
-      const listing = gvfsListing(raw);
-      if (listing) {
-        setCurrentPath(listing === "network://" ? WEB_VFS_NETWORK_URI : WEB_VFS_COMPUTER_URI);
-        setSelectedIds([]);
-        return;
-      }
-      const remote = mountableLocation(raw);
-      if (remote) {
-        // No server named (`smb://`): what is around, in Network.
-        if (/^[^:]+:\/\/$/.test(remote) && /^(smb|sftp|ftp|dav|nfs|afp)/.test(remote)) {
-          setCurrentPath(WEB_VFS_NETWORK_URI);
-          setSelectedIds([]);
-          return;
-        }
-        mountLocation(remote, remote);
-        return;
-      }
-      const appsLocation = parseAppsLocation(raw);
-      if (appsLocation) {
-        setCurrentPath(WEB_VFS_APPS_URI);
-        setWantedApp(appsLocation.id);
-        setSelectedIds([]);
-        return;
-      }
-      const input = classifyAddressInput(raw, WEB_VFS_HOME);
-      if (input.kind === "path") {
-        void piloti.vfs.stat(input.path).catch(() => null).then((stat) => {
-          if (stat?.kind !== "directory") return;
-          setCurrentPath(input.path);
-          setSelectedIds([]);
-        });
-      } else if (input.kind === "url") {
-        // An address opens in the Browser.
-        openWebUrl(input.url);
-      } else if (input.kind === "text") {
-        setSearchOpen(true);
-        setSearchQuery(input.text);
-      }
-    },
-  });
   // A filter typed in the address bar is for the folder it was typed in.
   React.useEffect(() => {
     setSearchOpen(false);
@@ -328,15 +130,13 @@ export function FilesApp({
 
   const infoPane = useInfoPane("files-info", infoPaneMemory);
   const { open: infoPaneOpen, setOpen: setInfoPaneOpen } = infoPane;
-  // Favorites, Recents and Apps are built from everywhere; real folders are
-  // VFS queries, refreshed by their watch.
-  const isVirtualListing =
-    currentPath === WEB_VFS_FAVORITES_URI ||
-    currentPath === WEB_VFS_RECENTS_URI ||
-    currentPath === WEB_VFS_COMPUTER_URI ||
-    currentPath === WEB_VFS_NETWORK_URI ||
-    isRemoteLocation(currentPath) ||
-    currentPath === WEB_VFS_APPS_URI;
+  const kind = locationKind(currentPath);
+  // Built from everywhere; the others are folders of the disk.
+  const isVirtualView = isVirtualLocation(kind);
+  const isTrashView = kind === "trash";
+  const isAppsView = kind === "apps";
+  /** Its items come from several folders. */
+  const isGathered = isTrashView || kind === "recents" || kind === "favorites";
   // Opened on a folder: spatial, each folder keeps its view (see `folder-view.ts`).
   const {
     view: viewMode,
@@ -347,7 +147,7 @@ export function FilesApp({
     showHidden,
     listColumns: listColumnsRaw,
     set: setFolderView,
-  } = useFolderView(initialPath && !isVirtualListing ? currentPath : null);
+  } = useFolderView(initialPath && !isVirtualView ? currentPath : null);
   type Update<K extends keyof FolderView> = React.SetStateAction<FolderView[K]>;
   const { setViewMode, setSortBy, setSortDir, setGridZoomIndex, setListZoomIndex, setShowHidden, setListColumns } =
     React.useMemo(
@@ -363,20 +163,18 @@ export function FilesApp({
       [setFolderView],
     );
   const listColumns = React.useMemo(() => parseListColumns(listColumnsRaw), [listColumnsRaw]);
-  const [virtualEntries, setVirtualEntries] = React.useState<WebVfsEntry[]>([]);
-  const folderQuery = useVfsList(isVirtualListing ? null : currentPath);
-  const folderListing = folderQuery.data;
-  const isReading = !isVirtualListing && folderListing === undefined;
-  const folderError = folderQuery.error;
-  // A folder that is not there lists as empty: look before saying so.
-  const listsNothing = !isVirtualListing && currentPath !== WEB_VFS_TRASH && folderListing?.length === 0;
-  const isMissing = useVfsStat(listsNothing ? currentPath : null).data === null && listsNothing;
+  const templatesDir = useTemplatesDirPath(xdgUserDirs);
+  const {
+    entries: vfsEntries,
+    error: folderError,
+    isReading,
+    isMissing,
+    reload: reloadDir,
+  } = useFolderListing({ currentPath, piloti, realFilesystem, templatesDir, drives, notify });
   // Opened and created dates cost a process: read them only while a column shows them.
   const wantsDates =
     viewMode === "list" && (listColumns.includes("opened") || listColumns.includes("created"));
-  const entryDates = useVfsEntryDates(wantsDates && !isVirtualListing ? currentPath : null).data;
-  const vfsEntries = isVirtualListing ? virtualEntries : (folderListing ?? NO_ENTRIES);
-  const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
+  const entryDates = useVfsEntryDates(wantsDates && !isVirtualView ? currentPath : null).data;
   const [renamingId, setRenamingId] = React.useState<string | null>(null);
     const [itemMenu, setItemMenu] =
     React.useState<FileItemContextMenuState | null>(null);
@@ -384,24 +182,13 @@ export function FilesApp({
     null
   );
   const [columnsMenu, setColumnsMenu] = React.useState<{ x: number; y: number } | null>(null);
-  const templatesDir = useTemplatesDirPath(xdgUserDirs);
   // Listed when the background menu opens, not with every folder (and watched only while it is open).
   const templates =
     useVfsQuery(vfsKeys.templates(templatesDir), bgMenu ? templatesDir : null, () =>
       listFsTemplates(piloti, templatesDir),
     ).data ?? NO_ENTRIES;
-  const refreshVfs = useVfsRefresh();
-
   const clipboard = useFileClipboard({ onFocus: true });
 
-  const isTrashView = currentPath === WEB_VFS_TRASH;
-  const isFavoritesView = currentPath === WEB_VFS_FAVORITES_URI;
-  const isRecentsView = currentPath === WEB_VFS_RECENTS_URI;
-  const isAppsView = currentPath === WEB_VFS_APPS_URI;
-  const isComputerView = currentPath === WEB_VFS_COMPUTER_URI;
-  // Network, and what a remote server lists (an smb server's shares).
-  const isNetworkView = currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath);
-  const isVirtualView = isFavoritesView || isRecentsView || isAppsView || isComputerView || isNetworkView;
   React.useEffect(() => {
     if (!settings.debugMode && viewMode === "desktop") setViewMode("grid");
   }, [settings.debugMode, viewMode, setViewMode]);
@@ -413,60 +200,9 @@ export function FilesApp({
       ? "manual"
       : "flow";
 
-  const openFilePaths = React.useMemo(() => {
-    const set = new Set<string>();
-    for (const w of windows) {
-      if (w.payload && w.payload.startsWith("/")) {
-        set.add(w.payload.replace(/\/+$/, "") || "/");
-      }
-      if (w.appId.startsWith("file:")) {
-        set.add(w.appId.slice("file:".length).replace(/\/+$/, "") || "/");
-      }
-    }
-    return set;
-  }, [windows]);
+  const openFilePaths = React.useMemo(() => openDocumentPaths(windows), [windows]);
 
-  const reloadDir = React.useCallback(() => {
-    refreshVfs(vfsKeys.templates(templatesDir));
-    if (currentPath === WEB_VFS_APPS_URI) {
-      setVirtualEntries([]);
-      return;
-    }
-    if (currentPath === WEB_VFS_NETWORK_URI || isRemoteLocation(currentPath)) {
-      const where = currentPath;
-      void listFsNetworkEntries(piloti, where, () =>
-        notify({
-          appName: _("Folders"),
-          summary: where === WEB_VFS_NETWORK_URI ? _("Network is not available") : _("Could not list %s", where),
-          body:
-            where === WEB_VFS_NETWORK_URI
-              ? _("Install gvfs and gvfs-backends to browse the network.")
-              : _("Check that the server is reachable and that you are logged in."),
-        }),
-      ).then((entries) => setVirtualEntries(entries));
-      return;
-    }
-    if (currentPath === WEB_VFS_COMPUTER_URI) {
-      void listFsComputerEntries(piloti).then((entries) => setVirtualEntries(entries));
-      return;
-    }
-    if (currentPath === WEB_VFS_FAVORITES_URI) {
-      if (!realFilesystem) setVirtualEntries(demoFiles().favorites());
-      void listFsFavoriteEntries(piloti).then((entries) => setVirtualEntries(entries));
-      return;
-    }
-    if (currentPath === WEB_VFS_RECENTS_URI) {
-      if (!realFilesystem) setVirtualEntries(demoFiles().recents());
-      void listFsRecentEntries(piloti).then((entries) => {
-        setVirtualEntries(entries);
-      });
-      return;
-    }
-    refreshVfs(vfsKeys.list(currentPath));
-  }, [currentPath, piloti, realFilesystem, refreshVfs, templatesDir, notify]);
   const archive = useArchiveActions(reloadDir, notify);
-  // Recents also lists what other programs opened.
-  // A volume mounted or ejected changes what `computer://` lists.
   React.useEffect(() => {
     return subscribeFsErrors((event) => {
       if (windowId && focusedWindowId !== windowId) return;
@@ -485,24 +221,10 @@ export function FilesApp({
     });
   }, [focusedWindowId, notify, windowId]);
 
-  React.useEffect(() => {
-    if (isComputerView) reloadDir();
-  }, [isComputerView, drives, reloadDir]);
-  useVfsWatch(isRecentsView ? RECENTLY_USED_XBEL_PATH : null, reloadDir);
-
-  React.useEffect(() => onFileUndoApplied(reloadDir), [reloadDir]);
-
   const undoCtx = React.useMemo(() => ({ piloti }), [piloti]);
   const { undoLabel, redoLabel } = useFileUndoState();
 
-  const [confirmAction, setConfirmAction] = React.useState<
-    | null
-    | { kind: "empty-trash" }
-    | {
-        kind: "permanent-delete";
-        items: readonly { id: string; path: string; name?: string }[];
-      }
-  >(null);
+  const [confirmAction, setConfirmAction] = React.useState<FilesConfirmation | null>(null);
 
   const ops = useFolderOps({
     dirPath: currentPath,
@@ -541,7 +263,7 @@ export function FilesApp({
       for (const target of list) restoredIds.add(target.id);
       setSelectedIds((prev) => prev.filter((id) => !restoredIds.has(id)));
     },
-    [reloadDir, undoCtx]
+    [reloadDir, undoCtx, setSelectedIds]
   );
 
   const latestActionsRef = React.useRef<FilesActions>({
@@ -624,56 +346,6 @@ export function FilesApp({
   );
 
   React.useEffect(() => {
-    // Virtual views depend on emblems/access counts anywhere, so they listen to
-    // everything. Real folders and templates are watched by their queries.
-    if (!isVirtualListing) return;
-    reloadDir();
-    const stopEmblems = subscribeEmblems(() => reloadDir());
-    // The demo's access counts and recents are on any of its files.
-    const stopDemo = demoFiles().watchAll(reloadDir);
-    return () => {
-      stopEmblems();
-      stopDemo();
-    };
-  }, [isVirtualListing, reloadDir]);
-
-  // Opened on a file: show its folder. The demo also falls back to home for a
-  // path that isn't there.
-  React.useEffect(() => {
-    if (!initialPath) return;
-    if (initialPath.startsWith("reveal:")) {
-      const target = normalizeVfsPath(initialPath.slice("reveal:".length));
-      setCurrentPath(parentPath(target));
-      setSelectedIds([target]);
-      return;
-    }
-    const appsLocation = parseAppsLocation(initialPath);
-    if (appsLocation) {
-      setCurrentPath(WEB_VFS_APPS_URI);
-      setWantedApp(appsLocation.id);
-      return;
-    }
-    const normalized = normalizeVfsPath(initialPath);
-    let current = true;
-    setCurrentPath(normalized);
-    void piloti.vfs
-      .stat(normalized)
-      .catch(() => null)
-      .then((stat) => {
-        if (!current) return;
-        if (stat?.kind === "file") {
-          setCurrentPath(parentPath(normalized));
-          setSelectedIds([normalized]);
-        } else if (!stat && !realFilesystem) {
-          setCurrentPath(WEB_VFS_HOME);
-        }
-      });
-    return () => {
-      current = false;
-    };
-  }, [initialPath, piloti, realFilesystem]);
-
-  React.useEffect(() => {
     const candidates = new Set<string>();
     for (const entry of vfsEntries) {
       for (const candidate of entryVisual(entry).iconCandidates) {
@@ -704,115 +376,30 @@ export function FilesApp({
   // The tree searches its open folders too, so it filters its own rows.
   const treeSearches = viewMode === "list" && !isVirtualView && !isTrashView;
 
+  const { hidden: hiddenApps, hiddenOverrides, setAppHidden } = useHiddenApps(
+    piloti,
+    realFilesystem,
+    isAppsView && showHidden,
+    notify,
+  );
   const listedItems = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (isAppsView) {
-      const builtins = APP_CATALOG.filter((app) => Boolean(app.builtinComponent));
-      const seenKeys = new Set<string>();
-      const appItems: IconGridItem[] = [];
-      for (const app of builtins) {
-        seenKeys.add(app.id.toLowerCase());
-        seenKeys.add(app.name.toLowerCase());
-        appItems.push({
-          id: `app:builtin:${app.id}`,
-          appFile: inHome(
-            installedXdgApps.find((e) => e.rawGroups?.["Desktop Entry"]?.["X-Piloti-AppId"] === app.id)?.filePath,
-          ),
-          name: _(app.name),
-          kind: "desktop-entry",
-          path: `${WEB_VFS_APPS_URI}${app.id}`,
-          iconName: (app.iconName === "file-text"
-            ? "notes"
-            : app.iconName) as AppSymbolName,
-          iconUrl: getAppIconUrl(app.id),
-        });
-      }
-      const builtinKeys = {
-        ids: new Set(builtins.map((app) => app.id.toLowerCase())),
-        names: new Set(builtins.flatMap((app) => [app.name.toLowerCase(), _(app.name).toLowerCase()])),
-      };
-      const listedXdgApps = [
-        ...installedXdgApps,
-        ...hiddenApps.filter((hidden) => !installedXdgApps.some((e) => e.desktopId === hidden.desktopId)),
-      ];
-      for (const entry of listedXdgApps) {
-        const hidden = appHiddenOverrides[entry.desktopId] ?? isHiddenByDefault(entry);
-        if (hidden && !showHidden) continue;
-        if (isBuiltinDuplicate(entry, builtinKeys)) continue;
-        if (
-          entry.desktopId.startsWith("piloti-webapp-") ||
-          entry.exec?.startsWith("piloti-webapp ")
-        ) {
-          continue;
-        }
-        const idKey = entry.appId.toLowerCase();
-        const desktopKey = entry.desktopId.toLowerCase();
-        const nameKey = entry.name.toLowerCase();
-        if (
-          seenKeys.has(idKey) ||
-          seenKeys.has(desktopKey) ||
-          seenKeys.has(nameKey)
-        ) {
-          continue;
-        }
-        seenKeys.add(desktopKey);
-        seenKeys.add(nameKey);
-        appItems.push({
-          id: `app:xdg:${entry.desktopId}`,
-          appFile: inHome(entry.filePath),
-          name: entry.name,
-          kind: "desktop-entry",
-          path: `${WEB_VFS_APPS_URI}${entry.desktopId}`,
-          iconName: "sparkles",
-          iconUrl:
-            entry.iconUrl ??
-            getAppIconUrl(entry.desktopId) ??
-            (entry.icon && /^https?:\/\//i.test(entry.icon)
-              ? entry.icon
-              : undefined),
-          desktopEntry: entry,
-          isHidden: hidden,
-        });
-      }
-      for (const webApp of settings.installedWebApps) {
-        const webKey = `web:${webApp.url.toLowerCase()}`;
-        if (seenKeys.has(webKey) || seenKeys.has(webApp.id.toLowerCase())) {
-          continue;
-        }
-        seenKeys.add(webKey);
-        seenKeys.add(webApp.id.toLowerCase());
-        const resolvedIcon =
-          (webApp.iconUrl && /^(https?:|data:|blob:|\/)/i.test(webApp.iconUrl)
-            ? webApp.iconUrl
-            : undefined) ||
-          getWebAppFaviconUrl(webApp.url) ||
-          getAppIconUrl("browser") ||
-          getAppIconUrl("web-browser");
-        appItems.push({
-          id: `app:web:${webApp.id}`,
-          appFile:
-            inHome(installedXdgApps.find((e) => e.exec === `piloti-webapp ${webApp.url}`)?.filePath) ??
-            `${WEB_APPS_XDG_DIR}/${webAppDesktopFileName(webApp)}`,
-          name: resolveWebAppTitle({
-            rawUrl: webApp.url,
-            hostTitle: webApp.title,
-            installedApps: settings.installedWebApps,
-          }),
-          kind: "desktop-entry",
-          path: webApp.url,
-          iconName: "globe",
-          iconUrl: resolvedIcon,
-        });
-      }
-      const filtered = q
-        ? appItems.filter((item) => item.name.toLowerCase().includes(q))
-        : appItems;
-      return filtered.sort((a, b) => a.name.localeCompare(b.name));
+      return listApps({
+        catalog: APP_CATALOG,
+        installed: installedXdgApps,
+        hidden: hiddenApps,
+        hiddenOverrides,
+        showHidden,
+        webApps: settings.installedWebApps,
+        query: q,
+        iconUrl: getAppIconUrl,
+      });
     }
     const gridItems = toItems(vfsEntries, treeSearches ? undefined : q);
     return isDesktopView ? sortDesktopItems(gridItems) : gridItems;
   }, [
-    appHiddenOverrides,
+    hiddenOverrides,
     getAppIconUrl,
     hiddenApps,
     installedXdgApps,
@@ -835,7 +422,7 @@ export function FilesApp({
     if (!wantedApp || !isAppsView) return;
     const wanted = appIdKey(wantedApp);
     const item = items.find(
-      (candidate) => appIdKey(candidate.path.slice(WEB_VFS_APPS_URI.length)) === wanted,
+      (candidate) => appIdKey(candidate.path.slice(APPS_ROOT.length)) === wanted,
     );
     if (!item) return;
     setSelectedIds([item.id]);
@@ -846,7 +433,7 @@ export function FilesApp({
         ?.querySelector('[role="gridcell"][aria-selected="true"], [role="row"][aria-selected="true"]')
         ?.scrollIntoView({ block: "center" });
     }, 100);
-  }, [wantedApp, isAppsView, items]);
+  }, [wantedApp, isAppsView, items, setSelectedIds, setWantedApp]);
 
   const treeChildren = React.useCallback(
     (entries: readonly WebVfsEntry[]) => toItems(entries),
@@ -874,9 +461,8 @@ export function FilesApp({
     );
     previousDrivesRef.current = drives;
     if (!gone) return;
-    setCurrentPath(WEB_VFS_HOME);
-    setSelectedIds([]);
-  }, [currentPath, drives]);
+    go(WEB_VFS_HOME);
+  }, [currentPath, drives, go]);
 
   /** The drive the window is showing, else the first one: what "Eject" means. */
   const ejectableDrive = drives.find((d) => isOnDrive(currentPath, d)) ?? drives[0];
@@ -884,82 +470,33 @@ export function FilesApp({
     (drive: (typeof drives)[number]) =>
       void mountDrive(drive).then((path) => {
         if (!path) return;
-        setCurrentPath(path);
-        setSelectedIds([]);
+        go(path);
       }),
-    [mountDrive],
+    [mountDrive, go],
   );
 
-  const xdgPlaces = React.useMemo(() => buildXdgPlaces(), []);
-  const defaultXdgBookmarks = React.useMemo(
-    () =>
-      buildDefaultXdgBookmarks((key) =>
-        !realFilesystem
-          ? resolveUserDirPath(key, [], WEB_VFS_HOME)
-          : resolveUserDirPath(key, xdgUserDirs, WEB_VFS_HOME),
-      ),
-    [realFilesystem, xdgUserDirs],
-  );
-  const xdgIconByPath = React.useMemo(
-    () => new Map(defaultXdgBookmarks.map((b) => [b.path, b.icon])),
-    [defaultXdgBookmarks],
-  );
-
-  // Sidebar bookmarks: the same GTK file Nautilus and file choosers use.
-  const { bookmarks, bookmarkedPaths, toggleBookmark, addBookmark, moveBookmark } =
-    useGtkBookmarks(
-      piloti,
-      realFilesystem,
-      defaultXdgBookmarks.map((b) => ({ path: b.path, label: b.label })),
-    );
-
-  React.useEffect(() => {
-    const onBookmarkDrop = (detail: ShellEventMap["piloti:sidebar-bookmark-drop"]) => {
-      if (!detail?.paths?.length) return;
-      for (const p of detail.paths) {
-        addBookmark(p);
-      }
-    };
-    return onShellEvent("piloti:sidebar-bookmark-drop", onBookmarkDrop);
-  }, [addBookmark]);
-
-  // Listed only when the host shares something.
-  const hasVmShares = Boolean(useVfsList(realFilesystem ? VM_SHARES_PATH : null).data?.length);
-
-  const placesList = React.useMemo<XdgPlaceItem[]>(
-    () => {
-      const base = [
-        ...xdgPlaces,
-        ...bookmarks.map((b) => ({
-          id: `bookmark:${b.path}`,
-          label: b.label ?? (b.path.slice(b.path.lastIndexOf("/") + 1) || "/"),
-          path: b.path,
-          icon: xdgIconByPath.get(b.path) ?? <FolderIcon className="size-4" />,
-        })),
-      ];
-      return [
-        ...base,
-        ...(hasVmShares
-          ? [{ id: "vm-shares", label: "Shared Folders", path: VM_SHARES_PATH, icon: <ServerIcon className="size-4" /> }]
-          : []),
-        // Not mounted yet: its id stands for the path until it is.
-        ...drives.map((drive) => ({
-          id: `drive:${drive.id}`,
-          label: drive.label,
-          path: drive.mountPath ?? drive.id,
-          icon: drive.kind === "optical" ? <DiscIcon className="size-4" /> : <UsbIcon className="size-4" />,
-        })),
-      ];
-    },
-    [drives, xdgPlaces, bookmarks, xdgIconByPath, hasVmShares]
-  );
-
-  const activePlace = placesList.find((p) => p.path === currentPath);
-  // Only the folder itself lights up its sidebar row, not its subfolders.
-  const activeSidebarPath = activePlace?.path ?? "";
-  const remoteAddress = shownRemote(remoteShown, currentPath);
+  const {
+    sidebarRef,
+    sidebarItems,
+    placeLabel,
+    bookmarkedPaths,
+    toggleBookmark,
+    onSidebarKeyDown,
+    onSidebarKeyUp,
+    onContentKeyDown,
+  } = useFilesSidebar({
+    piloti,
+    realFilesystem,
+    xdgUserDirs,
+    drives,
+    openDrive,
+    ejectDrive,
+    currentPath,
+    go,
+    contentRef: mainViewRef,
+  });
   const currentTitle =
-    activePlace?.label ??
+    placeLabel ??
     (remoteAddress ? decodeURIComponent(remoteAddress.split("/").pop() ?? remoteAddress) : null) ??
     (currentPath.split("/").filter(Boolean).pop() || _("Folders"));
   useWindowTitle(_(currentTitle));
@@ -970,86 +507,13 @@ export function FilesApp({
     currentPath.startsWith("/") &&
     currentPath !== "/";
 
-  const {
-    onSidebarKeyDown,
-    onSidebarKeyUp,
-    onContentKeyDown,
-  } = useSidebarKeyboardNav({
-    itemIds: placesList.map((p) => p.path),
-    activeId: activeSidebarPath,
-    onActivate: (path) => {
-      const drive = drives.find((d) => d.id === path);
-      if (drive) return openDrive(drive);
-      setCurrentPath(path);
-      setSelectedIds([]);
-    },
-    sidebarRef,
-    contentRef: mainViewRef,
-  });
-
-  const sidebarItems = React.useMemo<SidebarItem[]>(
-    () =>
-      placesList.map((place) => {
-        const drive = drives.find((d) => `drive:${d.id}` === place.id);
-        return {
-          id: place.path,
-          label: drive ? place.label : _(place.label),
-          icon: place.icon,
-          selected: activeSidebarPath === place.path,
-          dropPath:
-            place.path === WEB_VFS_FAVORITES_URI ||
-            place.path === WEB_VFS_RECENTS_URI ||
-            place.path === WEB_VFS_COMPUTER_URI ||
-            place.path === WEB_VFS_NETWORK_URI ||
-            (drive && !drive.mountPath)
-              ? undefined
-              : place.path,
-          separatorAfter: place.id === "network" && bookmarks.length > 0,
-          pinnedBottom: Boolean(drive) || place.id === "vm-shares",
-          bookmarkPath: place.id.startsWith("bookmark:") ? place.path : undefined,
-          onBookmarkReorder: place.id.startsWith("bookmark:") ? moveBookmark : undefined,
-          trailingAction: place.id.startsWith("bookmark:")
-            ? {
-                icon: <XIcon className="size-3.5" />,
-                label: _("Remove from Bookmarks"),
-                onClick: () => toggleBookmark(place.path),
-              }
-            : drive
-            ? {
-                icon: <EjectIcon className="size-3.5" />,
-                label: _("Eject"),
-                onClick: () => ejectDrive(drive),
-              }
-            : undefined,
-          onClick: () => {
-            if (drive) return openDrive(drive);
-            setCurrentPath(place.path);
-            setSelectedIds([]);
-          },
-        };
-      }),
-    [activeSidebarPath, placesList, bookmarks.length, toggleBookmark, moveBookmark, drives, openDrive, ejectDrive]
-  );
-
-  // Back and Forward walk the folders visited in this window.
-  const [nav, setNav] = React.useState(() => startNavHistory({ location: currentPath, title: "" }));
-  React.useEffect(() => {
-    setNav((h) => navPush(h, { location: currentPath, title: currentTitle }));
-  }, [currentPath, currentTitle]);
-  const navigate = (delta: number) => {
-    const next = navGo(nav, delta);
-    if (next === nav) return;
-    setNav(next);
-    setCurrentPath(currentNavEntry(next).location);
-    setSelectedIds([]);
-  };
+  const { canGoBack, canGoForward, navigate } = useFolderHistory(currentPath, currentTitle, go);
 
   const handleGoUp = () => {
     if (!canGoUp) return;
     const parent = parentPath(currentPath);
     if (parent === currentPath) return;
-    setCurrentPath(parent);
-    setSelectedIds([]);
+    go(parent);
   };
 
   const handleNewFolder = async () => {
@@ -1123,97 +587,37 @@ export function FilesApp({
         event.preventDefault();
         setSelectedIds(shownItems.map((i) => i.id));
       }),
-    [shownItems, windowId],
-  );
-
-  // The entries hidden with `NoDisplay=true`, only when hidden items are shown.
-  React.useEffect(() => {
-    if (!isAppsView || !showHidden) return;
-    let cancelled = false;
-    void createInstalledApps(piloti, { session: realFilesystem })
-      .list({ noDisplay: "only" })
-      .then((entries) => {
-        if (!cancelled) setHiddenApps(entries);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isAppsView, showHidden, piloti, realFilesystem]);
-
-  /** Hides or shows an app with a copy in `~/.local/share/applications`; system files stay as they are. */
-  const setAppHidden = React.useCallback(
-    async (entry: XdgDesktopEntry, hidden: boolean) => {
-      try {
-        const source = await readFsTextFile(piloti, inHome(entry.filePath) ?? entry.filePath);
-        await ensureXdgApplicationsDir(piloti);
-        await writeFsTextFile(
-          piloti,
-          `${WEB_APPS_XDG_DIR}/${entry.desktopId}`,
-          overrideDesktopText(source, hidden, isUtilityEntry(entry)),
-        );
-        setAppHiddenOverrides((prev) => ({ ...prev, [entry.desktopId]: hidden }));
-      } catch (error) {
-        notify({
-          appName: _("Folders"),
-          summary: hidden ? _("Could not hide %s", entry.name) : _("Could not show %s", entry.name),
-          body: error instanceof Error ? error.message : String(error),
-        });
-      }
-    },
-    [notify, piloti],
+    [shownItems, windowId, setSelectedIds],
   );
 
   const handleActivateItem = (item: IconGridItem) => {
-    if (item.kind === "desktop-entry") {
-      if (item.desktopEntry) {
-        launchXdgApp(item.desktopEntry);
+    const plan = planItemOpening(item);
+    switch (plan.kind) {
+      case "entry":
+        return launchXdgApp(plan.entry);
+      case "builtin":
+        return launchApp(plan.appId);
+      case "browse":
+        return openWebUrl(plan.url);
+      case "mount":
+        return mountLocation(plan.uri, item.name);
+      case "mount-drive":
+        void mountFsComputerEntry(piloti, plan.path).then((result) => {
+          if ("path" in result) go(result.path);
+          else notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: result.error });
+        });
         return;
-      }
-      if (item.id.startsWith("app:builtin:")) {
-        launchApp(item.id.slice("app:builtin:".length));
-        return;
-      }
-      if (item.id.startsWith("app:web:")) {
-        openWebUrl(item.path);
-        return;
-      }
-      return;
+      case "go":
+        return go(plan.path);
+      case "file":
+        void openPath(plan.path, { kind: "file", name: item.name, onExtracted: () => reloadDir() });
     }
-    if (item.kind === "directory" && isRemoteLocation(item.path)) {
-      // A location to mount: gvfs-fuse then shows it as an ordinary folder.
-      mountLocation(item.path, item.name);
-      return;
-    }
-    if (item.kind === "directory" && item.path.startsWith("computer:///")) {
-      // A disc or a disk that is not mounted yet.
-      void mountFsComputerEntry(piloti, item.path).then((result) => {
-        if ("path" in result) {
-          setCurrentPath(result.path);
-          setSelectedIds([]);
-        } else {
-          notify({ appName: _("Folders"), summary: _("Could not open %s", item.name), body: result.error });
-        }
-      });
-      return;
-    }
-    if (item.kind === "directory") {
-      setCurrentPath(item.path);
-      setSelectedIds([]);
-      return;
-    }
-    void openPath(item.path, {
-      kind: "file",
-      name: item.name,
-      onExtracted: () => reloadDir(),
-    });
   };
 
   const handleOpenContainingFolder = (item: IconGridItem) => {
     const idx = item.path.lastIndexOf("/");
     const parent = idx <= 0 ? WEB_VFS_HOME : item.path.slice(0, idx);
-    setCurrentPath(parent);
-    setSelectedIds([item.path]);
+    go(parent, [item.path]);
   };
 
   const handleCommitRename = (item: IconGridItem, nextName: string) => {
@@ -1382,7 +786,7 @@ export function FilesApp({
       selectedIds={selectedIds}
       selectedItems={selectedItems}
       shownItems={shownItems}
-      isVirtualListing={isVirtualListing}
+      isVirtualListing={isVirtualView}
       isVirtualView={isVirtualView}
       isTrashView={isTrashView}
       isReading={isReading}
@@ -1445,142 +849,32 @@ export function FilesApp({
         }
       }}
       header={
-        <HeaderBar className="[&>[data-slot=header-bar-start]]:flex-1">
-          <HeaderBar.Start>
-            <HeaderButton
-              icon={ChevronLeftIcon}
-              label={_("Back")}
-              disabled={!canNavigate(nav, -1)}
-              onClick={() => navigate(-1)}
-            />
-            <HeaderButton
-              icon={ChevronRightIcon}
-              label={_("Forward")}
-              disabled={!canNavigate(nav, 1)}
-              onClick={() => navigate(1)}
-            />
-            {/* Searching, the filter field takes the address bar's place. */}
-            {searchOpen ? (
-              <HeaderSearch
-                fill
-                showToggle={false}
-                className="ml-1"
-                open={searchOpen}
-                onOpenChange={(open) => {
-                  setEditingLocation(false);
-                  setSearchOpen(open);
-                }}
-                query={searchQuery}
-                onQueryChange={setSearchQuery}
-                placeholder={_("Filter files")}
-                inputRef={searchInputRef}
-              />
-            ) : (
-              <AddressBar
-                boxed
-                field={locationField}
-                label={_("Folder path")}
-                suggestionsLabel={_("Folders")}
-                className="ml-1"
-                inputClassName="font-mono"
-                leading={
-                  isTrashView ? (
-                    <Trash2Icon className="size-4" />
-                  ) : (
-                    <FolderIcon className="size-4" />
-                  )
-                }
-                trailing={
-                  !isVirtualView && !isTrashView && (
-                    <button
-                      type="button"
-                      aria-pressed={isCurrentFavorite}
-                      title={isCurrentFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
-                      aria-label={isCurrentFavorite ? _("Remove from Favorites") : _("Add to Favorites")}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => toggleEmblem(currentPath, "favorite")}
-                      className={cn(
-                        "flex items-center justify-center transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10",
-                        isCurrentFavorite ? "text-ui-accent" : "opacity-70"
-                      )}
-                    >
-                      <SymbolicIcon
-                        name={isCurrentFavorite ? "starred" : "non-starred"}
-                        fallback={LucideStarIcon}
-                        className={cn("size-4", isCurrentFavorite && "fill-current")}
-                      />
-                    </button>
-                  )
-                }
-              >
-                <span className="font-medium text-ui-label">{_(currentTitle)}</span>
-              </AddressBar>
-            )}
-            {/* Room to take the window by: the address bar is a button over the
-                whole header, so in its own process nothing else would drag it. */}
-            <span aria-hidden className="w-1.5 shrink-0 self-stretch" />
-          </HeaderBar.Start>
-          <HeaderBar.End>
-            <HeaderSearch
-              field={false}
-              open={searchOpen}
-              onOpenChange={(open) => {
-                setEditingLocation(false);
-                setSearchOpen(open);
-              }}
-              query={searchQuery}
-              onQueryChange={setSearchQuery}
-              placeholder={_("Filter files")}
-              inputRef={searchInputRef}
-            />
-
-            {isTrashView && (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={items.length === 0}
-                  onClick={() => handleRestoreItems(items)}
-                >
-                  {_("Restore All")}
-                </Button>
-                <EmptyTrashButton
-                  disabled={items.length === 0}
-                  onRequestEmpty={() => setConfirmAction({ kind: "empty-trash" })}
-                />
-              </>
-            )}
-            <>
-                {/* Split button, as in Nautilus: the first half switches between the
-                    list and the grid (its icon is the view it switches to), the
-                    second half opens the same View menu as the menu bar. */}
-                <HeaderSplitButton>
-                <HeaderSplitMain
-                  icon={viewMode === "grid" ? ListIcon : LayoutGridIcon}
-                  label={viewMode === "grid" ? _("List view") : _("Grid view")}
-                  onClick={() => setViewMode(viewMode === "grid" ? "list" : "grid")}
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={<HeaderSplitArrow icon={ChevronDownIcon} label={_("View")} />}
-                  />
-                  <DropdownMenuContent align="end" className="min-w-56">
-                    <AppMenuItems
-                      items={filesViewMenuItems()}
-                      menuState={viewMenuState}
-                      onAction={(actionId) => {
-                        if (!windowId) return;
-                        emitShellEvent("piloti:app-action", { windowId, actionId });
-                      }}
-                      computerModel={settings.computerModel}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                </HeaderSplitButton>
-              </>
-            <InfoPaneToggle pane={infoPane} />
-          </HeaderBar.End>
-        </HeaderBar>
+        <FilesHeader
+          windowId={windowId}
+          title={currentTitle}
+          field={locationField}
+          isTrashView={isTrashView}
+          isEmpty={items.length === 0}
+          favorite={isVirtualView || isTrashView ? null : isCurrentFavorite}
+          onToggleFavorite={() => toggleEmblem(currentPath, "favorite")}
+          canGoBack={canGoBack}
+          canGoForward={canGoForward}
+          onNavigate={navigate}
+          searchOpen={searchOpen}
+          onSearchOpenChange={(open) => {
+            setEditingLocation(false);
+            setSearchOpen(open);
+          }}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          searchInputRef={searchInputRef}
+          onRestoreAll={() => handleRestoreItems(items)}
+          onEmptyTrash={() => setConfirmAction({ kind: "empty-trash" })}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          infoPane={infoPane}
+          computerModel={settings.computerModel}
+        />
       }
       rightPane={infoPaneNode}
     >
@@ -1617,7 +911,7 @@ export function FilesApp({
             </span>
           </div>
         )}
-        {!isVirtualListing && folderError ? (
+        {folderError ? (
           <EmptyState
             tone="error"
             icon={<AlertCircleIcon />}
@@ -1634,7 +928,7 @@ export function FilesApp({
             title={
               isTrashView
                 ? _("Trash is empty")
-                : isFavoritesView
+                : kind === "favorites"
                   ? _("No favorites yet")
                   : _("Folder is empty")
             }
@@ -1652,14 +946,14 @@ export function FilesApp({
               setSortDir(next.dir);
             }}
             columns={
-              isTrashView || isRecentsView || isFavoritesView
+              isGathered
                 ? withLocationColumn(listColumns)
                 : listColumns
             }
             onColumnsChange={(next) =>
               setListColumns(
                 formatListColumns(
-                  isTrashView || isRecentsView || isFavoritesView
+                  isGathered
                     ? next.filter((c) => c !== "location")
                     : next,
                 ),
@@ -1667,7 +961,7 @@ export function FilesApp({
             }
             locationLabel={isTrashView ? _("Original Location") : _("Location")}
             locationOf={
-              isTrashView || isRecentsView || isFavoritesView
+              isGathered
                 ? (item) => {
                     const source = isTrashView ? item.trashedFromPath : item.path;
                     return source && source.startsWith("/")
@@ -1737,57 +1031,25 @@ export function FilesApp({
           />
         )}
         </div>
-        {/* Bottom bar: item count and zoom (28px controls max, Piloti) */}
-        <div
-          data-slot="files-bottom-bar"
-          data-window-no-drag
-          className="flex h-[26px] shrink-0 items-center justify-between gap-3 border-t border-ui-separator bg-black/[0.03] px-2.5 dark:bg-white/[0.04]"
-        >
-          <span
-            data-testid="files-status-pill"
-            className="min-w-0 truncate text-ui-small text-ui-label-secondary"
-          >
-            {isReading
+        <FilesBottomBar
+          text={
+            isReading
               ? null
               : selectedIds.length > 0
                 ? _("%d selected", selectedIds.length)
-                : itemCount(shownItems.length)}
-          </span>
-          <div className="w-[96px] shrink-0">
-            <Slider
-              aria-label={_("Zoom")}
-              disabled={isDesktopView}
-              size="sm"
-              min={0}
-              max={maxZoomIndex}
-              step={1}
-              value={[activeZoomIndex]}
-              onValueChange={(val) => {
-                const next = Array.isArray(val) ? val[0] : val;
-                if (typeof next !== "number") return;
-                if (viewMode === "list") {
-                  setListZoomIndex(Math.max(0, Math.min(maxZoomIndex, next)));
-                } else {
-                  setGridZoomIndex(Math.max(0, Math.min(maxZoomIndex, next)));
-                }
-              }}
-            />
-          </div>
-        </div>
+                : itemCount(shownItems.length)
+          }
+          zoom={activeZoomIndex}
+          maxZoom={maxZoomIndex}
+          zoomDisabled={isDesktopView}
+          onZoom={viewMode === "list" ? setListZoomIndex : setGridZoomIndex}
+        />
       </div>
 
       {/* Shared Icon Right-Click Menu */}
       <FileItemContextMenu
         menu={itemMenu}
-        context={
-          isTrashView
-            ? "trash"
-            : isFavoritesView
-              ? "favorites"
-              : isRecentsView
-                ? "recents"
-                : "normal"
-        }
+        context={isGathered ? (kind as "trash" | "favorites" | "recents") : "normal"}
         selectedItems={selectedItems}
         onClose={() => setItemMenu(null)}
         onOpen={handleActivateItem}
@@ -1842,31 +1104,12 @@ export function FilesApp({
       />
 
       {columnsMenu && (
-        <PointMenu x={columnsMenu.x} y={columnsMenu.y} onClose={() => setColumnsMenu(null)}>
-            {LIST_COLUMN_IDS.filter((id) => id !== "name" && id !== "location").map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={listColumns.includes(id)}
-                onClick={() => setListColumns(formatListColumns(toggleListColumn(listColumns, id)))}
-                className={cn(MENU_ITEM_CLASS, "w-full text-left hover:bg-ui-menu-highlight")}
-              >
-                <span className="w-4 shrink-0">{listColumns.includes(id) ? "✓" : ""}</span>
-                {_(
-                  id === "kind"
-                    ? "Kind"
-                    : id === "size"
-                      ? "Size"
-                      : id === "opened"
-                        ? "Opened"
-                        : id === "modified"
-                          ? "Modified"
-                          : "Created",
-                )}
-              </button>
-            ))}
-        </PointMenu>
+        <ColumnsMenu
+          at={columnsMenu}
+          columns={listColumns}
+          onChange={(columns) => setListColumns(formatListColumns(columns))}
+          onClose={() => setColumnsMenu(null)}
+        />
       )}
 
       {/* Empty Space Context Menu */}
@@ -1878,7 +1121,7 @@ export function FilesApp({
           allowAnonymous={/^smb:/i.test(loginFor.uri)}
           message={loginFor.rejected ? _("Wrong user name or password") : undefined}
           onSubmit={(credentials) => mountLocation(loginFor.uri, loginFor.name, credentials)}
-          onCancel={() => setLoginFor(null)}
+          onCancel={location.cancelLogin}
         />
       )}
       {ops.pendingConflict && (
@@ -1890,45 +1133,17 @@ export function FilesApp({
         />
       )}
       {confirmAction && (
-        <ConfirmDialog
-          destructive
-          title={
-            confirmAction.kind === "empty-trash"
-              ? _("Empty Trash?")
-              : confirmAction.items.length === 1
-                ? _(
-                    "Delete \"%s\" permanently?",
-                    confirmAction.items[0].name ??
-                      confirmAction.items[0].path.split("/").pop() ??
-                      "",
-                  )
-                : _(
-                    "Delete %d items permanently?",
-                    confirmAction.items.length,
-                  )
-          }
-          description={
-            confirmAction.kind === "empty-trash"
-              ? _(
-                  "All items in the Trash will be permanently deleted. This action cannot be undone.",
-                )
-              : _("This action cannot be undone.")
-          }
-          confirmLabel={
-            confirmAction.kind === "empty-trash"
-              ? _("Empty Trash")
-              : _("Delete Permanently")
-          }
+        <FilesConfirmDialog
+          action={confirmAction}
           onConfirm={() => {
-            const action = confirmAction;
             setConfirmAction(null);
-            if (action.kind === "empty-trash") {
+            if (confirmAction.kind === "empty-trash") {
               void emptyFsTrash(piloti).then(() => {
                 playEventSound(piloti, "trash-empty", sound);
                 reloadDir();
               });
             } else {
-              permanentDeleteItems(action.items);
+              permanentDeleteItems(confirmAction.items);
             }
           }}
           onCancel={() => setConfirmAction(null)}

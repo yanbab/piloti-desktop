@@ -60,7 +60,7 @@ there (commands at the end).
   2. `BrowserFileChooser` wraps the same component for `<input type="file">`.
   3. GTK/Qt apps that bypass Domicile's backend get `xdg-desktop-portal-gtk`'s
      own dialog (or the toolkit's, with `GDK_DEBUG=no-portals`).
-- Folders (`src/apps/files/FilesApp.tsx`, 2.8k lines) is an app module with its
+- Folders (`src/apps/files/FilesApp.tsx`) is an app module with its
   own `FilesHost` (`ui/components/files-host.ts`), sidebar with bookmarks and
   gvfs places (`core/files/gvfs-locations.ts`), unified address bar, tree view,
   `*WithUndo` operations. All of that lives in the app, not in a reusable pane.
@@ -109,7 +109,7 @@ Options:
    bar, list/icon view, navigation history) into `ui/components/` with a
    `mode` prop (`browse | open | save | pick-folder`), then use it in both Folders
    and `FileChooserPortalDialog`. Pros: one code path, features come for free.
-   Cons: `FilesApp.tsx` is 2.8k lines mixing the app and the pane; needs a
+   Cons: `FilesApp.tsx` mixes the app and the pane; needs a
    careful split. Effort: M-L.
 2. **Open Folders itself in "picker mode"** as a module window (app module,
    `?mode=open&multiple=1&filters=...` in its launch args), modal to the parent
