@@ -5,6 +5,7 @@
  */
 import * as React from "react";
 import type { AppDefinition } from "@/core/data/catalog";
+import { _ } from "@/core/util/i18n";
 import { countRender } from "@/core/util/render-stats";
 import { installSelectAll } from "@/core/windows/select-all";
 import { onShellEvent } from "@/core/windows/shell-events";

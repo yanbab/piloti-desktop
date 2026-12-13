@@ -112,6 +112,11 @@ export function getWorkArea(): WorkArea {
   return workArea;
 }
 
+/** What the Dock keeps at the bottom of the screen; 0 before the work area is known. */
+export function getDockInset(screenHeight: number): number {
+  return workArea.height > 0 ? Math.max(0, screenHeight - 30 - workArea.height) : 0;
+}
+
 export function setWorkArea(next: WorkArea): void {
   if (
     next.x === workArea.x &&

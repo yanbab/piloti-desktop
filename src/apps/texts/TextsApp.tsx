@@ -63,6 +63,7 @@ import { ReplaceBar } from "@/ui/components/ui/replace-bar";
 import { FileChangedDialog, UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { publishWindowMenuState, useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { pathAfterRename, uniqueName } from "@/core/ports/vfs";
+import { mayTakeFocus } from "@/apps/document-focus";
 import { createDrafts, draftName, newUntitledKey, textHash, type Draft } from "@/apps/texts/drafts";
 import { useTextsHost, type TextsHost } from "@/apps/texts/texts-host";
 import { _ } from "@/core/util/i18n";
@@ -729,7 +730,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           if (savedScroll > 0) {
             view.scrollDOM.scrollTop = savedScroll;
           }
-          view.focus();
+          if (mayTakeFocus(view.dom)) view.focus();
         });
       };
 
@@ -956,7 +957,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       }
       // It is this window's now.
       if (untitled) drafts.keep({ key: untitled.key, text });
-      requestAnimationFrame(() => viewRef.current?.focus());
+      requestAnimationFrame(() => {
+        const shown = viewRef.current;
+        if (shown && mayTakeFocus(shown.dom)) shown.focus();
+      });
     },
     [drafts, persistEditorStateNow],
   );
@@ -1234,6 +1238,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       bracketMatching(),
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...foldKeymap]),
       adwEditorTheme,
+      // Where the shell puts the keyboard when the window comes to the front.
+      EditorView.contentAttributes.of({ "data-window-autofocus": "" }),
       findExtension,
       compartments.indent.of(prefExts.indent),
       compartments.gutter.of(prefExts.gutter),
@@ -1267,7 +1273,9 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       restoredFilePathRef.current = filePath;
       restoreEditorViewState(view, filePath);
     } else {
-      requestAnimationFrame(() => view.focus());
+      requestAnimationFrame(() => {
+        if (mayTakeFocus(view.dom)) view.focus();
+      });
     }
     const onScroll = () => {
       schedulePersistEditorState(filePathRef.current);

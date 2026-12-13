@@ -1,5 +1,5 @@
 /** Domicile's browser and native windows: each new one gets its place; the gone ones are forgotten. */
-import { getWorkArea } from "@/core/windows/window-presentation";
+import { getDockInset } from "@/core/windows/window-presentation";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useWindows } from "@domicile-desktop/react/windows";
@@ -155,6 +155,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           remembered,
           size,
           siblings,
+          bottomInset: getDockInset(screenHeight),
           limits: {
             minWidth: appModule?.size?.width ?? 420,
             minHeight: appModule?.size?.height ?? 300,
@@ -298,9 +299,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           if (existing && !existing.minimized) siblings.push(existing.position);
         }
         // New windows open a few pixels under the top bar and above the dock.
-        const area = getWorkArea();
-        const dockInset =
-          area.height > 0 ? Math.max(0, screenHeight - 30 - area.height) : 0;
+        const dockInset = getDockInset(screenHeight);
         const placement = placeNewWindow({
           screen: { width: screenWidth, height: screenHeight },
           restored,
@@ -308,6 +307,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           size: constraints.defaultSize,
           siblings,
           parent: parentMeta,
+          bottomInset: dockInset + 8,
           limits: {
             topMargin: 8,
             bottomInset: dockInset + 8,

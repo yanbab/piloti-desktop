@@ -15,6 +15,7 @@ import { newShellWindow } from "@/core/windows/new-shell-window";
 import { planOpenUrl, type OpenUrlRequest } from "@/core/windows/open-url";
 import { DOCUMENT_SCOPED_APP_IDS, lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds";
 import type { DesktopWindowInstance } from "@/core/windows/types";
+import { getDockInset } from "@/core/windows/window-presentation";
 import { logAppLaunch } from "@/core/util/perf-log";
 import type { XdgDesktopEntry } from "xdg-desktop-entry";
 
@@ -139,6 +140,7 @@ export function createLauncher(getHost: () => LaunchHost, repeated = createRepea
           }),
           windows: host.windows(),
           screen: host.screen,
+          bottomInset: getDockInset(host.screen.height),
           workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
           zIndex: host.nextZ(),
         });

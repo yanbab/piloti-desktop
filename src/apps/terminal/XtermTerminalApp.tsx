@@ -50,6 +50,7 @@ import {
 import { PILOTI_VERSION } from "@/core/util/version";
 import { runTop } from "@/apps/terminal/piloti-top";
 import { ACCENT_COLORS } from "@/core/data/catalog";
+import { isGrabbedChord } from "@/core/windows/global-shortcut-list";
 import { _ } from "@/core/util/i18n";
 import { defineSettings } from "@/core/state/settings";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
@@ -429,6 +430,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     });
     term.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
+      // The desktop's own (Alt+Tab, Alt+W…): xterm would keep them from the shell in the demo.
+      if (isGrabbedChord(e)) return false;
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return true;
       const key = e.key.toLowerCase();
