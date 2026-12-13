@@ -47,8 +47,8 @@ const winter = new Date("2026-12-12T13:05:00Z");
 
 beforeEach(() => setEngine(nativeEngine));
 afterEach(() => {
-  setEngine(nativeEngine);
   refreshClocks({ offsetMs: 0 });
+  setEngine(webEngine); // the rest of the suite runs as the browser demo
 });
 
 describe("date and time", () => {
