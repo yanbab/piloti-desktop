@@ -1287,6 +1287,7 @@
   "Cannot overwrite this image format.": "No se puede sobrescribir este formato de imagen.",
   "Failed to save image.": "Error al guardar la imagen.",
   "System packages up to date": "Paquetes del sistema al día",
+  "This folder does not exist": "Esta carpeta no existe",
   "Cannot open folder": "No se puede abrir la carpeta",
   "File operation failed": "Error en la operación de archivo",
   "Empty Trash?": "¿Vaciar la papelera?",

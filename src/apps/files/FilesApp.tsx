@@ -14,7 +14,7 @@ import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
 import { useFolderTree } from "@/ui/hooks/use-folder-tree";
 import { topmostItems } from "@/core/files/folder-tree";
 import * as React from "react";
-import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsWatch } from "@/ui/hooks/use-vfs";
+import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsStat, useVfsWatch } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { PointMenu } from "@/ui/components/ui/point-menu";
@@ -373,6 +373,9 @@ export function FilesApp({
   const folderListing = folderQuery.data;
   const isReading = !isVirtualListing && folderListing === undefined;
   const folderError = folderQuery.error;
+  // A folder that is not there lists as empty: look before saying so.
+  const listsNothing = !isVirtualListing && currentPath !== WEB_VFS_TRASH && folderListing?.length === 0;
+  const isMissing = useVfsStat(listsNothing ? currentPath : null).data === null && listsNothing;
   // Opened and created dates cost a process: read them only while a column shows them.
   const wantsDates =
     viewMode === "list" && (listColumns.includes("opened") || listColumns.includes("created"));
@@ -1628,6 +1631,8 @@ export function FilesApp({
               folderError instanceof Error ? folderError.message : String(folderError)
             }
           />
+        ) : isMissing ? (
+          <EmptyState tone="error" icon={<AlertCircleIcon />} title={_("This folder does not exist")} />
         ) : isReading ? null : shownItems.length === 0 ? (
           <EmptyState
             icon={<FolderIcon />}

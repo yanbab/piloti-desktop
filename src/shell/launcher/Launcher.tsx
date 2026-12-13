@@ -1,3 +1,4 @@
+import { takeLauncherTypeahead } from "@/ui/context/windows/launcher-typeahead";
 import { webSearchUrl } from "@/core/util/web-search";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { classifyAddressInput, expandPath, looksLikePath } from "@/core/address/input";
@@ -163,12 +164,15 @@ export const Launcher = React.memo(function Launcher() {
         const el = inputRef.current;
         if (el) {
           el.focus();
-          el.select();
+          const typed = takeLauncherTypeahead();
+          // Typed since Super: it replaces the last search, the caret after it.
+          if (typed) setSearchQuery(typed);
+          else el.select();
         }
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [launcherOpen]);
+  }, [launcherOpen, setSearchQuery]);
 
   const [snapshots, setSnapshots] = React.useState<WorkspaceSnapshot[]>(() =>
     loadWorkspaceSnapshots()
