@@ -3,7 +3,7 @@ import {
   collectRemoteMenuCommands,
   type MenuCommand,
   searchMenuCommands,
-} from "@/shell/menubar/menu-commands";
+} from "@/core/menubar/menu-commands";
 import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 
 const cmd = (path: string[], label: string, shortcut?: string): MenuCommand => ({

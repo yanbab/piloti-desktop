@@ -4,7 +4,7 @@ import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { MENU_ITEM_CLASS, MENU_LABEL_CLASS, MENU_SEPARATOR_CLASS, MENU_SHORTCUT_CLASS } from "@/ui/components/ui/menu-styles";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { type MenuCommand, searchMenuCommands } from "@/shell/menubar/menu-commands";
+import { type MenuCommand, searchMenuCommands } from "@/core/menubar/menu-commands";
 import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
 
 /**

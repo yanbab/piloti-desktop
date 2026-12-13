@@ -25,13 +25,12 @@ export function selectMenuBarState(wm: WindowsContextValue) {
       }
       : undefined,
     focusedWindowId: wm.focusedWindowId,
-    launcherOpen: wm.launcherOpen,
-    controlPanelOpen: wm.controlPanelOpen,
     overviewOpen: wm.overviewOpen,
   };
 }
 
 type MenuBarState = ReturnType<typeof selectMenuBarState>;
+export type MenuBarWindow = NonNullable<MenuBarState["focusedWindow"]>;
 
 /** `activeAppDef` is rebuilt with fresh arrays on window changes; compare it by content. */
 export function menuBarStateEqual(a: MenuBarState, b: MenuBarState): boolean {
