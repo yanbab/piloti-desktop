@@ -1,43 +1,26 @@
 import { APPS_ROOT, appIdKey, parseAppsLocation, uninstallLink } from "@/core/apps/app-link";
 import { createInstalledApps } from "@/core/apps/installed-apps";
-import {
-  flatpakIdOf,
-  isBuiltinDuplicate,
-  isHiddenByDefault,
-  isUtilityEntry,
-  overrideDesktopText,
-} from "@/core/apps/apps-visibility";
+import { flatpakIdOf, isBuiltinDuplicate, isHiddenByDefault, isUtilityEntry, overrideDesktopText } from "@/core/apps/apps-visibility";
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
 import { readFsTextFile, writeFsTextFile } from "@/platform/shared/fs-bridge";
 import { ensureXdgApplicationsDir } from "@/platform/shared/web-apps-store";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { ThumbnailFrame, useThumbnail } from "@/ui/hooks/use-thumbnail";
 import { infoPaneMemory, useFolderView, type FolderView } from "@/apps/files/folder-view";
-import {
-  FILES_SETTINGS,
-  filesViewMenuItems,
-  FOLDER_OPEN_DELAY_MS,
-  ICON_ZOOM_LEVELS,
-  LIST_ZOOM_LEVELS,
-  NO_ENTRIES,
-  shownRemote,
-  SOUND_SETTINGS,
-  topmostPaths,
-} from "@/apps/files/files-constants";
+import { FILES_SETTINGS, filesViewMenuItems, FOLDER_OPEN_DELAY_MS, ICON_ZOOM_LEVELS, LIST_ZOOM_LEVELS, NO_ENTRIES, shownRemote, SOUND_SETTINGS } from "@/apps/files/files-constants";
 import { useGtkBookmarks } from "@/apps/files/use-gtk-bookmarks";
 import { nextListViewSort } from "@/ui/components/ui/list-view";
 import { FolderTreeView } from "@/ui/components/ui/folder-tree-view";
 import { useFolderTree } from "@/ui/hooks/use-folder-tree";
 import { topmostItems } from "@/core/files/folder-tree";
 import * as React from "react";
-import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsFileInfo, useVfsStat, useVfsWatch } from "@/ui/hooks/use-vfs";
+import { useVfsList, useVfsQuery, useVfsRefresh, useVfsEntryDates, useVfsWatch } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { PointMenu, PointSubmenu } from "@/ui/components/ui/point-menu";
+import { PointMenu } from "@/ui/components/ui/point-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { parentPath } from "@/core/ports/vfs";
-import { BriefcaseIcon, GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
+import { GlobeIcon, LaptopIcon, StarIcon as LucideStarIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { canNavigate, currentNavEntry, navGo, navPush, startNavHistory } from "@/core/address/nav-history";
 import { AlertCircleIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, DiscIcon, DownloadIcon, EjectIcon, FileTextIcon, FolderIcon, HomeIcon, ImageIcon, LayoutGridIcon, ListIcon, MonitorIcon, MusicIcon, ServerIcon, Trash2Icon, UsbIcon, VideoIcon, XIcon } from "@/ui/components/ui/symbols";
@@ -45,66 +28,26 @@ import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { useLauncherItems } from "@/ui/hooks/use-launcher-items";
-import { NicePathLabel } from "@/ui/components/elements/NicePathLabel";
-import {
-  InfoPane,
-  InfoPaneHeader,
-  InfoPaneRow,
-  InfoPaneRows,
-  InfoPaneSection,
-  InfoPaneToggle,
-  useInfoPane,
-} from "@/ui/components/ui/info-pane";
-import {
-  formatListColumns,
-  LIST_COLUMN_IDS,
-  parseListColumns,
-  toggleListColumn,
-  withLocationColumn,
-} from "@/core/files/list-columns";
-import { InfoPaneFilePreview } from "@/apps/files/info-previews";
-import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
-import {
-  readDirAccessFlags,
-  type DirEntryAccess,
-} from "@/platform/shared/system-commands";
-import { formatFileSize } from "@/core/files/file-size";
-import { computeFolderSize } from "@/core/files/folder-size";
+import { InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import { formatListColumns, LIST_COLUMN_IDS, parseListColumns, toggleListColumn, withLocationColumn } from "@/core/files/list-columns";
+import { readDirAccessFlags, type DirEntryAccess } from "@/platform/shared/system-commands";
 import { HeaderBar, HeaderButton, HeaderSplitArrow, HeaderSplitButton, HeaderSplitMain } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { FolderIconView } from "@/ui/components/ui/folder-icon-view";
 import { useExternalFileDrop } from "@/ui/hooks/use-external-file-drop";
 import { useFolderOps } from "@/ui/hooks/use-folder-ops";
-import {
-  entryVisual,
-  folderEntriesToItems,
-} from "@/core/files/folder-items";
+import { entryVisual, folderEntriesToItems } from "@/core/files/folder-items";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
-import {
-  FileItemContextMenu,
-  type FileItemContextMenuState,
-} from "@/apps/files/FileItemContextMenu";
+import { FileItemContextMenu, type FileItemContextMenuState } from "@/apps/files/FileItemContextMenu";
 import { Button } from "@/ui/components/ui/button";
 import { Slider } from "@/ui/components/ui/slider";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
-import {
-  MENU_ITEM_CLASS,
-  MENU_SEPARATOR_CLASS,
-} from "@/ui/components/ui/menu-styles";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/components/ui/dropdown-menu";
+import { MENU_ITEM_CLASS } from "@/ui/components/ui/menu-styles";
 import { useFilesHost } from "@/ui/components/files-host";
-import { parseDroppedPaths } from "@/core/files/dropped-paths";
 import { WEB_APPS_XDG_DIR, webAppDesktopFileName } from "@/core/xdg/xdg-web-apps";
-import { publishWindowMenuState, useWindowMenuState } from "@/platform/shared/app-bridge";
-import {
-  type AppSymbolName,
-  type IconGridItem,
-  sortDesktopItems,
-} from "@/core/files/desktop-icons";
-import { _, getLocale } from "@/core/util/i18n";
+import { useWindowMenuState } from "@/platform/shared/app-bridge";
+import { type AppSymbolName, type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
+import { _ } from "@/core/util/i18n";
 import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
 import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
@@ -114,12 +57,7 @@ import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
 import { getWebAppFaviconUrl, resolveWebAppTitle } from "@/core/data/web-apps";
-import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
-import {
-  DynamicFileIcon,
-  registerOpenFolderPath,
-  useOpenFolderPaths,
-} from "@/ui/components/folder-icons";
+import { registerOpenFolderPath, useOpenFolderPaths } from "@/ui/components/folder-icons";
 import { cn } from "@/core/util/utils";
 import { classifyAddressInput, tildePath } from "@/core/address/input";
 import { gvfsListing, isRemoteLocation, mountableLocation, type GvfsCredentials } from "@/core/files/gvfs-locations";
@@ -127,36 +65,18 @@ import { CredentialsDialog } from "@/ui/components/ui/credentials-dialog";
 import { pathSuggestions } from "@/core/address/path-suggestions";
 import { AddressBar } from "@/ui/components/address-bar/AddressBar";
 import { useAddressField } from "@/ui/components/address-bar/use-address-field";
-import { EmblemBadges } from "@/ui/components/elements/emblem-badges";
-import { EMBLEM_META, getEmblems, subscribeEmblems, toggleEmblem, type EmblemId } from "@/platform/shared/emblems";
+import { getEmblems, subscribeEmblems, toggleEmblem } from "@/platform/shared/emblems";
 import { demoFiles } from "@/core/ports/demo-files";
 import { setVfsClipboard } from "@/core/files/vfs-clipboard";
 import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { normalizeVfsPath, WEB_VFS_HOME, WEB_VFS_TRASH, type WebVfsEntry, WEB_VFS_FAVORITES_URI, WEB_VFS_RECENTS_URI, WEB_VFS_COMPUTER_URI, WEB_VFS_NETWORK_URI } from "@/core/files/vfs-paths";
-import {
-  createFsFileFromTemplate,
-  createFsFolder,
-  createFsTextFile,
-  emptyFsTrash,
-  listFsComputerEntries,
-  listFsNetworkEntries,
-  mountFsLocation,
-  mountFsComputerEntry,
-  listFsFavoriteEntries,
-  listFsRecentEntries,
-  RECENTLY_USED_XBEL_PATH,
-  listFsTemplates, subscribeFsErrors
-} from "@/platform/shared/fs-bridge";
-import {
-  onFileUndoApplied,
-  recordCreated,
-  redoFileOperation,
-  restoreWithUndo,
-  undoFileOperation,
-  useFileUndoState,
-} from "@/platform/shared/fs-undo";
+import { createFsFileFromTemplate, createFsFolder, createFsTextFile, emptyFsTrash, listFsComputerEntries, listFsNetworkEntries, mountFsLocation, mountFsComputerEntry, listFsFavoriteEntries, listFsRecentEntries, RECENTLY_USED_XBEL_PATH, listFsTemplates, subscribeFsErrors } from "@/platform/shared/fs-bridge";
+import { onFileUndoApplied, recordCreated, restoreWithUndo, useFileUndoState } from "@/platform/shared/fs-undo";
 import { playEventSound } from "@/platform/shared/event-sounds";
 import { resolveUserDirPath } from "@/core/xdg/xdg-user-dirs";
+import { useFilesMenuBar, useFilesShortcuts, type FilesActions } from "./use-files-commands";
+import { FilesInfoPane } from "./FilesInfoPane";
+import { FolderBackgroundMenu } from "./FolderBackgroundMenu";
 
 interface XdgPlaceItem {
   id: string;
@@ -626,27 +546,7 @@ export function FilesApp({
     [reloadDir, undoCtx]
   );
 
-  const latestActionsRef = React.useRef<{
-    canGoUp: boolean;
-    handleGoUp: () => void;
-    navigate: (delta: number) => void;
-    handleNewFolder: () => void;
-    handleNewTextFile: () => void;
-    stepZoom: (delta: number) => void;
-    openSelected: () => void;
-    openShown: (id: string) => boolean;
-    cutSelected: () => void;
-    copySelected: () => void;
-    pasteClipboard: () => void;
-    duplicateSelected: () => void;
-    compressSelected: () => void;
-    renameSelected: () => void;
-    trashSelected: () => void;
-    requestPermanentDeleteSelected: () => void;
-    ejectCurrentDrive: () => void;
-    /** Files dropped on this window from elsewhere (it runs on its own). */
-    dropPaths: (paths: readonly string[], copy: boolean, dest?: string, appNames?: readonly string[]) => void;
-  }>({
+  const latestActionsRef = React.useRef<FilesActions>({
     dropPaths: () => {},
     canGoUp: false,
     handleGoUp: () => {},
@@ -667,207 +567,28 @@ export function FilesApp({
     ejectCurrentDrive: () => {},
   });
 
-  React.useEffect(() => {
-    if (!windowId || focusedWindowId !== windowId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        editingLocation ||
-        renamingId ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "l") {
-          e.preventDefault();
-          locationInput?.select();
-        }
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "l") {
-        e.preventDefault();
-        setEditingLocation(true);
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "h"
-      ) {
-        e.preventDefault();
-        setShowHidden((prev) => !prev);
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "f"
-      ) {
-        e.preventDefault();
-        setEditingLocation(false);
-        setSearchOpen((prev) => {
-          const next = !prev;
-          if (!next) setSearchQuery("");
-          return next;
-        });
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "x" &&
-        selectedIds.length > 0 &&
-        !isTrashView &&
-        !isVirtualView
-      ) {
-        e.preventDefault();
-        setVfsClipboard({ mode: "cut", paths: topmostPaths(selectedIds) });
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "c" &&
-        selectedIds.length > 0 &&
-        !isTrashView
-      ) {
-        e.preventDefault();
-        setVfsClipboard({ mode: "copy", paths: topmostPaths(selectedIds) });
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y") &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
-      ) {
-        e.preventDefault();
-        if (e.key.toLowerCase() === "y" || e.shiftKey) void redoFileOperation();
-        else void undoFileOperation();
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "v" &&
-        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
-      ) {
-        e.preventDefault();
-        handlePasteItems();
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === "d" &&
-        selectedIds.length > 0 &&
-        !isTrashView &&
-        !isVirtualView
-      ) {
-        e.preventDefault();
-        handleDuplicateItems(selectedIds.map((p) => ({ id: p, path: p })));
-      } else if (
-        ((e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "Enter") ||
-          e.key === "F2") &&
-        selectedIds.length === 1 &&
-        !isTrashView &&
-        !isVirtualView
-      ) {
-        e.preventDefault();
-        setRenamingId(selectedIds[0]);
-      } else if (
-        e.key === "Enter" &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        selectedIds.length === 1 &&
-        !(e.target as HTMLElement | null)?.closest('[role="grid"], [role="treegrid"]')
-      ) {
-        if (latestActionsRef.current.openShown(selectedIds[0])) e.preventDefault();
-      } else if (
-        e.key === "Delete" &&
-        e.shiftKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        selectedIds.length > 0 &&
-        !isVirtualView
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.requestPermanentDeleteSelected();
-      } else if (
-        ((e.key === "Delete" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) ||
-          (e.key === "Backspace" && e.metaKey && !e.shiftKey && !e.ctrlKey && !e.altKey)) &&
-        selectedIds.length > 0
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.trashSelected();
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === "n" &&
-        !isTrashView &&
-        !isVirtualView
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.handleNewFolder();
-      } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        if (e.key === "ArrowUp" && latestActionsRef.current.canGoUp) {
-          e.preventDefault();
-          latestActionsRef.current.handleGoUp();
-        } else if (e.key === "ArrowLeft") {
-          e.preventDefault();
-          latestActionsRef.current.navigate(-1);
-        } else if (e.key === "ArrowRight") {
-          e.preventDefault();
-          latestActionsRef.current.navigate(1);
-        }
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key === "1"
-      ) {
-        e.preventDefault();
-        setViewMode("grid");
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key === "2"
-      ) {
-        e.preventDefault();
-        setViewMode("list");
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        (e.key === "=" || e.key === "+")
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.stepZoom(1);
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key === "-"
-      ) {
-        e.preventDefault();
-        latestActionsRef.current.stepZoom(-1);
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === "i"
-      ) {
-        e.preventDefault();
-        setInfoPaneOpen((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [
-    setShowHidden,
-    setViewMode,
-    clipboard,
-    currentPath,
-    editingLocation,
-    locationInput,
-    setEditingLocation,
-    focusedWindowId,
-    handleDuplicateItems,
-    handlePasteItems,
+  useFilesShortcuts({
+    windowId,
     isTrashView,
     isVirtualView,
-    renamingId,
-    selectedIds,
-    windowId,
+    clipboard,
+    latestActionsRef,
+    setEditingLocation,
     setInfoPaneOpen,
-  ]);
+    setSearchOpen,
+    setSearchQuery,
+    setShowHidden,
+    setViewMode,
+    focusedWindowId,
+    editingLocation,
+    locationInput,
+    renamingId,
+    setRenamingId,
+    selectedIds,
+    currentPath,
+    handleDuplicateItems,
+    handlePasteItems,
+  });
 
   React.useEffect(() => {
     if (!searchOpen) return;
@@ -1601,580 +1322,80 @@ export function FilesApp({
     },
   };
 
-  React.useEffect(() => {
-    if (!windowId) return;
-    const hasSel = selectedItems.length > 0;
-    const hasSingleSel = selectedItems.length === 1;
-    const canModifyDir = !isTrashView && !isVirtualView;
-    const hasClip = Boolean(clipboard && clipboard.paths.length > 0);
-    publishWindowMenuState(windowId, {
-      "files:new-folder": { disabled: !canModifyDir },
-      "files:new-text-file": { disabled: !canModifyDir },
-      "files:open": { disabled: !hasSingleSel },
-      "files:undo": { disabled: !undoLabel },
-      "files:redo": { disabled: !redoLabel },
-      "files:cut": { disabled: !hasSel || !canModifyDir },
-      "files:copy": { disabled: !hasSel || isTrashView },
-      "files:paste": { disabled: !hasClip || !canModifyDir },
-      "files:duplicate": { disabled: !hasSel || !canModifyDir },
-      "files:compress": { disabled: !hasSel || !canModifyDir || !archive.available },
-      "files:rename": { disabled: !hasSingleSel || !canModifyDir },
-      "files:trash": { disabled: !hasSel },
-      "files:eject": { disabled: !ejectableDrive },
-      "files:go-up": { disabled: !canGoUp },
-      "files:empty-trash": { disabled: !isTrashView || items.length === 0 },
-      "files:view-grid": { checked: viewMode === "grid" },
-      "files:view-list": { checked: viewMode === "list" },
-      "files:view-desktop": {
-        checked: viewMode === "desktop",
-        disabled: isTrashView || isVirtualView,
-        hidden: !settings.debugMode,
-      },
-      "files:sort-manual": { checked: sortBy === "manual", disabled: isAppsView || isDesktopView },
-      "files:sort-name": { checked: sortBy === "name", disabled: isAppsView || isDesktopView },
-      "files:sort-kind": { checked: sortBy === "kind", disabled: isAppsView || isDesktopView },
-      "files:sort-modified": { checked: sortBy === "modified", disabled: isAppsView || isDesktopView },
-      "files:sort-size": { checked: sortBy === "size", disabled: isAppsView || isDesktopView },
-      "files:sort-asc": { checked: sortDir === "asc", disabled: isAppsView || isDesktopView },
-      "files:sort-desc": { checked: sortDir === "desc", disabled: isAppsView || isDesktopView },
-      "files:zoom-in": { disabled: isDesktopView || activeZoomIndex >= maxZoomIndex },
-      "files:zoom-out": { disabled: isDesktopView || activeZoomIndex <= 0 },
-      "files:toggle-hidden": { checked: showHidden },
-      "files:toggle-info": { checked: infoPaneOpen },
-    });
-  }, [
-    activeZoomIndex,
-    canGoUp,
-    clipboard,
-    infoPaneOpen,
-    realFilesystem,
+  useFilesMenuBar({
+    windowId,
     isTrashView,
     isVirtualView,
-    items.length,
-    maxZoomIndex,
-    selectedItems.length,
-    showHidden,
-    undoLabel,
-    redoLabel,
+    clipboard,
+    latestActionsRef,
+    setEditingLocation,
+    setInfoPaneOpen,
+    setSearchOpen,
+    setSearchQuery,
+    setShowHidden,
+    setViewMode,
+    viewMode,
     sortBy,
     sortDir,
-    isAppsView,
-    isDesktopView,
-    ejectableDrive,
-    viewMode,
-    windowId,
-    settings.debugMode,
-    archive.available,
-  ]);
-
-  React.useEffect(() => {
-    if (!windowId) return;
-    const onAppAction = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ windowId?: string; actionId?: string }>
-      ).detail;
-      if (!detail?.actionId) return;
-      if (detail.windowId && detail.windowId !== windowId) return;
-      const dropped = parseDroppedPaths(detail.actionId);
-      if (dropped) {
-        latestActionsRef.current.dropPaths(dropped.paths, dropped.copy, dropped.dest, dropped.appNames);
-        return;
-      }
-      switch (detail.actionId) {
-        case "files:new-folder":
-          latestActionsRef.current.handleNewFolder();
-          break;
-        case "files:new-text-file":
-          latestActionsRef.current.handleNewTextFile();
-          break;
-        case "files:open":
-          latestActionsRef.current.openSelected();
-          break;
-        case "files:cut":
-          latestActionsRef.current.cutSelected();
-          break;
-        case "files:copy":
-          latestActionsRef.current.copySelected();
-          break;
-        case "files:paste":
-          latestActionsRef.current.pasteClipboard();
-          break;
-        case "files:duplicate":
-          latestActionsRef.current.duplicateSelected();
-          break;
-        case "files:compress":
-          latestActionsRef.current.compressSelected();
-          break;
-        case "files:rename":
-          latestActionsRef.current.renameSelected();
-          break;
-        case "files:eject":
-          latestActionsRef.current.ejectCurrentDrive();
-          break;
-        case "files:trash":
-          latestActionsRef.current.trashSelected();
-          break;
-        case "files:undo":
-          void undoFileOperation();
-          break;
-        case "files:redo":
-          void redoFileOperation();
-          break;
-        case "files:go-up":
-          if (latestActionsRef.current.canGoUp) {
-            latestActionsRef.current.handleGoUp();
-          }
-          break;
-        case "files:edit-location":
-          setEditingLocation(true);
-          break;
-        case "files:find":
-          setEditingLocation(false);
-          setSearchOpen((prev) => {
-            const next = !prev;
-            if (!next) setSearchQuery("");
-            return next;
-          });
-          break;
-        case "files:empty-trash":
-          if (isTrashView && items.length > 0) {
-            setConfirmAction({ kind: "empty-trash" });
-          }
-          break;
-        case "files:view-grid":
-          setViewMode("grid");
-          break;
-        case "files:view-list":
-          setViewMode("list");
-          break;
-        case "files:view-desktop":
-          setViewMode("desktop");
-          break;
-        case "files:sort-manual":
-          setSortBy("manual");
-          setViewMode("grid");
-          break;
-        case "files:sort-name":
-          setSortBy("name");
-          break;
-        case "files:sort-kind":
-          setSortBy("kind");
-          break;
-        case "files:sort-modified":
-          setSortBy("modified");
-          break;
-        case "files:sort-size":
-          setSortBy("size");
-          break;
-        case "files:sort-asc":
-          setSortDir("asc");
-          break;
-        case "files:sort-desc":
-          setSortDir("desc");
-          break;
-        case "files:zoom-in":
-          latestActionsRef.current.stepZoom(1);
-          break;
-        case "files:zoom-out":
-          latestActionsRef.current.stepZoom(-1);
-          break;
-        case "files:toggle-hidden":
-          setShowHidden((v) => !v);
-          break;
-        case "files:toggle-info":
-          setInfoPaneOpen((v) => !v);
-          break;
-      }
-    };
-    window.addEventListener("piloti:app-action", onAppAction);
-    return () => window.removeEventListener("piloti:app-action", onAppAction);
-  }, [
-    setEditingLocation,
-    setShowHidden,
+    showHidden,
     setSortBy,
     setSortDir,
-    setViewMode,
+    selectedItems,
+    items,
+    undoLabel,
+    redoLabel,
+    infoPaneOpen,
+    archive,
+    ejectableDrive,
+    canGoUp,
+    isAppsView,
+    isDesktopView,
+    activeZoomIndex,
+    maxZoomIndex,
     currentPath,
     piloti,
     realFilesystem,
-    isTrashView,
-    items.length,
+    debugMode: settings.debugMode,
     reloadDir,
-    windowId,
-    setInfoPaneOpen,
-  ]);
+    setConfirmAction,
+  });
 
   const bgMenuElement = bgMenu ? (
-    <PointMenu x={bgMenu.x} y={bgMenu.y} onClose={() => setBgMenu(null)}>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setBgMenu(null);
-            handleNewFolder();
-          }}
-          className={cn(
-            MENU_ITEM_CLASS,
-            "w-full text-left hover:bg-ui-menu-highlight"
-          )}
-        >
-          {_("New Folder")}
-        </button>
-        <PointSubmenu label={_("New…")}>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setBgMenu(null);
-                  handleNewTextFile();
-                }}
-                className={cn(
-                  MENU_ITEM_CLASS,
-                  "w-full text-left hover:bg-ui-menu-highlight"
-                )}
-              >
-                {_("New Text File")}
-              </button>
-              {templates.length > 0 && (
-                <>
-                  <div className={MENU_SEPARATOR_CLASS} />
-                  {templates.map((tmpl) => {
-                    const label = tmpl.name.replace(/\.[a-z0-9]+$/i, "") || tmpl.name;
-                    return (
-                      <button
-                        key={tmpl.path}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setBgMenu(null);
-                          handleNewFromTemplate(tmpl);
-                        }}
-                        className={cn(
-                          MENU_ITEM_CLASS,
-                          "w-full text-left hover:bg-ui-menu-highlight"
-                        )}
-                      >
-                        <span className="truncate">{_(label)}</span>
-                      </button>
-                    );
-                  })}
-                </>
-              )}
-        </PointSubmenu>
-        {clipboard && clipboard.paths.length > 0 ? (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setBgMenu(null);
-              handlePasteItems();
-            }}
-            className={cn(
-              MENU_ITEM_CLASS,
-              "w-full text-left hover:bg-ui-menu-highlight"
-            )}
-          >
-            {_("Paste")}
-          </button>
-        ) : (
-          <button
-            type="button"
-            role="menuitem"
-            disabled
-            className={cn(
-              MENU_ITEM_CLASS,
-              "w-full text-left disabled:pointer-events-none disabled:opacity-40"
-            )}
-          >
-            {_("Paste")}
-          </button>
-        )}
-        <div className={MENU_SEPARATOR_CLASS} />
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            setBgMenu(null);
-            launchApp("terminal", { payload: currentPath, forceNew: true });
-          }}
-          className={cn(
-            MENU_ITEM_CLASS,
-            "w-full text-left hover:bg-ui-menu-highlight"
-          )}
-        >
-          {_("Open in Terminal")}
-        </button>
-    </PointMenu>
+    <FolderBackgroundMenu
+      at={bgMenu}
+      templates={templates}
+      canPaste={Boolean(clipboard && clipboard.paths.length > 0)}
+      onClose={() => setBgMenu(null)}
+      onNewFolder={handleNewFolder}
+      onNewTextFile={handleNewTextFile}
+      onNewFromTemplate={handleNewFromTemplate}
+      onPaste={handlePasteItems}
+      onOpenTerminal={() => launchApp("terminal", { payload: currentPath, forceNew: true })}
+    />
   ) : null;
 
   const cutPaths = React.useMemo(
     () => (clipboard?.mode === "cut" ? new Set(clipboard.paths) : undefined),
     [clipboard],
   );
-  const isMultiSelection = infoPaneOpen && selectedItems.length > 1;
-  const inspectedItem =
-    infoPaneOpen && selectedIds.length === 1
-      ? shownItems.find((i) => i.id === selectedIds[0])
-      : null;
-  const inspectedDirTarget =
-    infoPaneOpen &&
-    !isMultiSelection &&
-    !isVirtualListing &&
-    !isTrashView &&
-    (!inspectedItem || inspectedItem.kind === "directory")
-      ? (inspectedItem ? inspectedItem.path : currentPath)
-      : null;
-  const [dirSize, setDirSize] = React.useState<{
-    path: string;
-    bytes: number;
-    truncated: boolean;
-  } | null>(null);
-  React.useEffect(() => {
-    if (!inspectedDirTarget) {
-      setDirSize(null);
-      return;
-    }
-    const controller = new AbortController();
-    setDirSize(null);
-    void computeFolderSize(piloti.vfs, inspectedDirTarget, {
-      signal: controller.signal,
-    }).then((res) => {
-      if (!controller.signal.aborted) {
-        setDirSize({
-          path: inspectedDirTarget,
-          bytes: res.bytes,
-          truncated: res.truncated,
-        });
-      }
-    });
-    return () => controller.abort();
-  }, [inspectedDirTarget, piloti.vfs]);
-  const statPath = inspectedItem
-    ? (inspectedItem.path ?? inspectedItem.id)
-    : isVirtualListing || isMultiSelection
-      ? null
-      : currentPath;
-  const inspectedStat = useVfsStat(infoPaneOpen ? statPath : null).data;
-  const inspectedInfo = useVfsFileInfo(infoPaneOpen ? statPath : null).data;
-  const inspectedThumbnail =
-    useThumbnail(
-      inspectedItem?.path ?? "",
-      inspectedItem?.name ?? "",
-      inspectedItem?.kind ?? "directory",
-      inspectedItem?.modifiedMs,
-      Boolean(inspectedItem) && !inspectedItem?.thumbnailUrl,
-    ) ?? inspectedItem?.thumbnailUrl;
-  const inspectedChildren = useVfsList(
-    inspectedItem?.kind === "directory" ? (inspectedItem.path ?? null) : null,
-  ).data;
-
-  const infoPaneNode = infoPaneOpen
-    ? (() => {
-        if (isMultiSelection) {
-          let fileCount = 0;
-          let folderCount = 0;
-          let knownBytes = 0;
-          for (const item of selectedItems) {
-            if (item.kind === "directory") {
-              folderCount += 1;
-            } else {
-              fileCount += 1;
-              if (typeof item.size === "number") knownBytes += item.size;
-            }
-          }
-          const multiKind =
-            fileCount > 0 && folderCount > 0
-              ? _("%d files, %d folders", fileCount, folderCount)
-              : folderCount > 0
-                ? _("%d folders", folderCount)
-                : _("%d files", fileCount);
-          const multiSize =
-            folderCount === 0
-              ? formatFileSize(knownBytes)
-              : fileCount > 0
-                ? `${formatFileSize(knownBytes)} (+)`
-                : "—";
-          return (
-            <InfoPane pane={infoPane}>
-              <InfoPaneHeader
-                icon={
-                  <ThemeFolderIcon
-                    accentColor={settings.accentColor}
-                    opened={false}
-                    pathOrName={currentPath}
-                  />
-                }
-                title={_("%d items selected", selectedItems.length)}
-                subtitle={
-                  <NicePathLabel path={currentPath} className="justify-center" />
-                }
-                detail={multiSize !== "—" ? `${multiKind} · ${multiSize}` : multiKind}
-              />
-              <InfoPaneRows>
-                <InfoPaneRow label={_("Size")} value={multiSize} />
-              </InfoPaneRows>
-            </InfoPane>
-          );
-        }
-        const inspectedPath =
-          inspectedItem?.path ??
-          (!isVirtualView && !isTrashView ? currentPath : undefined);
-        const inspectedEmblems = inspectedPath
-          ? getEmblems(inspectedPath)
-          : [];
-        const displayName = inspectedItem?.name ?? _(currentTitle);
-        const displayKind = inspectedItem
-          ? inspectedItem.kind === "directory"
-            ? _("Folder")
-            : inspectedItem.name.includes(".")
-              ? _("%s File", inspectedItem.name.split(".").pop()?.toUpperCase() ?? "")
-              : _("File")
-          : _("Folder");
-        const childCount = inspectedItem
-          ? inspectedChildren?.filter((e) => !e.name.startsWith(".")).length
-          : isReading
-            ? undefined
-            : shownItems.length;
-        const folderBytesLabel =
-          dirSize && dirSize.path === inspectedDirTarget
-            ? `${formatFileSize(dirSize.bytes)}${dirSize.truncated ? "+" : ""}`
-            : null;
-        const displaySize =
-          !inspectedItem || inspectedItem.kind === "directory"
-            ? childCount !== undefined
-              ? folderBytesLabel
-                ? `${folderBytesLabel} (${itemCount(childCount)})`
-                : itemCount(childCount)
-              : (folderBytesLabel ?? "—")
-            : inspectedStat?.size !== undefined
-              ? formatFileSize(inspectedStat.size)
-              : "—";
-        const dateLabel = (ms: number | undefined) =>
-          ms
-            ? new Date(ms).toLocaleString(
-                getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
-                { dateStyle: "medium", timeStyle: "short" },
-              )
-            : "—";
-        const modifiedLabel = dateLabel(inspectedInfo?.modifiedMs ?? inspectedStat?.modifiedMs);
-        const openedLabel = dateLabel(inspectedInfo?.accessedMs);
-        const createdLabel = dateLabel(inspectedInfo?.createdMs);
-        const emblemOrder: readonly EmblemId[] = [
-          "favorite",
-          "important",
-          "work",
-          "personal",
-        ];
-        return (
-          <InfoPane pane={infoPane}>
-            <InfoPaneHeader
-              icon={
-                <div className="relative [&>:first-child]:size-full">
-                {inspectedItem?.kind === "file" && inspectedThumbnail ? (
-                  <ThumbnailFrame url={inspectedThumbnail} />
-                ) : !inspectedItem || inspectedItem.kind === "directory" ? (
-                  <ThemeFolderIcon
-                    accentColor={settings.accentColor}
-                    opened={false}
-                    pathOrName={inspectedItem?.path ?? currentPath}
-                  />
-                ) : (
-                  <DynamicFileIcon
-                    accentColor={settings.accentColor}
-                    name={inspectedItem.name}
-                    iconCandidates={inspectedItem.iconCandidates}
-                    isEmpty={inspectedItem.isEmpty}
-                  />
-                )}
-                <EmblemBadges emblems={inspectedEmblems} />
-                </div>
-              }
-              title={displayName}
-              subtitle={
-                <NicePathLabel
-                  path={inspectedItem?.path ?? currentPath}
-                  className="justify-center"
-                />
-              }
-              detail={`${displayKind} · ${displaySize}`}
-            />
-            <InfoPaneRows>
-              <InfoPaneRow label={_("Size")} value={displaySize} />
-              <InfoPaneRow label={_("Opened")} value={openedLabel} />
-              <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
-              <InfoPaneRow label={_("Created")} value={createdLabel} />
-              {inspectedItem?.kind === "file" &&
-                // Only the demo counts opens.
-                Boolean(inspectedItem.accessCount) && (
-                  <InfoPaneRow label={_("Opens")} value={inspectedItem.accessCount} />
-                )}
-            </InfoPaneRows>
-            {inspectedPath &&
-              !isTrashView &&
-              !isVirtualView &&
-              inspectedItem?.kind === "file" && (
-                <InfoPaneFilePreview
-                  path={inspectedPath}
-                  name={inspectedItem.name}
-                  thumbnailUrl={inspectedThumbnail}
-                  piloti={piloti}
-                  systemServices={realFilesystem}
-                />
-              )}
-            {inspectedPath && !isTrashView && (
-              <InfoPaneSection title={_("Tags")}>
-                <div className="flex flex-wrap gap-1 px-2.5">
-                  {emblemOrder.map((emblem) => {
-                    const meta = EMBLEM_META[emblem];
-                    const active = inspectedEmblems.includes(emblem);
-                    const Icon =
-                      emblem === "favorite"
-                        ? LucideStarIcon
-                        : emblem === "important"
-                          ? AlertCircleIcon
-                          : emblem === "work"
-                            ? BriefcaseIcon
-                            : TagIcon;
-                    return (
-                      <button
-                        key={emblem}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          toggleEmblem(inspectedPath, emblem);
-                          reloadDir();
-                        }}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-ui-small font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
-                          meta.colorClass,
-                          active
-                            ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
-                            : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            "size-3.5",
-                            emblem === "favorite" && active && "fill-current"
-                          )}
-                        />
-                        {_(meta.label)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </InfoPaneSection>
-            )}
-            {inspectedPath && !isTrashView && !isVirtualView && (
-              <InfoPanePermissions
-                path={inspectedPath}
-                isFolder={!inspectedItem || inspectedItem.kind === "directory"}
-              />
-            )}
-          </InfoPane>
-        );
-      })()
-    : null;
+  const infoPaneNode = infoPaneOpen ? (
+    <FilesInfoPane
+      pane={infoPane}
+      currentPath={currentPath}
+      currentTitle={currentTitle}
+      selectedIds={selectedIds}
+      selectedItems={selectedItems}
+      shownItems={shownItems}
+      isVirtualListing={isVirtualListing}
+      isVirtualView={isVirtualView}
+      isTrashView={isTrashView}
+      isReading={isReading}
+      accentColor={settings.accentColor}
+      piloti={piloti}
+      realFilesystem={realFilesystem}
+      reloadDir={reloadDir}
+    />
+  ) : null;
 
   return (
     <AppSplitView
