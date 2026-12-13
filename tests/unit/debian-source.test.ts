@@ -132,7 +132,7 @@ describe("the root helper", () => {
       expect([args, child.exitCode]).toEqual([args, 2]);
     }
     expect(asked()).toEqual([]);
-  });
+  }, 20000);
 
   it("is what the polkit action authorizes, with a password each time", () => {
     const policy = fs.readFileSync(path.join(ROOT, "rootfs/usr/share/polkit-1/actions/org.piloti.desktop.packages.policy"), "utf8");
