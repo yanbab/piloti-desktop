@@ -558,8 +558,29 @@ export function WindowManager() {
    * (About Computer). The views are portalled (`SurfacePortal`), so their
    * events do not pass the window's own handler: both call this.
    */
-  const raiseOnPress = (win: { id: string; zIndex: number }) => {
+  const raiseOnPress = (win: { id: string; zIndex: number; waylandAppId?: string }) => {
     if (focusedWindowId !== win.id || win.zIndex < currentTopZ()) focusWindow(win.id);
+    if (win.waylandAppId && compositor) keyboardBackOnRelease(win.id, win.waylandAppId);
+  };
+
+  // A press on the header the shell draws gives the shell the keyboard, after
+  // this handler has run: the native window takes it back on release. Not from
+  // a button or a menu, which keep it or act on the window.
+  const keyboardBackOnRelease = (windowId: string, appId: string) => {
+    const stop = () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointerdown", stop, true);
+    };
+    const release = (e: PointerEvent) => {
+      stop();
+      if ((e.target as Element).closest?.('button, [role="menu"]')) return;
+      window.setTimeout(() => {
+        if (windowsRef.current.some((w) => w.id === windowId && !w.minimized)) piloti.windows.focus(appId);
+      }, 50);
+    };
+    window.addEventListener("pointerup", release, true);
+    // A release the shell never hears of must not act on a later one.
+    window.addEventListener("pointerdown", stop, true);
   };
 
   const dockPosition = settings.dockPosition ?? "bottom";
