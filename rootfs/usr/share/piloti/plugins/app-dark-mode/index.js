@@ -16,6 +16,7 @@ export function activate(ctx) {
   ctx.windows.addMenuItem({
     id: "toggle",
     label: "Toggle Dark Mode",
+    checked: isDark,
     onSelect: (windowId) => {
       const appId = appOf(windowId);
       if (!appId) return;

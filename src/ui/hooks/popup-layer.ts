@@ -20,12 +20,23 @@ let current: Holder | null = null;
 const layerListeners = new Set<(open: boolean) => void>();
 const notifyLayer = () => layerListeners.forEach((l) => l(current !== null));
 
+let switchTimer = 0;
+
 /** Registers an open surface, closing the previous one. Returns a release. */
 export function openPopupSurface(close: () => void): () => void {
   const previous = current;
   const token = Symbol("popup-surface");
   current = { token, close };
-  if (previous) previous.close();
+  if (previous) {
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.popupSwitching = "true";
+      window.clearTimeout(switchTimer);
+      switchTimer = window.setTimeout(() => {
+        delete document.documentElement.dataset.popupSwitching;
+      }, 50);
+    }
+    previous.close();
+  }
   notifyLayer();
   return () => {
     if (current?.token !== token) return;

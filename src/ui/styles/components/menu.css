@@ -30,7 +30,9 @@
   .ui-menu {
     transition: opacity var(--fx-duration-fade) var(--fx-ease-fade);
   }
-  .ui-menu[data-starting-style] {
+  .ui-menu[data-starting-style],
+  .ui-menu[data-instant],
+  :root[data-popup-switching] .ui-menu {
     opacity: 1;
     transition: none;
   }

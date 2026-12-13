@@ -40,7 +40,7 @@
   }
 
   .ui-button:where([data-variant="destructive"]) {
-    background-color: var(--ui-red);
+    background-color: var(--ui-destructive, var(--ui-red));
     color: #fff;
   }
   .ui-button:where([data-variant="destructive"]):active {
@@ -54,7 +54,7 @@
 
   .ui-button:where([data-variant="tinted"]) {
     background-color: color-mix(in oklab, var(--ui-accent) 20%, transparent);
-    color: var(--ui-accent);
+    color: var(--ui-link);
   }
   .ui-button:where([data-variant="tinted"]):active {
     background-color: color-mix(in oklab, var(--ui-accent) 30%, transparent);

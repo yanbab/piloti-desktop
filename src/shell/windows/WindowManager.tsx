@@ -1,7 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import { dockReach, resolveEffectiveZIndices } from "@/core/windows/tiling";
-import { WorkspaceTransition } from "@/shell/windows/WorkspaceTransition";
+import { WorkspaceTransition, useWorkspaceSwitch } from "@/shell/windows/WorkspaceTransition";
 import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
@@ -630,16 +630,20 @@ export function WindowManager() {
   React.useEffect(() => {
     setWorkArea(workArea);
   }, [workArea]);
+  const outgoingWorkspace = useWorkspaceSwitch(settings.activeWorkspace, workspaceStageRef);
   const overviewLayouts = React.useMemo(() => {
     if (!overviewOpen || typeof window === "undefined") return null;
     const stage = { width: window.innerWidth, height: window.innerHeight - 30 };
-    return computeOverviewWindowLayouts(
-      workspaceWindows,
-      stage.width,
-      stage.height,
-      overviewFrameOf(workArea, stage),
-    );
-  }, [overviewOpen, workspaceWindows, workArea]);
+    const frame = overviewFrameOf(workArea, stage);
+    const map = computeOverviewWindowLayouts(workspaceWindows, stage.width, stage.height, frame);
+    if (outgoingWorkspace && outgoingWorkspace.workspace !== settings.activeWorkspace) {
+      const outgoingWins = windows.filter((w) => !w.pinned && w.workspace === outgoingWorkspace.workspace);
+      for (const [id, layout] of computeOverviewWindowLayouts(outgoingWins, stage.width, stage.height, frame)) {
+        map.set(id, layout);
+      }
+    }
+    return map;
+  }, [overviewOpen, workspaceWindows, windows, outgoingWorkspace, settings.activeWorkspace, workArea]);
   React.useEffect(() => {
     pruneWindowPresentations(new Set(windows.map((w) => w.id)));
   }, [windows]);
@@ -887,11 +891,18 @@ export function WindowManager() {
         ref={workspaceStageRef}
         // Shell windows outside the window list (About Computer) join it here.
         data-window-stage=""
+        style={outgoingWorkspace ? { willChange: "transform" } : undefined}
         className="pointer-events-none absolute inset-0 z-[1] [&>*]:pointer-events-auto"
       >
         {renderedWindows.map((win) => {
-          const isActiveWorkspace = Boolean(win.pinned) || win.workspace === settings.activeWorkspace;
-          const isFocused = isActiveWorkspace && focusedWindowId === win.id;
+          const isPinned = Boolean(win.pinned);
+          const isOutgoing =
+            outgoingWorkspace !== null &&
+            !isPinned &&
+            win.workspace === outgoingWorkspace.workspace &&
+            win.workspace !== settings.activeWorkspace;
+          const isActiveWorkspace = isPinned || win.workspace === settings.activeWorkspace || isOutgoing;
+          const isFocused = !isOutgoing && isActiveWorkspace && focusedWindowId === win.id;
           const isCsd = isClientFrame(win);
           const isWaylandSurface = Boolean(win.waylandAppId) && compositor;
           const ovLayout =
@@ -910,7 +921,7 @@ export function WindowManager() {
             )
             : undefined;
 
-          return (
+          const frame = (
             <WindowFrame
               key={win.id}
               api={api}
@@ -939,10 +950,22 @@ export function WindowManager() {
               closing={closingWindowIds.has(win.id)}
               dark={appSettingsVersion >= 0 && getAppSetting(win.appId, "color-scheme") === "dark"}
               // Other workspaces, and windows still coming back: no style, layout or paint of the content.
-              deferred={!isActiveWorkspace || Boolean(revealedIds && !revealedIds.has(win.id))}
+              deferred={!isActiveWorkspace || (!isOutgoing && Boolean(revealedIds && !revealedIds.has(win.id)))}
               modifierGrab={modifierGrabActive && !altTabOpen}
             />
           );
+          if (isOutgoing) {
+            return (
+              <div
+                key={win.id}
+                className="pointer-events-none! absolute inset-0 [&>*]:pointer-events-none"
+                style={{ transform: `translateX(${outgoingWorkspace.offsetPercent}%)` }}
+              >
+                {frame}
+              </div>
+            );
+          }
+          return frame;
         })}
       </div>
       {/* Every window's view, and every web tab's, rendered once whatever

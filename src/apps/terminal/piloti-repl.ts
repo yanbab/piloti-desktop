@@ -172,7 +172,7 @@ export function parseCommand(line: string, scope: Record<string, unknown>) {
 
 const LITERAL = /^(true|false|null|undefined|-?\d+(\.\d+)?)$/;
 
-const OPERATOR = /^([=(,?]|(\+|-|\*\*?|\/|%|<|>|<=|>=|!==?|&&|\|\||\?\?|in|instanceof)(\s|=|$))/;
+const OPERATOR = /^([=(,?]|([*/-]=|(\+|\*\*|%|<=?|>=?|!==?|&&|\|\||\?\?|in|instanceof)(\s|=)))/;
 const KEYWORDS = new Set(
   "async await break case catch class const continue debugger default delete do else false for function if import let new null return super switch this throw true try typeof undefined var void while with yield".split(" "),
 );

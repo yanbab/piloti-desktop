@@ -128,6 +128,7 @@ describe("piloti shell scripts, aliases, ls and top", () => {
     const shell = createShellCommands({ vfs: () => vfs, home: "/h" });
     const { aliases } = shell;
     expect(expandAliases("ll pics", aliases)).toBe("ls -la pics");
+    expect(expandAliases("ll /", aliases)).toBe("ls -la /");
     expect(expandAliases("more x", aliases)).toBe("cat x");
     expect(expandAliases("ll = 1", aliases)).toBe("ll = 1");
     await runLine("alias echo='echo hi'", { ...shell.commands }, { textCommands: new Set(["alias"]) });

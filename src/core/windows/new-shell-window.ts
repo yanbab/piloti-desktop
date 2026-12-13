@@ -51,7 +51,7 @@ export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
     builtinComponent: builtin,
     isolated: w.isolated,
     clientFrame: w.forceCsd ?? builtin !== "terminal",
-    workspace: clampWorkspace(remembered?.workspace ?? w.workspaces.active, w.workspaces.count),
+    workspace: clampWorkspace(w.workspaces.active, w.workspaces.count),
     position: bounds.position,
     size: bounds.size,
     minSize,

@@ -30,7 +30,7 @@ import { FileItemContextMenu, type FileItemContextMenuState } from "@/apps/files
 import { useFilesHost } from "@/ui/components/files-host";
 import { type IconGridItem, sortDesktopItems } from "@/core/files/desktop-icons";
 import { _ } from "@/core/util/i18n";
-import { UndoSnackbar } from "@/ui/components/ui/undo-snackbar";
+import { ConfirmDialog } from "@/ui/components/ui/confirm-dialog";
 import { EmptyState } from "@/ui/components/ui/empty-state";
 import { FileConflictDialog } from "@/ui/components/ui/file-conflict-dialog";
 import { onShellEvent } from "@/core/windows/shell-events";
@@ -1149,7 +1149,6 @@ export function FilesApp({
           onCancel={() => setConfirmAction(null)}
         />
       )}
-      <UndoSnackbar active={!windowId || focusedWindowId === windowId} />
     </AppSplitView>
   );
 }
