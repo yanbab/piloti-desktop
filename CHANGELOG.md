@@ -2,6 +2,41 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.31.0 — 2026-12-13
+
+Changes since v0.30.0.
+
+- `ed67de4d` Menus of the bar stay open when an app had the keyboard; a shared border pulled from the right keeps both windows tiled
+- `5c6f4aa7` Folders opened at once each get their window; keys typed after Super reach the Launcher; the home folder cannot be locked by a click
+- `0ca2f85d` Tests: leave the engine as the browser demo, so the file order does not matter
+- `5ca333b3` Failed hardware switches, launches and typed keys are logged
+- `7f5d3d5c` Window events: listeners and item drags use the typed bus too
+- `c5de3117` Remove unused exports and two unused packages
+- `ed8adb16` Launcher: placing and resizing in their own hook
+- `e8dadf8c` Window events: menu, desktop, Folders and module senders go through the typed bus
+- `ac172fcc` Windows: what opening a .desktop entry means is decided in core, tested
+- `97b3c318` Menu bar: capture signs, status icons and workspace dots in their own files
+- `8be648f7` Windows: closed, detached and moved Browser tabs in core, tested
+- `0c8a430d` Failures that went unseen are logged; setting a default app says when it fails
+- `3c179dac` Folders: the sidebar title stays whole beside the shell's buttons
+- `0a465ee9` A click or drag on a native window's header gives it the keyboard back
+- `c6e14796` Dock: folders and drops in their own hook; menu bar: exported menus and state apart
+- `551859c3` Launcher: matching and remembered searches in their own files, tested
+- `9c2202f7` Folders: shortcuts and menu bar commands, info pane and background menu in their own files
+- `46340dbf` Windows: external windows, client requests, Browser tabs and launching in their own hooks
+- `9099f4e9` Windows: opening an address and the tiled neighbor in core; a reopened Browser window brings back its tabs
+- `bc5363aa` Windows: focus, new-window placement, client requests and reopening in core, tested; a reopened Browser gets its page back
+- `656a69f9` System updates ask for the password: only apt-get update stays passwordless
+- `f8b36fe2` App Market: sources behind one interface (Flatpak, Debian), a System Packages page, what will change shown first, operations that queue
+- `620df1f5` System packages: a root helper for apt behind its own polkit action, asked each time
+- `38c6aa5a` Launcher: the calculator reads and writes 3,5, every Settings panel is found, in the desktop's language too
+- `17b2cb2a` Date & Time in Settings: time zone, time set from the network or by hand, 12 or 24 hours; the lock screen follows
+- `eaa84d23` App Market: a link waits for the running operation, dialogs keep the keyboard, apt and flatpak are read in English, permissions never shown for the wrong app
+- `084a2688` Calendar under the clock: month view from the keyboard, week and dates as the language writes them
+- `30868285` Clipboard history: Super+Shift+V or the Launcher, searched and pasted from the keyboard, images too
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.30.0 — 2026-12-12
 
 Changes since v0.29.0.
