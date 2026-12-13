@@ -19,60 +19,22 @@ import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { findMatchingWebApp } from "@/core/data/web-apps";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/ui/components/ui/dropdown-menu";
-import {
-  Menubar,
-  MenubarBadge,
-  MenubarCheckboxItem,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarSeparator, MenubarSub,
-  MenubarSubContent,
-  MenubarSubTrigger,
-  MenubarTrigger
-} from "@/ui/components/ui/menubar";
-import {
-  useApps,
-  useSystemActions,
-  useSystemBackendsSelector,
-  useWindowActions,
-  useWindowManagerSelector,
-  useDesktopSettings, useUpdateSettings
-} from "@/ui/context/DesktopStateContext";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/components/ui/dropdown-menu";
+import { Menubar, MenubarBadge, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { useApps, useSystemActions, useSystemBackendsSelector, useWindowActions, useWindowManagerSelector, useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { _ } from "@/core/util/i18n";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { useAltKey } from "@/ui/hooks/use-alt-key";
-import {
-  discoverRemoteGlobalMenu,
-  splitHelpActions,
-  type RemoteGlobalMenu,
-  type RemoteMenuEntry,
-} from "@/core/xdg/xdg-app-menu";
-import {
-  findShortcutMenus,
-  genericEditItems,
-  toKeyChord,
-  type ShortcutItem,
-} from "@/core/windows/shortcut-menus";
+import { discoverRemoteGlobalMenu, splitHelpActions, type RemoteGlobalMenu, type RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
+import { findShortcutMenus, genericEditItems, toKeyChord, type ShortcutItem } from "@/core/windows/shortcut-menus";
 import { typeKeyChord } from "@/platform/shared/system-commands";
 import { cn } from "@/core/util/utils";
 import { BAR_OVERFLOW_ATTRIBUTE, BAR_SECTION_ATTRIBUTE, useMenuOverflow } from "./use-menu-overflow";
 import { installSelectAll } from "@/core/windows/select-all";
-import type { WindowsContextValue } from "@/ui/context/WindowsContext";
-import { selectionEqual } from "@/ui/context/windows/window-manager-store";
 import { HelpMenuSearch } from "./HelpMenuSearch";
-import {
-  cleanMenuLabel,
-  collectRemoteMenuCommands,
-  type MenuCommand,
-} from "@/shell/menubar/menu-commands";
+import { cleanMenuLabel, collectRemoteMenuCommands, type MenuCommand } from "@/shell/menubar/menu-commands";
 import { buildIssueUrl } from "@/shell/menubar/app-help-links";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { ControlPanel, FloatingNotifications } from "./ControlPanel";
@@ -86,116 +48,12 @@ import { usePlugins } from "@/ui/context/PluginsContext";
 import { SystemTrayItem } from "./SystemTray";
 import { AppMenuItems, MenuShortcutLabel } from "@/ui/components/elements/AppMenuItems";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
+import { renderRemoteMenuItems } from "./remote-menu";
+import { menuBarStateEqual, selectMenuBarState } from "./menubar-state";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
 const NO_TRAY_ITEMS: ReturnType<typeof usePiloti>["tray"]["items"] = [];
-
-function renderRemoteMenuItems(
-  entries: readonly RemoteMenuEntry[],
-  computerModel: "mac" | "pc",
-): React.ReactNode {
-  const hasCheckable = entries.some(
-    (e) => e.kind !== "separator" && e.checked !== undefined,
-  );
-  return entries.map((entry) => {
-    if (entry.kind === "separator") {
-      return <MenubarSeparator key={entry.id} />;
-    }
-
-    if (entry.submenu && entry.submenu.length > 0) {
-      return (
-        <MenubarSub key={entry.id}>
-          <MenubarSubTrigger disabled={!entry.enabled} className={hasCheckable ? "pl-8" : undefined}>
-            {entry.label}
-          </MenubarSubTrigger>
-          <MenubarSubContent className="max-h-(--available-height) overflow-y-auto">
-            {renderRemoteMenuItems(entry.submenu, computerModel)}
-          </MenubarSubContent>
-        </MenubarSub>
-      );
-    }
-
-    if (entry.checked !== undefined) {
-      return (
-        <MenubarCheckboxItem
-          key={entry.id}
-          disabled={!entry.enabled}
-          checked={entry.checked}
-          onClick={() => void entry.activate?.()}
-        >
-          {entry.label}
-          {entry.shortcut && (
-            <MenuShortcutLabel shortcut={entry.shortcut} model={computerModel} />
-          )}
-        </MenubarCheckboxItem>
-      );
-    }
-
-    return (
-      <MenubarItem
-        key={entry.id}
-        disabled={!entry.enabled}
-        className={hasCheckable ? "pl-8" : undefined}
-        onClick={() => void entry.activate?.()}
-      >
-        {entry.label}
-        {entry.shortcut && (
-          <MenuShortcutLabel shortcut={entry.shortcut} model={computerModel} />
-        )}
-      </MenubarItem>
-    );
-  });
-}
-
-function selectMenuBarState(wm: WindowsContextValue) {
-  const fw = wm.focusedWindow;
-  return {
-    activeAppDef: wm.activeAppDef,
-    windows: wm.windows.map((w) => ({
-      id: w.id,
-      appId: w.appId,
-      title: w.title,
-      minimized: w.minimized,
-      workspace: w.workspace,
-    })),
-    focusedWindow: fw
-      ? {
-        id: fw.id,
-        appId: fw.appId,
-        title: fw.title,
-        maximized: fw.maximized,
-        browserUrl: fw.browserUrl,
-        iconUrl: fw.iconUrl,
-        waylandAppId: fw.waylandAppId,
-      }
-      : undefined,
-    focusedWindowId: wm.focusedWindowId,
-    launcherOpen: wm.launcherOpen,
-    controlPanelOpen: wm.controlPanelOpen,
-    overviewOpen: wm.overviewOpen,
-  };
-}
-
-type MenuBarState = ReturnType<typeof selectMenuBarState>;
-
-/** `activeAppDef` is rebuilt with fresh arrays on window changes; compare it by content. */
-function menuBarStateEqual(a: MenuBarState, b: MenuBarState): boolean {
-  if (a.activeAppDef !== b.activeAppDef) {
-    if (
-      a.activeAppDef.id !== b.activeAppDef.id ||
-      a.activeAppDef.name !== b.activeAppDef.name ||
-      a.activeAppDef.shortName !== b.activeAppDef.shortName ||
-      !selectionEqual(a.activeAppDef.menus, b.activeAppDef.menus)
-    ) {
-      return false;
-    }
-  }
-  return selectionEqual(
-    { ...a, activeAppDef: null },
-    { ...b, activeAppDef: null },
-  );
-}
 
 export const MenuBar = React.memo(function MenuBar() {
   countRender("MenuBar");
