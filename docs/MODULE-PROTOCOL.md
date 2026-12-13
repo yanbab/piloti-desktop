@@ -44,6 +44,7 @@ the module):
 
 | `type` | Fields | Meaning |
 |---|---|---|
+| `open` | `path` | to a window started in advance (its state says `waiting`): what to open, empty for nothing in particular |
 | `sync` | | the shell has just met this window: send the state again |
 | `action` | `actionId` | a menu action; the module hears it as the window event `piloti:app-action` |
 | `overlay` | `visible` | whether the shell lays its window controls over the module's titlebar |

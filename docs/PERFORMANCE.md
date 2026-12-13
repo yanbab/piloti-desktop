@@ -174,8 +174,25 @@ varies by 20 % from one run to the next.
   that drawing to end (200 ms). It is now in the first frame.
 - Sound, Wi-Fi, Bluetooth and zod are out of Folders' code (1109 to 978 KB).
 
-What is left, about: 50 ms to start, 120 for the process, 230 for the page,
-300 to load the code, 250 for settings and folder, 100 to draw.
+On a quieter VM the same code takes about 650 ms (24 openings): 260 until the
+page runs its first line, 120 to 200 to load the code, 100 for settings and folder,
+150 to draw. Compare only rounds run one after the other.
+
+Tried next, not kept:
+
+- Less code: reading the 978 KB takes 15 ms, running it 8, compiling it 100.
+  It is mostly React, menus and drag and drop, needed at once; moving the list
+  view and menus out would save 10 to 15 ms.
+- Reading settings and folder while the code loads: 648 to 622 ms (two rounds
+  each, alternated). Loading then takes 60 ms longer, with 2 processors.
+
+The rest is starting a process and a page, so **a Folders window is kept ready in
+advance** (`platform/shared/spare-module.ts`), drawn on the home folder and
+hidden: about 290 ms from the click to the content (26 openings) instead of 650.
+It takes 65 to 110 MB, and none is kept with less than 600 MB available. It
+starts 15 s after the session, then 4 s after each one taken. Most of what is
+left is the engine giving the page its size while the window's opening is drawn
+(no GPU in the VM).
 
 ## 1. What runs in the main shell process
 

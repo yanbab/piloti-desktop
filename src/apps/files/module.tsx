@@ -5,6 +5,7 @@ import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import type { Vfs } from "@/core/ports/vfs";
 import { PilotiQueryProvider, queryClient } from "@/platform/shared/query-client";
 import { prefetchVfsList } from "@/ui/hooks/use-vfs";
+import { GivenPath } from "@/apps/files/GivenPath";
 import { startFolder } from "@/apps/files/start-folder";
 import { watchDocumentFocus } from "@/apps/document-focus";
 import { FilesApp } from "@/apps/files/FilesApp";
@@ -28,6 +29,7 @@ const FOLDER_WAIT_MS = 150;
 
 export const start: AppMain = (root, domicile) => {
   let folderRead: Promise<void> = Promise.resolve();
+  let readFolder = (_path: string | null) => {};
   return (
   // The shell lays the window controls over the sidebar and header (`csd: true`
   // in core/data/app-modules.ts).
@@ -37,9 +39,12 @@ export const start: AppMain = (root, domicile) => {
     decorations: "host",
     // Read while the window starts, the folder is in its first drawing: asked
     // for after it, its answers would wait until that long drawing ends.
-    prepare: (vfs, path) => {
-      const folder = startFolder(path ?? undefined);
-      if (folder.startsWith("/")) folderRead = prefetchVfsList(queryClient, withModuleVfs(domicile, vfs) as never, folder);
+    prepare: (vfs, first) => {
+      readFolder = (path) => {
+        const folder = startFolder(path ?? undefined);
+        if (folder.startsWith("/")) folderRead = prefetchVfsList(queryClient, withModuleVfs(domicile, vfs) as never, folder);
+      };
+      readFolder(first);
     },
   }, async (module) => {
     const path = await module.takeOpenFile();
@@ -67,12 +72,24 @@ export const start: AppMain = (root, domicile) => {
       watchFocus: watchDocumentFocus,
     });
     const piloti = withModuleVfs(domicile, app.vfs);
-    await Promise.race([folderRead, new Promise((resolve) => setTimeout(resolve, FOLDER_WAIT_MS))]);
+    const folderThere = () => Promise.race([folderRead, new Promise<void>((resolve) => setTimeout(resolve, FOLDER_WAIT_MS))]);
+    await folderThere();
+    // Started in advance, on the home folder: then comes the one to open.
+    const given = module.given?.then(async (next) => {
+      if (next && next !== startFolder()) {
+        readFolder(next);
+        await folderThere();
+        return next;
+      }
+      return null;
+    });
     return () => (
       <DomicileProvider domicile={piloti as never}>
         <PilotiQueryProvider>
           <StandaloneFilesProvider host={host}>
-            <FilesApp initialPath={path ?? undefined} windowId={instance} />
+            <GivenPath first={path} given={given} onDrawn={() => module.publish({ ready: true })}>
+              {(open) => <FilesApp initialPath={open ?? undefined} windowId={instance} />}
+            </GivenPath>
           </StandaloneFilesProvider>
         </PilotiQueryProvider>
       </DomicileProvider>

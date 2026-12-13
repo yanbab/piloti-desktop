@@ -8,6 +8,7 @@ import { useFocusedWindow, useWindows } from "@domicile-desktop/react/windows";
 import { type WindowRequest } from "@domicile-desktop/sdk/window-state";
 import { APP_CATALOG } from "@/core/data/catalog";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
+import { useSpareModule } from "@/ui/context/windows/use-spare-module";
 import { restoreModuleWindows } from "@/ui/context/windows/restore-modules";
 import { DOCUMENT_SCOPED_APP_IDS } from "@/core/windows/spatial-window-bounds";
 import { tellModulesMoved } from "@/platform/shared/desktop-integration";
@@ -79,11 +80,13 @@ export function useWindowsValue(
   const displays = useDisplays();
   const waylandWindows = useWindows();
   const waylandFocused = useFocusedWindow();
-  const browserWindows =
-    useWatch(piloti.browser, "change", () => piloti.browser.windows) ?? NO_BROWSER_WINDOWS;
-
   const { settings, updateSettings } = settingsCtx;
   const { systemServices, realFilesystem, compositor } = useCapabilities();
+  const browserWindows = useSpareModule(
+    piloti,
+    useWatch(piloti.browser, "change", () => piloti.browser.windows) ?? NO_BROWSER_WINDOWS,
+    systemServices,
+  );
   const { takeScreenshot } = backendsCtx;
   const {
     installedXdgApps,

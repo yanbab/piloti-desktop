@@ -8,6 +8,7 @@ import {
   documentHash,
   MODULE_MOVES_DIR,
   MODULE_MOVES_FILE,
+  SPARE_REQUEST,
   type ModuleMove,
 } from "@/core/data/app-modules";
 import { baseName, joinPath, parentPath } from "@/core/ports/vfs";
@@ -167,11 +168,28 @@ export async function createAppModuleHost(
   );
   const watchDir = (dir: string, onChange: () => void) =>
     retainVfsWatch(vfs, `${home}/${dir}`, onChange);
+  // Menus: the app uses the same window events as in the shell, under the name
+  // the shell finds in this module's URL.
+  const instance = newModuleId();
+  const channel = createModuleChannel(domicile, instance);
+  const nameWindow = (document: string) => {
+    if (typeof window !== "undefined") history.replaceState(null, "", documentHash(document, instance));
+  };
+  /** Started in advance (`spare-module.ts`): what to open comes later, through this. */
+  let given: Promise<string | null> | null = null;
+  const waitForRequest = async (): Promise<string | null> => {
+    nameWindow(SPARE_REQUEST);
+    const path = await channel.waitForOpen();
+    nameWindow("");
+    return path;
+  };
   const takeRequest = async (): Promise<string | null> => {
     const request = `.cache/piloti/${appId}-open`;
     const path = (await readModuleText(files, request))?.trim() || null;
     if (path) await files.write(request, "").catch(() => {});
-    return path;
+    if (path !== SPARE_REQUEST) return path;
+    given = waitForRequest();
+    return null;
   };
   let openFile = prepare ? takeRequest() : null;
   // Read together: a window opens once all of them are in.
@@ -193,12 +211,10 @@ export async function createAppModuleHost(
   if (prepare) void openFile?.then((path) => prepare(vfs, path));
   setSettingsBackend(await ownSettings);
 
-  // Menus: the app uses the same window events as in the shell, under the name
-  // the shell finds in this module's URL.
-  const instance = newModuleId();
-  const channel = createModuleChannel(domicile, instance);
+  // Read by now in an app with `prepare`, and a window that waits has its name.
+  if (prepare) await openFile;
+  if (!given) nameWindow("");
   if (typeof window !== "undefined") {
-    history.replaceState(null, "", documentHash("", instance));
     window.addEventListener(MENU_STATE_EVENT, (e) => {
       const { windowId, state } = (e as CustomEvent).detail ?? {};
       if (windowId === instance) void channel.publish({ menu: state });
@@ -271,6 +287,11 @@ export async function createAppModuleHost(
     request: (request: ModuleRequest) => void channel.request(request),
     processes: domicile.processes,
     desktop,
+    /**
+     * Set in a window started in advance: it draws itself, then gets what to
+     * open here, and says itself when that is drawn (`ready`).
+     */
+    given: given as Promise<string | null> | null,
     watchDir,
     /** The file the shell asked this window to open, once. */
     takeOpenFile(): Promise<string | null> {
