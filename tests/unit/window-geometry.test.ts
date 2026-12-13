@@ -22,6 +22,8 @@ describe("moving and resizing", () => {
       tiled: "left",
     });
     expect(changedGeometry(window, { position: { x: 5, y: 5 } }).tiled).toBeNull();
+    // Resized by its left or top edge, the corner moves too: it stays in its half.
+    expect(changedGeometry({ ...window, tiled: "right" }, { position: { x: 5, y: 5 }, size }, true).tiled).toBe("right");
   });
 
   test("logs where a drag ends, once", async () => {

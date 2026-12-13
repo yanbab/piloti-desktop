@@ -9,7 +9,7 @@ function Popover({
   onOpenChange,
   ...props
 }: PopoverPrimitive.Root.Props) {
-  const state = usePopupSurfaceState({ open, defaultOpen, onOpenChange });
+  const state = usePopupSurfaceState({ open, defaultOpen, onOpenChange, hearsEarlyFocusOut: true });
   return <PopoverPrimitive.Root data-slot="popover" {...props} {...state} />;
 }
 

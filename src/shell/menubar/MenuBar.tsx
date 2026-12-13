@@ -48,6 +48,9 @@ import { CaptureIndicators } from "./CaptureIndicators";
 import { StatusIcons } from "./StatusIcons";
 import { WorkspaceDots } from "./WorkspaceDots";
 
+/** How late the view of an app can say that it took the keyboard. */
+const LATE_GUEST_FOCUS_MS = 400;
+
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
 const NO_TRAY_ITEMS: ReturnType<typeof usePiloti>["tray"]["items"] = [];
@@ -98,8 +101,19 @@ export const MenuBar = React.memo(function MenuBar() {
     // A click in an app's window gives it the keyboard, but its press never
     // reaches the shell: close the menu then.
     let stopWatching: (() => void) | undefined;
-    // A module's or web page's view only says that it took the focus.
-    const onGuestFocus = () => dismissOpenPopups();
+    // A module's or web page's view only says that it took the focus. It says so
+    // late: just after a menu opened, that is the click before the menu's.
+    let openedAt = 0;
+    const onGuestFocus = (event: Event) => {
+      if (performance.now() - openedAt > LATE_GUEST_FOCUS_MS) return dismissOpenPopups();
+      const { target } = event;
+      if (!(target instanceof HTMLElement)) return;
+      // Focusing its window again would close the Launcher and the control panel.
+      const id = target.closest("[data-window-id]")?.getAttribute("data-window-id");
+      if (id && id === focusedIdRef.current) event.stopPropagation();
+      // Still focused, a click in it would say nothing.
+      if (target === document.activeElement) target.blur();
+    };
     const stop = () => {
       document.removeEventListener(WEBVIEW_GUEST_FOCUS_EVENT, onGuestFocus, true);
       stopWatching?.();
@@ -109,6 +123,7 @@ export const MenuBar = React.memo(function MenuBar() {
       stop();
       clearTimeout(giveBack);
       if (open) {
+        openedAt = performance.now();
         // Already focused, a click in it would say nothing.
         const active = document.activeElement;
         if (active instanceof HTMLElement && active.tagName === "WEBVIEW") active.blur();

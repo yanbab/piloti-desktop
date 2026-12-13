@@ -712,13 +712,14 @@ export function useWindowsValue(
         });
       }
       geometryLogRef.current.add(windowId, targetWin?.appId || windowId, change);
-      patchWindow(windowId, (cur) => changedGeometry(cur, change));
+      patchWindow(windowId, (cur) => changedGeometry(cur, change, Boolean(patch.size)));
 
-      // Two windows side by side share a border: moving it resizes both.
-      if (targetWin?.tiled && change.size) {
+      // Two windows side by side share a border: moving it resizes both. Not when
+      // one is dragged out, which gives it its first size back.
+      if (targetWin?.tiled && patch.size) {
         const neighbor = tiledNeighbor(targetWin.tiled, targetWin.workspace, combinedWindows);
         const linked = neighbor && linkedResize(targetWin.tiled, targetWin, change, neighbor);
-        if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked));
+        if (neighbor && linked) patchWindow(neighbor.id, (cur) => changedGeometry(cur, linked, true));
       }
     },
     [

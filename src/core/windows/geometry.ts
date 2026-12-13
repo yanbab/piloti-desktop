@@ -31,14 +31,15 @@ export function allowedChange(
   };
 }
 
-/** The window after the change. Moving it takes it out of its half of the screen. */
+/** The window after the change. Moving it takes it out of its half of the screen; resizing it (`resized`) does not. */
 export const changedGeometry = (
   current: WindowPlacement,
   { position, size }: GeometryChange,
+  resized = false,
 ): Partial<WindowPlacement> => ({
   position: position ?? current.position,
   size: size ?? current.size,
-  tiled: position ? null : current.tiled,
+  tiled: position && !resized ? null : current.tiled,
 });
 
 /** Logs where windows end up, not every step of a drag. */
