@@ -116,7 +116,8 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
   pure logic in `core/windows/`. Where windows stand is one record per frame
   (`windows/frame-meta.ts`), what each frame holds is a layout tree of views
   (`core/windows/layout/`: tabs now, splits and the mosaic next). What a launch does is decided by
-  `core/windows/launch-plan.ts` (tested); the context carries it out.
+  `core/windows/launch-plan.ts`; `core/windows/launcher.ts` carries it out on
+  what the context lends it. Both are tested.
 - Startup notification (the dock bounce while an app starts) is a store in
   `core/apps/startup-notification.ts`. `launchDesktopCommand({ startup })`
   begins it, so every `.desktop` launch shows it whoever asked (Desktop, Dock,

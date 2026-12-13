@@ -1,31 +1,20 @@
-/** Opening apps, web addresses and files. */
-import { emitShellEvent } from "@/core/windows/shell-events";
-import { nextShellWindowNumber } from "./shell-window-id";
-import { launchDesktopCommand } from "@/platform/shared/system-commands";
-import { logAppLaunch } from "@/core/util/perf-log";
+/** Opening apps, web addresses and files: what `core/windows/launcher.ts` needs, from React and the engine. */
 import * as React from "react";
-import { usePiloti } from "@/platform/shared/piloti";
 import { AppReuse } from "@domicile-desktop/sdk/desktop/browser";
-import { APP_CATALOG } from "@/core/data/catalog";
-import { resolveAppModuleByUrl } from "@/core/data/app-modules";
-import { DOCUMENT_SCOPED_APP_IDS, lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds";
-import { openAppModule, sendToAppModule } from "@/platform/shared/desktop-integration";
+import { emitShellEvent } from "@/core/windows/shell-events";
+import { createLauncher, withNewWindow, type LaunchHost } from "@/core/windows/launcher";
 import { getRunIn } from "@/core/windows/run-mode";
-import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
-import { reopenOptions, type ClosedWindow } from "@/core/windows/closed-windows";
-import { shellLine } from "@/core/windows/command-line";
-import { planEntryLaunch, planFileLaunch } from "@/core/windows/entry-launch";
-import { planOpenUrl } from "@/core/windows/open-url";
-import { newShellWindow } from "@/core/windows/new-shell-window";
-import { type XdgDesktopEntry } from "xdg-desktop-entry";
+import type { ClosedWindow } from "@/core/windows/closed-windows";
+import { launchDesktopCommand } from "@/platform/shared/system-commands";
+import { openAppModule, sendToAppModule } from "@/platform/shared/desktop-integration";
+import { usePiloti } from "@/platform/shared/piloti";
 import { type AppsContextValue } from "../AppsContext";
 import { type SettingsContextValue } from "../SettingsContext";
-import { getEngine } from "@/core/ports/engine";
+import { nextShellWindowNumber } from "./shell-window-id";
 import type { DesktopWindowInstance } from "./types";
-import { BROWSER_DEMO_HOME_URL, BROWSER_HOME_URL, normalizeWebUrl } from "@/core/windows/browser-url";
+import type { LaunchApp } from "./use-browser-tabs";
 import { useStartupNotifications } from "./use-startup-notifications";
 import { nextZ } from "./z-order";
-import type { LaunchApp } from "./use-browser-tabs";
 
 /** What the window manager lends this hook. Its refs and setters never change. */
 export interface UseLaunchingHost {
@@ -42,7 +31,6 @@ export interface UseLaunchingHost {
   beginStartupNotification: ReturnType<typeof useStartupNotifications>["beginStartupNotification"];
   focusWindow: (windowId: string) => void;
   openBrowserTab: (windowId: string, rawUrl?: string) => void;
-  combinedWindows: DesktopWindowInstance[];
   combinedWindowsRef: React.MutableRefObject<DesktopWindowInstance[]>;
   setShellWindows: React.Dispatch<React.SetStateAction<DesktopWindowInstance[]>>;
   setFocusedWindowId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -55,260 +43,61 @@ export interface UseLaunchingHost {
 }
 
 export function useLaunching(host: UseLaunchingHost) {
-  const {
-    piloti,
-    compositor,
-    systemServices,
-    settings,
-    updateSettings,
-    screenWidth,
-    screenHeight,
-    installedXdgApps,
-    launchXdgEntry,
-    clearLaunchOverlays,
-    beginStartupNotification,
-    focusWindow,
-    openBrowserTab,
-    combinedWindows,
-    combinedWindowsRef,
-    setShellWindows,
-    setFocusedWindowId,
-    setMruIds,
-    launchAppRef,
-    closedWindowsRef,
-    pendingBrowserAppRef,
-    pendingWebTitlesRef,
-    reopenTabsRef,
-  } = host;
+  const { piloti } = host;
+  const launchHost: LaunchHost = {
+    windows: () => host.combinedWindowsRef.current,
+    settings: host.settings,
+    screen: { width: host.screenWidth, height: host.screenHeight },
+    programs: host.installedXdgApps,
+    runIn: getRunIn,
+    compositor: host.compositor,
+    systemServices: host.systemServices,
 
-  const repeatedRef = React.useRef(createRepeatGuard());
+    clearOverlays: host.clearLaunchOverlays,
+    notifyStart: host.beginStartupNotification,
+    nextWindowNumber: nextShellWindowNumber,
+    nextZ,
+    goToWorkspace: (workspace) => host.updateSettings({ activeWorkspace: workspace }),
 
-  const launchApp = React.useCallback(
-    (
-      appId: string,
-      options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean; inShell?: boolean }
-    ) => {
-      const definition = APP_CATALOG.find((a) => a.id === appId);
-      const plan = planLaunch(appId, options ?? {}, {
-        windows: combinedWindowsRef.current,
-        definition,
-        programs: installedXdgApps,
-        runIn: getRunIn,
-        systemServices: getEngine().capabilities.systemServices,
-        browserUrl:
-          normalizeWebUrl(options?.payload ?? "") ??
-          (!compositor ? BROWSER_DEMO_HOME_URL : BROWSER_HOME_URL),
-      });
-      if (plan.kind === "instead") {
-        launchAppRef.current?.(plan.appId, plan.options);
-        return;
-      }
-      clearLaunchOverlays();
-      logAppLaunch(appId, options?.payload);
-
-      switch (plan.kind) {
-        case "focus": {
-          // Applications is told about a link by message, not through the payload read at start.
-          const link = appId === "applications" ? options?.payload : undefined;
-          const { patch } = plan;
-          if (patch && !link) {
-            setShellWindows((prev) =>
-              prev.map((w) => (w.id === plan.windowId ? { ...w, ...patch } : w))
-            );
-          }
-          if (plan.openTab) openBrowserTab(plan.windowId, plan.openTab);
-          focusWindow(plan.windowId);
-          if (link) {
-            const open = combinedWindowsRef.current.find((w) => w.id === plan.windowId);
-            if (resolveAppModuleByUrl(open?.browserUrl)) {
-              void sendToAppModule(piloti, appId, link).catch((error) => console.warn("[Piloti] link not given to the running app", error));
-            } else {
-              emitShellEvent("piloti:app-action", { windowId: plan.windowId, actionId: `piloti:open-path:${link}` });
-            }
-          }
-          return;
-        }
-        case "browser":
-          // Our own browser window (the web view used by web apps, with its
-          // address bar and extensions), not an external browser.
-          beginStartupNotification("browser");
-          pendingBrowserAppRef.current += 1;
-          piloti.browser.open(plan.url);
-          return;
-        case "module":
-          if (repeatedRef.current(`module:${plan.builtin}::${options?.payload ?? ""}`)) return;
-          beginStartupNotification(appId);
-          void openAppModule(piloti, plan.builtin, options?.payload)
-            .catch(() => false)
-            .then((opened) => {
-              // No module installed: open it in the shell after all.
-              if (!opened) launchAppRef.current?.(appId, { ...options, inShell: true });
-            });
-          return;
-        case "shell": {
-          const catalogEntry =
-            definition ?? APP_CATALOG.find((a) => a.id === plan.builtin) ?? APP_CATALOG[0];
-          const resolvedAppId = definition?.id ?? plan.builtin;
-          const newWin = newShellWindow({
-            id: `shell:${plan.builtin}-${nextShellWindowNumber()}`,
-            appId: resolvedAppId,
-            builtin: plan.builtin,
-            definition: catalogEntry,
-            payload: options?.payload,
-            isolated: plan.isolated,
-            forceCsd: options?.forceCsd,
-            remembered: lookupSpatialWindowBounds(settings.savedWindowBounds, {
-              appId: resolvedAppId,
-              payload: options?.payload,
-            }),
-            windows: combinedWindowsRef.current,
-            screen: { width: screenWidth, height: screenHeight },
-            workspaces: { active: settings.activeWorkspace, count: settings.workspaceCount },
-            zIndex: nextZ(),
-          });
-          beginStartupNotification(resolvedAppId);
-          if (newWin.workspace !== settings.activeWorkspace) {
-            updateSettings({ activeWorkspace: newWin.workspace });
-          }
-          combinedWindowsRef.current = [...combinedWindowsRef.current, newWin];
-          setShellWindows((prev) => {
-            if (
-              !options?.forceNew &&
-              prev.some((w) => w.appId === resolvedAppId && (!DOCUMENT_SCOPED_APP_IDS.has(appId) || !options?.payload || w.payload === options.payload))
-            ) {
-              return prev;
-            }
-            return [...prev, newWin];
-          });
-          setFocusedWindowId(newWin.id);
-          setMruIds((prev) => [newWin.id, ...prev]);
-          piloti.windows.focusShell();
-          return;
-        }
-        case "program": {
-          if (plan.argv[0] === "kitty" && plan.argv[1] === "-e" && plan.argv.length > 2) {
-            launchApp("terminal", { payload: `exec:${shellLine(plan.argv.slice(2))}`, forceNew: true });
-            return;
-          }
-          // A Linux process, with XDG startup notification.
-          if (!options?.forceNew && repeatedRef.current(`${appId.toLowerCase()}::${options?.payload ?? ""}`)) {
-            return;
-          }
-          beginStartupNotification(appId);
-          launchDesktopCommand(piloti, plan.argv);
-        }
-      }
+    focusWindow: host.focusWindow,
+    patchWindow: (windowId, patch) =>
+      host.setShellWindows((prev) => prev.map((w) => (w.id === windowId ? { ...w, ...patch } : w))),
+    addWindow: (added, request) => {
+      host.combinedWindowsRef.current = [...host.combinedWindowsRef.current, added];
+      host.setShellWindows((prev) => withNewWindow(prev, added, request));
+      host.setFocusedWindowId(added.id);
+      host.setMruIds((prev) => [added.id, ...prev]);
+      piloti.windows.focusShell();
     },
-    [
-      beginStartupNotification,
-      clearLaunchOverlays,
-      piloti,
-      focusWindow,
-      installedXdgApps,
-      compositor,
-      openBrowserTab,
-      screenHeight,
-      screenWidth,
-      settings.activeWorkspace,
-      settings.savedWindowBounds,
-      settings.workspaceCount,
-      updateSettings, combinedWindowsRef, launchAppRef, pendingBrowserAppRef, setFocusedWindowId, setMruIds, setShellWindows]
-  );
+    openTab: host.openBrowserTab,
+    openWebWindow: (url, { browser }) => {
+      if (browser) host.pendingBrowserAppRef.current += 1;
+      piloti.browser.open(url);
+    },
+    openWebApp: (url, id) => piloti.browser.openApp(url, { id, reuse: AppReuse.Focus }),
+    expectTitle: (key, title) => void host.pendingWebTitlesRef.current.set(key, title),
+    expectTabs: (tabs) => {
+      host.reopenTabsRef.current = tabs;
+    },
 
-  launchAppRef.current = launchApp;
-
-  const reopenLastClosedWindow = React.useCallback((): boolean => {
-    const last = closedWindowsRef.current.pop();
-    if (!last) return false;
-    if (last.appId === "browser") reopenTabsRef.current = last.otherTabs ?? null;
-    launchApp(last.appId, reopenOptions(last));
-    return true;
-  }, [launchApp, closedWindowsRef, reopenTabsRef]);
-
-  const openWebUrl = React.useCallback(
-    (
-      rawUrl: string,
-      options?: { asApp?: boolean; appId?: string; title?: string }
-    ) => {
-      const normalized = normalizeWebUrl(rawUrl);
-      if (!normalized) return;
-      clearLaunchOverlays();
-      const plan = planOpenUrl(normalized, options ?? {}, {
-        windows: combinedWindows,
-        webApps: settings.installedWebApps,
-      });
-      if (plan.kind === "focus") {
-        focusWindow(plan.windowId);
-        return;
-      }
-      console.info("[Piloti] openWebUrl", normalized);
-      beginStartupNotification(plan.notify);
-      if (plan.title) {
-        pendingWebTitlesRef.current.set(plan.appId ?? normalized, plan.title);
-        pendingWebTitlesRef.current.set(normalized, plan.title);
-      }
-      if (plan.kind === "app") {
-        piloti.browser.openApp(normalized, { id: plan.appId ?? normalized, reuse: AppReuse.Focus });
-      } else if (plan.kind === "tab") {
-        openBrowserTab(plan.windowId, normalized);
-        focusWindow(plan.windowId);
+    openModule: (app, payload) => openAppModule(piloti, app, payload),
+    sendLink: (window, appId, link) => {
+      if (window.isModule) {
+        void sendToAppModule(piloti, appId, link).catch((error) =>
+          console.warn("[Piloti] link not given to the running app", error),
+        );
       } else {
-        if (!plan.appId) pendingBrowserAppRef.current += 1;
-        piloti.browser.open(normalized);
+        emitShellEvent("piloti:app-action", { windowId: window.id, actionId: `piloti:open-path:${link}` });
       }
     },
-    [
-      openBrowserTab,
-      beginStartupNotification,
-      clearLaunchOverlays,
-      combinedWindows,
-      piloti.browser,
-      focusWindow,
-      settings.installedWebApps, pendingBrowserAppRef, pendingWebTitlesRef]
-  );
+    runProgram: (argv) => launchDesktopCommand(piloti, argv),
+    runEntry: host.launchXdgEntry,
+    takeClosedWindow: () => host.closedWindowsRef.current.pop(),
+  };
+  const hostRef = React.useRef(launchHost);
+  hostRef.current = launchHost;
 
-  const launchXdgApp = React.useCallback(
-    (entry: XdgDesktopEntry, actionId?: string) => {
-      clearLaunchOverlays();
-      logAppLaunch(entry.desktopId, actionId);
-      const plan = planEntryLaunch(entry, { systemServices, actionId });
-      if (plan.kind === "web-app") {
-        openWebUrl(plan.url, { asApp: true, title: plan.title });
-        return;
-      }
-      if (plan.kind === "builtin") {
-        launchApp(plan.appId, plan.forceCsd ? { forceCsd: true } : undefined);
-        return;
-      }
-      if (plan.kind === "terminal") {
-        launchApp("terminal", { payload: `exec:${plan.command}`, forceNew: true });
-        return;
-      }
-      // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
-      launchXdgEntry(entry, actionId);
-    },
-    [
-      clearLaunchOverlays,
-      systemServices,
-      launchApp,
-      launchXdgEntry,
-      openWebUrl,
-    ]
-  );
-
-  const openFileWithXdgApp = React.useCallback(
-    (entry: XdgDesktopEntry, path: string) => {
-      clearLaunchOverlays();
-      logAppLaunch(entry.desktopId);
-      const plan = planFileLaunch(entry, path);
-      if (plan.kind === "terminal") {
-        launchApp("terminal", { payload: `exec:${plan.command}`, forceNew: true });
-        return;
-      }
-      launchXdgEntry(entry, undefined, [path]);
-    },
-    [clearLaunchOverlays, launchApp, launchXdgEntry]
-  );
-
-  return { launchApp, launchXdgApp, openFileWithXdgApp, openWebUrl, reopenLastClosedWindow };
+  const [launcher] = React.useState(() => createLauncher(() => hostRef.current));
+  host.launchAppRef.current = launcher.launchApp;
+  return launcher;
 }
