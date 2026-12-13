@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Piloti } from "@/platform/shared/piloti";
+import { setEngine, webEngine } from "@/core/ports/engine";
 import {
   ensureXwaylandSatellite,
   isSocketActivatedSatellite,
@@ -95,7 +96,7 @@ describe("x11Environment", () => {
       },
     } as unknown as Piloti;
     const { x11Environment } = await import("@/platform/native/exec");
-    // The test engine has no systemServices: no display is given.
+    setEngine(webEngine); // no systemServices there: no display is given
     expect(await x11Environment(piloti)).toBeUndefined();
   });
 });
