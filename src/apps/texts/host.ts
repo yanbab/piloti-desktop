@@ -30,6 +30,19 @@ export async function createDomicileEditorHost(
   return {
     ...documents,
     defaultNewFilePath: (name) => `${documents.userDir("DESKTOP")}/${name}`,
+    draftsDir: () => `${module.home}/.local/state/piloti/editor`,
+    isOnlyWindow: () =>
+      new Promise((resolve) => {
+        const finish = (only: boolean) => {
+          clearTimeout(timer);
+          queueMicrotask(() => stop?.());
+          resolve(only);
+        };
+        const timer = setTimeout(() => finish(false), 1000);
+        const stop = module.shell.watchWindows((windows) =>
+          finish(windows.filter((w) => w.appId === "texts").length <= 1),
+        );
+      }),
     readEditorPrefs: () => texts.Editor ?? {},
     writeEditorPrefs: (values) => {
       texts.Editor = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v)]));

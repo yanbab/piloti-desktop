@@ -9,6 +9,10 @@ import type { DocumentHost } from "@/core/ports/app-host";
 export interface TextsHost extends DocumentHost {
   /** Where an unsaved document goes on first save (the user's Desktop). */
   defaultNewFilePath(name: string): string;
+  /** Where unsaved text is kept (`drafts.ts`). */
+  draftsDir(): string;
+  /** Whether no other Editor window is open; a host that cannot tell has none. */
+  isOnlyWindow?(): Promise<boolean>;
   /** Editor preferences (`piloti-texts/settings.ini` [Editor]). */
   readEditorPrefs(): Record<string, string>;
   writeEditorPrefs(values: Record<string, string | number | boolean>): void;

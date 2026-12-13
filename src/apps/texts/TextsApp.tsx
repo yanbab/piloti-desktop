@@ -37,7 +37,7 @@ import { tags } from "@lezer/highlight";
 import { markdownDocument } from "@/apps/texts/markdown-preview";
 import { readRecentFiles, recordRecentFile } from "@/core/xdg/recent-files";
 import { EllipsisVerticalIcon } from "lucide-react";
-import { ClockIcon, EyeIcon, FolderOpenIcon, SaveIcon, XIcon } from "@/ui/components/ui/symbols";
+import { ClockIcon, EyeIcon, FileTextIcon, FolderOpenIcon, SaveIcon, XIcon } from "@/ui/components/ui/symbols";
 import { ObjectView, themeGitHubLight, themeOneDark } from "react-obj-view";
 import "react-obj-view/dist/react-obj-view.css";
 import {
@@ -63,6 +63,7 @@ import { ReplaceBar } from "@/ui/components/ui/replace-bar";
 import { FileChangedDialog, UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { publishWindowMenuState, useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { pathAfterRename, uniqueName } from "@/core/ports/vfs";
+import { createDrafts, draftName, newUntitledKey, textHash, type Draft } from "@/apps/texts/drafts";
 import { useTextsHost, type TextsHost } from "@/apps/texts/texts-host";
 import { _ } from "@/core/util/i18n";
 import { parseIniText } from "@/core/config/ini";
@@ -97,8 +98,8 @@ type EditorViewMode = "code" | "preview";
 const EDITOR_STATE_KEY = "editor-state";
 
 interface PersistedFileEditorState {
+  /** Unsaved text from before it had files of its own (`drafts.ts`). */
   unsavedContent?: string;
-  /** Hash of the file text the unsaved edits started from. */
   baseHash?: number;
   cursor: number;
   scrollTop: number;
@@ -116,13 +117,6 @@ function readPersistedEditorStateMap(host: TextsHost): PersistedEditorStateMap {
         Boolean(val && typeof val === "object" && !Array.isArray(val)),
     ) ?? {}
   );
-}
-
-/** FNV-1a: tells whether a file is still the one that was edited. */
-function textHash(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return hash >>> 0;
 }
 
 function getFileExtension(name: string): string {
@@ -302,6 +296,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     openDropped: (_path: string) => {},
     save: () => {},
     saveAs: () => {},
+    discard: () => {},
     findReplace: () => {},
   });
 
@@ -330,6 +325,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       menuHandlersRef.current.save();
     } else if (actionId === "texts:save-as") {
       menuHandlersRef.current.saveAs();
+    } else if (actionId === "texts:discard") {
+      menuHandlersRef.current.discard();
     } else if (actionId === "texts:find-replace") {
       menuHandlersRef.current.findReplace();
     } else if (actionId === "file:print" || actionId === "piloti:print-focused") {
@@ -363,11 +360,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   }, [initialPath, host]);
 
   const [filePath, setFilePath] = React.useState<string | null>(resolvedPath);
-  const [content, setContent] = React.useState<string>(() => {
-    if (!resolvedPath) return "";
-    const persisted = readPersistedEditorStateMap(host)[resolvedPath];
-    return persisted?.unsavedContent ?? "";
-  });
+  const [content, setContent] = React.useState("");
   const [savedContent, setSavedContent] = React.useState("");
   const [pendingDiscardAction, setPendingDiscardAction] = React.useState<"close" | "new" | "open" | null>(null);
   const [fileDialogMode, setFileDialogMode] = React.useState<"open" | "save" | null>(null);
@@ -380,8 +373,16 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const savedContentRef = React.useRef(savedContent);
   savedContentRef.current = savedContent;
   const forceCloseRef = React.useRef(false);
+  // The window is going: what it keeps from now on is free for the next one.
+  const closingRef = React.useRef(false);
   // Unsaved edits restored over a file that changed since they were made.
   const staleEditsRef = React.useRef(false);
+  const staleBaseRef = React.useRef<number | undefined>(undefined);
+  const [drafts] = React.useState(() => createDrafts(host.vfs, host.draftsDir()));
+  /** The draft of the open document when it has no file. */
+  const untitledKeyRef = React.useRef<string | null>(null);
+  /** The file of this path is being opened: what the window shows is not its text yet. */
+  const loadingPathRef = React.useRef<string | null>(resolvedPath);
   const [conflictOpen, setConflictOpen] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<EditorViewMode>("code");
   viewModeRef.current = viewMode;
@@ -499,6 +500,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
   useWindowTitle(filePath ? getBaseName(filePath) : null);
 
+  const persistNowRef = React.useRef<(path: string | null, options?: { view?: EditorView; closed?: boolean }) => void>(() => {});
+
   /** Points the open document at `path` without reading it again. */
   const keepAt = React.useCallback(
     (path: string) => {
@@ -525,8 +528,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         host.writeState(EDITOR_STATE_KEY, map);
       }
       keepAt(to);
+      persistNowRef.current(to);
+      drafts.drop(from);
     },
-    [host, keepAt],
+    [drafts, host, keepAt],
   );
 
   React.useEffect(
@@ -586,10 +591,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       "texts:toggle-word-wrap": { checked: wordWrap },
       "texts:toggle-active-line": { checked: highlightLine },
       "texts:toggle-cursor-position": { checked: showCursorPos },
+      "texts:discard": { disabled: !isDirty },
     });
   }, [
     enableHighlight,
     highlightLine,
+    isDirty,
     showCursorPos,
     showLineNumbers,
     windowId,
@@ -632,9 +639,19 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const persistEditorStateNow = React.useCallback(
     (
       targetPath: string | null,
-      options?: { clearUnsaved?: boolean; view?: EditorView | null },
+      options?: { clearUnsaved?: boolean; view?: EditorView | null; closed?: boolean },
     ) => {
-      if (!targetPath) return;
+      const text = contentRef.current;
+      const unsaved = !options?.clearUnsaved && text !== savedContentRef.current;
+      if (!targetPath) {
+        if (filePathRef.current) return;
+        if (unsaved) {
+          untitledKeyRef.current ??= newUntitledKey();
+          drafts.keep({ key: untitledKeyRef.current, text, closed: options?.closed === true || closingRef.current });
+        } else if (untitledKeyRef.current) drafts.drop(untitledKeyRef.current);
+        return;
+      }
+      if (loadingPathRef.current === targetPath) return;
       const normPath = host.normalizePath(targetPath);
       const activeView = options?.view ?? viewRef.current;
       const cursor = activeView
@@ -654,17 +671,17 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           .catch(() => undefined);
       }
 
+      if (unsaved) {
+        // Stale edits stay so: they started from another text than the disk's.
+        drafts.keep({
+          key: normPath,
+          text,
+          baseHash: staleEditsRef.current ? staleBaseRef.current : textHash(savedContentRef.current),
+        });
+      } else drafts.drop(normPath);
+
       const map = readPersistedEditorStateMap(host);
-      const currentText = contentRef.current;
-      const dirty =
-        !options?.clearUnsaved && currentText !== savedContentRef.current;
       map[normPath] = {
-        ...(dirty
-          ? {
-              unsavedContent: currentText,
-              baseHash: staleEditsRef.current ? map[normPath]?.baseHash : textHash(savedContentRef.current),
-            }
-          : {}),
         cursor,
         scrollTop,
         viewMode: viewModeRef.current,
@@ -672,12 +689,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       };
       host.writeState(EDITOR_STATE_KEY, map);
     },
-    [host],
+    [drafts, host],
   );
+  persistNowRef.current = persistEditorStateNow;
 
   const schedulePersistEditorState = React.useCallback(
     (targetPath: string | null) => {
-      if (!targetPath) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
       }
@@ -743,7 +760,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
   const saveEditorViewState = React.useCallback(
     (view: EditorView | null, targetPath: string | null) => {
-      if (!targetPath) return;
+      // Another document took the window: this one was kept before it did.
+      if (targetPath !== filePathRef.current) return;
       persistEditorStateNow(targetPath, { view });
     },
     [persistEditorStateNow],
@@ -773,19 +791,31 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         );
       }
       if (!force && isDirtyRef.current) return;
-      void host.vfs.readText(filePath).catch(() => null).then((next) => {
-        if (cancelled || next === null) return;
-        if (!force && (isDirtyRef.current || next === savedContentRef.current)) return;
-        const normPath = host.normalizePath(filePath);
+      const normPath = host.normalizePath(filePath);
+      void Promise.all([
+        host.vfs.readText(filePath).catch(() => null),
+        force ? drafts.read(normPath) : null,
+      ]).then(([onDisk, draft]) => {
+        if (cancelled) return;
+        if (force) loadingPathRef.current = null;
         const persisted = force ? readPersistedEditorStateMap(host)[normPath] : undefined;
-        const restoredText =
-          persisted?.unsavedContent !== undefined && persisted.unsavedContent !== next
-            ? persisted.unsavedContent
-            : next;
+        const edits: Pick<Draft, "text" | "baseHash"> | undefined =
+          draft ??
+          (persisted?.unsavedContent !== undefined
+            ? { text: persisted.unsavedContent, baseHash: persisted.baseHash }
+            : undefined);
+        // Gone since it was edited: its unsaved text is all that is left.
+        if (onDisk === null && edits) setFileGone(true);
+        if (onDisk === null && !edits) return;
+        const next = onDisk ?? "";
+        if (!force && (isDirtyRef.current || next === savedContentRef.current)) return;
+        const restoredText = edits ? edits.text : next;
+        staleBaseRef.current = edits?.baseHash;
         staleEditsRef.current =
+          onDisk !== null &&
           restoredText !== next &&
-          persisted?.baseHash !== undefined &&
-          persisted.baseHash !== textHash(next);
+          edits?.baseHash !== undefined &&
+          edits.baseHash !== textHash(next);
         setSavedContent(next);
         savedContentRef.current = next;
         setContent(restoredText);
@@ -816,7 +846,13 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       cancelled = true;
       unsub();
     };
-  }, [bridge, filePath, host, restoreEditorViewState]);
+  }, [bridge, drafts, filePath, host, restoreEditorViewState]);
+
+  /** The document got a file, or its text was discarded. */
+  const dropUntitled = React.useCallback(() => {
+    if (untitledKeyRef.current) drafts.drop(untitledKeyRef.current);
+    untitledKeyRef.current = null;
+  }, [drafts]);
 
   // One save at a time: a second Ctrl+S must not create a second new file.
   const savingRef = React.useRef<Promise<boolean> | null>(null);
@@ -851,7 +887,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       setSaveError(null);
       setSavedContent(textToSave);
       savedContentRef.current = textToSave;
-      if (!current) keepAt(targetPath);
+      if (!current) {
+        dropUntitled();
+        keepAt(targetPath);
+      }
       persistEditorStateNow(filePathRef.current, { clearUnsaved: true });
       return true;
     };
@@ -859,7 +898,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       savingRef.current = null;
     });
     return savingRef.current;
-  }, [host, keepAt, persistEditorStateNow]);
+  }, [dropUntitled, host, keepAt, persistEditorStateNow]);
 
   const handleSaveAs = React.useCallback(
     async (rawPath: string): Promise<boolean> => {
@@ -877,51 +916,87 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       setSaveError(null);
       setSavedContent(textToSave);
       savedContentRef.current = textToSave;
+      // The edits are in the new file: the former one is as it was on disk.
+      if (filePathRef.current) drafts.drop(host.normalizePath(filePathRef.current));
+      dropUntitled();
+      loadingPathRef.current = null;
       keepAt(targetPath);
       persistEditorStateNow(targetPath, { clearUnsaved: true });
       return true;
     },
-    [host, keepAt, persistEditorStateNow],
+    [drafts, dropUntitled, host, keepAt, persistEditorStateNow],
   );
 
-  const resetToNewDocument = React.useCallback(() => {
-    keptPathRef.current = null;
-    restoredFilePathRef.current = null;
-    filePathRef.current = null;
-    staleEditsRef.current = false;
-    setFileGone(false);
-    setSaveError(null);
-    setFilePath(null);
-    setSavedContent("");
-    savedContentRef.current = "";
-    setContent("");
-    contentRef.current = "";
-    const view = viewRef.current;
-    if (view && view.state.doc.length > 0) {
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: "" },
-        annotations: Transaction.addToHistory.of(false),
-      });
-    }
-    requestAnimationFrame(() => viewRef.current?.focus());
-  }, []);
+  /** Shows another document (`null`: one without a file); the text of the last one is kept. */
+  const switchTo = React.useCallback(
+    (path: string | null, untitled?: Draft) => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      persistEditorStateNow(filePathRef.current, { closed: true });
+      const text = untitled?.text ?? "";
+      untitledKeyRef.current = untitled?.key ?? null;
+      keptPathRef.current = null;
+      restoredFilePathRef.current = null;
+      filePathRef.current = path;
+      loadingPathRef.current = path;
+      staleEditsRef.current = false;
+      setFileGone(false);
+      setSaveError(null);
+      setFilePath(path);
+      setSavedContent("");
+      savedContentRef.current = "";
+      setContent(text);
+      contentRef.current = text;
+      const view = viewRef.current;
+      if (view && view.state.doc.toString() !== text) {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text },
+          annotations: Transaction.addToHistory.of(false),
+        });
+      }
+      // It is this window's now.
+      if (untitled) drafts.keep({ key: untitled.key, text });
+      requestAnimationFrame(() => viewRef.current?.focus());
+    },
+    [drafts, persistEditorStateNow],
+  );
+
+  // Opened without a file: the last text closed without being saved comes back.
+  const startedEmptyRef = React.useRef(!resolvedPath);
+  React.useEffect(() => {
+    if (!startedEmptyRef.current) return;
+    startedEmptyRef.current = false;
+    void (async () => {
+      const [last] = await drafts.untitled(await host.isOnlyWindow?.());
+      if (last && !filePathRef.current && !contentRef.current && !untitledKeyRef.current) switchTo(null, last);
+    })();
+  }, [drafts, host, switchTo]);
+
+  /** Unsaved text is kept, so only the setting asks before leaving it. */
+  const mustConfirm = React.useCallback(() => isDirtyRef.current && host.confirmUnsavedOnClose(), [host]);
 
   const requestNew = React.useCallback(() => {
-    if (isDirtyRef.current) {
+    if (mustConfirm()) {
       setPendingDiscardAction("new");
       return;
     }
-    resetToNewDocument();
-  }, [resetToNewDocument]);
+    switchTo(null);
+  }, [mustConfirm, switchTo]);
 
   /** The home folder: the Desktop's parent. */
   const homeDir = React.useCallback(() => host.userDir("DESKTOP").replace(/\/[^/]+\/?$/, ""), [host]);
   const [recentFiles, setRecentFiles] = React.useState<string[]>([]);
+  const [untitledDrafts, setUntitledDrafts] = React.useState<Draft[]>([]);
   const loadRecents = React.useCallback(
     (open: boolean) => {
-      if (open) void readRecentFiles(host.vfs, homeDir(), 8, (_p, mime) => mime.startsWith("text/") || /json|xml|javascript|x-shellscript/.test(mime)).then(setRecentFiles);
+      if (!open) return;
+      void (async () => {
+        const all = await drafts.untitled(await host.isOnlyWindow?.());
+        setUntitledDrafts(all.filter((d) => d.key !== untitledKeyRef.current));
+      })();
+      void readRecentFiles(host.vfs, homeDir(), 8, (_p, mime) => mime.startsWith("text/") || /json|xml|javascript|x-shellscript/.test(mime)).then(setRecentFiles);
     },
-    [host, homeDir],
+    [drafts, host, homeDir],
   );
 
   const openFileRef = React.useRef<(path: string) => void>(() => {});
@@ -934,39 +1009,36 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   }, [host]);
 
   const requestOpen = React.useCallback(() => {
-    if (isDirtyRef.current) {
+    if (mustConfirm()) {
       setPendingDiscardAction("open");
       return;
     }
     showOpenDialog();
-  }, [showOpenDialog]);
+  }, [mustConfirm, showOpenDialog]);
 
   const handleOpenFile = React.useCallback(
     (targetPath: string) => {
-      keptPathRef.current = null;
-      restoredFilePathRef.current = null;
-      staleEditsRef.current = false;
-      setSaveError(null);
-      setFilePath(host.normalizePath(targetPath));
+      const path = host.normalizePath(targetPath);
+      if (path !== filePathRef.current) switchTo(path);
     },
-    [host],
+    [host, switchTo],
   );
   openFileRef.current = handleOpenFile;
 
-  /** A file dropped on the window, kept while the edits it would replace are asked about. */
-  const droppedPathRef = React.useRef<string | null>(null);
-  const requestOpenDropped = (path: string) => {
-    const target = host.normalizePath(path);
-    if (target === filePathRef.current) return;
-    if (!isDirtyRef.current) return handleOpenFile(target);
-    droppedPathRef.current = target;
+  /** What to show (a dropped or recent file, kept text) once asked about the edits it replaces. */
+  const openNextRef = React.useRef<(() => void) | null>(null);
+  const requestShow = (show: () => void) => {
+    if (!mustConfirm()) return show();
+    openNextRef.current = show;
     setPendingDiscardAction("open");
   };
+  const requestOpenPath = (path: string) => {
+    if (host.normalizePath(path) !== filePathRef.current) requestShow(() => handleOpenFile(path));
+  };
   const openAfterDiscard = () => {
-    const dropped = droppedPathRef.current;
-    droppedPathRef.current = null;
-    if (dropped) handleOpenFile(dropped);
-    else showOpenDialog();
+    const next = openNextRef.current;
+    openNextRef.current = null;
+    (next ?? showOpenDialog)();
   };
 
   const openFindReplace = React.useCallback(() => {
@@ -982,9 +1054,10 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   menuHandlersRef.current = {
     newDoc: requestNew,
     openDoc: requestOpen,
-    openDropped: requestOpenDropped,
+    openDropped: requestOpenPath,
     save: () => void handleSave(),
     saveAs: () => setFileDialogMode("save"),
+    discard: () => void discardChanges(),
     findReplace: openFindReplace,
   };
 
@@ -1005,6 +1078,17 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     persistEditorStateNow(path, { clearUnsaved: true });
   }, [host, persistEditorStateNow]);
 
+  /** Back to the text on disk, or to an empty document; Undo brings the edits back. */
+  const discardChanges = async () => {
+    if (!isDirtyRef.current) return;
+    if (filePathRef.current) return reloadFromDisk();
+    const view = viewRef.current;
+    if (view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "" } });
+    setContent("");
+    contentRef.current = "";
+    persistEditorStateNow(null);
+  };
+
   const performClose = React.useCallback(() => {
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
@@ -1018,61 +1102,48 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     }
   }, [bridge, persistEditorStateNow, windowId, host]);
 
-  // Unsaved text of a file is kept and restored; a new document has nowhere to
-  // keep it, so closing it always asks.
-  const mustConfirmClose = React.useCallback(
-    () =>
-      isDirtyRef.current &&
-      !forceCloseRef.current &&
-      (!filePathRef.current || host.confirmUnsavedOnClose()),
-    [host],
-  );
+  /** Closes once the unsaved text is on disk; asks if it cannot be kept there. */
+  const closeKeeping = React.useCallback(async () => {
+    closingRef.current = true;
+    persistEditorStateNow(filePathRef.current);
+    if (!(await drafts.flush())) return setPendingDiscardAction("close");
+    forceCloseRef.current = true;
+    performClose();
+  }, [drafts, performClose, persistEditorStateNow]);
+
+  /** Whether the window must stay open for now: to ask, or to finish writing. */
+  const holdsClose = React.useCallback(() => {
+    if (forceCloseRef.current) return false;
+    if (mustConfirm()) return true;
+    closingRef.current = true;
+    persistEditorStateNow(filePathRef.current);
+    return drafts.pending();
+  }, [drafts, mustConfirm, persistEditorStateNow]);
+
+  const requestClose = React.useCallback(() => {
+    if (mustConfirm()) setPendingDiscardAction("close");
+    else void closeKeeping();
+  }, [closeKeeping, mustConfirm]);
 
   React.useEffect(() => {
     host.opened?.(filePath);
     if (filePath) void recordRecentFile(host.vfs, homeDir(), filePath);
   }, [filePath, host, homeDir]);
 
-  React.useEffect(
-    () =>
-      host.guardClose?.(
-        () => {
-          persistEditorStateNow(filePathRef.current);
-          return mustConfirmClose();
-        },
-        () => setPendingDiscardAction("close"),
-      ),
-    [host, mustConfirmClose, persistEditorStateNow],
-  );
-
-  const requestClose = React.useCallback(() => {
-    if (mustConfirmClose()) {
-      setPendingDiscardAction("close");
-      return;
-    }
-    performClose();
-  }, [mustConfirmClose, performClose]);
+  React.useEffect(() => host.guardClose?.(holdsClose, requestClose), [holdsClose, host, requestClose]);
 
   React.useEffect(() => {
     if (!windowId) return;
-    const onBeforeClose = (
-      detail: { windowId: string },
-      e: { preventDefault: () => void },
-    ) => {
-      if (detail?.windowId !== windowId) return;
-      if (mustConfirmClose()) {
-        e.preventDefault();
-        setPendingDiscardAction("close");
-        return;
-      }
-      // Spatial: unsaved text is kept in editor-state.json and restored on reopen.
-      persistEditorStateNow(filePathRef.current);
-    };
-    return host.onBeforeClose(onBeforeClose);
-  }, [mustConfirmClose, persistEditorStateNow, windowId, host]);
+    return host.onBeforeClose((detail, e) => {
+      if (detail?.windowId !== windowId || !holdsClose()) return;
+      e.preventDefault();
+      requestClose();
+    });
+  }, [holdsClose, host, requestClose, windowId]);
 
   const persistText = React.useCallback(
     (next: string) => {
+      closingRef.current = false;
       contentRef.current = next;
       setContent(next);
       schedulePersistEditorState(filePathRef.current);
@@ -1202,12 +1273,12 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       schedulePersistEditorState(filePathRef.current);
     };
     view.scrollDOM.addEventListener("scroll", onScroll, { passive: true });
-    const handleBeforeUnload = () => {
-      saveEditorViewState(view, filePathRef.current);
+    const handlePageHide = () => {
+      persistNowRef.current(filePathRef.current, { view, closed: true });
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handlePageHide);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handlePageHide);
       view.scrollDOM.removeEventListener("scroll", onScroll);
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -1336,11 +1407,18 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                 <DropdownMenuShortcut>Ctrl+O</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              {untitledDrafts.map((draft) => (
+                <DropdownMenuItem key={draft.key} onClick={() => requestShow(() => switchTo(null, draft))}>
+                  <FileTextIcon className="size-4" />
+                  <span className="truncate">{draftName(draft) || _("Untitled")}</span>
+                  <DropdownMenuShortcut>{_("Not saved")}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ))}
               {recentFiles.length === 0 ? (
                 <DropdownMenuItem disabled>{_("No Recent Documents")}</DropdownMenuItem>
               ) : (
                 recentFiles.map((path) => (
-                  <DropdownMenuItem key={path} title={path} onClick={() => (isDirtyRef.current ? requestOpen() : handleOpenFile(path))}>
+                  <DropdownMenuItem key={path} title={path} onClick={() => requestOpenPath(path)}>
                     <ClockIcon className="size-4" />
                     <span className="truncate">{getBaseName(path)}</span>
                   </DropdownMenuItem>
@@ -1609,18 +1687,21 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         {pendingDiscardAction && (
           <UnsavedChangesDialog
             onCancel={() => {
-              droppedPathRef.current = null;
+              openNextRef.current = null;
               setPendingDiscardAction(null);
             }}
             onDiscard={() => {
               const action = pendingDiscardAction;
               setPendingDiscardAction(null);
               persistEditorStateNow(filePathRef.current, { clearUnsaved: true });
+              // Gone for whatever keeps the text of the document left.
+              setContent(savedContentRef.current);
+              contentRef.current = savedContentRef.current;
               if (action === "close") {
                 forceCloseRef.current = true;
                 performClose();
               } else if (action === "new") {
-                resetToNewDocument();
+                switchTo(null);
               } else {
                 openAfterDiscard();
               }
@@ -1634,7 +1715,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                 forceCloseRef.current = true;
                 performClose();
               } else if (action === "new") {
-                resetToNewDocument();
+                switchTo(null);
               } else {
                 openAfterDiscard();
               }

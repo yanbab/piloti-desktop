@@ -327,6 +327,11 @@ export async function createModuleDocumentHost(
       return [];
     }
   };
+  // Files dropped on the window: the first is opened, as the shell's own windows do.
+  module.onDrag((event) => {
+    if (event.state !== "drop" || event.appNames || !event.paths[0]) return;
+    emitShellEvent("piloti:app-action", { windowId: instance, actionId: `piloti:open-path:${event.paths[0]}` });
+  });
   // Moves made before this window opened are not for it.
   let seen = Math.max(0, ...(await readMoves()).map((m) => m.seq));
 

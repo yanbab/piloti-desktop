@@ -3,6 +3,7 @@ import { usePiloti, type Piloti } from "@/platform/shared/piloti";
 import { readTextsSettings, writeTextsSettings } from "@/core/config/piloti-ini";
 import { moveKeepingEmblems } from "@/platform/shared/fs-bridge";
 import { createShellDocumentHost } from "@/platform/shared/app-shell-host";
+import { VFS_HOME } from "@/core/state/vfs-home";
 import { onShellEvent } from "@/core/windows/shell-events";
 
 import type { TextsHost } from "@/apps/texts/texts-host";
@@ -16,6 +17,7 @@ export function createInShellEditorHost(piloti: Piloti): TextsHost {
     // The title rename keeps the file's emblems, as Folders does.
     vfs: { ...piloti.vfs, move: (from, to) => moveKeepingEmblems(piloti, from, to) },
     defaultNewFilePath: (name) => `${documents.userDir("DESKTOP")}/${name}`,
+    draftsDir: () => `${VFS_HOME}/.local/state/piloti/editor`,
     readEditorPrefs: () => readTextsSettings().Editor ?? {},
     writeEditorPrefs: (values) => {
       writeTextsSettings("Editor", values);
