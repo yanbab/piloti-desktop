@@ -69,12 +69,16 @@ export function iconSnapshot(node: HTMLElement | null | undefined): string | und
       clone.setAttribute("height", String(Math.round(box.height)));
       const text = new XMLSerializer().serializeToString(clone);
       url = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(text)))}`;
-    } else if (icon instanceof HTMLImageElement && icon.src.startsWith("data:")) {
+    } else if (icon instanceof HTMLImageElement && icon.src.startsWith("data:") && icon.src.length <= MAX_ICON_URL) {
       url = icon.src;
     } else if (icon instanceof HTMLImageElement || icon instanceof HTMLCanvasElement) {
+      // A thumbnail is too big as it is: drawn again at the size shown.
+      const [w, h] = icon instanceof HTMLImageElement ? [icon.naturalWidth, icon.naturalHeight] : [icon.width, icon.height];
+      const scale = 64 / Math.max(w, h, 1);
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
-      canvas.getContext("2d")?.drawImage(icon, 0, 0, 64, 64);
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      canvas.getContext("2d")?.drawImage(icon, 0, 0, canvas.width, canvas.height);
       url = canvas.toDataURL("image/png");
     }
   } catch {
