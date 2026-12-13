@@ -10,6 +10,7 @@ import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable,
 import { CSS } from "@dnd-kit/utilities";
 import { DRAG_THRESHOLD, dragFlyBackAnimation, liftGhost } from "@/ui/fx/drag-feedback";
 import { createPortal } from "react-dom";
+import { emitShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
 import { usePiloti } from "@/platform/shared/piloti";
 import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/ui/components/ui/context-menu";
@@ -431,6 +432,7 @@ export const Dock = React.memo(function Dock() {
     for (const win of ordered) focusWindow(win.id);
     const top = ordered[ordered.length - 1]!;
     if (!top.pinned) updateSettings({ activeWorkspace: top.workspace });
+    emitShellEvent("piloti:keyboard-to-window");
   };
 
   const togglePinApp = (appId: string) => {
@@ -557,6 +559,10 @@ export const Dock = React.memo(function Dock() {
               resizing={resizingDock || draggingAppId !== null || placingApp}
               className="pointer-events-auto"
               data-dock-app-id="__dock__"
+              // A click acts on a window, which keeps the keyboard (Tab still reaches the Dock).
+              onMouseDown={(e: React.MouseEvent) => {
+                if (e.currentTarget.contains(e.target as Node)) e.preventDefault();
+              }}
             />
           }
         >

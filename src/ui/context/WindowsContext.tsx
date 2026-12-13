@@ -1074,6 +1074,7 @@ export function useWindowsValue(
     primaryMonitorName,
     restoreWindowsOnLogin: settings.restoreWindowsOnLogin,
     sessionHydratedRef,
+    pendingSession,
   });
 
   const workspaceWindows = React.useMemo(

@@ -63,6 +63,9 @@ const DOMICILE_RESIZE_EDGE_MAP: Record<number, WindowResizeEdge> = {
   10: "se",
 };
 
+/** Frames a restored window has to become able to take the keyboard (about half a second). */
+const FOCUS_TRIES = 30;
+
 export function WindowManager() {
   const piloti = usePiloti();
   const { compositor } = useCapabilities();
@@ -502,7 +505,12 @@ export function WindowManager() {
   // the shell would still take the first click there for a drag.
   React.useEffect(() => setModifierGrabActive(false), [workspaceWindows.length, settings.activeWorkspace]);
 
+  const [keyboardAsks, setKeyboardAsks] = React.useState(0);
+  const keyboardGivenRef = React.useRef(0);
+  React.useEffect(() => onShellEvent("piloti:keyboard-to-window", () => setKeyboardAsks((n) => n + 1)), []);
+
   React.useEffect(() => {
+    const asked = keyboardGivenRef.current !== keyboardAsks;
     if (launcherOpen || controlPanelOpen || altTabOpen || overviewOpen) {
       // Allow re-focusing the active window once shell overlays close.
       lastDomFocusedIdRef.current = null;
@@ -512,7 +520,7 @@ export function WindowManager() {
       lastDomFocusedIdRef.current = null;
       return;
     }
-    if (lastDomFocusedIdRef.current === focusedWindowId) return;
+    if (!asked && lastDomFocusedIdRef.current === focusedWindowId) return;
 
     const targetWin = workspaceWindowsRef.current.find(
       (w) => w.id === focusedWindowId && !w.minimized
@@ -521,9 +529,14 @@ export function WindowManager() {
 
     // Noted as done in the frame only: a window opening or closing before it
     // cancels it, and the next run must still give the keyboard.
-    const frame = requestAnimationFrame(() => {
+    let tries = 0;
+    const done = () => {
+      lastDomFocusedIdRef.current = targetWin.id;
+      keyboardGivenRef.current = keyboardAsks;
+    };
+    const give = () => {
       if (targetWin.waylandAppId && compositor) {
-        lastDomFocusedIdRef.current = targetWin.id;
+        done();
         if (piloti.windows.focused !== targetWin.waylandAppId) {
           piloti.windows.focus(targetWin.waylandAppId);
         }
@@ -535,13 +548,28 @@ export function WindowManager() {
       }
       const el = windowElementsRef.current.get(targetWin.id);
       if (!el) return;
-      lastDomFocusedIdRef.current = targetWin.id;
-      if (el.contains(document.activeElement)) return;
+      const active = document.activeElement;
+      if (el.contains(active)) {
+        // A view can be the active element without passing the keys on: take it again.
+        if (asked && active instanceof HTMLElement && active.matches("webview, iframe")) {
+          active.blur();
+          active.focus({ preventScroll: true });
+        }
+        done();
+        return;
+      }
       const preferred = el.querySelector<HTMLElement>(
         "webview, iframe, [autofocus], [data-window-autofocus]"
       );
       (preferred ?? el).focus({ preventScroll: true });
-    });
+      // A window coming back from the Dock refuses it until it shows.
+      if (!el.contains(document.activeElement) && ++tries < FOCUS_TRIES) {
+        frame = requestAnimationFrame(give);
+        return;
+      }
+      done();
+    };
+    let frame = requestAnimationFrame(give);
 
     return () => cancelAnimationFrame(frame);
   }, [
@@ -553,6 +581,7 @@ export function WindowManager() {
     focusedWindowId,
     compositor,
     workspaceWindows.length,
+    keyboardAsks,
   ]);
 
   /**

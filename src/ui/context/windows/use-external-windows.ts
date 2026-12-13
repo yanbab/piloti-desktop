@@ -8,12 +8,13 @@ import { lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds"
 import { placeNewWindow } from "@/core/windows/place-window";
 import { mruRaise } from "@/core/windows/mru";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame } from "xdg-desktop-entry";
-import type { SessionRestore } from "@/core/windows/session-restore";
+import { otherTabs, type SessionRestore, tabsStillOpen } from "@/core/windows/session-restore";
 import { resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
 import { type AppsContextValue } from "../AppsContext";
 import { type SettingsContextValue } from "../SettingsContext";
 import type { ExternalWindowMeta } from "./types";
-import { syncFrames, type FrameRoots } from "@/core/windows/layout/frames";
+import { syncFrames, updateFrameStack, type FrameRoots } from "@/core/windows/layout/frames";
+import { selectTab } from "@/core/windows/layout/stack";
 import { pruneBrowserRecord } from "./window-meta";
 import { useWindowReadiness } from "./use-window-readiness";
 import { nextZ } from "./z-order";
@@ -97,8 +98,17 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
     const prevGroups = frameRootsRef.current;
     const tabAdds: Array<[group: string, tab: string]> = [];
 
+    const stillOpen = tabsStillOpen(
+      pendingSession.all(),
+      browserWindows.filter((w) => !knownBrowserIdsRef.current.has(w.id)),
+    );
     for (const bw of browserWindows) {
       if (!knownBrowserIdsRef.current.has(bw.id)) {
+        const main = stillOpen.get(bw.id);
+        if (main) {
+          tabAdds.push([`browser:${main}`, `browser:${bw.id}`]);
+          continue;
+        }
         // A page asked for as a tab joins its window instead of opening one.
         const appModule = resolveAppModuleByUrl(bw.url);
         const isModule = Boolean(appModule);
@@ -159,10 +169,12 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
         const restoredAsBrowser = restored?.payload === "browser";
         if (restoredAsBrowser && restored?.tabs && restored.tabs.length > 1) {
           // The window's own page is the active tab; the others follow it.
-          const others = restored.tabs.map((t) => t.url);
-          const at = others.indexOf(bw.url);
-          if (at >= 0) others.splice(at, 1);
-          pendingRestoreTabsRef.current.set(bw.id, others);
+          const others = otherTabs(restored);
+          for (const [tab, main] of stillOpen) {
+            const at = main === bw.id ? others.indexOf(browserWindows.find((w) => w.id === tab)?.url ?? "") : -1;
+            if (at >= 0) others.splice(at, 1);
+          }
+          if (others.length > 0) pendingRestoreTabsRef.current.set(bw.id, others);
         }
         const browserApp =
           !bw.isApp && !isModule && (restoredAsBrowser || pendingBrowserAppRef.current > 0);
@@ -189,7 +201,12 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
       (id) => !id.startsWith("browser:") || activeIds.has(id.slice("browser:".length)),
       tabAdds,
     );
-    const nextGroups = synced.roots;
+    let nextGroups = synced.roots;
+    // The last tab added shows: back to the one that did before the reload.
+    for (const id of new Set(stillOpen.values())) {
+      const main = `browser:${id}`;
+      nextGroups = updateFrameStack(nextGroups, main, main, (stack) => selectTab(stack, main)) ?? nextGroups;
+    }
     if (synced.changed) {
       frameRootsRef.current = nextGroups;
       setFrameRoots(nextGroups);

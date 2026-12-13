@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { SessionRestore } from "@/core/windows/session-restore";
 import {
   clearXdgSession,
   saveXdgSession,
@@ -12,80 +13,46 @@ export function useSessionPersistence({
   primaryMonitorName,
   restoreWindowsOnLogin,
   sessionHydratedRef,
+  pendingSession,
 }: {
   combinedWindows: readonly DesktopWindowInstance[];
   primaryMonitorName: string;
   restoreWindowsOnLogin: boolean;
   sessionHydratedRef: React.RefObject<boolean>;
+  pendingSession: SessionRestore;
 }) {
-  const sessionSaveRef = React.useRef({
-    combinedWindows,
-    primaryMonitorName,
-    restoreWindowsOnLogin,
-  });
-  sessionSaveRef.current = {
-    combinedWindows,
-    primaryMonitorName,
-    restoreWindowsOnLogin,
+  const saveRef = React.useRef(() => {});
+  saveRef.current = () => {
+    if (!sessionHydratedRef.current || !restoreWindowsOnLogin) return;
+    const open = combinedWindows.map((w) =>
+      serializeWindowToXdgSession(
+        // Browser windows come back as Browser windows, not web apps, with their tabs.
+        w.browserWindowId && w.appId === "browser"
+          ? {
+              ...w,
+              payload: "browser",
+              tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
+            }
+          : w,
+        primaryMonitorName,
+      ),
+    );
+    saveXdgSession([...open, ...pendingSession.awaited()]);
   };
 
   React.useEffect(() => {
-    const serializeCurrentSession = () => {
-      const cur = sessionSaveRef.current;
-      return cur.combinedWindows.map((w) =>
-        serializeWindowToXdgSession(
-          // Browser windows come back as Browser windows, not web apps, with their tabs.
-          w.browserWindowId && w.appId === "browser"
-            ? {
-                ...w,
-                payload: "browser",
-                tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
-              }
-            : w,
-          cur.primaryMonitorName,
-        ),
-      );
-    };
-
     if (!sessionHydratedRef.current) return;
     if (!restoreWindowsOnLogin) {
       clearXdgSession();
       return;
     }
-    const timer = setTimeout(() => {
-      if (sessionSaveRef.current.restoreWindowsOnLogin) {
-        saveXdgSession(serializeCurrentSession());
-      }
-    }, 150);
-    return () => {
-      clearTimeout(timer);
-    };
+    const timer = setTimeout(() => saveRef.current(), 150);
+    return () => clearTimeout(timer);
   }, [combinedWindows, primaryMonitorName, restoreWindowsOnLogin, sessionHydratedRef]);
 
   React.useEffect(() => {
-    const flush = () => {
-      const cur = sessionSaveRef.current;
-      if (sessionHydratedRef.current && cur.restoreWindowsOnLogin) {
-        saveXdgSession(
-          cur.combinedWindows.map((w) =>
-            serializeWindowToXdgSession(
-              w.browserWindowId && w.appId === "browser"
-                ? {
-                    ...w,
-                    payload: "browser",
-                    tabs: w.browserTabs?.filter((t) => !t.isApp).map((t) => ({ url: t.url })),
-                  }
-                : w,
-              cur.primaryMonitorName,
-            ),
-          ),
-        );
-      }
-    };
+    const flush = () => saveRef.current();
     window.addEventListener("beforeunload", flush);
-    return () => {
-      window.removeEventListener("beforeunload", flush);
-    };
-  }, [sessionHydratedRef]);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, []);
 }
-
