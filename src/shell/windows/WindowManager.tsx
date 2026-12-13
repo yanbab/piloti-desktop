@@ -518,10 +518,12 @@ export function WindowManager() {
       (w) => w.id === focusedWindowId && !w.minimized
     );
     if (!targetWin) return;
-    lastDomFocusedIdRef.current = focusedWindowId;
 
+    // Noted as done in the frame only: a window opening or closing before it
+    // cancels it, and the next run must still give the keyboard.
     const frame = requestAnimationFrame(() => {
       if (targetWin.waylandAppId && compositor) {
+        lastDomFocusedIdRef.current = targetWin.id;
         if (piloti.windows.focused !== targetWin.waylandAppId) {
           piloti.windows.focus(targetWin.waylandAppId);
         }
@@ -532,7 +534,9 @@ export function WindowManager() {
         piloti.windows.focusShell();
       }
       const el = windowElementsRef.current.get(targetWin.id);
-      if (!el || el.contains(document.activeElement)) return;
+      if (!el) return;
+      lastDomFocusedIdRef.current = targetWin.id;
+      if (el.contains(document.activeElement)) return;
       const preferred = el.querySelector<HTMLElement>(
         "webview, iframe, [autofocus], [data-window-autofocus]"
       );

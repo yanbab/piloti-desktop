@@ -28,6 +28,18 @@ export function focusOnWorkspace(
   return top ? { kind: "focus", id: top.id } : { kind: "clear" };
 }
 
+/**
+ * Whether a view that has just drawn may (re)take the keyboard: it, its window
+ * or nothing holds it in the shell, not a field or a menu elsewhere.
+ */
+export function mayTakeKeyboard<T>(
+  active: (T & { contains(node: T): boolean }) | null,
+  view: T,
+  body: T,
+): boolean {
+  return !active || active === body || active.contains(view);
+}
+
 /** The toplevel a surface (popup, submenu) belongs to. */
 export function rootSurface(surfaces: readonly { appId: string; parent?: string }[], appId: string): string {
   const byId = new Map(surfaces.map((s) => [s.appId, s]));
