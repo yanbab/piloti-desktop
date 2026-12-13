@@ -1,6 +1,5 @@
 /** Opening apps, web addresses and files. */
 import { nextShellWindowNumber } from "./shell-window-id";
-import { entryCommand } from "@/core/apps/entry-command";
 import { launchDesktopCommand } from "@/platform/shared/system-commands";
 import { logAppLaunch } from "@/core/util/perf-log";
 import * as React from "react";
@@ -11,9 +10,10 @@ import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { DOCUMENT_SCOPED_APP_IDS, lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds";
 import { openAppModule, sendToAppModule } from "@/platform/shared/desktop-integration";
 import { getRunIn } from "@/core/windows/run-mode";
-import { BUILTIN_BY_COMMAND, createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
+import { createRepeatGuard, planLaunch } from "@/core/windows/launch-plan";
 import { reopenOptions, type ClosedWindow } from "@/core/windows/closed-windows";
-import { commandInTerminal, shellLine } from "@/core/windows/command-line";
+import { shellLine } from "@/core/windows/command-line";
+import { planEntryLaunch, planFileLaunch } from "@/core/windows/entry-launch";
 import { planOpenUrl } from "@/core/windows/open-url";
 import { newShellWindow } from "@/core/windows/new-shell-window";
 import { type XdgDesktopEntry } from "xdg-desktop-entry";
@@ -274,32 +274,18 @@ export function useLaunching(host: UseLaunchingHost) {
     (entry: XdgDesktopEntry, actionId?: string) => {
       clearLaunchOverlays();
       logAppLaunch(entry.desktopId, actionId);
-      const execCmd = entry.execArgv[0];
-      if (execCmd === "piloti-webapp" && entry.execArgv[1]) {
-        openWebUrl(entry.execArgv[1], {
-          asApp: true,
-          title: entry.name,
-        });
+      const plan = planEntryLaunch(entry, { systemServices, actionId });
+      if (plan.kind === "web-app") {
+        openWebUrl(plan.url, { asApp: true, title: plan.title });
         return;
       }
-      if (execCmd && BUILTIN_BY_COMMAND[execCmd]) {
-        launchApp(BUILTIN_BY_COMMAND[execCmd]);
+      if (plan.kind === "builtin") {
+        launchApp(plan.appId, plan.forceCsd ? { forceCsd: true } : undefined);
         return;
       }
-      if (!systemServices) {
-        const lower = `${entry.desktopId} ${entry.appId}`.toLowerCase();
-        if (lower.includes("settings") || lower.includes("controlcenter")) {
-          launchApp("settings", { forceCsd: true });
-          return;
-        }
-      }
-      if (entry.terminal || (execCmd === "kitty" && entry.execArgv[1] === "-e")) {
-        const cmd = entryCommand(entry, actionId);
-        const inner = cmd && commandInTerminal(cmd.argv);
-        if (inner && inner.length > 0) {
-          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
-          return;
-        }
+      if (plan.kind === "terminal") {
+        launchApp("terminal", { payload: `exec:${plan.command}`, forceNew: true });
+        return;
       }
       // `launchXdgEntry` begins the startup notification, and ends it if the app fails.
       launchXdgEntry(entry, actionId);
@@ -317,13 +303,10 @@ export function useLaunching(host: UseLaunchingHost) {
     (entry: XdgDesktopEntry, path: string) => {
       clearLaunchOverlays();
       logAppLaunch(entry.desktopId);
-      if (entry.terminal) {
-        const cmd = entryCommand(entry, undefined, [path]);
-        const inner = cmd && commandInTerminal(cmd.argv);
-        if (inner && inner.length > 0) {
-          launchApp("terminal", { payload: `exec:${shellLine(inner)}`, forceNew: true });
-          return;
-        }
+      const plan = planFileLaunch(entry, path);
+      if (plan.kind === "terminal") {
+        launchApp("terminal", { payload: `exec:${plan.command}`, forceNew: true });
+        return;
       }
       launchXdgEntry(entry, undefined, [path]);
     },
