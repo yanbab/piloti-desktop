@@ -2,6 +2,18 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.32.0 — 2026-12-13
+
+Changes since v0.31.0.
+
+- `595b3389` Tile a window with Super+Alt+Left and Right: Alt+[ cannot be typed on a French keyboard
+- `0cb1302e` Failures are no longer silent, and no settings file is rewritten after a failed read
+- `d3cc0ff0` Launcher and Wallpaper open without a long freeze: list built ahead, tile-sized pictures
+- `3d0be75f` Folders opens at once: a window is kept ready in advance, drawn and hidden
+- `be3d136c` App windows open faster: icons come from the shell's copy, Folders shows its content in the first frame
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.31.0 — 2026-12-13
 
 Changes since v0.30.0.
