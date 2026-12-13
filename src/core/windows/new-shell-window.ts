@@ -18,6 +18,8 @@ export interface NewShellWindow {
   /** The windows there are, to cascade from those of the same app. */
   windows: readonly DesktopWindowInstance[];
   screen: { width: number; height: number };
+  /** Kept free at the bottom by the cascade (the Dock). */
+  bottomInset?: number;
   workspaces: { active: number; count: number };
   zIndex: number;
 }
@@ -34,7 +36,7 @@ export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
     .sort((a, b) => a.zIndex - b.zIndex)
     .map((other) => other.position);
   const bounds = clampWindowBounds(
-    computeCenteredOrCascadedPosition(sameApp, size, screen.width, screen.height, remembered?.position),
+    computeCenteredOrCascadedPosition(sameApp, size, screen.width, screen.height, remembered?.position, w.bottomInset),
     size,
     screen.width,
     screen.height,

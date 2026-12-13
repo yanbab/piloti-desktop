@@ -10,6 +10,16 @@ describe("window placement", () => {
     expect(computeCenteredOrCascadedPosition([], size, 1000, 800, { x: 5, y: 6 })).toEqual({ x: 5, y: 6 });
     expect(computeCenteredOrCascadedPosition([], size, 1000, 800)).toEqual({ x: 300, y: 235 });
   });
+
+  test("the cascade starts again from the top above the Dock, and from the left at the edge", () => {
+    const size = { width: 400, height: 300 };
+    expect(computeCenteredOrCascadedPosition([{ x: 10, y: 390 }], size, 1000, 800, undefined, 70)).toEqual({ x: 34, y: 8 });
+    expect(computeCenteredOrCascadedPosition([{ x: 590, y: 20 }], size, 1000, 800, undefined, 70)).toEqual({ x: 24, y: 44 });
+    const corners = [{ x: 300, y: 200 }];
+    for (let i = 0; i < 40; i++) corners.push(computeCenteredOrCascadedPosition(corners, size, 1000, 800, undefined, 70));
+    expect(corners.every((p) => p.x + 400 <= 1000 && p.y + 300 <= 700)).toBe(true);
+    expect(new Set(corners.map((p) => `${p.x},${p.y}`)).size).toBe(corners.length);
+  });
 });
 
 describe("popups", () => {

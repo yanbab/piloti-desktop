@@ -28,6 +28,8 @@ export interface NewWindow {
   /** A dialog opens over the middle of its window. */
   parent?: { position: Point; size: Size };
   limits: ClampWindowOptions;
+  /** Kept free at the bottom by the cascade (the Dock). */
+  bottomInset?: number;
   workspaces: { active: number; count: number };
 }
 
@@ -41,7 +43,7 @@ export function placeNewWindow(window: NewWindow): Omit<WindowPlacement, "zIndex
           x: Math.round(parent.position.x + (parent.size.width - size.width) / 2),
           y: Math.round(parent.position.y + (parent.size.height - size.height) / 2),
         }
-      : computeCenteredOrCascadedPosition(window.siblings, size, screen.width, screen.height, remembered?.position);
+      : computeCenteredOrCascadedPosition(window.siblings, size, screen.width, screen.height, remembered?.position, window.bottomInset);
   const clamped = clampWindowBounds(position, size, screen.width, screen.height, window.limits);
   return {
     position: clamped.position,

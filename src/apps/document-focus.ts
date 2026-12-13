@@ -10,3 +10,11 @@ export function watchDocumentFocus(listener: (focused: boolean) => void): () => 
     removeEventListener("blur", onBlur);
   };
 }
+
+/**
+ * Whether an app may give itself the keyboard as it loads: not from a window
+ * behind another (demo, where windows share the shell's document).
+ */
+export function mayTakeFocus(element: Element): boolean {
+  return !element.closest('[data-slot="window"][data-inactive]');
+}
