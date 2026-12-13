@@ -86,7 +86,7 @@ describe("opening an app", () => {
     expect(windows().map((w) => w.payload)).toEqual(["/a", "/b"]);
   });
 
-  test("goes to the workspace the app was last on", () => {
+  test("stays on the current workspace, wherever the app was last", () => {
     const { asked, launcher, host, windows } = desktop();
     host.settings = {
       ...host.settings,
@@ -95,8 +95,8 @@ describe("opening an app", () => {
       } as unknown as LaunchHost["settings"]["savedWindowBounds"],
     };
     launcher.launchApp("calculator");
-    expect(windows()[0].workspace).toBe(2);
-    expect(asked).toContainEqual(["workspace", 2]);
+    expect(windows()[0].workspace).toBe(1);
+    expect(asked).not.toContainEqual(["workspace", 2]);
   });
 
   test("a module that cannot start opens in the shell", async () => {

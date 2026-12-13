@@ -24,9 +24,9 @@ describe("a new window", () => {
     });
   });
 
-  test("goes back where its app was, or after the app's last window", () => {
+  test("goes back where its app was, on the current workspace, or after the app's last window", () => {
     const remembered = { position: { x: 50, y: 60 }, size: { width: 700, height: 500 }, workspace: 3, maximized: true };
-    expect(placeNewWindow({ ...open, remembered })).toMatchObject({ ...remembered });
+    expect(placeNewWindow({ ...open, remembered })).toMatchObject({ ...remembered, workspace: 2 });
     expect(placeNewWindow({ ...open, remembered, siblings: [{ x: 100, y: 100 }] }).position).toEqual({ x: 124, y: 124 });
   });
 
