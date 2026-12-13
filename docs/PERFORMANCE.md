@@ -144,13 +144,36 @@ the last two rows; worst frame in ms, first / second round.
 | 4 Folders windows in a row | 279 | 1275 |
 | Alt-Tab 10 times, 9 windows | 331 | not comparable |
 
-- Every stall has no script: painting, as in section 7.
+- The stall list named no script. That does not mean painting: on `domicile://`
+  pages the engine never names one (checked with loops of 210 and 230 ms: no
+  script in the frame's entry, but a long task of the right length). The list
+  now shows the main thread's time, from the long tasks.
 - The engine logged one screen refresh that never finished within 1000 ms during
   these runs: the worst values may include it.
 - Folders window on screen with its names: 1.4 to 1.6 s for 2 files, 2.2 to
   2.8 s for 5,000. Most of it is starting the window's process.
 - Idle with one window: shell and GPU process under 1 % of a core together.
 - Memory used: 1.2 GB with one window, 1.7 GB with 9 (2.4 GB in all).
+
+### First openings, corrected
+
+Frame by frame inside the page, after a reload of the shell, no window open;
+worst frame in ms, lowest to highest. Three rounds before, four after, not
+alternated.
+
+| | First opening, before | After | Next opening, before | After |
+|---|---|---|---|---|
+| Launcher | 113 to 207 | 58 to 75 | about 50 | 45 to 49 |
+| Settings ▸ Wallpaper | 311 to 517 | 68 to 130 | 79 to 166 | 51 to 133 |
+| Overview (not changed) | 36 to 88 | 31 to 60 | 18 to 37 | 18 to 22 |
+
+- Launcher: the first opening built its whole list. It is now built 5 s after the
+  applications are known, when the shell is idle.
+- Wallpaper: three online pictures were loaded 2400 px wide for tiles of 150 px
+  (170 to 410 ms each to decode in the demo, processor slowed 4 times). The tiles
+  now ask for 480 px.
+- Overview with 4 Folders windows: 122 to 179 ms the first time, 57 to 114 next.
+  The 1147 ms above did not come back.
 
 ## 0e. Opening an app window (2026-12-13)
 
@@ -191,8 +214,9 @@ advance** (`platform/shared/spare-module.ts`), drawn on the home folder and
 hidden: about 290 ms from the click to the content (26 openings) instead of 650.
 It takes 65 to 110 MB, and none is kept with less than 600 MB available. It
 starts 15 s after the session, then 4 s after each one taken. Most of what is
-left is the engine giving the page its size while the window's opening is drawn
-(no GPU in the VM).
+left is the engine giving the page its size: between being shown and being
+resized the page waits 180 to 300 ms with no long task (5 openings), then draws
+in 70 to 115.
 
 ## 1. What runs in the main shell process
 
@@ -400,9 +424,11 @@ on such a machine before it is worth asking again.
 
 Measured on the VM (2 cores, 2.4 GB, SVGA3D, Chrome 160), the worst case:
 
-- **Freezes are rendering, not JavaScript.** Every long-animation-frame had an
-  empty `scripts` list; time is in paint/raster/composite (style+layout at most
-  135 ms). A Worker cannot help.
+- **Freezes: rendering or our own code, case by case.** This study concluded
+  "rendering, not JavaScript" from empty `scripts` lists, which proves nothing
+  here (see 0d). Only the long tasks tell: none for the wallpapers, so images
+  there; many for the Folders cases, so work on the main thread. Style and
+  layout took at most 135 ms.
   - 4 Folders windows opened in a row: frame 1275 ms, 14 long tasks (max 293 ms).
   - Settings ▸ Wallpapers: frame 670 ms, no long task: decode and raster of images.
   - Folder of 5500 items: 7 long tasks (max 556 ms), frame 692 ms on open.

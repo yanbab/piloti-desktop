@@ -119,6 +119,10 @@ function queueFallbackBlob(job: () => Promise<Blob | null>): Promise<Blob | null
 /** Longest side of the display-sized copy a tile falls back to: a tile is about 150 px wide. */
 const TILE_SIDE = 640;
 
+/** The same online picture, at the size of a tile: 2400 px ones took 250 ms each to decode. */
+const tilePicture = (url: string) =>
+  url.startsWith("https://images.unsplash.com/") ? url.replace(/([?&]w=)\d+/, "$1480") : url;
+
 function WallpaperThumbnail({
   wp,
   resolvedTheme,
@@ -135,7 +139,7 @@ function WallpaperThumbnail({
       : wp.imageUrl;
   const localPath = rawUri ? fileUriToLocalPath(rawUri) : null;
   const [resolvedUrl, setResolvedUrl] = React.useState<string>(() =>
-    localPath ? "" : rawUri ?? ""
+    localPath ? "" : tilePicture(rawUri ?? "")
   );
   // System wallpapers are many and large: load a thumbnail only once visible.
   const lazy = wp.id.startsWith("system:") || wp.id.startsWith("mine:");
@@ -163,7 +167,7 @@ function WallpaperThumbnail({
       return;
     }
     if (!localPath) {
-      setResolvedUrl(rawUri);
+      setResolvedUrl(tilePicture(rawUri));
       return;
     }
     let cancelled = false;

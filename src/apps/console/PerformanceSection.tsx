@@ -69,7 +69,7 @@ export function PerformanceSection() {
           `${Math.round(s.duration)} ms`,
           [
             s.kind === "frame"
-              ? `script ${Math.round(s.script)}, layout ${Math.round(s.layout)}, ${s.source ?? "no script (rendering)"}`
+              ? `main thread ${Math.round(s.busy)}, layout ${Math.round(s.layout)}, ${s.source ?? "no script named"}`
               : "",
             s.cause ? `after ${s.cause}` : "",
             `dom ${s.dom}, windows ${s.windows}`,

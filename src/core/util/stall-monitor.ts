@@ -1,8 +1,10 @@
 /**
  * Whole-session main-thread stall log. Keeps the last frames or tasks that
  * blocked the thread (long animation frames where the engine has them, long
- * tasks otherwise), with where the time went: script, style and layout, or the
- * rest (paint, raster, composite). Shown in Console ▸ Infos ▸ Performance and
+ * tasks otherwise), with where the time went: the main thread (our scripts,
+ * style, layout, paint) or waiting for the rest (raster, composite, GPU). The
+ * engine names no script on `domicile://` pages: there, no `source` does not
+ * mean rendering, only a small `busy` does. Shown in Console ▸ Infos ▸ Performance and
  * read from `window.__PILOTI_STALLS__()` in a scripted check. A frame over
  * `WARN_MS` is also logged once. Costs one observer callback per stall.
  */
@@ -14,7 +16,9 @@ export interface Stall {
   duration: number;
   /** Time spent blocking input, as the engine reports it (frames only). */
   blocking: number;
-  /** Script time inside the frame (frames only). */
+  /** Main-thread work inside it, from the long tasks (50 ms and more). */
+  busy: number;
+  /** Script time inside the frame, where the engine names scripts. */
   script: number;
   /** Style and layout time inside the frame (frames only). */
   layout: number;
@@ -33,6 +37,25 @@ const WARN_MS = 300;
 const CAUSE_WINDOW_MS = 1500;
 
 const stalls: Stall[] = [];
+/** The last long tasks: a frame's entry does not say how much of it was work. */
+const tasks: { at: number; duration: number }[] = [];
+const KEEP_TASKS = 200;
+/** A frame and its tasks are reported apart: the log waits for both. */
+const LOG_DELAY_MS = 250;
+
+/** How much of the time from `at` on, for `duration`, the tasks took. */
+export function busyTime(
+  { at, duration }: { at: number; duration: number },
+  among: readonly { at: number; duration: number }[],
+): number {
+  return among.reduce(
+    (sum, t) => sum + Math.max(0, Math.min(at + duration, t.at + t.duration) - Math.max(at, t.at)),
+    0,
+  );
+}
+
+const withBusy = (stall: Stall): Stall =>
+  stall.kind === "frame" ? { ...stall, busy: Math.max(stall.script, busyTime(stall, tasks)) } : stall;
 let started = false;
 
 interface FrameTiming extends PerformanceEntry {
@@ -78,15 +101,17 @@ function causeOf(start: number): string | undefined {
 function add(stall: Stall): void {
   stalls.push(stall);
   if (stalls.length > KEEP) stalls.shift();
-  if (stall.duration >= WARN_MS) {
+  if (stall.duration < WARN_MS) return;
+  setTimeout(() => {
+    const { busy } = withBusy(stall);
     console.warn(
       `[piloti:stall] ${Math.round(stall.duration)}ms ${stall.kind}` +
-        ` (script ${Math.round(stall.script)}ms, layout ${Math.round(stall.layout)}ms)` +
+        ` (main thread ${Math.round(busy)}ms, layout ${Math.round(stall.layout)}ms)` +
         (stall.source ? ` ${stall.source}` : "") +
         (stall.cause ? ` after ${stall.cause}` : "") +
         ` [${stall.dom} elements, ${stall.windows} windows]`,
     );
-  }
+  }, LOG_DELAY_MS);
 }
 
 function fromFrame(entry: FrameTiming): Stall {
@@ -100,6 +125,7 @@ function fromFrame(entry: FrameTiming): Stall {
     kind: "frame",
     duration: entry.duration,
     blocking: entry.blockingDuration ?? 0,
+    busy: 0, // `withBusy`, once its tasks are in
     script,
     layout: layoutStart > 0 ? Math.max(0, end - layoutStart) : 0,
     source: top ? (top.sourceURL || top.invoker) : undefined,
@@ -123,15 +149,21 @@ export function startStallMonitor(): void {
       return false;
     }
   };
-  // Frames name the cause; long tasks only when frames are not available.
+  // Frames are the stalls where there are some; long tasks then say how busy they were.
   const frames = watch("long-animation-frame", (e) => add(fromFrame(e as FrameTiming)));
-  if (!frames) {
+  if (frames) {
+    watch("longtask", (e) => {
+      tasks.push({ at: e.startTime, duration: e.duration });
+      if (tasks.length > KEEP_TASKS) tasks.shift();
+    });
+  } else {
     watch("longtask", (e) =>
       add({
         at: e.startTime,
         kind: "task",
         duration: e.duration,
         blocking: e.duration,
+        busy: e.duration,
         script: 0,
         layout: 0,
         cause: causeOf(e.startTime),
@@ -142,7 +174,7 @@ export function startStallMonitor(): void {
 }
 
 export function getStalls(): Stall[] {
-  return [...stalls];
+  return stalls.map(withBusy);
 }
 
 export function clearStalls(): void {

@@ -38,6 +38,9 @@ import { useLauncherFrame } from "./use-launcher-frame";
 /** More rows than the tallest launcher shows. */
 const FIRST_DRAWN_ITEMS = 40;
 
+/** After the desktop's own start, the list is built before it is asked for. */
+const PREPARE_AFTER_MS = 5000;
+
 /** The web address typed, if the query is one (the address bar's reading). */
 function detectValidUrl(raw: string): string | null {
   const input = classifyAddressInput(raw, VFS_HOME);
@@ -313,8 +316,19 @@ export const Launcher = React.memo(function Launcher() {
 
   // While it fades out the launcher keeps what it showed.
   const shownSections = React.useRef<{ heading: string; items: PaletteEntry[] }[]>([]);
+  // Built in slices while nothing happens: the first opening only shows it.
+  const [prepared, setPrepared] = React.useState(false);
+  const appsKnown = installedXdgApps.length > 0;
+  React.useEffect(() => {
+    if (!appsKnown) return;
+    const timer = setTimeout(
+      () => requestIdleCallback(() => React.startTransition(() => setPrepared(true)), { timeout: 10_000 }),
+      PREPARE_AFTER_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [appsKnown]);
   const sections = React.useMemo(() => {
-    if (!launcherOpen) return shownSections.current;
+    if (!launcherOpen && (!prepared || shownSections.current.length > 0)) return shownSections.current;
     const out: { heading: string; items: PaletteEntry[] }[] = [];
 
     if (mathResult && searches("calculator")) {
@@ -978,6 +992,7 @@ export const Launcher = React.memo(function Launcher() {
     return out;
   }, [
     launcherOpen,
+    prepared,
     detectedUrl,
     mathResult,
     openPath,
