@@ -27,6 +27,7 @@ export const VFS_STATE_PATHS = {
   browserBookmarks: `${VFS_HOME}/.config/piloti/browser/bookmarks.json`,
   iconIndexCache: `${VFS_HOME}/.cache/piloti/icon-index.json`,
   iconIndexStamp: `${VFS_HOME}/.cache/piloti/icon-index-stamp.json`,
+  symbolicIconsCache: `${VFS_HOME}/.cache/piloti/symbolic-icons.json`,
   dockIconsCache: `${VFS_HOME}/.cache/piloti/dock-icons.json`,
   xdgAppsCache: `${VFS_HOME}/.cache/piloti/xdg-apps.json`,
   cacheDir: `${VFS_HOME}/.cache/piloti`,

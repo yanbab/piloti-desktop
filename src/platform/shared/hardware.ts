@@ -26,7 +26,7 @@ import {
   watchMprisMedia,
   watchSystemPowerProfile,
 } from "@/platform/native/dbus-services";
-import { ejectSystemDrive, mountSystemDrive, watchSystemDrives } from "@/platform/native/drives";
+import { nativeDrives, setDrives } from "@/platform/shared/drives";
 import type { Hardware } from "@/core/ports/hardware";
 
 export const nativeHardware: Hardware = {
@@ -45,7 +45,7 @@ export const nativeHardware: Hardware = {
     setPowered: setSystemBluetoothPowered,
     setConnected: setSystemBluetoothConnected,
   },
-  drives: { watch: watchSystemDrives, mount: mountSystemDrive, eject: ejectSystemDrive },
+  drives: nativeDrives,
   media: { watch: watchMprisMedia, control: controlMprisMedia },
 };
 
@@ -53,6 +53,7 @@ let current: Hardware = nativeHardware;
 
 export function setHardware(next: Hardware): void {
   current = next;
+  setDrives(next.drives);
 }
 
 export const hardware = (): Hardware => current;

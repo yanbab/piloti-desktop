@@ -11,7 +11,7 @@ import type { AppMain } from "@domicile-desktop/sdk/app";
 import * as React from "react";
 import { applyColors, applyFonts, applyInterface, resolveTheme } from "@/core/config/appearance";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
-import { setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
+import { restoreSymbolicIcons, setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
 import { _, ensureLocale, followLocale } from "@/core/util/i18n";
 import { loadSystemLanguage } from "@/core/util/system-language";
 import {
@@ -32,6 +32,7 @@ import { TITLEBAR_HEIGHT } from "@/core/apps/window-controls-overlay";
 import { installEditActions, setKeyTyper } from "@/ui/edit/edit-commands";
 import { TextEditHost } from "@/ui/edit/TextEditHost";
 import { typeKeyChord } from "@/platform/shared/system-commands";
+import type { Vfs } from "@/core/ports/vfs";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
 
@@ -46,6 +47,34 @@ export interface ModuleAppOptions {
   stateKeys?: readonly string[];
   /** `host`: the shell lays its window controls over the app's header bar. */
   decorations: "server" | "host";
+  /** See `ModuleHostOptions`. */
+  prepare?: (vfs: Vfs, openFile: string | null) => void;
+}
+
+const SYMBOLIC_ICONS_CACHE = ".cache/piloti/symbolic-icons.json";
+
+let themedSymbols: boolean | undefined;
+
+/**
+ * As in the shell: only Adwaita draws the interface with its symbolic icons,
+ * which the shell has read already. Reading the theme here takes hundreds of
+ * calls, so it is only done without the shell's copy, and never twice.
+ */
+async function applySymbolicIcons(
+  themed: boolean,
+  files: ModuleFiles,
+  reading?: Promise<string | null>,
+): Promise<void> {
+  if (themed === themedSymbols) return;
+  themedSymbols = themed;
+  if (!themed) return setSymbolicIconResolver(null);
+  const saved = await (reading ?? readModuleText(files, SYMBOLIC_ICONS_CACHE));
+  if (!themedSymbols || restoreSymbolicIcons(saved)) return;
+  const index = buildXdgIconThemeIndex(files, ["Adwaita"]);
+  void setSymbolicIconResolver(async (candidates) => {
+    const path = lookupXdgSymbolicIconPath(await index, candidates);
+    return path ? loadXdgIconDataUrl(files, path) : undefined;
+  });
 }
 
 function applyLook(settings: DesktopSettings, files: ModuleFiles): void {
@@ -54,13 +83,7 @@ function applyLook(settings: DesktopSettings, files: ModuleFiles): void {
   setFxSpeed(settings.animationSpeed, root);
   applyFonts(root, settings);
   applyColors(root, settings, resolveTheme(settings.themeMode, { hour: new Date().getHours() }));
-  // As in the shell: only Adwaita draws the interface with its symbolic icons.
-  if (settings.interfaceTheme !== "adwaita") return void setSymbolicIconResolver(null);
-  const index = buildXdgIconThemeIndex(files, ["Adwaita"]);
-  void setSymbolicIconResolver(async (candidates) => {
-    const path = lookupXdgSymbolicIconPath(await index, candidates);
-    return path ? loadXdgIconDataUrl(files, path) : undefined;
-  });
+  void applySymbolicIcons(settings.interfaceTheme === "adwaita", files);
 }
 
 const LOCALE_INI = ".config/piloti/locale.ini";
@@ -98,11 +121,15 @@ export function mountModuleApp(
     React.useEffect(() => {
       void (async () => {
         const { files } = domicile;
-        const module = await createAppModuleHost(domicile, options);
         const readLocale = () => readModuleText(files, LOCALE_INI);
-        await loadSystemLanguage(files);
-        followLocale(await readLocale());
-        await ensureLocale();
+        // Nothing here waits for the others.
+        const symbols = readModuleText(files, SYMBOLIC_ICONS_CACHE);
+        const language = Promise.all([readLocale(), loadSystemLanguage(files)]).then(([raw]) => {
+          followLocale(raw);
+          return ensureLocale();
+        });
+        const module = await createAppModuleHost(domicile, options);
+        await language;
         module.watchDir(".config/piloti", () => {
           void readLocale().then(async (raw) => {
             if (!followLocale(raw)) return;
@@ -112,6 +139,8 @@ export function mountModuleApp(
         });
         let settings = module.desktop.current();
         setAppScopes(settings.appScopes);
+        // Before the first drawing, so no icon pops in.
+        await applySymbolicIcons(settings.interfaceTheme === "adwaita", files, symbols);
         applyLook(settings, files);
         let visible = true;
         const host = options.decorations === "host";

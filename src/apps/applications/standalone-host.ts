@@ -8,12 +8,12 @@ import { appIconThemes } from "@/core/apps/describe-apps";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { Apps } from "@/core/ports/apps";
 import {
-  buildXdgIconThemeIndex,
+  openXdgIconThemeIndex,
   loadXdgIconDataUrl,
   lookupXdgIconPath,
 } from "@/core/xdg/xdg-icon-theme";
 
-type IconFiles = Parameters<typeof buildXdgIconThemeIndex>[0];
+type IconFiles = Parameters<typeof openXdgIconThemeIndex>[0];
 
 export interface StandaloneApplicationsPort {
   desktop: {
@@ -48,7 +48,7 @@ export function createStandaloneApplicationsHost(
   port: StandaloneApplicationsPort,
 ): ApplicationsHost {
   const iconVersion = store(0);
-  let index: ReturnType<typeof buildXdgIconThemeIndex> | null = null;
+  let index: ReturnType<typeof openXdgIconThemeIndex> | null = null;
   const icons = new Map<string, string | null>();
 
   const getAppIconUrl = (name: string | undefined) => {
@@ -56,9 +56,9 @@ export function createStandaloneApplicationsHost(
     if (!icons.has(name)) {
       icons.set(name, null);
       void (async () => {
-        const themes = await (index ??= buildXdgIconThemeIndex(
+        const themes = await (index ??= openXdgIconThemeIndex(
           port.iconFiles,
-          appIconThemes(port.desktop.current()),
+          port.desktop.current().iconTheme || "Adwaita",
         ));
         const path = lookupXdgIconPath(themes, name, 64, 1);
         const url = path ? await loadXdgIconDataUrl(port.iconFiles, path) : undefined;

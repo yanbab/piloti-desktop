@@ -5,6 +5,15 @@
  */
 import { createInstalledApps } from "@/core/apps/installed-apps";
 import type { Apps, AppsHost } from "@/core/ports/apps";
+import type { XdgIconThemeIndex } from "@/core/xdg/xdg-icon-theme";
+
+/** Apps draw icons by name: finding each entry's file would read every icon folder. */
+const NO_ICONS: XdgIconThemeIndex = {
+  themeOrder: [],
+  themes: new Map(),
+  subdirFiles: new Map(),
+  fallbackFiles: new Map(),
+};
 
 export function createModuleApps(
   host: AppsHost,
@@ -12,7 +21,10 @@ export function createModuleApps(
 ): Apps {
   const installed = createInstalledApps(host);
   return {
-    list: (options) => installed.list({ deferIconDataLoad: true, ...options }),
+    list: (options) =>
+      options?.deferIconDataLoad === false
+        ? installed.list(options)
+        : installed.list({ ...options, deferIconDataLoad: true }, Promise.resolve(NO_ICONS)),
     launch(appId, options) {
       void launch(appId, options).catch((error: Error) =>
         console.warn(`[piloti] could not open ${appId}: ${error.message}`),

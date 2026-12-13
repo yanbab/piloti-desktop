@@ -3,7 +3,9 @@ import { DomicileProvider } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
 import type { Vfs } from "@/core/ports/vfs";
-import { PilotiQueryProvider } from "@/platform/shared/query-client";
+import { PilotiQueryProvider, queryClient } from "@/platform/shared/query-client";
+import { prefetchVfsList } from "@/ui/hooks/use-vfs";
+import { startFolder } from "@/apps/files/start-folder";
 import { watchDocumentFocus } from "@/apps/document-focus";
 import { FilesApp } from "@/apps/files/FilesApp";
 import { createStandaloneFilesHost, StandaloneFilesProvider } from "@/apps/files/standalone-host";
@@ -21,10 +23,25 @@ function withModuleVfs(domicile: AppDomicile, vfs: Vfs) {
   });
 }
 
-export const start: AppMain = (root, domicile) =>
+/** How long the first drawing waits for a slow folder (a network share). */
+const FOLDER_WAIT_MS = 150;
+
+export const start: AppMain = (root, domicile) => {
+  let folderRead: Promise<void> = Promise.resolve();
+  return (
   // The shell lays the window controls over the sidebar and header (`csd: true`
   // in core/data/app-modules.ts).
-  mountModuleApp({ appId: "files", title: "Folders", decorations: "host" }, async (module) => {
+  mountModuleApp({
+    appId: "files",
+    title: "Folders",
+    decorations: "host",
+    // Read while the window starts, the folder is in its first drawing: asked
+    // for after it, its answers would wait until that long drawing ends.
+    prepare: (vfs, path) => {
+      const folder = startFolder(path ?? undefined);
+      if (folder.startsWith("/")) folderRead = prefetchVfsList(queryClient, withModuleVfs(domicile, vfs) as never, folder);
+    },
+  }, async (module) => {
     const path = await module.takeOpenFile();
     const { host: app, files, desktop, shell, instance } = module;
     const host = createStandaloneFilesHost({
@@ -50,6 +67,7 @@ export const start: AppMain = (root, domicile) =>
       watchFocus: watchDocumentFocus,
     });
     const piloti = withModuleVfs(domicile, app.vfs);
+    await Promise.race([folderRead, new Promise((resolve) => setTimeout(resolve, FOLDER_WAIT_MS))]);
     return () => (
       <DomicileProvider domicile={piloti as never}>
         <PilotiQueryProvider>
@@ -59,4 +77,6 @@ export const start: AppMain = (root, domicile) =>
         </PilotiQueryProvider>
       </DomicileProvider>
     );
-  })(root, domicile);
+  })(root, domicile)
+  );
+};
