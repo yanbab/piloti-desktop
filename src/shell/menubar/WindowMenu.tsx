@@ -1,5 +1,7 @@
 /** The Window menu: the focused window, those of its app, and the app's own entries. */
+import * as React from "react";
 import { findMatchingWebApp } from "@/core/data/web-apps";
+import { getWindowMenuItems, subscribeWindowPresentation } from "@/core/windows/window-presentation";
 import { windowMenuItems, type ShellMenuItem, type WindowMenuAction } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
 import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
@@ -25,6 +27,14 @@ interface WindowMenuProps {
 export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItems, model }: WindowMenuProps) {
   const { focusWindow } = useWindowActions();
   const windowAction = useWindowMenuAction(focusedWindowId);
+  const pluginItems = React.useSyncExternalStore(
+    subscribeWindowPresentation,
+    getWindowMenuItems,
+    getWindowMenuItems,
+  );
+  const visiblePluginItems = focusedWindowId
+    ? pluginItems.filter((item) => item.visible?.(focusedWindowId) ?? true)
+    : [];
   const renderItem = ({ action, label, shortcut }: ShellMenuItem<WindowMenuAction>) => (
     <MenubarItem key={action} disabled={!focusedWindowId} onClick={() => windowAction(action)}>
       {label}
@@ -65,6 +75,26 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
           <>
             <MenubarSeparator />
             {renderRemoteMenuItems(appItems, model)}
+          </>
+        )}
+        {focusedWindowId && visiblePluginItems.length > 0 && (
+          <>
+            <MenubarSeparator />
+            {visiblePluginItems.map((item) =>
+              item.checked ? (
+                <MenubarCheckboxItem
+                  key={item.id}
+                  checked={item.checked(focusedWindowId)}
+                  onCheckedChange={() => item.onSelect(focusedWindowId)}
+                >
+                  {_(item.label)}
+                </MenubarCheckboxItem>
+              ) : (
+                <MenubarItem key={item.id} onClick={() => item.onSelect(focusedWindowId)}>
+                  {_(item.label)}
+                </MenubarItem>
+              ),
+            )}
           </>
         )}
       </MenubarContent>

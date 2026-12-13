@@ -16,7 +16,7 @@ function fakeVfs(files: Map<string, string | null>): Vfs {
     stat: async (p: string) => (files.has(p) ? { ...entry(p), realPath: p } : null),
     list: async (dir: string) =>
       files.get(dir) === null
-        ? [...files.keys()].filter((p) => p !== dir && p.slice(0, p.lastIndexOf("/")) === dir).map(entry)
+        ? [...files.keys()].filter((p) => p !== dir && (p.slice(0, p.lastIndexOf("/")) || "/") === dir).map(entry)
         : null,
     readText: async (p: string) => files.get(p) ?? null,
     write: async (p: string, data: string) => void files.set(p, data),
@@ -31,7 +31,7 @@ function fakeVfs(files: Map<string, string | null>): Vfs {
 }
 
 function setup() {
-  const files = new Map<string, string | null>([["/h", null]]);
+  const files = new Map<string, string | null>([["/", null], ["/h", null]]);
   const vfs = fakeVfs(files);
   const shell = createShellCommands({ vfs: () => vfs, home: "/h" });
   const scope: Record<string, unknown> = { ...shell.commands, join: (...a: unknown[]) => a, n: 5 };
@@ -60,6 +60,10 @@ describe("piloti shell commands", () => {
     await run("mv a.txt c.txt");
     await run("cp *.txt '../my dir'");
     expect(await run("ls '../my dir'")).toBe("b.txt\nc.txt");
+    expect(await run("ls /")).toBe("h/");
+    expect(await run("ls *")).toBe("1\nb.txt\nc.txt");
+    await run("cd -");
+    expect(shell.shortCwd()).toBe("");
     await run("cd");
     await run("rm -r docs");
     expect([...files.keys()].filter((p) => p.startsWith("/h/docs"))).toEqual([]);

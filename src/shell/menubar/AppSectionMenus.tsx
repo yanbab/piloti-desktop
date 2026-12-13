@@ -6,7 +6,7 @@ import { _ } from "@/core/util/i18n";
 import type { RemoteGlobalMenu, RemoteMenuSection } from "@/core/xdg/xdg-app-menu";
 import type { AppMenuItemState } from "@/platform/shared/app-bridge";
 import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
-import { MenubarContent, MenubarMenu, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { MenubarContent, MenubarMenu, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from "@/ui/components/ui/menubar";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { useWindowActions } from "@/ui/context/DesktopStateContext";
 import { renderRemoteMenuItems } from "./remote-menu";
@@ -66,23 +66,55 @@ export function RemoteMenus({ menu, sections, shown, model }: RemoteMenusProps) 
 
 interface CatalogMenusProps {
   sections: AppMenuSection[];
+  /** How many fit; when omitted, all sections are shown. */
+  shown?: number;
   menuState: Record<string, AppMenuItemState>;
   model: "mac" | "pc";
 }
 
-export function CatalogMenus({ sections, menuState, model }: CatalogMenusProps) {
+export function CatalogMenus({ sections, shown, menuState, model }: CatalogMenusProps) {
   const { handleMenuAction } = useWindowActions();
-  return sections.map((section) => (
-    <MenubarMenu key={section.title}>
-      <MenubarTrigger>{_(section.title)}</MenubarTrigger>
-      <MenubarContent>
-        <AppMenuItems
-          items={section.items}
-          menuState={menuState}
-          onAction={handleMenuAction}
-          computerModel={model}
-        />
-      </MenubarContent>
-    </MenubarMenu>
-  ));
+  const visible = shown === undefined ? sections : sections.slice(0, shown);
+  const hidden = shown === undefined ? [] : sections.slice(shown);
+  return (
+    <>
+      {visible.map((section) => (
+        <MenubarMenu key={section.title}>
+          <MenubarTrigger {...(shown !== undefined ? { [BAR_SECTION_ATTRIBUTE]: true } : {})}>
+            {_(section.title)}
+          </MenubarTrigger>
+          <MenubarContent>
+            <AppMenuItems
+              items={section.items}
+              menuState={menuState}
+              onAction={handleMenuAction}
+              computerModel={model}
+            />
+          </MenubarContent>
+        </MenubarMenu>
+      ))}
+      {hidden.length > 0 && (
+        <MenubarMenu>
+          <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
+            <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
+          </MenubarTrigger>
+          <MenubarContent>
+            {hidden.map((section) => (
+              <MenubarSub key={section.title}>
+                <MenubarSubTrigger>{_(section.title)}</MenubarSubTrigger>
+                <MenubarSubContent>
+                  <AppMenuItems
+                    items={section.items}
+                    menuState={menuState}
+                    onAction={handleMenuAction}
+                    computerModel={model}
+                  />
+                </MenubarSubContent>
+              </MenubarSub>
+            ))}
+          </MenubarContent>
+        </MenubarMenu>
+      )}
+    </>
+  );
 }

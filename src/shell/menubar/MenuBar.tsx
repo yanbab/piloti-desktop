@@ -62,9 +62,16 @@ export const MenuBar = React.memo(function MenuBar() {
     menus,
   );
 
+  const headerRef = React.useRef<HTMLElement | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
-  const shownSections = useMenuOverflow(barRef, plan.sections.map((s) => s.title));
   const catalogMenus = plan.hasAppSections ? [] : activeAppDef.menus;
+  const catalogNonViewMenus = catalogMenus.filter((s) => s.title !== "View");
+  const shownSections = useMenuOverflow(
+    barRef,
+    remoteMenu && plan.hasAppSections
+      ? plan.sections.map((s) => s.title)
+      : catalogNonViewMenus.map((s) => _(s.title)),
+  );
 
   // One About window per app (Help ▸ About <App>).
   const [aboutApps, setAboutApps] = React.useState<AppDefinition[]>([]);
@@ -90,8 +97,79 @@ export const MenuBar = React.memo(function MenuBar() {
   const rightClusterRef = React.useRef<HTMLDivElement | null>(null);
   const clockRef = React.useRef<HTMLButtonElement | null>(null);
 
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const active = document.activeElement;
+      const inEmptyBarSearch =
+        active instanceof HTMLInputElement &&
+        active.value === "" &&
+        Boolean(active.closest('[data-menu="launcher"], [data-slot="menubar-content"]'));
+      if (
+        !inEmptyBarSearch &&
+        (active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement ||
+          (active instanceof HTMLElement && active.isContentEditable))
+      ) {
+        return;
+      }
+      if (active instanceof Element) {
+        if (e.key === "ArrowRight" && active.getAttribute("aria-haspopup") === "menu" && active.closest("[data-slot='menubar-content']")) {
+          return;
+        }
+        if (e.key === "ArrowLeft" && active.closest("[data-slot='dropdown-menu-sub-content'], [data-slot='menubar-sub-content']")) {
+          return;
+        }
+      }
+      const header = headerRef.current;
+      const bar = barRef.current;
+      const right = rightClusterRef.current;
+      if (!header || !bar || !right) return;
+      const barTop = bar.getBoundingClientRect().top;
+      const leftTriggers = Array.from(bar.querySelectorAll<HTMLElement>('[data-slot="menubar-trigger"]')).filter(
+        (el) => el.getBoundingClientRect().top < barTop + 28,
+      );
+      const rightTriggers = Array.from(right.querySelectorAll<HTMLElement>('[data-menubar-nav]'));
+      const triggers = [...leftTriggers, ...rightTriggers];
+      if (triggers.length === 0) return;
+
+      const openPopup = document.querySelector<HTMLElement>(
+        '[data-slot="menubar-content"], [data-menu="launcher"], [data-menu="control-panel"], [data-menu="clock"]',
+      );
+      const openTrigger = triggers.find((el) => el.hasAttribute("data-popup-open"));
+      const focusedTrigger = active instanceof HTMLElement ? triggers.find((el) => el === active) : undefined;
+      const inBarPopup =
+        openPopup !== null &&
+        active instanceof Element &&
+        (openPopup.contains(active) || header.contains(active));
+      const currentTrigger = focusedTrigger ?? (inBarPopup || openTrigger ? openTrigger : undefined);
+      if (!currentTrigger) return;
+
+      const idx = triggers.indexOf(currentTrigger);
+      if (idx === -1) return;
+      const delta = e.key === "ArrowRight" ? 1 : -1;
+      const inLeft = idx < leftTriggers.length;
+      const nextIdx = (idx + delta + triggers.length) % triggers.length;
+      const nextInLeft = nextIdx < leftTriggers.length;
+      // Let Base UI Menubar handle moves that stay within the left Menubar.
+      if (inLeft && nextInLeft && !(idx === 0 && delta === -1) && !(idx === leftTriggers.length - 1 && delta === 1)) {
+        return;
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      const target = triggers[nextIdx]!;
+      const hasOpen = Boolean(openTrigger || openPopup);
+      target.focus({ preventScroll: true });
+      if (hasOpen) target.click();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+
   return (
-    <header className="relative z-[200] flex h-[30px] w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
+    <header ref={headerRef} className="relative z-[200] flex h-[30px] w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 ui-material-hud" />
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear
@@ -110,7 +188,7 @@ export const MenuBar = React.memo(function MenuBar() {
           {remoteMenu && plan.hasAppSections && (
             <RemoteMenus menu={remoteMenu} sections={plan.sections} shown={shownSections} model={model} />
           )}
-          <CatalogMenus sections={catalogMenus.filter((s) => s.title !== "View")} menuState={menuState} model={model} />
+          <CatalogMenus sections={catalogNonViewMenus} shown={remoteMenu && plan.hasAppSections ? undefined : shownSections} menuState={menuState} model={model} />
           {plan.shellEdit && <EditMenu model={model} onCommand={editCommand} />}
           {/* View always comes after Edit. The compositor has its own full screen. */}
           <CatalogMenus

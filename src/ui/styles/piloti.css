@@ -1,32 +1,47 @@
 /*
- * Piloti Interface Theme (Default)
+ * Piloti & Adwaita Vibrant Materials
  *
  * Inherits all base tokens, typography, accent colors, and high-contrast
- * rules from `adwaita.css`, adding vibrant translucent surfaces for menus,
- * popovers, sidebars, dock, and HUD overlays plus translucent selection pills.
+ * rules from `adwaita.css`, adding two distinct Adwaita-derived translucent
+ * materials when Reduce Transparency is off (`[data-more-transparency="true"]`)
+ * and High Contrast is off:
+ *   1. Menus, popovers & sidebars (`--piloti-surface-menu`): subtle, high-legibility
+ *      surface for reading and controls.
+ *   2. Shell chrome (`--piloti-surface-chrome`): airier, more vibrant surface for
+ *      the MenuBar, Dock, and Workspace Switcher.
  *
- * When `[data-interface-theme="adwaita"]` or `[data-more-transparency="false"]`
+ * When `[data-more-transparency="false"]` or `[data-high-contrast="true"]`
  * is active, surfaces remain pure opaque Adwaita from `adwaita.css`.
  */
 
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) {
-  --piloti-surface: rgb(235 235 238 / 0.68);
-  --piloti-backdrop: blur(22px) saturate(160%);
-  --ui-sidebar: var(--piloti-surface);
-  --ui-overlay: var(--piloti-surface);
-  --ui-material-dock: var(--piloti-surface);
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) {
+  /* Material 1: Menus, popovers & sidebars (subtle, high-contrast) */
+  --piloti-surface-menu: rgb(245 245 248 / 0.84);
+  --piloti-backdrop-menu: blur(18px) saturate(135%);
+
+  /* Material 2: MenuBar, Dock & Workspace Switcher (airier shell chrome) */
+  --piloti-surface-chrome: rgb(235 235 240 / 0.68);
+  --piloti-backdrop-chrome: blur(20px) saturate(160%);
+
+  --ui-sidebar: var(--piloti-surface-menu);
+  --ui-overlay: var(--piloti-surface-menu);
+  --ui-material-dock: var(--piloti-surface-chrome);
   --ui-material-dock-saturation: 160%;
-  --ui-material-blur: 22px;
+  --ui-material-blur: 18px;
 }
 
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) {
-  --piloti-surface: rgb(36 36 40 / 0.65);
-  --piloti-backdrop: blur(22px) saturate(160%);
-  --ui-sidebar: var(--piloti-surface);
-  --ui-overlay: var(--piloti-surface);
-  --ui-material-dock: var(--piloti-surface);
+:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) {
+  --piloti-surface-menu: rgb(42 42 46 / 0.82);
+  --piloti-backdrop-menu: blur(18px) saturate(135%);
+
+  --piloti-surface-chrome: rgb(28 28 32 / 0.68);
+  --piloti-backdrop-chrome: blur(20px) saturate(160%);
+
+  --ui-sidebar: var(--piloti-surface-menu);
+  --ui-overlay: var(--piloti-surface-menu);
+  --ui-material-dock: var(--piloti-surface-chrome);
   --ui-material-dock-saturation: 160%;
-  --ui-material-blur: 22px;
+  --ui-material-blur: 18px;
   --ui-sidebar-selection: rgb(255 255 255 / 0.14);
   --ui-menu-highlight: rgb(255 255 255 / 0.1);
   --ui-glass-selected: rgb(255 255 255 / 0.16);
@@ -34,23 +49,28 @@
 
 /* A window forced dark on a light desktop (per-app Dark Mode): same dark
    materials as above, scoped to that window. */
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark {
-  --piloti-surface: rgb(36 36 40 / 0.65);
-  --ui-sidebar: var(--piloti-surface);
-  --ui-overlay: var(--piloti-surface);
+:root:not([data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark {
+  --piloti-surface-menu: rgb(42 42 46 / 0.82);
+  --ui-sidebar: var(--piloti-surface-menu);
+  --ui-overlay: var(--piloti-surface-menu);
   --ui-sidebar-selection: rgb(255 255 255 / 0.14);
   --ui-menu-highlight: rgb(255 255 255 / 0.1);
 }
 
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-menu,
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-popover,
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-hud,
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-dock,
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-sidebar,
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .bg-ui-sidebar {
-  background-color: var(--piloti-surface);
-  -webkit-backdrop-filter: var(--piloti-backdrop);
-  backdrop-filter: var(--piloti-backdrop);
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-menu,
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-popover,
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-sidebar,
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .bg-ui-sidebar {
+  background-color: var(--piloti-surface-menu);
+  -webkit-backdrop-filter: var(--piloti-backdrop-menu);
+  backdrop-filter: var(--piloti-backdrop-menu);
+}
+
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-hud,
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-dock {
+  background-color: var(--piloti-surface-chrome);
+  -webkit-backdrop-filter: var(--piloti-backdrop-chrome);
+  backdrop-filter: var(--piloti-backdrop-chrome);
 }
 
 /* Dock reordering (dnd-kit): hide tooltips while a tile is being dragged. */
@@ -58,16 +78,16 @@ body:has([data-dnd-kit-overlay]) [data-slot="tooltip-content"] {
   display: none !important;
 }
 
-/* Monitor: vibrant cards over the accent-tinted window. Adwaita and
-   reduced transparency keep the solid group colour. */
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"] {
+/* Monitor: vibrant cards over the accent-tinted window. Reduced transparency
+   keeps the solid group colour. */
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"] {
   background-color: rgb(255 255 255 / 0.55);
-  -webkit-backdrop-filter: var(--piloti-backdrop);
-  backdrop-filter: var(--piloti-backdrop);
+  -webkit-backdrop-filter: var(--piloti-backdrop-menu);
+  backdrop-filter: var(--piloti-backdrop-menu);
 }
 
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"],
-:root:not([data-interface-theme="adwaita"], [data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark [data-slot="monitor-widget"] {
+:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"],
+:root:not([data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark [data-slot="monitor-widget"] {
   background-color: rgb(255 255 255 / 0.08);
 }
 

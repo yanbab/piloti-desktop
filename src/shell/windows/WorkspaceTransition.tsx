@@ -4,8 +4,42 @@ import { _ } from "@/core/util/i18n";
 import { FX_DURATION, FX_EASE } from "@/ui/fx/motion";
 
 const SLIDE_MS = FX_DURATION.workspaceSwitch;
-const SLIDE_PX = 80;
 const HINT_MS = 1400;
+
+export interface OutgoingWorkspaceSlide {
+  workspace: number;
+  offsetPercent: number;
+}
+
+/**
+ * Keeps the outgoing workspace visible at an offset during the slide transition
+ * so both workspaces move together like one continuous desktop.
+ */
+export function useWorkspaceSwitch(
+  activeWorkspace: number,
+  stageRef: React.RefObject<HTMLElement | null>,
+): OutgoingWorkspaceSlide | null {
+  const { reduceMotion } = useDesktopSettings(["reduceMotion"]);
+  const previous = React.useRef(activeWorkspace);
+  const [outgoing, setOutgoing] = React.useState<OutgoingWorkspaceSlide | null>(null);
+
+  React.useLayoutEffect(() => {
+    const prev = previous.current;
+    const direction = Math.sign(activeWorkspace - prev);
+    if (!direction) return;
+    previous.current = activeWorkspace;
+    const reduced = reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || stageRef.current?.dataset.zooming !== undefined) {
+      setOutgoing(null);
+      return;
+    }
+    setOutgoing({ workspace: prev, offsetPercent: -direction * 100 });
+    const timer = window.setTimeout(() => setOutgoing(null), SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeWorkspace, reduceMotion, stageRef]);
+
+  return outgoing;
+}
 
 /**
  * Slides the window stage in from the side of the new workspace, and says so
@@ -33,7 +67,7 @@ export function WorkspaceTransition({
     const slide = reduced || stageRef.current?.dataset.zooming !== undefined
       ? undefined
       : stageRef.current?.animate(
-          [{ transform: `translateX(${direction * SLIDE_PX}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+          [{ transform: `translateX(${direction * 100}%)` }, { transform: "translateX(0)" }],
           { duration: SLIDE_MS, easing: FX_EASE.settle },
         );
     return () => {

@@ -23,7 +23,7 @@
 @custom-variant hover-fill (&:hover:where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"]) *));
 
 :root {
-  --font-ui: "Cantarell", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Adwaita Sans", "Cantarell", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-ui-mono: "Adwaita Mono", "Source Code Pro", "JetBrains Mono", ui-monospace, monospace;
 
   /* Official GNOME 47 / Libadwaita 1.6 Accent Colors */
@@ -41,19 +41,24 @@
   --ui-indigo: #3584e4;
   --ui-brown: #986a44;
 
+  --ui-destructive: #e01b24;
+  --ui-success: #2ec27e;
+  --ui-warning: #e5a50a;
+  --ui-warning-foreground: rgb(0 0 0 / 0.8);
+
   --ui-accent: var(--ui-active-accent, var(--ui-blue));
   --ui-accent-foreground: #ffffff;
   --ui-selection: color-mix(in srgb, var(--ui-accent) 88%, black);
-  --ui-menu-highlight: rgb(0 0 0 / 0.07);
-  --ui-selection-unfocused: rgb(0 0 0 / 0.08);
-  --ui-link: #1c71d8;
+  --ui-menu-highlight: rgb(0 0 6 / 0.07);
+  --ui-selection-unfocused: rgb(0 0 6 / 0.08);
+  --ui-link: oklab(from var(--ui-accent) min(l, 0.5) a b);
 
   /* Adwaita Light Labels */
-  --ui-label: rgb(0 0 0 / 0.82);
-  --ui-label-secondary: rgb(0 0 0 / 0.55);
-  --ui-label-tertiary: rgb(0 0 0 / 0.36);
-  --ui-label-quaternary: rgb(0 0 0 / 0.12);
-  --ui-label-quinary: rgb(0 0 0 / 0.06);
+  --ui-label: rgb(0 0 6 / 0.8);
+  --ui-label-secondary: rgb(0 0 6 / 0.55);
+  --ui-label-tertiary: rgb(0 0 6 / 0.36);
+  --ui-label-quaternary: rgb(0 0 6 / 0.12);
+  --ui-label-quinary: rgb(0 0 6 / 0.06);
 
   /* Adwaita Light Fills & Controls */
   --ui-fill-primary: rgb(0 0 0 / 0.12);
@@ -69,15 +74,16 @@
   --ui-field-border: transparent;
 
   /* Adwaita Light Surfaces */
-  --ui-window: #fafafa;
-  --ui-content-alternate: rgb(0 0 0 / 0.035);
+  --ui-window: #fafafb;
+  --ui-view: #ffffff;
+  --ui-content-alternate: rgb(0 0 6 / 0.035);
   --ui-group: #ffffff;
-  --ui-separator: rgb(0 0 0 / 0.055);
-  --ui-grid: rgb(0 0 0 / 0.07);
-  --ui-border: rgb(0 0 0 / 0.075);
-  --ui-sidebar: #ebebee;
-  --ui-sidebar-selection: rgb(0 0 0 / 0.08);
-  --ui-sidebar-label-inactive: rgb(0 0 0 / 0.45);
+  --ui-separator: rgb(0 0 6 / 0.07);
+  --ui-grid: rgb(0 0 6 / 0.07);
+  --ui-border: rgb(0 0 6 / 0.07);
+  --ui-sidebar: #ebebed;
+  --ui-sidebar-selection: rgb(0 0 6 / 0.08);
+  --ui-sidebar-label-inactive: rgb(0 0 6 / 0.45);
 
   /* Adwaita HeaderBar / Toolbar Button Surfaces */
   --ui-glass: rgb(0 0 0 / 0.07);
@@ -163,7 +169,7 @@
   --muted-foreground: var(--ui-label-secondary);
   --accent: var(--ui-accent);
   --accent-foreground: var(--ui-accent-foreground);
-  --destructive: var(--ui-red);
+  --destructive: var(--ui-destructive);
   --border: var(--ui-border);
   --input: var(--ui-field-border);
   --ring: var(--ui-accent);
@@ -201,11 +207,16 @@
   --ui-indigo: #3584e4;
   --ui-brown: #986a44;
 
+  --ui-destructive: #c01c28;
+  --ui-success: #26a269;
+  --ui-warning: #cd9309;
+  --ui-warning-foreground: rgb(0 0 0 / 0.8);
+
   --ui-accent: var(--ui-active-accent, var(--ui-blue));
   --ui-selection: var(--ui-accent);
   --ui-menu-highlight: rgb(255 255 255 / 0.09);
   --ui-selection-unfocused: rgb(255 255 255 / 0.1);
-  --ui-link: #78aeed;
+  --ui-link: oklab(from var(--ui-accent) max(l, 0.85) a b);
 
   /* Adwaita Dark Labels */
   --ui-label: #ffffff;
@@ -228,20 +239,20 @@
   --ui-field-border: transparent;
 
   /*
-   * Official Libadwaita 1.6 Cool Dark Surfaces (sampled from org.gnome.Adwaita1.Demo):
-   * @window_bg_color / @view_bg_color = #202024
-   * @sidebar_bg_color = #28282c
-   * @sidebar_selection = #3e3e41
-   * @card_bg_color = #343437
-   * @popover_bg_color = #343437
+   * Official Libadwaita 1.10 Dark Surfaces:
+   * --window-bg-color = #222226, --view-bg-color = #1d1d20
+   * --sidebar-bg-color = #2e2e32 (backdrop: #28282c)
+   * --card-bg-color = rgb(255 255 255 / 8%)
+   * --popover-bg-color / --dialog-bg-color = #36363a
    */
-  --ui-window: #202024;
+  --ui-window: #222226;
+  --ui-view: #1d1d20;
   --ui-content-alternate: rgb(255 255 255 / 0.04);
-  --ui-group: #343437;
+  --ui-group: rgb(255 255 255 / 0.08);
   --ui-separator: rgb(255 255 255 / 0.08);
   --ui-grid: rgb(255 255 255 / 0.1);
   --ui-border: rgb(255 255 255 / 0.1);
-  --ui-sidebar: #28282c;
+  --ui-sidebar: #2e2e32;
   --ui-sidebar-selection: #3e3e41;
   --ui-sidebar-label-inactive: rgb(255 255 255 / 0.45);
 
@@ -252,7 +263,7 @@
   --ui-glass-rim: transparent;
   --ui-glass-shadow: none;
 
-  --ui-overlay: #353538;
+  --ui-overlay: #36363a;
   --ui-material-dock: #242428;
   --ui-dock-label: #343437;
   --ui-material-blur: 0px;
@@ -284,14 +295,14 @@
 [data-slot="window"][data-inactive] {
   --ui-accent: var(--ui-active-accent, var(--ui-blue));
   --ui-selection: var(--ui-accent);
-  --ui-sidebar: #f0f0f3;
+  --ui-sidebar: #f2f2f4;
 }
 
 .dark [data-slot="window"][data-inactive],
 .dark[data-slot="window"][data-inactive] {
   --ui-accent: var(--ui-active-accent, var(--ui-blue));
   --ui-selection: var(--ui-accent);
-  --ui-sidebar: #242428;
+  --ui-sidebar: #28282c;
 }
 
 [data-slot="window"][data-inactive] .bg-ui-sidebar {

@@ -21,7 +21,7 @@ import {
   type WorkArea,
 } from "@/core/windows/window-presentation";
 
-const DEFAULT_MIN_WIDTH = 160;
+const DEFAULT_MIN_WIDTH = 120;
 
 /**
  * Covers a window shown through a non-interactive presentation. Floating

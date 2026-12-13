@@ -11,7 +11,7 @@
 //   click / double-click (per the click setting)   back to normal
 
 const WIDTH_RATIO = 0.26; // default width, of the work area width
-const MIN_WIDTH = 200;
+const MIN_WIDTH = 120;
 const MAX_WIDTH_RATIO = 0.7;
 const MARGIN = 6; // same gap as the shell's floating windows and menus
 

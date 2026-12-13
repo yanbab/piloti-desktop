@@ -115,7 +115,7 @@ export function HelpMenu({
       }}
     >
       <MenubarTrigger>{_("Help")}</MenubarTrigger>
-      <MenubarContent className="w-[22rem]" initialFocus={searchInputRef}>
+      <MenubarContent className="w-[22rem]">
         <HelpMenuSearch
           commands={commands}
           model={model}
