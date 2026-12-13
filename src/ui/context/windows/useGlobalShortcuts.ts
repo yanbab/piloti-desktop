@@ -123,9 +123,9 @@ export function useGlobalShortcuts({
         if (focusedWindowId) toggleMinimizeWindow(focusedWindowId);
       } else if (chord === "Alt+f") {
         if (focusedWindowId) toggleMaximizeWindow(focusedWindowId);
-      } else if (chord === "Alt+bracketleft") {
+      } else if (chord === "Meta+Alt+Left") {
         if (focusedWindowId) tileWindow(focusedWindowId, "left");
-      } else if (chord === "Alt+bracketright") {
+      } else if (chord === "Meta+Alt+Right") {
         if (focusedWindowId) tileWindow(focusedWindowId, "right");
       } else if (chord === "F11") {
         if (focusedWindowId) toggleFullscreenWindow(focusedWindowId);
@@ -356,12 +356,12 @@ export function useGlobalShortcuts({
         toggleMaximizeWindow(focusedWindowId);
         return;
       }
-      if (e.altKey && e.key === "[" && focusedWindowId) {
+      if (e.metaKey && e.altKey && e.key === "ArrowLeft" && focusedWindowId) {
         e.preventDefault();
         tileWindow(focusedWindowId, "left");
         return;
       }
-      if (e.altKey && e.key === "]" && focusedWindowId) {
+      if (e.metaKey && e.altKey && e.key === "ArrowRight" && focusedWindowId) {
         e.preventDefault();
         tileWindow(focusedWindowId, "right");
         return;

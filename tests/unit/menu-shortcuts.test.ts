@@ -17,3 +17,8 @@ describe("per-app issue link", () => {
     expect(buildIssueUrl("  ")).toContain("title=Piloti%20Desktop%20issue");
   });
 });
+
+it("Super and the arrows read the same in menus and in Settings", () => {
+  expect(formatMenuShortcut("Meta+Alt+Left", "pc")).toBe("Super+Alt+←");
+  expect(formatMenuShortcut("Meta+Alt+Left", "mac")).toBe("⌥⌘←");
+});
