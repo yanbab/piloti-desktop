@@ -10,11 +10,7 @@ import { emitShellEvent, onShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useWatch } from "@domicile-desktop/react/use-watch";
-import { useCaptureActivity } from "@/shell/menubar/capture-activity";
-import { CapturingKind } from "@domicile-desktop/sdk/portal";
-import { BatteryChargingIcon, BatteryIcon, BatteryLowIcon, BellIcon, BellOffIcon, BluetoothIcon, BluetoothOffIcon, ChevronsRightIcon, PauseIcon, PlayIcon, LayoutGridIcon, SquareIcon, WifiOffIcon } from "lucide-react";
-import { SoundVolumeIcon } from "@/ui/components/elements/SoundVolumeIcon";
-import { WifiSignalIcon } from "@/ui/components/elements/WifiSignalIcon";
+import { ChevronsRightIcon, LayoutGridIcon } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { findMatchingWebApp } from "@/core/data/web-apps";
@@ -30,7 +26,6 @@ import { useAltKey } from "@/ui/hooks/use-alt-key";
 import { discoverRemoteGlobalMenu, splitHelpActions, type RemoteGlobalMenu, type RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 import { findShortcutMenus, genericEditItems, toKeyChord, type ShortcutItem } from "@/core/windows/shortcut-menus";
 import { typeKeyChord } from "@/platform/shared/system-commands";
-import { cn } from "@/core/util/utils";
 import { BAR_OVERFLOW_ATTRIBUTE, BAR_SECTION_ATTRIBUTE, useMenuOverflow } from "./use-menu-overflow";
 import { installSelectAll } from "@/core/windows/select-all";
 import { HelpMenuSearch } from "./HelpMenuSearch";
@@ -38,7 +33,6 @@ import { cleanMenuLabel, collectRemoteMenuCommands, type MenuCommand } from "@/s
 import { buildIssueUrl } from "@/shell/menubar/app-help-links";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { ControlPanel, FloatingNotifications } from "./ControlPanel";
-import { batteryTone } from "@/ui/components/elements/power-saver";
 import { ClockMenu } from "./ClockMenu";
 import { KeyboardMenu } from "./KeyboardMenu";
 import { selectKeymap } from "@/ui/hooks/keyboard";
@@ -50,6 +44,9 @@ import { AppMenuItems, MenuShortcutLabel } from "@/ui/components/elements/AppMen
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { renderRemoteMenuItems } from "./remote-menu";
 import { menuBarStateEqual, selectMenuBarState } from "./menubar-state";
+import { CaptureIndicators } from "./CaptureIndicators";
+import { StatusIcons } from "./StatusIcons";
+import { WorkspaceDots } from "./WorkspaceDots";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
@@ -58,10 +55,9 @@ const NO_TRAY_ITEMS: ReturnType<typeof usePiloti>["tray"]["items"] = [];
 export const MenuBar = React.memo(function MenuBar() {
   countRender("MenuBar");
   const piloti = usePiloti();
-  const captureActivity = useCaptureActivity();
   const { statusItems } = usePlugins();
   const { compositor } = useCapabilities();
-  const settings = useDesktopSettings(["activeWorkspace", "bluetoothEnabled", "computerModel", "connectedWifi", "debugMode", "doNotDisturb", "enabledPluginIds", "installedWebApps", "keyboardLayout", "muted", "pinnedAppIds", "powerMode", "showBatteryPercentage", "soundOverAmplification", "volume", "wifiEnabled", "workspaceCount"]);
+  const settings = useDesktopSettings(["activeWorkspace", "computerModel", "debugMode", "enabledPluginIds", "installedWebApps", "keyboardLayout", "pinnedAppIds", "soundOverAmplification", "volume", "workspaceCount"]);
   const updateSettings = useUpdateSettings();
   // The compositor starts on its first keymap: put back the chosen one.
   React.useEffect(() => {
@@ -69,24 +65,10 @@ export const MenuBar = React.memo(function MenuBar() {
   }, [piloti, settings.keyboardLayout]);
   const { installedXdgApps, launchXdgEntry } = useApps();
   const {
-    batteryInfo,
     unreadNotificationCount,
-    hasNotifications,
-    hasCriticalNotification,
-    capturingSessions,
-    wifiPresent,
-    bluetoothPresent,
-    connectedSignal,
   } = useSystemBackendsSelector(
     (s) => ({
-      batteryInfo: s.batteryInfo,
       unreadNotificationCount: s.unreadNotificationCount,
-      hasNotifications: s.notifications.length > 0,
-      hasCriticalNotification: s.notifications.some((n) => !n.read && n.urgency === "critical"),
-      capturingSessions: s.capturingSessions,
-      wifiPresent: s.wifiPresent,
-      bluetoothPresent: s.bluetoothPresent,
-      connectedSignal: s.liveWifiNetworks.find((n) => n.ssid === settings.connectedWifi)?.signal,
     }),
     shallowEqual,
   );
@@ -94,9 +76,6 @@ export const MenuBar = React.memo(function MenuBar() {
     lockSession,
     requestPowerAction,
     executePowerAction,
-    stopCapturing,
-    pauseRecording,
-    resumeRecording,
     takeScreenshot,
     startScreenRecording,
   } = useSystemActions();
@@ -1009,107 +988,20 @@ export const MenuBar = React.memo(function MenuBar() {
         </Menubar>
       </div>
 
-      {/* Center: Workspace Indicators or Touch Window Switcher */}
-      <button
-        type="button"
-        data-menubar-nav="workspace"
-        aria-label={_("Toggle Overview")}
-        title={`${_("Overview")} (Meta+↑ / F3)`}
-        aria-pressed={overviewOpen}
-        onClick={() => toggleOverview()}
-        className={cn(
-          // Always visible: the menus give way first.
-          "flex h-full shrink-0 cursor-default items-center gap-[5px] rounded-ui-control px-2 outline-none transition-colors focus-visible:bg-black/10 dark:focus-visible:bg-white/12",
-          overviewOpen
-            ? "bg-black/8 dark:bg-white/12"
-            : "hover-fill:bg-black/8 dark:hover-fill:bg-white/12"
-        )}
-      >
-        {Array.from(
-          { length: settings.workspaceCount },
-          (_, idx) => idx + 1
-        ).map((ws) => {
-          const active = settings.activeWorkspace === ws;
-          const hasWins = windows.some((w) => w.workspace === ws);
-          return (
-            <span
-              key={ws}
-              className={cn(
-                "h-[6px] rounded-full transition-[width,background-color] duration-[var(--fx-duration-quick)] ease-[var(--fx-ease-settle)] motion-reduce:transition-none",
-                active
-                  ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
-                  : hasWins
-                    ? "w-[6px] bg-ui-label/55 dark:bg-white/55"
-                    : "w-[6px] bg-ui-label/28 dark:bg-white/28"
-              )}
-            />
-          );
-        })}
-      </button>
+      <WorkspaceDots
+        workspaceCount={settings.workspaceCount}
+        activeWorkspace={settings.activeWorkspace}
+        windows={windows}
+        overviewOpen={overviewOpen}
+        onToggle={toggleOverview}
+      />
 
       {/* Right: System Tray, Launcher & Control panel (flush to top-right screen corner) */}
       <div
         ref={rightClusterRef}
         className="flex h-full shrink-0 items-stretch justify-end gap-0.5 md:flex-1 [&_svg]:pointer-events-none [&_svg]:shrink-0"
       >
-        {captureActivity && (
-          <span
-            role="img"
-            aria-label={captureActivity === "camera" ? _("Camera in use") : _("Microphone in use")}
-            title={captureActivity === "camera" ? _("Camera in use") : _("Microphone in use")}
-            className={cn(
-              "mr-1 flex h-full shrink-0 items-center px-1",
-            )}
-          >
-            <span
-              className={cn(
-                "size-2 rounded-full",
-                captureActivity === "camera" ? "bg-red-500" : "bg-orange-500",
-              )}
-            />
-          </span>
-        )}
-        {capturingSessions.map((cap) => {
-          const isRec = cap.kind === CapturingKind.Recording;
-          const paused = isRec && cap.runningSinceMs === undefined;
-          return (
-            <div
-              key={cap.id}
-              className="mr-1 flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-rose-500/85 px-2 text-ui-caption font-semibold text-white"
-            >
-              <span className="size-1.5 animate-pulse rounded-full bg-white" />
-              <span>
-                {isRec
-                  ? paused ? "Paused" : "REC"
-                  : cap.kind === CapturingKind.Agent ? cap.agent : "Sharing"}
-              </span>
-              {isRec && (
-                <button
-                  type="button"
-                  aria-label={paused ? _("Resume Recording") : _("Pause Recording")}
-                  onClick={() =>
-                    paused ? resumeRecording(cap.id) : pauseRecording(cap.id)
-                  }
-                  className="rounded-full p-0.5 hover-fill:bg-white/20"
-                >
-                  {paused ? (
-                    <SymbolicIcon name="media-playback-start" fallback={PlayIcon} className="size-2.5" />
-                  ) : (
-                    <SymbolicIcon name="media-playback-pause" fallback={PauseIcon} className="size-2.5" />
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                aria-label={_("Stop Capture")}
-                onClick={() => stopCapturing(cap.id)}
-                className="rounded-full p-0.5 hover-fill:bg-white/20"
-              >
-                <SymbolicIcon name="media-playback-stop" fallback={SquareIcon} className="size-2.5 fill-current" />
-              </button>
-            </div>
-          );
-        })}
+        <CaptureIndicators />
 
         {statusItems.map((item) => (
           <button
@@ -1211,54 +1103,7 @@ export const MenuBar = React.memo(function MenuBar() {
             }}
             className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-ui-control px-2 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
           >
-            <span className="flex items-center gap-1.5 text-ui-label/90 dark:text-white/90">
-              {settings.doNotDisturb ? (
-                <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-              ) : hasNotifications ? (
-                <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon}
-                  className={cn(
-                    "size-4",
-                    hasCriticalNotification
-                      ? "text-ui-accent"
-                      : "text-ui-label/90 dark:text-white/90"
-                  )}
-                />
-              ) : null}
-              {!wifiPresent ? null : settings.wifiEnabled ? (
-                <WifiSignalIcon signal={connectedSignal} className="size-4" />
-              ) : (
-                <SymbolicIcon name="network-wireless-disabled" fallback={WifiOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-              )}
-              {!bluetoothPresent ? null : settings.bluetoothEnabled ? (
-                <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-4" />
-              ) : (
-                <SymbolicIcon name="bluetooth-disabled" fallback={BluetoothOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
-              )}
-              <SoundVolumeIcon volume={settings.volume} muted={settings.muted} className="size-4" />
-              {batteryInfo.present && (
-                <span
-                  data-slot="menubar-battery"
-                  // The icon turns orange in power saver mode, not the percentage.
-                  {...(settings.powerMode === "power-saver" && { title: _("Power Saver") })}
-                  className={cn(
-                    "inline-flex items-center gap-1 text-ui-body tabular-nums",
-                    batteryTone(settings.powerMode)
-                  )}
-                >
-                  {batteryInfo.charging ? (
-                    <SymbolicIcon name="battery-good-charging" fallback={BatteryChargingIcon} className="size-4" />
-                  ) : batteryInfo.percentage <= 20 ? (
-                    <SymbolicIcon name="battery-caution" fallback={BatteryLowIcon} className="size-4 text-amber-500" />
-                  ) : (
-                    <SymbolicIcon name="battery-good" fallback={BatteryIcon} className="size-4" />
-                  )}
-                  {settings.showBatteryPercentage && (
-                    <span>{batteryInfo.percentage}%</span>
-                  )}
-                </span>
-              )}
-            </span>
-
+            <StatusIcons />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             ref={controlPanelPopupRef}
