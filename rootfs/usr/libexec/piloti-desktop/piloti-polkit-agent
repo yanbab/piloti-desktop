@@ -15,7 +15,7 @@ The shell starts it with pipes and draws the prompt. It speaks JSON lines:
     {"type": "identity", "id", "name"}       authenticate as another admin
     {"type": "cancel", "id"}
 
-Security design (see docs/PORTALS-POLKIT.md):
+Security design (see docs/ARCHITECTURE.md):
   * Runs as the user, never as root. The PAM conversation is done by polkit's own
     helper (polkit-agent-helper-1), which checks the cookie against polkitd:
     started by systemd behind a socket since polkit 127, setuid before.

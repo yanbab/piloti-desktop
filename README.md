@@ -71,11 +71,8 @@ This README and the [website](https://yanbab.github.io/piloti-desktop/) share th
 
 ## Docs
 
-- [Guide](./docs/GUIDE.md): where things are in the code and how to check changes (start here)
-- [Architecture](./docs/ARCHITECTURE.md): engines, shell, app modules and Domicile
-- [Linux](./docs/LINUX.md): native Linux notes
-- [API](./docs/API.md): the shell API
-- [Plugins](./docs/PLUGINS.md): JS and CSS plugins
+- [Architecture](./docs/ARCHITECTURE.md): engines, windows, app modules, Linux, themes, code map (start here)
+- [API](./docs/API.md): the shell API, plugins and the command line
 - [UI elements](./docs/ui.html): colours, controls and icons of the interface
 
 ## Install
@@ -93,6 +90,6 @@ npm run build:deb
 sudo apt install ./dist/piloti-desktop_<version>-1_all.deb
 ```
 
-A bootable Debian live image is built by the *Build image* workflow, see [debian/iso/README.md](./debian/iso/README.md).
+A bootable Debian live image is built by the *Build image* workflow, see [packaging/live-iso/README.md](./packaging/live-iso/README.md).
 
 Checks: `bun test`, `bun run typecheck`, `bun run build`.

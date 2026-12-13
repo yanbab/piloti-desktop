@@ -231,7 +231,7 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
 - The autologin user is the live user `user`. A system installed with Calamares logs
   its own user in (see above); a system installed with the Debian
   installer shows Piloti's login screen (greetd).
-- The Calamares installer has not been run yet: see the *Tests VM* lines in `docs/BUGS.md`.
+- The Calamares installer has not been run yet.
 
 ## xwayland-satellite and Adwaita-colors
 

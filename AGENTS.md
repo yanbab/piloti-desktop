@@ -8,10 +8,9 @@ native Domicile and a browser demo.
 
 ## Read first
 
-- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): engines, files, state, windows.
-  Read it before changing code.
-- [docs/GUIDE.md](./docs/GUIDE.md): code map, themes and tokens, checks in the demo, icons.
-- [docs/LINUX.md](./docs/LINUX.md), [docs/API.md](./docs/API.md), [docs/PLUGINS.md](./docs/PLUGINS.md).
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md): engines, state, windows, modules, Linux,
+  themes, icons, performance, code map. Read it before changing code.
+- [docs/API.md](./docs/API.md): the `piloti` object, plugins, command line, hooks.
 
 ## Commands
 
@@ -97,7 +96,7 @@ Paths without a root are under `src/`.
 ## Testing
 
 - Unit and functional tests are pure TypeScript.
-- UI checks: see "Checking in the demo" in the guide. Playwright (Chrome channel)
+- UI checks: see "Checking in the demo" in `docs/ARCHITECTURE.md`. Playwright (Chrome channel)
   runs from the project folder: `node --input-type=module < script.mjs`.
 - Dev-server module instances differ from the app's: create test state through
   the UI or app actions, not by importing VFS modules in the page.
@@ -123,33 +122,6 @@ Paths without a root are under `src/`.
 ### Checking the running shell on the VM
 
 A cloud session gets there through a Remote Control session on the Mac.
-
-- ssh: `yanbab@192.168.162.248` (the Mac's key works, no password). The IP comes
-  from VMware's DHCP: `vmrun getGuestIPAddress <vmx>` if it changes.
-- `domicile` and `piloti` need the desktop's socket, which ssh doesn't have:
-  `ssh yanbab@192.168.162.248 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
-  `status` shows which `shell.js` is served (`try.sh … vm` builds
-  `~/.cache/piloti-try/dist/shell.js`).
-- `domicile` CLI for scripted checks: `list-windows --json`, `focus-window`,
-  `close-window`, `open`, `send-shell <cmd>` (`list-shell-commands`), real input
-  (`pointer x,y click`, `drag x1,y1 x2,y2`, `key <chord>`, `type`),
-  `screenshot <file>`, `subscribe` (JSON events), `logs`, `accessibility` and
-  `devtools <window> <method>` for a native window.
-- DevTools: the engine runs with `--remote-debugging-port=9222` on the VM's
-  127.0.0.1. The shell is the page `domicile://shell/`, with `window.piloti`
-  and `__PILOTI_RENDER_COUNTS__` as in the demo. From the Mac:
-  `ssh -N -L 9222:127.0.0.1:9222 yanbab@192.168.162.248`, then a plain
-  WebSocket to the page's `webSocketDebuggerUrl` (from `/json/list`) sending
-  `Runtime.evaluate` (`awaitPromise`, `returnByValue`). **Not Playwright's
-  `connectOverCDP`**: once it is attached, opening a browser window makes the
-  engine exit with SIGTRAP (Domicile restarts it up to 5 times in a row, then
-  the session is lost). Use `domicile pointer`/`drag`/`type` for real input.
-- `performance.timeOrigin` of that page tells when the shell last reloaded;
-  compare it with the build time of `shell.js`.
-- `npm run test:e2e` targets the web demo only. `tests/wayland-wm-check.py`
-  runs on the VM over ssh (GTK apps, needs sudo).
-
-### Checking the running shell on the VM
 
 - ssh: `yanbab@192.168.162.248` (the Mac's key works, no password). The IP comes
   from VMware's DHCP: `vmrun getGuestIPAddress <vmx>` if it changes.

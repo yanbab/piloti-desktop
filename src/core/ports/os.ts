@@ -1,7 +1,7 @@
 /**
  * The operating system under the desktop: real Linux, or piloti-webos in the
  * browser demo. UI and the Terminal ask this port, never which engine they are
- * on. See docs/WEBOS-ISOLATION.md.
+ * on. See docs/ARCHITECTURE.md.
  */
 import type { SystemSample } from "@/core/system/system-stats";
 

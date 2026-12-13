@@ -1,334 +1,348 @@
 # Architecture
 
-One React tree (shell and built-in apps) on two engines. Code map:
-[GUIDE.md](./GUIDE.md) · Linux, Wayland, XDG: [LINUX.md](./LINUX.md) ·
-API: [API.md](./API.md).
+One React tree (shell and built-in apps) on two engines. Rules and commands:
+[AGENTS.md](../AGENTS.md). The `piloti` object: [API.md](./API.md). Paths are under `src/` unless
+they exist at the root.
 
 ```
-UI (React)  ─►  piloti: Domicile's desktop + vfs, desktop, settings, plugins
+UI (React)  ─►  piloti: Domicile's desktop + vfs, apps, desktop, settings, plugins
                   ├─ native engine  →  Domicile, the disk, D-Bus, gsettings
                   └─ web engine     →  fake host, browser storage (demo)
 ```
 
 ## Layers
 
-```
-src/
-  core/        plain TypeScript: ports/ (interfaces), apps/, config/, xdg/,
-               files/, windows/, system/, state/, data/, locales/, util/
-  platform/    adapters: shared/ (what UI code calls), native/ (Linux), web/ (demo)
-  ui/          shared React: components/, context/, hooks/, dnd/, fx/, styles/
-  shell/       desktop shell: desktop/, menubar/, dock/, launcher/, overview/, windows/, notifications/, session/, dialogs/, osk/
-  apps/        built-in apps: one folder per app, `main.tsx` is its isolated module entry
-  piloti-*.tsx entry points: they pick the platform and mount the shell or greeter
-```
-
-| Layer | May import | Never |
+| Layer | Holds | May import |
 |---|---|---|
-| `core/` | `core/` | `platform/`, `ui/`, `shell/`, `apps/` |
-| `platform/` | `core/`, `platform/` | `ui/`, `shell/`, `apps/` |
-| `ui/` | `core/`, `platform/shared/`, `ui/` | `shell/`, `apps/`, `platform/native`, `platform/web` (types excepted) |
-| `shell/`, `apps/` | `core/`, `platform/shared/`, `ui/` | `platform/native`, `platform/web` (types excepted) |
+| `core/` | plain TypeScript: `ports/` (interfaces), `apps/`, `windows/`, `files/`, `xdg/`, `config/`, `state/`… | `core/` |
+| `platform/` | adapters: `shared/` (what UI code calls), `native/` (Linux), `web/` (demo) | `core/`, `platform/` |
+| `ui/` | shared React: `components/`, `context/`, `hooks/`, `dnd/`, `fx/`, `styles/` | `core/`, `platform/shared/`, `ui/` |
+| `shell/`, `apps/` | the desktop, one folder per feature; the built-in apps, one folder each | `core/`, `platform/shared/`, `ui/` |
 
-`tests/unit/engine-boundary.test.ts` checks it.
+`tests/unit/engine-boundary.test.ts` checks it (type imports excepted). `piloti-*.tsx` are the entry
+points: they pick the platform and mount the shell or the greeter.
 
 ## Engines
 
 | | Native | Web (demo) |
 |---|---|---|
-| Entry | `src/piloti-desktop.tsx` | `src/piloti-web.tsx` |
-| Code | `platform/native/` | `platform/web/` |
-| Files | the disk | browser storage |
+| Entry | `piloti-desktop.tsx` | `piloti-web.tsx` |
+| Files | the disk, the only copy | `web-vfs.ts`: localStorage and IndexedDB |
 | System | D-Bus, gsettings, processes | simulated |
 
-- Check capabilities (`realFilesystem`, `systemServices`, `simulatedHardware`,
-  `compositor`),
-  not the engine.
-- The native bundle never imports the web engine or the demo files:
-  `piloti-web.tsx` injects the seed (`setVfsSeed`) and the demo capture.
-- Each entry point calls `setEngine()` (`core/ports/engine.ts`).
-  `platform/shared/` holds the bridges both engines share.
-- Battery, audio, brightness, power profile, Wi-Fi, Bluetooth and media go
-  through `hardware()` (`platform/shared/hardware.ts`, shape in `core/ports/hardware.ts`).
-- System features use Domicile's `@domicile-desktop/system-*` libraries and
-  GNOME/freedesktop services.
-- On Linux: Domicile renders the shell, its compositor runs Wayland and
-  portals, Piloti draws the desktop. A Wayland bug can sit in any of them.
+- Each entry calls `setEngine()`. Ask for a capability (`core/ports/engine.ts`), not the engine.
+- The native bundle never imports the web engine or the demo files: `piloti-web.tsx` injects the seed
+  (`setVfsSeed`) and what only the demo does with files (`core/ports/demo-files.ts`).
+- Battery, audio, brightness, Wi-Fi, Bluetooth and media go through `hardware()`
+  (`platform/shared/hardware.ts`).
+- On Linux Domicile renders the shell and runs Wayland and the portals; a Wayland bug can sit in it
+  or in Piloti.
+- The Linux shell is `shell.js` plus chunks. Nothing the entry imports up front may read `$HOME`
+  (the build checks). Import apps and heavy libraries with `React.lazy`.
 
-## Loading
-
-The Linux shell is `shell.js` plus `shell-chunks/`: apps and their libraries
-load when first opened, so import them with `React.lazy` from the shell.
-Nothing the entry imports up front may read `$HOME` (the build checks).
+**The demo's virtual OS** (piloti-webos: `/proc`, `/usr/bin`, commands) is in `platform/web/webos/`,
+which only the web engine imports (tested), behind `OsPort` (`core/ports/os.ts`). Decided: on Linux
+the real programs win. Not there yet: the Terminal still has its own JavaScript `ls`, `rm`, `top`… on
+both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windows`, `trash`…), and
+`platform/shared/demo-processes.ts` should move to `webos/`.
 
 ## Data
 
 | What | API | Stored in |
 |---|---|---|
-| Files | `piloti.vfs`; views use `useVfsList` / `useVfsText`… | the disk |
-| Settings | schema + key (`defineSettings`, `useDesktopSettings`) | desktop: dconf (Linux, schema installed) or `settings.ini`; apps: `apps/<app>.ini` |
-| Shell state | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
+| Files | `piloti.vfs`; views use `useVfsList`, `useVfsText`… | the disk |
+| Settings: what the user chose | `defineSettings`, `useDesktopSettings` | dconf or `.ini` ([API](./API.md#settings)) |
+| State: window bounds, history, caches | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
 
-- **A refusal is a value.** Domicile's calls (files, processes, hardware) return
-  a result and do not throw when the system says no, so a `.catch` on them never
-  sees it. Use `must`, `warnIfFailed` or `readHostText`
-  (`core/files/host-result.ts`), and never write a file back after a read that
-  failed for another reason than "missing". `domicile.json` changes only through
-  `updateCompositorConfig` (`core/config/compositor-config.ts`).
-- **Default files, one source.** Whatever a normal install needs (including
-  `etc/skel/` for new users) lives in `rootfs/`: the `.deb` stages it
-  (`usr/` and `etc/`) and the web demo serves it as `__fs/`. `home/user/` there
-  is the demo's seed only; its `Templates/` is also staged into `etc/skel/`.
-  Only what the live ISO or installer needs (Calamares, live autologin, quiet
-  boot) goes in `packaging/live-iso/config/includes.chroot/`. A path never lives in both
-  (`tests/unit/default-files.test.ts` checks).
-- **One cache** (TanStack Query) for file reads; one watch per path, shared.
-  The shell's own file operations update open views at once.
-- **Settings** are what the user chose; window bounds, history and caches are
-  state.
-- File operations users can undo go through `platform/shared/fs-undo.ts`.
-- **`piloti.vfs`** (`core/ports/vfs.ts`) is async, rejects on failure and writes
-  through symlinks. `watch` calls once when in place, then on changes. On Linux it
-  watches folders only (not recursive), shared and capped: inotify is scarce.
-- `platform/shared/fs-bridge.ts` adds naming rules and listings for Folders and Desktop.
-- Renames are announced on `platform/shared/renames.ts`; emblems go through
-  `platform/shared/emblems.ts` (stored in each file's `metadata::emblems` on Linux, with
-  the favorites listed in `favorites.json`). What only the demo does with files (open as a page, zip,
-  download) is behind `core/ports/demo-files.ts`, set by `piloti-web.tsx`.
-- `web-vfs.ts` (localStorage + IndexedDB) is the demo's storage. On Linux the disk
-  is the only copy of files.
-- Config and state are the exception held in memory, read through
-  `vfs-state.ts`; `platform/native/state-store.ts` follows the disk.
+- **A refusal is a value.** Domicile's calls return a result and do not throw when the system says
+  no, so a `.catch` never sees it. Use `must`, `warnIfFailed` or `readHostText`
+  (`core/files/host-result.ts`), and never write a file back after a read that failed for another
+  reason than "missing". `domicile.json` changes only through `updateCompositorConfig`.
+- **One cache** (TanStack Query) and one watch per path, shared. inotify is scarce (128 per user):
+  watches are per folder, not recursive, and polled past the cap (`platform/native/vfs-watch.ts`).
+  `platform/shared/fs-bridge.ts` operations update open views at once.
+- **Default files have one source**, `rootfs/`: the `.deb` stages `usr/` and `etc/`, the demo serves it
+  as `__fs/`. `home/user/` is the demo's seed (its `Templates/` also goes to `etc/skel/`). Only what
+  the ISO or installer needs goes in `packaging/live-iso/config/includes.chroot/`. No path is in both
+  (tested).
+- Renames are announced on `platform/shared/renames.ts`. Emblems go through
+  `platform/shared/emblems.ts` (each file's `metadata::emblems` on Linux).
 
 ## Shell
 
-- The public `piloti.apps`, `.desktop`, `.settings` and `.plugins` are typed in
-  `core/ports/shell-api.ts`; `ui/context/use-shell-api.ts` connects them to the shell.
-- Notifications, session lock, power and capture live in `ui/context/backends/`;
-  `SystemBackendsContext` joins them with the hardware state.
-- Contexts are split and selected (`useWindowManagerSelector`,
-  `useDesktopSettings([...])`, `useWindowActions`); the window store is external
-  (`window-manager-store.ts`). MenuBar, Dock and Launcher are memoised.
-- `DesktopStateProvider` nests settings, system backends, windows and apps.
-  Components subscribe to slices, so a change re-renders only what uses it.
-- Window manager: `ui/context/WindowsContext.tsx` holds the state and actions;
-  its types, derived lists and self-contained hooks are in `ui/context/windows/`,
-  pure logic in `core/windows/`. Where windows stand is one record per frame
-  (`windows/frame-meta.ts`), what each frame holds is a layout tree of views
-  (`core/windows/layout/`: tabs now, splits and the mosaic next). What a launch does is decided by
-  `core/windows/launch-plan.ts`; `core/windows/launcher.ts` carries it out on
-  what the context lends it. Both are tested.
-- Startup notification (the dock bounce while an app starts) is a store in
-  `core/apps/startup-notification.ts`. `launchDesktopCommand({ startup })`
-  begins it, so every `.desktop` launch shows it whoever asked (Desktop, Dock,
-  Launcher, menu bar, Folders, shortcuts); `use-startup-notifications.ts` ends it
-  when a ready window of the app appears. Launches the shell does not make need
-  Domicile's launch tokens (`_docs/domicile-startup-notification.md`).
-- A Folders window waits in advance (`platform/shared/spare-module.ts`,
-  `ui/context/windows/use-spare-module.ts`): `openAppModule` gives it the folder
-  to open before it starts a process. `WindowsContext` leaves it out of its
-  windows until then; its URL says it waits, so a reloaded shell closes the one
-  left by the last. One whose page died is closed and another window opens.
-- Apps with a single window (`core/windows/single-window-apps.ts`: Calculator, App Store, Selfies, Monitor, Logs) have no tab bar, no
-  "New Window" and one instance (`planLaunch` ignores `forceNew`); other apps take tabs and the New Tab menu lists their modules.
-- Windows keep their DOM order and are hidden with CSS, so iframes don't reload.
-- A window's view, and each web tab's, is rendered once in a flat list and
-  shown in its window through a slot (`shell/windows/surface-host.tsx`):
-  a tab moving to another window keeps its React state (an iframe moved
-  between windows still reloads). Presses and double-clicks in a view are
-  handed to its window (`WindowHandle.pointerDown`, `doubleClick`).
-- Bounds and workspace are saved per URL, document or app.
-- Folders opened on a folder keeps view, sort and zoom per folder
-  (`metadata::piloti-view`); opened without one, a single view in
-  `apps/folders.ini`, with the info pane (`apps/files/folder-view.ts`).
-- New webview windows stay hidden until ready (2.5 s limit).
+- `ui/context/`: `DesktopStateProvider` nests settings, system backends, windows and apps. Subscribe
+  to a slice (`useWindowManagerSelector`, `useDesktopSettings([...])`, `useWindowActions`).
+- **Windows.** `WindowsContext.tsx` holds state and actions, its hooks are in `context/windows/`, the
+  logic in `core/windows/`. A window is a frame (`frame-meta.ts`) holding a layout tree of views
+  (`core/windows/layout/`: tabs now, splits next). `launch-plan.ts` decides what a launch does,
+  `launcher.ts` does it.
+- Windows keep their DOM order and are hidden with CSS, so iframes do not reload. Views are rendered
+  once in a flat list and shown through a slot (`shell/windows/surface-host.tsx`): a tab that changes
+  window keeps its React state.
+- Apps with one window and no tabs are listed in `core/windows/single-window-apps.ts`.
+- New web-view windows stay hidden until ready (2.5 s at most).
+- **Startup notification** (the Dock's bounce): `launchDesktopCommand({ startup })` starts it,
+  `use-startup-notifications.ts` ends it. Launches by other GIO programs are heard on D-Bus
+  (`core/xdg/gio-launch.ts`); a terminal command, a Qt launcher or D-Bus activation sends nothing.
+- A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, because starting
+  a process and a page takes most of the opening time. It costs 65 to 110 MB: none is kept with less
+  than 600 MB available.
 
 ## Built-in apps
 
-- Described by `core/rootfs/usr/share/applications/piloti-*.desktop`
-  (`X-Piloti-*` keys), read at start by `platform/shared/app-catalog.ts`.
-- `core/data/catalog.ts` holds their menus. Clicks arrive as `piloti:app-action`
-  events; apps publish menu state with `publishWindowMenuState`.
-- Shell events are typed in `core/windows/shell-events.ts`.
-- `DesktopIconsApp` (the spatial desktop) and Folders share
-  `ui/components/ui/icon-grid.tsx`.
-- Folders' list view is a tree (`ui/components/ui/folder-tree-view.tsx`): each open
-  folder has its own listing and watch, released when it is hidden.
-- Item drags find their target by `data-*` attributes (`ui/dnd/item-drop.ts`),
-  so grids, the tree, the Dock and windows take each other's drops.
-
-## Backends
-
-Logic any app needs, in the shell or in its own process, is plain TypeScript: no
-React, no engine, and a host passed in (`files`, `processes`, `dbus`, which is
-all an app module has). Interfaces are in `core/ports/`, code in `core/<domain>/`; a
-test keeps it so.
-
-- **Apps** (`core/ports/apps.ts`, `core/apps/`): list the installed applications, ask
-  the shell to open one. A module can't launch programs, so `createModuleApps`
-  runs `piloti open`; the shell starts them itself.
-- **Packages** (`core/ports/package-source.ts`, `core/packages/`): what App Market
-  installs. A `PackageSource` (Flatpak, Debian) lists, searches, describes, plans
-  (what an action would change) and runs; `can`, `catalog`, `permissions`… say
-  what it offers. App Market asks that, never which source it is (a test checks),
-  and queues what is asked (`core/packages/operations.ts`): one operation runs at
-  a time.
-
-  To add one: write `core/packages/<name>.ts` with a `create<Name>Source(host)`,
-  and add it to the list in `core/packages/sources.ts`. With a `catalog` its apps
-  join Discover and the categories; without, it has its own page in the sidebar.
-  Both are in Updates. Run programs with `runLines` (`run-lines.ts`), ask for
-  output that is parsed with `LC_ALL=C.UTF-8`, and pass names as arguments. The
-  demo's simulated sources are in `platform/web/package-sources.ts`.
+- Described by `rootfs/usr/share/applications/piloti-*.desktop` (`X-Piloti-*` keys), read by
+  `platform/shared/app-catalog.ts`. Menus are in `core/data/catalog.ts`: a click is the window event
+  `piloti:app-action`, and apps publish their menu state with `publishWindowMenuState`.
+- An app takes what it needs from an `AppHost` (`core/ports/app-host.ts`), a `DocumentHost` if it
+  holds a file, a `ShellHost` for the desktop's windows, or its own `host.ts`. The shell builds one
+  (`app-shell-host.ts`), a module another (`app-module-host.ts`).
+- Logic any app needs is plain TypeScript with the host passed in, since a module only has `files`,
+  `processes` and `dbus` (tested for `core/apps/`).
+- **Package sources** (App Market): `core/ports/package-source.ts`. App Market asks what a source
+  `can` do, never which one it is (tested); one operation runs at a time. To add one: write
+  `create<Name>Source(host)` in `core/packages/<name>.ts` and list it in `sources.ts`. Run programs
+  with `runLines`, parse output made with `LC_ALL=C.UTF-8`, pass names as arguments. The demo's
+  are in `platform/web/package-sources.ts`.
 
 ## App modules
 
-Small utilities run in the shell. Heavier apps can run in their own document,
-for crash and performance isolation (not a sandbox).
+Heavy apps run in their own document, for crash and speed isolation, not as a sandbox: a Domicile app
+module on Linux, an iframe in the demo (`IsolatedAppFrame`, messages in `platform/shared/app-bridge.ts`).
+Which app runs where is fixed in `core/windows/run-mode.ts`. A module costs a process and slower
+calls to the shell, so only apps that paint a lot or hold much data deserve one.
 
-| Host | How |
+- Built by `npm run build:apps` to `dist/apps/<id>/`, with its own language, its own Tailwind classes
+  and no more. Its code never imports `ui/context/`; shared components reach the shell through
+  small contexts (`ui/components/app-icons.ts`, `files-host.ts`).
+- It has its own origin and storage. It reads settings, `.desktop` files, icon themes and plugins
+  itself, and asks the shell for the rest.
+- After `#` in its URL it puts its open file, so that opening it again focuses the window.
+- Moves made in the shell are left for it in `~/.cache/piloti/moves/`.
+- A module that must not close refuses with `beforeunload` and asks in its own window.
+- One that needs `$HOME` before loading is in `HOME_FIRST` (`config/vite.apps.config.ts`).
+- The window is 0×0 at first render, there is no `SharedArrayBuffer`, and without
+  `color-scheme: light dark` the page stays white.
+
+**To port an app:** a `host.ts` with what it needs, a `shell-host.tsx`, a `main.tsx` calling
+`mountModuleApp` (`apps/module-app.tsx`), a line in `core/data/app-modules.ts` and `run-mode.ts`, its
+name in `build:apps`, and an iframe entry (`module.tsx`, `frame-host.tsx`) to try it in the demo.
+
+### Module protocol
+
+Types and parsing: `core/apps/module-channel.ts`. A module names itself in its URL. This is not a
+security boundary: any program of the session can send these messages.
+
+Module → shell goes through a D-Bus bridge the shell starts
+(`rootfs/usr/share/piloti-desktop/piloti-ipc-bridge.py`, `org.piloti.Shell.Send`), or `piloti send`,
+slower, until it is ready:
+
+| Message | Says |
 |---|---|
-| In shell (default) | a React component |
-| Web, isolated | `IsolatedAppFrame` iframe, messages via `platform/shared/app-bridge.ts` |
-| Native, isolated | a Domicile app module in its own window |
+| state (sent whole) | menu, wanted size, `ready`, `waiting`, drag regions, titlebar height, what it watches |
+| `call` | a call of the [app contract](./API.md#app-contract), answered by `reply` |
+| `open` | open a file or folder, with the default app or a chosen one |
+| `drag-items`, `drop-items`, `drag-window` | a drag that started in the window; items dropped outside an iframe; its titlebar moves the window |
+| `window-action` | `new-window`, `new-tab`, `zoom` |
 
-Domicile app module:
+The demo's iframe adds `watch-windows`, `watch-settings` and `update-settings`.
 
-- Exports `main` (`mount(Component)`); run with `domicile open --app /path/app.js`.
-- An app takes what it needs from an `AppHost` (`core/ports/app-host.ts`: files,
-  apps, state, close) and settings from `defineSettings`. The shell builds one
-  with `platform/shared/app-shell-host.ts`, a module with `platform/shared/app-module-host.ts`.
-- Own origin and storage per directory; gets `files`, `processes`, `dbus` only.
-  It talks to the shell through files or D-Bus.
-- Shown in a `<webview>`; the shell draws its controls and drag strip
-  (`core/data/app-modules.ts`).
-- Built in chunks next to the entry, so a module loads only what it uses: its
-  language (`ensureLocale` in `core/util/i18n.ts`), the Lottie player (only for
-  animated icons). Its stylesheet holds only the Tailwind classes of the files
-  it imports (`moduleCssSources` in `vite.plugins.ts`). Shared components reach the shell only through small
-  contexts (`ui/components/app-icons.ts`, `files-host.ts`), never `ui/context/`.
-- Built with `npm run build:apps` → `dist/apps/<id>/` (`app-store`, `calculator`, `files`, `images`, `selfies`, `monitor`, `logs`, `terminal`, `texts`).
+Shell → module is the signal `org.piloti.Shell.Message` (JSON, `to` names the module): `open` (to the
+window waiting in advance), `sync` (send the state again), `action` (a menu action), `overlay`
+(whether the shell draws its controls over the titlebar), `windows` (at most every 250 ms), `reply`,
+`drag`.
 
-A module and the shell talk as in Electron (`core/apps/module-channel.ts`):
+**Drags across windows.** Domicile sends each pointer move to the surface under the pointer. So a
+module only reports its drag; once the pointer leaves the window the shell owns it, draws the items
+and drops (`ui/dnd/app-drag.ts`), telling the module under the pointer (`over`, `leave`, `drop`).
+While the shell drags anything, a layer covers each module's view, else it would take the release.
 
-| Direction | Carried by |
-|---|---|
-| Module → shell: menu state, wanted size, what it watches | a shell command, `piloti send piloti-ipc …`, answered |
-| Module → shell: close or focus a window, launch an app, open a file | `piloti send piloti-ipc-do …`, answered |
-| Shell → module: menu actions, "send again", the windows | the D-Bus signal `org.piloti.Shell.Message` |
-
-After `#` in its URL, a module puts its open file (so opening it again focuses
-the window) and the name it goes by. Renames and moves made in the shell are
-still left in `~/.cache/piloti/moves/`. On the VM a round trip takes 35–150 ms,
-and each module had its own renderer process; Domicile gives no pid for it.
-Any program of the session can send these messages: not a security boundary.
-
-In a module, menu state and actions are the same window events as in the shell,
-so an app needs nothing of its own. A module that must not close refuses with
-`beforeunload` and asks in its own window.
-
-Each app adds only what it needs to `AppHost`; one that holds a file takes
-`DocumentHost` (rename, follow renames, ask before closing).
-
-An app that needs the desktop's windows takes a `ShellHost`
-(`core/ports/shell-host.ts`: watch the windows, close or focus one). The shell
-serves it from its window manager (`ui/hooks/use-shell-host.ts`); a module gets
-it from `core/apps/module-shell.ts`: it adds `watch: ["windows"]` to its state
-and the shell sends the list when it changes, at most every 250 ms; the demo's
-iframe asks the page around it (`platform/shared/app-frame-shell.ts`). Names and
-icons of other apps: `core/apps/describe-apps.ts` reads the `.desktop` files and
-the icon theme.
-
-The Terminal's module runs its shells and Piloti Shell itself; `set({...})`
-writes the desktop settings to dconf, which the shell follows, and `piloti` in
-Piloti Shell is the module's own Domicile (`files`, `processes`, `vfs`). In the
-demo's iframe it has Piloti Shell only, and asks the page around it for the
-settings, launching and opening (`FrameRequest` in `app-bridge.ts`). Every
-module should have such an iframe entry, so it can be tried in the demo.
-
-The App Store (`app-store`) takes an `AppStoreHost` (`apps/applications/host.ts`:
-settings, icons, launch and open, notifications, plugins), the same way: the shell
-provides one from its contexts (`shell-host.tsx`); the module and the iframe build
-one with `standalone-host.ts`, which reads the settings, the icon themes, the
-plugins and the web apps (`.desktop` files) itself and asks the shell to launch
-and open. It reads the built-in apps with `loadAppCatalog`, which the shell does
-at its start, and learns `$HOME` first like Folders.
-The lists show a page of rows at a time: hundreds of rows with a menu each made
-every state change slow.
-
-Folders (`files`, windows of the app `nautilus`) and the views it shares with
-the Desktop (icon grid, folder layout, item menu, path label) take a `FilesHost`
-(`ui/components/files-host.ts`): settings, apps and icons, launch and open, the
-windows. The shell provides it to all its views (`ui/context/ShellFilesHost.tsx`);
-the module and the demo's iframe build one with `apps/files/standalone-host.ts`
-and ask the shell to launch and open (`launch` and `open` requests), as the
-shell's Folders would. Its paths are real ones, so its `main.tsx` learns `$HOME`
-before loading the app, which is a chunk of its own (`HOME_FIRST` in
-`vite.apps.config.ts`). Items dropped on a module's or a frame's window reach the
-app as `piloti:drop-paths:` then `piloti:open-path:` actions
-(`core/files/dropped-paths.ts`): Folders moves or copies them into its folder. Items it drags
-out of its window: in the demo's iframe the browser keeps the pointer, so it
-asks the shell to drop them (`drop-items`, `ui/dnd/drop-from-app.ts`). On
-Domicile each pointer move goes to the surface under the pointer, so the
-module only reports its drag (`drag-items`). The same for a button in a
-module's titlebar: pressed and moved past the threshold, the page sends
-`drag-window` and the shell starts the window's move from there (GNOME-style;
-`watchControlDrags` in `apps/module-overlay.ts`). Once the pointer leaves the
-window the shell owns the drag, as a compositor does: a layer over the whole
-screen takes the pointer, the shell draws the items, lights its targets and
-drops (`ui/dnd/app-drag.ts`). Over a module window it tells that module where
-the drag is and where it was dropped (`drag`: over, leave, drop), so the
-module fills the folder under the pointer, its own window included. While the
-shell drags anything itself (items, a window), a layer covers each module's
-view (`AppModuleSurface`), else the view would take the pointer and the
-release; items dragged over it are reported to the module the same way.
-Its undo history is its own window's. Folders runs on its own by default on
-Linux (checked on the VM: drags into a folder, to and from the desktop, to the
-sidebar and the Trash).
-
-**Porting an app:** a `host.ts` with what it needs, a `shell-host.tsx` for the
-shell, a `main.tsx` calling `mountModuleApp` (`apps/module-app.tsx`), a line in
-`core/data/app-modules.ts` and `run-mode.ts`, and its name in `build:apps`. The
-runtime gives every module the desktop's look and language (read from dconf as
-the shell does, and followed), its settings and state, notifications
-(`org.freedesktop.Notifications`) and its window chrome.
-
-View ▸
-Open New Windows Separately sets `run-in=isolated`; without an installed module
-it opens in the shell.
-
-Learned in the VM: set `color-scheme: light dark` or the page stays white; no
-`SharedArrayBuffer`; the window is 0×0 at first render; dark mode and accent
-come from the Settings portal; the file to open is passed in
-`~/.cache/piloti/texts-open`.
+**Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.
+`debug` lines are only built while the viewer asks for Verbose.
 
 ## Domicile
 
-Chromium as the Wayland compositor; the desktop is a web page. A shell is a
-module exporting `Shell`; each window is an `<app app-id>` element placed with
-CSS. Piloti is one such shell.
+Chromium as the Wayland compositor; the desktop is a web page, each window an `<app app-id>` element
+placed with CSS. `domicile ./shell.tsx` runs a shell, `domicile load-shell` reloads it and keeps the
+windows; one that fails keeps the running one.
 
-```tsx
-import { mount } from "@domicile-desktop/react/mount";
-import { useWindows } from "@domicile-desktop/react/windows";
-
-const Desktop = () => (
-  <main>{useWindows().map((w) => <app app-id={w.appId} key={w.appId} />)}</main>
-);
-export const Shell = mount(Desktop);
-```
-
-- `domicile ./shell.tsx` runs it; `domicile load-shell` reloads in place and
-  keeps windows. A shell that fails keeps the running one.
-- React ignores `on…` props on `<app>`: put handlers on a wrapper.
-- CSP is `script-src 'self' 'wasm-unsafe-eval'`: no `eval`, no inline scripts.
-- Domicile 1.3 sends shell commands as `{ words, sent }` and waits for
-  `shell.answer` (SDK 3).
+- React ignores `on…` props on `<app>`: put handlers on a wrapper, and use window listeners for drags
+  (pointer capture is lost).
+- CSP is `script-src 'self' 'wasm-unsafe-eval'`: no `eval`, no inline scripts, no `blob:` or `data:`
+  workers (a same-origin file worker loads).
+- GTK 3 wants client decorations and loops if it gets the server's; GTK 2 needs the server's. So the
+  `GTK` category must not imply client decorations.
+- `xdg_toplevel.move` is ignored (`cprussin/domicile#2049`): Alt or Super + drag moves a native
+  window. A GTK 4 headerbar drag sends `unset_fullscreen`, which Piloti takes as a move.
+- No `displays.setScale`: Settings ▸ Displays writes `output.profiles` in
+  `~/.config/piloti/domicile.json`. Never use `--force-device-scale-factor` (black screen).
+- On VMware clicks land 6 px right and 4 px down (cursor hotspot omitted by the engine).
 
 Docs: [how it works](https://domicile-desktop.com/docs/how-it-works) ·
 [writing shells](https://domicile-desktop.com/docs/shells/writing) ·
 [system access](https://domicile-desktop.com/docs/shells/system-access) ·
-[SDK](https://domicile-desktop.com/docs/reference/sdk) ·
-[React](https://domicile-desktop.com/docs/reference/react) ·
-[CLI](https://domicile-desktop.com/docs/reference/cli) ·
 [release notes](https://domicile-desktop.com/docs/release-notes)
+
+## Linux integration
+
+Piloti is an alternate shell on the stack under GNOME Shell. **Rule:** a D-Bus interface or GSettings
+key that GNOME apps use beats parsing a CLI or a private file; each is a port with a native and a demo
+adapter. Mutter, the `org.gnome.Shell` service, gnome-session and gsd do not exist here: use Domicile,
+which serves notifications, portals, idle, lock and the tray.
+
+- `piloti-session` sets `XDG_CURRENT_DESKTOP=Piloti:GNOME` and reads the system language, which
+  greetd does not pass on. Domicile starts apps as `domicile`, so the session's default apps are in
+  `rootfs/usr/share/piloti-desktop/xdg/domicile-mimeapps.list`.
+- Files copied in Folders reach other apps through `piloti-file-clipboard.py`, as a web page can only
+  put text and images on the clipboard.
+- Dock and app-grid menus come from the Desktop Actions of the `.desktop` file, as in GNOME Shell.
+- A keymap xkb cannot compile ends the session: `check-keyboard.py` repairs it at login.
+
+### Portals
+
+Domicile owns the D-Bus side; `shell/dialogs/PortalDialogs.tsx` draws and answers. Decided: keep it
+that way, with the GTK backend for what Domicile lacks (`piloti-portals.conf`:
+`default=domicile;gtk`); write our own backend only if Domicile cannot expose an interface.
+
+- `piloti-session` sets `GDK_DEBUG=no-portals` until Domicile's Settings portal publishes the icon
+  theme: GTK 4 apps then read the files Piloti writes, but use GTK's own file chooser.
+- The file chooser has Folders' places and address bar. Missing: Computer and Network, Trash, search
+  and new folder, which want one browser pane shared with Folders. A chooser may only return local
+  paths: for gvfs, the fuse path, never an `smb://` URI.
+- Which backend wins:
+  `pkill -f xdg-desktop-portal; /usr/libexec/xdg-desktop-portal --verbose 2>&1 | grep -iE 'portals.conf|using|choosing'`
+
+### Admin prompts (polkit)
+
+`/usr/libexec/piloti-desktop/piloti-polkit-agent` (Python) is Piloti's agent; `PolkitPrompt.tsx` draws
+the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autostart`; with none,
+`pkexec` is refused. Never in the greeter. Keep these:
+
+- A separate process, run as the user: the web page never holds a polkit cookie (it sees an opaque
+  id) or talks to polkitd. polkit's own `polkit-agent-helper-1` does the PAM conversation.
+- It answers only polkitd's current bus name owner, so no other process can raise a prompt.
+- The password goes from the field, never in React state, over a private pipe to the helper; it is
+  not logged, stored, or put in an argument or the environment. When the shell exits, the agent
+  cancels and unregisters.
+- Known limit: a plugin in the shell's page could read the field. A prompt in its own module would
+  fix it.
+
+### Root commands
+
+- `/etc/sudoers.d/piloti-apt` lets the `sudo` group run exactly `apt-get update`, and `piloti-theme`
+  the light/dark switch of root's GTK apps. No wildcards: `apt-get -o …` would run anything as root.
+  `core/apt/apt-privilege.ts` must match word for word.
+- Package changes run `piloti-packages` through `pkexec`, which asks each time. It knows a few verbs,
+  checks names and passes them as arguments. The download can be canceled, dpkg cannot. Changed
+  configuration files are kept. `apt-get -s` shows the plan first, which is why it is not PackageKit.
+- Root's X apps (Synaptic) are allowed on Xwayland with `xhost +si:localuser:root`, once it runs:
+  connecting would start it.
+
+## Themes
+
+Three interface themes, set by `data-interface-theme`: Piloti (`piloti-macos.css`: compact, solid, no
+hover effects), Adwaita (`adwaita.css`: faithful to GNOME), Cupertino (`cupertino.css`). Style per
+theme through `data-slot`, never by editing shared classes.
+
+- **Tokens, not values.** Text `text-ui-{title,body,small,caption}` (they follow the font settings;
+  line heights in CSS multiply by `--piloti-font-scale`); `rounded-ui-{control,box,window}`;
+  `h-/size-ui-control-{small,medium,large}`; surfaces `--ui-{window,group,sidebar,overlay}`; colours
+  `--ui-*`, never `--adw-*`. On controls `hover-fill:` (Adwaita only), never `hover:`.
+- Selected sidebar rows, menu highlights and icon labels use `--ui-accent-soft`, controls
+  `--ui-accent`.
+- Piloti's corners are concentric: outer radius = inner radius + gap, computed from tokens.
+- Widgets are leaving Tailwind for plain CSS in `ui/styles/components/<name>.css` (`ui-<name>`,
+  `data-variant`, `data-size`), usable without React. Apps only lay out content
+  (`tests/unit/app-styling.test.ts`).
+
+**Other toolkits.** `core/theme/` turns the settings into one `ThemeSpec` and writes each target
+(`targets.ts`); `platform/native/theme.ts` applies it at startup and after each change.
+
+| Target | Set through |
+|---|---|
+| GTK 3 and 4 | `settings.ini`, GNOME's gsettings, a managed block in `gtk.css` |
+| Qt 5 and 6 | `qt5ct.conf`, `qt6ct.conf`, an accent palette (one the user chose stays). `QT_QPA_PLATFORMTHEME=qt5ct` is the one name both versions read; needs a new login |
+| Chromium, libadwaita, the pointer | `theme` in `domicile.json` (accent through the Settings portal, cursor) |
+| X11 | `/etc/X11/Xresources/piloti-adwaita-{light,dark}`, merged again at each switch |
+
+- A GTK theme name is never empty (GTK would fall back to high contrast). High-contrast themes are
+  written only when High Contrast is on. Without Adwaita-Qt, Qt gets `Fusion`.
+- The image installs without recommends: what theming needs is in the `.deb`'s Depends and in
+  `packaging/live-iso/config/package-lists/piloti.list.chroot`.
+- Known limits: running Qt apps keep their accent until restarted; only Piloti recolours folder icons.
+
+## Icons
+
+The Piloti theme inherits Papirus, Adwaita, hicolor; the Adwaita theme, hicolor. All candidate names
+are tried in one theme before the next. The system provides Papirus and Adwaita: the copies in
+`rootfs/usr/share/icons/` are the demo's and are left out of the `.deb`. Names are in
+`core/data/catalog.ts`, `core/icons/shell-icon-names.ts` and `core/xdg/xdg-user-dirs.ts`;
+`icon-theme-coverage.test.ts` resolves them all.
+
+**UI symbols.** Import a Lucide name from `ui/components/ui/symbols.tsx`, or write
+`<SymbolicIcon name fallback>` when the meaning differs from its default. Adwaita draws the theme's
+symbol; Piloti, Cupertino and missing names draw Lucide. A new name goes in `SYMBOLIC_ICONS`, with its
+SVG copied unmodified from an installed system into `rootfs/usr/share/icons/<theme>/symbolic/` (list a
+new folder in `index.theme`). Never draw them.
+
+**Accent.** Only marked shapes are recolored (`core/icons/icon-accent-tint.ts`): class `accent`,
+`accent-darker` or `accent-lighter` in an SVG (`-stroke` for strokes), `cl` in a Lottie. Unmarked icons
+of an inherited theme are listed in `InheritedIcons`, in the `[X-Piloti Accent]` section of
+`index.theme`, with the colours to replace. To add an icon:
+
+1. Draw it with `#5294e2`, `#4877b1` (darker), `#8bbcf6` (lighter). Static: add the classes and put it
+   in `Piloti/scalable/`, or `hicolor/scalable/apps/` if Adwaita needs it. Animated: add it to `ICONS`
+   in `scripts/generate-piloti-icons.mjs`, which marks the colours.
+2. Run `npm run generate:icons`, then `bun test tests/unit/icon-theme-coverage.test.ts`.
+3. If resolution or marking changed, bump `ICON_CACHE_VERSION` (`ui/context/AppsContext.tsx`).
+
+## Performance
+
+- No task over 50 ms. Throttle what runs at frame rate. One IPC call per user-visible operation:
+  batch `stat`, and coalesce system updates.
+- What must appear at once is imported directly, not with `React.lazy`: React holds what a Suspense
+  fallback reveals for 300 ms.
+- Prepare a heavy panel when idle (the Launcher's list), and load pictures at the size drawn, not
+  2400 px for a 150 px tile.
+- A window that did not change keeps its object, and fast state has its own store (Alt-Tab), so a focus
+  change re-renders two frames and no content.
+- An app never scans the icon theme at start: the shell leaves the symbols in
+  `~/.cache/piloti/symbolic-icons.json`. Show the content first, list the applications later.
+- Show long lists a page at a time: hundreds of rows with a menu each make every change slow.
+- Decided: Alt-Tab waits 150 ms so a quick tap never flashes the switcher. Blur stays: removing it
+  gained at most 7 ms on the VM.
+- **Measuring.** Console ▸ Infos ▸ Performance, on the VM. On `domicile://` the engine never names the
+  script of a slow frame: only long tasks tell JavaScript from painting. Rounds vary by 20 %:
+  alternate before and after, one right after the other.
+
+## Code map
+
+| Area | Files |
+|---|---|
+| Window manager | `shell/windows/WindowManager.tsx`, `WindowBody.tsx` and `*Surface.tsx`, `ui/components/ui/window.tsx` |
+| App registration | `core/data/catalog.ts`, `BUILTIN_APPS` in `WindowBody.tsx`, `BUILTIN_BY_COMMAND` in `core/windows/launch-plan.ts` |
+| App chrome | `ui/components/elements/`, fed by `shell/windows/WindowAppChrome.tsx` |
+| Menus, popups | `shell/menubar/`, `core/menubar/`, `ui/hooks/popup-layer.ts` (one at a time), `ui/components/ui/point-menu.tsx` |
+| Launcher, Dock | `shell/launcher/`, `core/launcher/`; `shell/dock/` |
+| Folders and desktop icons | `apps/files/`, `ui/components/ui/{icon-grid,folder-icon-view,folder-tree-view}.tsx`, `core/files/` |
+| Drag and drop | `ui/dnd/` (`item-drop.ts` finds targets by `data-*` attributes), `ui/fx/drag-feedback.ts` |
+| Browser | `shell/windows/{WebViewSurface,BrowserTabsSurface,BrowserTabBar}.tsx`, `ui/context/windows/use-browser-tabs.ts`; a tab is a Domicile browser window |
+| Plugins' windows | `core/windows/{window-presentation,floating-window}.ts`, `shell/windows/PresentationOverlay.tsx` |
+| Settings | `ui/context/SettingsContext.tsx`, `core/config/piloti-settings-ini.ts`, `apps/settings/` |
+| Clock, date | `shell/menubar/{ClockMenu,CalendarMonth}.tsx`, `core/system/{clock,calendar,time-zones}.ts`, `platform/native/date-time.ts` |
+| Clipboard history, on-screen keyboard | `shell/clipboard/`, `core/clipboard/`; `shell/osk/`, `core/osk/` |
+
+## Checking in the demo
+
+- `window.piloti` drives the shell ([API](./API.md)).
+- The demo's files are seeded once: a new bundled file is missing from an existing profile. Import it
+  with `?raw` and `piloti.vfs.write`. Icons are cached too: check themes on `127.0.0.1` instead of
+  `localhost`.
+- An error the source does not have may be a stale file: `touch` it and reload.
+- Drags: dispatch `PointerEvent`s, down on the element, move and up on `window`. Shortcuts: synthetic
+  `KeyboardEvent`s. Alignment: measure with a `Range` around the text.
+
+## Website
+
+A Jekyll page in `docs/`: content in `index.md`, layout in `_layouts/home.html`, style in
+`assets/site.css`, plus the UI gallery `ui.html`. `README.md` has the same sections: keep both in step.
+Preview: `sh scripts/try.sh . website` (`npm run build` first for `/demo/`). A push to `main` deploys it.

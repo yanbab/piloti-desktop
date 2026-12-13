@@ -55,7 +55,7 @@ export const SHELL_XDG_ICON_GROUPS: Record<string, readonly string[]> = {
 /**
  * Symbolic icons of the shell's own UI (`<SymbolicIcon>`): the standard name,
  * then the names to try when a theme lacks it. Written without `-symbolic`.
- * See docs/SYMBOLIC-ICONS.md for the Lucide glyph each one replaces.
+ * See docs/ARCHITECTURE.md (Icons); `ui/components/ui/symbols.tsx` has the Lucide glyphs.
  */
 export const SYMBOLIC_ICONS = {
   "pan-down": [],

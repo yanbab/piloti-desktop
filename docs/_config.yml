@@ -12,7 +12,6 @@ kramdown:
 include:
   - __fs
 exclude:
-  - README.md
   - Gemfile
   - Gemfile.lock
   - vendor
