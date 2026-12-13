@@ -1,5 +1,6 @@
 import { spawnProgram } from "@/platform/shared/system-commands";
 import { hostFiles } from "@/core/files/host-files";
+import { must } from "@/core/files/host-result";
 import { startBootPhase } from "@/core/util/perf-log";
 import { latestRunner } from "@/core/plugins/latest-run";
 import { VFS_HOME } from "@/core/state/vfs-home";
@@ -334,11 +335,7 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
 
       try {
         if (plugin.stylePath) {
-          const res = await hostFiles(piloti).readText(plugin.stylePath);
-          res.match({
-            Ok: (css) => injectPluginCss(plugin.id, css),
-            Err: () => undefined,
-          });
+          injectPluginCss(plugin.id, await must(hostFiles(piloti).readText(plugin.stylePath), plugin.stylePath));
         }
 
         for (const cmd of plugin.commands) {
@@ -387,14 +384,8 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
           if (systemServices) {
             throw new Error(_("Can't run on Linux: only the scripts that come with Piloti do."));
           }
-          const res = await hostFiles(piloti).readText(plugin.scriptPath);
-          const scriptText = res.match({
-            Ok: (text) => text,
-            Err: () => null,
-          });
-          if (scriptText !== null) {
-            await loadPluginScript(scriptText, ctx, disposables);
-          }
+          const scriptText = await must(hostFiles(piloti).readText(plugin.scriptPath), plugin.scriptPath);
+          await loadPluginScript(scriptText, ctx, disposables);
         }
 
         activeSignatureRef.current.set(
@@ -476,12 +467,9 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
           readBlocks("gtk4StylePath"),
           readBlocks("gtk3StylePath"),
         ]);
-        await syncManagedGtkCssFile(hostFiles(piloti), ".config/gtk-4.0", gtk4Blocks).catch(
-          () => undefined
-        );
-        await syncManagedGtkCssFile(hostFiles(piloti), ".config/gtk-3.0", gtk3Blocks).catch(
-          () => undefined
-        );
+        const gtkNotSaved = (error: unknown) => console.warn("[Piloti] GTK style not saved", error);
+        await syncManagedGtkCssFile(hostFiles(piloti), ".config/gtk-4.0", gtk4Blocks).catch(gtkNotSaved);
+        await syncManagedGtkCssFile(hostFiles(piloti), ".config/gtk-3.0", gtk3Blocks).catch(gtkNotSaved);
       } finally {
         finishPlugins(`${enabledIds.length} enabled`);
         setLoading(false);
@@ -553,7 +541,7 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
             ? `/* Piloti CSS Plugin — edit me in ~/.config/piloti/plugins/${fileName} */\n:root {\n  --ui-accent: #9141ac;\n}\n`
             : `// Piloti JS Plugin — no manifest.json required\nexport function activate(ctx) {\n  let clicks = 0;\n  const item = ctx.menubar.addStatusItem({\n    id: "hello",\n    label: "★ 0",\n    tooltip: "Sample plugin status item",\n    onClick() {\n      clicks += 1;\n      item.update({ label: \`★ \${clicks}\` });\n      ctx.notify({\n        summary: "Sample Plugin",\n        body: \`Clicked \${clicks} time(s)\`,\n      });\n    },\n  });\n}\n`;
 
-        await hostFiles(piloti).write(relPath, content);
+        await must(hostFiles(piloti).write(relPath, content), relPath);
         const current = settings.enabledPluginIds ?? [];
         if (!current.includes(id)) {
           updateSettings({ enabledPluginIds: [...current, id] });
@@ -561,7 +549,8 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
           await syncPlugins(current, id);
         }
         return relPath;
-      } catch {
+      } catch (error) {
+        console.warn("[Piloti] sample plugin not created", error);
         return null;
       }
     },

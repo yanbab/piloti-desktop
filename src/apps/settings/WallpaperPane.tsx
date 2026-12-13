@@ -1,4 +1,5 @@
 import { hostFiles } from "@/core/files/host-files";
+import { warnIfFailed } from "@/core/files/host-result";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useDisplays } from "@domicile-desktop/react/displays";
@@ -42,6 +43,7 @@ import {
   useDesktopSettings,
   useSettingsSelector,
   useUpdateSettings,
+  useSystemActions,
 } from "@/ui/context/DesktopStateContext";
 import { useOptionalPlugins } from "@/ui/context/PluginsContext";
 import {
@@ -326,6 +328,7 @@ function WallpaperSection({
 
 export function WallpaperPane() {
   const piloti = usePiloti();
+  const { pushNotification } = useSystemActions();
   const displays = useDisplays() ?? [];
   const primaryDisplayName =
     displays[0]?.name?.trim() || _("Built-in Display");
@@ -455,11 +458,14 @@ export function WallpaperPane() {
       const safeName = file.name.replace(/[/\\]/g, "_") || `wallpaper-${Date.now()}.png`;
       const targetPath = `${picturesDir.replace(/\/+$/, "")}/${safeName}`;
       const buf = new Uint8Array(await file.arrayBuffer());
-      await hostFiles(piloti).write(toDomicilePath(targetPath), buf);
+      if (!(await warnIfFailed(hostFiles(piloti).write(toDomicilePath(targetPath), buf), "picture not imported"))) {
+        pushNotification({ appName: _("Wallpaper"), summary: _("Could not import %s", file.name), body: _("Check the file and free space.") });
+        return;
+      }
       applyPictureUri(localPathToFileUri(targetPath));
       setImagePickerOpen(false);
     },
-    [applyPictureUri, piloti, realFilesystem, picturesDir]
+    [applyPictureUri, piloti, pushNotification, realFilesystem, picturesDir]
   );
 
   const applySolidColor = React.useCallback(

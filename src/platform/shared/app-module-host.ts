@@ -3,6 +3,7 @@
  * `files`, `processes` and `dbus`. Paths are relative to the home folder, so
  * nothing here needs to know where it is.
  */
+import { must, readHostText } from "@/core/files/host-result";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import {
   documentHash,
@@ -56,7 +57,13 @@ async function moduleSettings(
   watchDir: (dir: string, onChange: () => void) => () => void,
 ): Promise<SettingsBackend> {
   const path = `${APP_SETTINGS}/${appId}.ini`;
-  const raw = await readModuleText(files, path);
+  // There but unreadable: shown with the defaults, which are not written over it.
+  let readable = true;
+  const raw = await readHostText(files, path).catch((error) => {
+    console.warn("[piloti] settings not read, changes will not be saved", error);
+    readable = false;
+    return null;
+  });
   let ini = raw ? parseIniText(raw) : {};
   let known = raw ?? "";
   const listeners = new Map<string, Set<() => void>>();
@@ -69,9 +76,9 @@ async function moduleSettings(
     ini[schema] = section;
     known = serializeIniText(ini);
     const text = known;
-    void files
+    if (readable) void files
       .createDir(APP_SETTINGS)
-      .then(() => files.write(path, text))
+      .then(() => must(files.write(path, text), path))
       .catch((error) => console.warn(`[piloti] could not save ${path}`, error));
     listeners.get(schema)?.forEach((l) => l());
     all.forEach((l) => l());
@@ -81,7 +88,9 @@ async function moduleSettings(
   await files.createDir(APP_SETTINGS).catch(() => {});
   watchDir(APP_SETTINGS, () => {
     void readModuleText(files, path).then((text) => {
-      if (text === null || text === known) return;
+      if (text === null) return;
+      readable = true;
+      if (text === known) return;
       known = text;
       ini = parseIniText(text);
       listeners.forEach((set) => set.forEach((l) => l()));
@@ -151,7 +160,7 @@ export async function createAppModuleHost(
       const text = JSON.stringify(state.get(key));
       void files
         .createDir(STATE_DIR)
-        .then(() => files.write(`${STATE_DIR}/${key}.json`, text))
+        .then(() => must(files.write(`${STATE_DIR}/${key}.json`, text), key))
         .catch((error) => console.warn(`[piloti] could not save ${key}`, error));
     }
     pending.clear();
@@ -201,8 +210,8 @@ export async function createAppModuleHost(
     await files.createDir(STATE_DIR).catch(() => {});
     setEmblemStorage(
       await createModuleEmblemStorage({
-        read: () => readModuleText(files, favorites),
-        write: (text) => files.write(favorites, text),
+        read: () => readHostText(files, favorites),
+        write: (text) => must(files.write(favorites, text), favorites),
         watch: (onChange) => void watchDir(STATE_DIR, onChange),
       }),
     );

@@ -2,6 +2,7 @@
 import type { PackageHost } from "@/core/ports/package-source";
 import type { FlatpakAppEntry } from "@/core/system/flatpak-entry";
 import { hostFiles } from "@/core/files/host-files";
+import { warnIfFailed } from "@/core/files/host-result";
 import { runText } from "@/core/util/run-command";
 
 interface FlathubPopularHit {
@@ -174,9 +175,9 @@ export async function syncFlathubCatalog(
     try {
       const files = hostFiles(piloti);
       await files.createDir(CATALOG_CACHE_DIR);
-      await files.write(
-        CATALOG_CACHE_FILE,
-        new TextEncoder().encode(JSON.stringify({ updatedAt: now, hits: compact }))
+      await warnIfFailed(
+        files.write(CATALOG_CACHE_FILE, new TextEncoder().encode(JSON.stringify({ updatedAt: now, hits: compact }))),
+        "Flathub catalog not kept",
       );
     } catch {
       // Non-fatal: in-memory catalog is still updated.

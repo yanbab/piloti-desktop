@@ -19,7 +19,7 @@ export function watchLauncherEntries(piloti: Piloti): () => void {
       .match(match)
       .then((result) =>
         result.match({
-          Err: () => undefined,
+          Err: async (error) => console.warn("[piloti] Dock updates of apps are not listened to", error),
           Ok: async ({ items, stop }) => {
             if (stopped) return stop();
             stops.push(stop);

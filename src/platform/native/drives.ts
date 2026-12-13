@@ -116,7 +116,7 @@ export function watchSystemDrives(piloti: Piloti, onChange: (drives: DriveInfo[]
       .match(match)
       .then((res) =>
         res.match({
-          Err: () => undefined,
+          Err: async (error) => console.warn("[piloti] drives are not watched", error),
           Ok: async ({ items, stop }) => {
             if (stopped) return stop();
             stops.push(stop);

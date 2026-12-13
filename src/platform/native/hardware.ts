@@ -1,3 +1,4 @@
+import { warnIfFailed } from "@/core/files/host-result";
 import type { Piloti } from "@/platform/shared/piloti";
 import type { WifiNetwork } from "@/core/data/catalog";
 import { brightnessSetter } from "@domicile-desktop/system-backlight/set-brightness";
@@ -100,9 +101,9 @@ export async function setSystemAudio(
 ): Promise<void> {
   const { server, defaultId } = soundFor(piloti);
   if (!defaultId) return;
-  await Promise.allSettled([
-    server.setVolume(defaultId, Math.max(0, Math.min(150, volume)) / 100),
-    server.setMuted(defaultId, muted),
+  await Promise.all([
+    warnIfFailed(server.setVolume(defaultId, Math.max(0, Math.min(150, volume)) / 100), "volume not set"),
+    warnIfFailed(server.setMuted(defaultId, muted), "sound not muted or unmuted"),
   ]);
 }
 
@@ -111,15 +112,15 @@ const percent = (volume: number) => Math.max(0, Math.min(150, Math.round(volume 
 /** Sets one playing app's volume (0 to 150) and mute. */
 export async function setStreamAudio(piloti: Piloti, id: string, volume: number, muted: boolean): Promise<void> {
   const { server } = soundFor(piloti);
-  await Promise.allSettled([
-    server.setVolume(id, Math.max(0, Math.min(150, volume)) / 100),
-    server.setMuted(id, muted),
+  await Promise.all([
+    warnIfFailed(server.setVolume(id, Math.max(0, Math.min(150, volume)) / 100), "app volume not set"),
+    warnIfFailed(server.setMuted(id, muted), "app sound not muted or unmuted"),
   ]);
 }
 
 /** Makes an output (an `AudioSinkInfo.name`) the default for new streams. */
 export async function setDefaultAudioSink(piloti: Piloti, sinkId: string): Promise<void> {
-  await soundFor(piloti).server.setDefault(sinkId).catch((error) => console.warn("[Piloti] audio output not changed", error));
+  await warnIfFailed(soundFor(piloti).server.setDefault(sinkId), "audio output not changed");
 }
 
 const latestWifiDevice = new WeakMap<object, WifiDevice>();
@@ -166,13 +167,13 @@ export function watchSystemWifi(
 
 export async function setSystemWifiEnabled(piloti: Piloti, enabled: boolean): Promise<void> {
   const device = latestWifiDevice.get(piloti);
-  if (device) await setWifiEnabled(piloti, device, enabled).catch((error) => console.warn("[Piloti] Wi-Fi not switched", error));
+  if (device) await warnIfFailed(setWifiEnabled(piloti, device, enabled), "Wi-Fi not switched");
 }
 
 /** Asks for a scan; the networks it finds arrive through `watchSystemWifi`. */
 export async function scanSystemWifi(piloti: Piloti): Promise<void> {
   const device = latestWifiDevice.get(piloti);
-  if (device) await scanWifi(piloti, device).catch((error) => console.warn("[Piloti] Wi-Fi scan failed", error));
+  if (device) await warnIfFailed(scanWifi(piloti, device), "Wi-Fi scan failed");
 }
 
 /**
@@ -251,7 +252,7 @@ export async function setSystemBrightness(piloti: Piloti, percentage: number): P
     set = brightnessSetter(piloti);
     brightnessSetters.set(piloti, set);
   }
-  await set(Math.max(0.1, Math.min(1, percentage / 100))).catch((error) => console.warn("[Piloti] brightness not set", error));
+  await warnIfFailed(set(Math.max(0.1, Math.min(1, percentage / 100))), "brightness not set");
 }
 
 /** Calls `onLevel` (0 to 100) now and when the backlight changes, whoever changed it; returns a stop function. */
@@ -314,15 +315,16 @@ export function watchSystemBluetooth(
 
 export async function setSystemBluetoothPowered(piloti: Piloti, powered: boolean): Promise<void> {
   const adapter = bluetoothAdapters.get(piloti);
-  if (adapter) await setPowered(piloti, adapter, powered).catch((error) => console.warn("[Piloti] Bluetooth not switched", error));
+  if (adapter) await warnIfFailed(setPowered(piloti, adapter, powered), "Bluetooth not switched");
 }
 
 export async function setSystemBluetoothConnected(
   piloti: Piloti,
   devicePath: string,
   connected: boolean,
-): Promise<void> {
-  await (connected ? connectBluetooth(piloti, devicePath) : disconnectBluetooth(piloti, devicePath)).catch(
-    () => undefined,
+): Promise<boolean> {
+  return warnIfFailed(
+    connected ? connectBluetooth(piloti, devicePath) : disconnectBluetooth(piloti, devicePath),
+    `Bluetooth device not ${connected ? "connected" : "disconnected"}`,
   );
 }

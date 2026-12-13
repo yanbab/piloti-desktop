@@ -1,3 +1,4 @@
+import { updateCompositorConfig, withExtensions } from "@/core/config/compositor-config";
 import { hostFiles } from "@/core/files/host-files";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import * as React from "react";
@@ -95,44 +96,21 @@ export function ExtensionsPane() {
     nextWebStore: string[]
   ) => {
     try {
-      await hostFiles(piloti).createDir(".config/piloti").catch(() => undefined);
-      let existing: Record<string, unknown> = {};
-      const readRes = await hostFiles(piloti)
-        .readText(".config/piloti/domicile.json")
-        .catch(() => null);
-      if (readRes) {
-        readRes.match({
-          Ok: (text) => {
-            try {
-              existing = JSON.parse(text) as Record<string, unknown>;
-            } catch {
-              existing = {};
-            }
-          },
-          Err: () => undefined,
-        });
-      }
-      const prevExt =
-        (existing.extensions as Record<string, unknown> | undefined) ?? {};
-      const updated = {
-        ...existing,
-        extensions: {
-          ...prevExt,
+      await updateCompositorConfig(hostFiles(piloti), (config) =>
+        withExtensions(config, (extensions) => ({
+          ...(extensions as Record<string, unknown> | undefined),
           unpacked: nextUnpacked,
           web_store: nextWebStore,
-        },
-      };
-      await hostFiles(piloti).write(
-        ".config/piloti/domicile.json",
-        JSON.stringify(updated, null, 2) + "\n"
+        }))
       );
       setUnpackedPaths(nextUnpacked);
       setWebStoreIds(nextWebStore);
       setExtConfigNote(
         _("Saved to ~/.config/piloti/domicile.json. Restart Domicile to apply.")
       );
-    } catch {
-      setExtConfigNote(_("Could not write ~/.config/piloti/domicile.json."));
+    } catch (error) {
+      console.warn("[Piloti] extensions not saved", error);
+      setExtConfigNote(_("Could not read or write ~/.config/piloti/domicile.json."));
     }
   };
 

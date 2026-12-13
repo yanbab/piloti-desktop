@@ -557,7 +557,7 @@ export function useAppsValue(
               logBootEvent("icon index rebuilt");
               // Icons kept from the cache may be out of date: resolve them again.
               if (keepCachedIcons) setRefreshNonce((n) => n + 1);
-            })().catch(() => undefined);
+            })().catch((error) => console.warn("[Piloti] icon index not rebuilt", error));
           }, 4000);
         }
 
@@ -742,7 +742,7 @@ export function useAppsValue(
                 setInstalledXdgApps(freshApps);
                 await loadIconsForApps(freshApps);
               })
-              .catch(() => undefined);
+              .catch((error) => console.warn("[Piloti] applications not read again", error));
           }, 4500);
         }
       } catch (err) {

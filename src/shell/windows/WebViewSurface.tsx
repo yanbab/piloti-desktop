@@ -1,4 +1,5 @@
 /// <reference types="@domicile-desktop/react/elements" />
+import { updateCompositorConfig, withExtensions } from "@/core/config/compositor-config";
 import { hostFiles } from "@/core/files/host-files";
 import { looksLikeUrl, webSearchUrl } from "@/core/util/web-search";
 import { BROWSER_HOME_URL } from "@/core/windows/browser-url";
@@ -449,7 +450,14 @@ export function WebViewSurface({
         claimed
       )
         .then((path) => e.choose([path]))
-        .catch(() => {
+        .catch((error) => {
+          console.warn("[Piloti] no place for the download", error);
+          pushNotification({
+            appName: _("Browser"),
+            summary: _("Download Failed"),
+            body: e.suggestedName,
+            urgency: "critical",
+          });
           try {
             e.cancel();
           } catch {
@@ -459,7 +467,7 @@ export function WebViewSurface({
     };
     view.addEventListener(WEBVIEW_FILE_CHOOSER_EVENT, onFileChooser);
     return () => view.removeEventListener(WEBVIEW_FILE_CHOOSER_EVENT, onFileChooser);
-  }, [compositor, piloti]);
+  }, [compositor, piloti, pushNotification]);
 
   const focusSelfRef = React.useRef(() => focusWindow(win.id));
   focusSelfRef.current = () => focusWindow(win.id);
@@ -592,34 +600,13 @@ export function WebViewSurface({
       return;
     }
     try {
-      await hostFiles(piloti).createDir(".config/piloti").catch(() => undefined);
-      let existing: Record<string, unknown> = {};
-      const readRes = await hostFiles(piloti)
-        .readText(".config/piloti/domicile.json")
-        .catch(() => null);
-      if (readRes) {
-        readRes.match({
-          Ok: (text) => {
-            try {
-              existing = JSON.parse(text) as Record<string, unknown>;
-            } catch {
-              existing = {};
-            }
-          },
-          Err: () => undefined,
-        });
-      }
-      const prevExt = normalizeExtensionsConfig(existing.extensions);
-      const nextInstalled = !prevExt.web_store.includes(storeExtId);
-      const nextExt = setExtensionEnabled(
-        prevExt,
-        "web_store",
-        storeExtId,
-        nextInstalled
-      );
-      await hostFiles(piloti).write(
-        ".config/piloti/domicile.json",
-        JSON.stringify({ ...existing, extensions: nextExt }, null, 2) + "\n"
+      let nextInstalled = true;
+      await updateCompositorConfig(hostFiles(piloti), (config) =>
+        withExtensions(config, (extensions) => {
+          const prevExt = normalizeExtensionsConfig(extensions);
+          nextInstalled = !prevExt.web_store.includes(storeExtId);
+          return setExtensionEnabled(prevExt, "web_store", storeExtId, nextInstalled);
+        })
       );
       pushNotification({
         appName: "Chrome Web Store",
@@ -630,7 +617,8 @@ export function WebViewSurface({
           "Saved to ~/.config/piloti/domicile.json. Restart Domicile to apply."
         ),
       });
-    } catch {
+    } catch (error) {
+      console.warn("[Piloti] extension not saved", error);
       pushNotification({
         appName: "Chrome Web Store",
         summary: _("Could not update extensions config"),

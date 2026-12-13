@@ -1,3 +1,4 @@
+import { warnIfFailed } from "@/core/files/host-result";
 import { hostFiles } from "@/core/files/host-files";
 import * as React from "react";
 import { currentAppId, renameBoundsKeys } from "@/core/config/renamed-apps";
@@ -442,9 +443,7 @@ export function useSettingsValue(options?: {
     ) => {
       if (systemServices) {
         if (changed.nightLight !== undefined) {
-          piloti.displays
-            .setColorTemperature(next.nightLight ? 4200 : 6500)
-            .catch(() => { });
+          void warnIfFailed(piloti.displays.setColorTemperature(next.nightLight ? 4200 : 6500), "night light not switched");
         }
 
         if (changed.volume !== undefined || changed.muted !== undefined) {
@@ -870,9 +869,7 @@ export function useSettingsValue(options?: {
   React.useEffect(() => {
     if (!compositor) return;
     const applyTemp = () => {
-      piloti.displays
-        .setColorTemperature(settings.nightLight ? 4200 : 6500)
-        .catch(() => { });
+      void warnIfFailed(piloti.displays.setColorTemperature(settings.nightLight ? 4200 : 6500), "night light not switched");
     };
     applyTemp();
     return piloti.on("compositorreplaced", applyTemp);

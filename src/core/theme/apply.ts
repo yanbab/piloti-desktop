@@ -38,7 +38,14 @@ export function createThemeApplier(host: ThemeHost) {
   const qtAvailable = new Map<QtVersion, boolean>();
 
   async function writeIfChanged(path: string, build: (current: string) => string, changed: string[]) {
-    const current = (await host.readText(path)) ?? "";
+    let current: string;
+    try {
+      current = (await host.readText(path)) ?? "";
+    } catch (error) {
+      // There but unreadable: writing would drop what the user put in it.
+      console.warn("[theme] left alone", error);
+      return;
+    }
     const next = build(current);
     if (next === current || (!current && !next)) return;
     if (await host.writeText(path, next)) changed.push(path);

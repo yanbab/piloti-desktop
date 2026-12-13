@@ -3,6 +3,7 @@
  * command line or calls `piloti.processes` itself
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
+import { must } from "@/core/files/host-result";
 import type { SystemKeyboard } from "@/core/keyboard/system-keyboard";
 import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
@@ -218,9 +219,19 @@ export function killAppProcesses(piloti: Host, app: AppProcess): void {
   }
 }
 
+/** Runs a program whose failure (not started, or a bad exit code) only goes to the log. */
+async function runLogged(piloti: Runner, argv: string[], what: string): Promise<void> {
+  try {
+    const ran = await must(piloti.processes.run(argv), what);
+    if (ran.code !== 0) throw new Error(ran.stderr.trim() || `exit ${ran.code}`);
+  } catch (error) {
+    console.warn(`[Piloti] ${what}`, error);
+  }
+}
+
 /** Types a chord (`ctrl+shift+t`) into whatever has the keyboard, as real input. */
 export async function typeKeyChord(piloti: Runner, chord: string): Promise<void> {
-  await piloti.processes.run(["domicile", "key", chord]).catch((error) => console.warn("[Piloti] key not typed", error));
+  await runLogged(piloti, ["domicile", "key", chord], "key not typed");
 }
 
 /**
@@ -246,16 +257,16 @@ export async function stopForeignPolkitAgent(piloti: Runner): Promise<void> {
 /** Starts a plugin command's program, without waiting for it. */
 export function spawnProgram(piloti: Piloti, argv: readonly string[]): void {
   void x11Environment(piloti)
-    .then((env) => piloti.processes.spawn(argv, { env }))
+    .then((env) => must(piloti.processes.spawn(argv, { env }), argv[0] ?? ""))
     .catch((error) => console.warn("[Piloti] program not started", error));
 }
 
-/** A line of `sh`, as typed in Piloti Shell. */
 /** Opens a file or folder with its default application, as any program would. */
 export function openWithDefaultApp(piloti: Runner, path: string): void {
-  void piloti.processes.run(inAppScope(["xdg-open", path])).catch((error) => console.warn("[Piloti] not opened", error));
+  void runLogged(piloti, inAppScope(["xdg-open", path]), `${path} not opened`);
 }
 
+/** A line of `sh`, as typed in Piloti Shell. */
 export function runShellLine(piloti: Runner, line: string) {
   return piloti.processes.run(["sh", "-c", line]);
 }

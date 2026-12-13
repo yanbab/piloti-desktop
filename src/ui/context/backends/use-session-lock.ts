@@ -50,7 +50,7 @@ export function useSessionLock(piloti: Piloti) {
       countdown = undefined;
     };
     const listen = async <T,>(
-      open: () => Promise<{ match: (arms: { Ok: (l: StreamListening<T>) => void; Err: () => void }) => void }>,
+      open: () => Promise<{ match: (arms: { Ok: (l: StreamListening<T>) => void; Err: (error: unknown) => void }) => void }>,
       onValue: (value: T) => void,
     ) => {
       try {
@@ -68,7 +68,7 @@ export function useSessionLock(piloti: Piloti) {
               onValue(value);
             }
           },
-          Err: () => {},
+          Err: (error) => console.warn("[Piloti] screen lock warnings are not listened to", error),
         });
       } catch {
         // ignore
@@ -76,7 +76,7 @@ export function useSessionLock(piloti: Piloti) {
     };
     const session = piloti.session as typeof piloti.session & {
       idleWarnings?: () => Promise<{
-        match: (arms: { Ok: (l: StreamListening<number | undefined>) => void; Err: () => void }) => void;
+        match: (arms: { Ok: (l: StreamListening<number | undefined>) => void; Err: (error: unknown) => void }) => void;
       }>;
     };
     if (typeof session.idleBeforeBlanking === "function") {
@@ -125,7 +125,7 @@ export function useSessionLock(piloti: Piloti) {
               }
             }
           },
-          Err: () => {},
+          Err: async (error) => console.warn("[Piloti] refused unlocks are not listened to", error),
         });
       } catch {
         // ignore

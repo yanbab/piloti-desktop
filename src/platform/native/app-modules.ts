@@ -1,6 +1,7 @@
 /** Starts one of our apps as a Domicile app module (see docs/ARCHITECTURE.md). */
 import { MODULE_MOVES_DIR, MODULE_MOVES_FILE, type ModuleMove, APP_MODULES, SPARE_REQUEST } from "@/core/data/app-modules";
 import { hostFiles } from "@/core/files/host-files";
+import { must, warnIfFailed } from "@/core/files/host-result";
 import type { Piloti } from "@/platform/shared/piloti";
 import { claimSpare, expectSpare, hasSpare, SPARE_APP } from "@/platform/shared/spare-module";
 
@@ -8,7 +9,7 @@ import { claimSpare, expectSpare, hasSpare, SPARE_APP } from "@/platform/shared/
 export async function sendToAppModule(piloti: Piloti, appId: string, path: string): Promise<void> {
   const files = hostFiles(piloti);
   await files.createDir(".cache/piloti");
-  await files.write(`.cache/piloti/${appId}-open`, path);
+  await must(files.write(`.cache/piloti/${appId}-open`, path), `${appId}-open`);
 }
 
 /** How long a starting window has to take its file: past it, it never will. */
@@ -88,5 +89,5 @@ export async function tellModulesMoved(piloti: Piloti, from: string, to: string)
   moves = [...moves.slice(-49), { seq, from, to }];
   const files = hostFiles(piloti);
   await files.createDir(MODULE_MOVES_DIR);
-  await files.write(MODULE_MOVES_FILE, JSON.stringify(moves));
+  await warnIfFailed(files.write(MODULE_MOVES_FILE, JSON.stringify(moves)), "open windows not told of a move");
 }
