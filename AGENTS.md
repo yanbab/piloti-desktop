@@ -89,6 +89,8 @@ Paths without a root are under `src/`.
   `git worktree remove`.
 - In the main checkout, others may be editing: read `git diff` first, commit
   explicit paths, never `git add -A`.
+- **Docs:** no new doc file. API goes in `docs/API.md`, the rest in
+  `docs/ARCHITECTURE.md`; write only what the code doesn't say.
 - `_docs/` (local, not in git): `BUGS.md` is the task list, one section per
   release; upstream reports are in `_REPORTS/`, old plans and lists in
   `_ARCHIVES/`.
@@ -103,7 +105,7 @@ Paths without a root are under `src/`.
 
 ## Linux VM
 
-- VM: `/Users/yanbab/Virtual Machines.localized/Debian with Piloti` (VMware).
+- VM: `/Users/yanbab/Virtual Machines.localized/Piloti 0.25.vmwarevm` (VMware).
 - From the Mac, `scripts/try.sh <branch> [web|website|vm|deb|all]` tries a GitHub branch
   (or `.` for the working folder; no argument prints the help): `web` runs the demo in its own worktree, `website` serves the Jekyll site (`docs/`) on :4000, `vm`
   rebuilds the shell on the VM and reloads it, `deb` builds and installs the
@@ -123,10 +125,10 @@ Paths without a root are under `src/`.
 
 A cloud session gets there through a Remote Control session on the Mac.
 
-- ssh: `yanbab@192.168.162.248` (the Mac's key works, no password). The IP comes
+- ssh: `yanbab@192.168.162.251` (the Mac's key works, no password). The IP comes
   from VMware's DHCP: `vmrun getGuestIPAddress <vmx>` if it changes.
 - `domicile` and `piloti` need the desktop's socket, which ssh doesn't have:
-  `ssh yanbab@192.168.162.248 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
+  `ssh yanbab@192.168.162.251 'export DOMICILE_SOCK=$(ls /run/user/1000/domicile-ipc.*.sock); domicile status'`.
   `status` shows which `shell.js` is served (`try.sh … vm` builds
   `~/.cache/piloti-try/dist/shell.js`).
 - `domicile` CLI for scripted checks: `list-windows --json`, `focus-window`,
@@ -137,7 +139,7 @@ A cloud session gets there through a Remote Control session on the Mac.
 - DevTools: the engine runs with `--remote-debugging-port=9222` on the VM's
   127.0.0.1. The shell is the page `domicile://shell/`, with `window.piloti`
   and `__PILOTI_RENDER_COUNTS__` as in the demo. From the Mac:
-  `ssh -N -L 9222:127.0.0.1:9222 yanbab@192.168.162.248`, then a plain
+  `ssh -N -L 9222:127.0.0.1:9222 yanbab@192.168.162.251`, then a plain
   WebSocket to the page's `webSocketDebuggerUrl` (from `/json/list`) sending
   `Runtime.evaluate` (`awaitPromise`, `returnByValue`). **Not Playwright's
   `connectOverCDP`**: once it is attached, opening a browser window makes the

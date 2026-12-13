@@ -479,6 +479,8 @@
   "%s (try again in %ds)": "%s (inténtalo de nuevo en %ds)",
   "Wait %ds…": "Espera %ds…",
   "Save": "Guardar",
+  "Discard Changes": "Descartar los cambios",
+  "Not saved": "Sin guardar",
   "Discard": "Descartar",
   "Unsaved changes": "Cambios sin guardar",
   "Save Changes?": "¿Guardar cambios?",

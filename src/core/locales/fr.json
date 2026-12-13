@@ -478,6 +478,8 @@
   "%s (try again in %ds)": "%s (réessayez dans %ds)",
   "Wait %ds…": "Patientez %ds…",
   "Save": "Enregistrer",
+  "Discard Changes": "Abandonner les modifications",
+  "Not saved": "Non enregistré",
   "Discard": "Abandonner",
   "Unsaved changes": "Modifications non enregistrées",
   "Save Changes?": "Enregistrer les modifications ?",
