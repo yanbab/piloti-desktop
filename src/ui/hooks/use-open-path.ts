@@ -1,3 +1,4 @@
+import { browserShowsFile, fileUrl } from "@/core/windows/browser-files";
 import { getEngine } from "@/core/ports/engine";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -126,6 +127,10 @@ export function useOpenPath() {
             mime === "application/xhtml+xml" ||
             mime === "application/pdf";
           if (systemServices) {
+            if (browserShowsFile(action.path)) {
+              openWebUrl(fileUrl(action.path));
+              return;
+            }
             if (!browserNative && mime && mime !== "application/octet-stream") {
               launchApp("applications", { payload: `mime:${mime}`, forceNew: true });
               return;

@@ -24,7 +24,7 @@ describe("xdg-mimeapps", () => {
 
   test("falls back to built-in defaults and installed apps", () => {
     const config = parseMimeAppsList("");
-    expect(resolveAppsForMime("application/pdf", config)[0]?.appId).toBe("images");
+    expect(resolveAppsForMime("application/pdf", config).map((o) => o.appId)).toEqual(["browser", "images"]);
     expect(resolveAppsForMime("application/vnd.debian.binary-package", config)[0]?.builtinAppId).toBe(
       "applications",
     );
@@ -62,6 +62,14 @@ describe("Open With list", () => {
     app("any-image.desktop", ["image/*"]),
     app("pdf.desktop", ["application/pdf"]),
   ];
+
+  test("our own entries do not change our order; another app's comes first", () => {
+    const none = parseMimeAppsList("");
+    const viewer = app("piloti-images.desktop", ["application/pdf"]);
+    const ids = (list: never[]) => resolveAppsForMime("application/pdf", none, list).map((o) => o.appId);
+    expect(ids([viewer])).toEqual(["browser", "images"]);
+    expect(ids([viewer, app("pdf.desktop", ["application/pdf"])]).slice(1)).toEqual(["browser", "images"]);
+  });
 
   test("offers only apps that declare the type, the default first and marked", () => {
     const config = { defaults: { "image/jpeg": ["any-image.desktop"] }, added: {} };
