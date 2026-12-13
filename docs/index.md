@@ -11,7 +11,7 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
   The whole page is this file. The hero text is in the header above; each
   "## Heading" below is a section of the page (Features, Apps, Tech, Docs,
   Install). README.md has the same sections: keep both in step.
-  Preview: cd docs && bundle exec jekyll serve   (see docs/GUIDE.md, "Website")
+  Preview: cd docs && bundle exec jekyll serve   (see docs/ARCHITECTURE.md, "Website")
 -->
 
 ## Features
@@ -68,11 +68,8 @@ intro: An hybrid Web/Linux desktop shell built on Domicile, a Chromium based Way
 
 ## Docs
 
-- [Guide](https://github.com/yanbab/piloti-desktop/blob/main/docs/GUIDE.md): where things are in the code and how to check changes (start here)
-- [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md): engines, shell, app modules and Domicile
-- [Linux](https://github.com/yanbab/piloti-desktop/blob/main/docs/LINUX.md): native Linux notes
-- [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md): the shell API
-- [Plugins](https://github.com/yanbab/piloti-desktop/blob/main/docs/PLUGINS.md): JS and CSS plugins
+- [Architecture](https://github.com/yanbab/piloti-desktop/blob/main/docs/ARCHITECTURE.md): engines, windows, app modules, Linux, themes, code map (start here)
+- [API](https://github.com/yanbab/piloti-desktop/blob/main/docs/API.md): the shell API, plugins and the command line
 - [UI elements](ui.html): colours, controls and icons of the interface
 
 ## Install
@@ -90,4 +87,4 @@ npm run build:deb
 sudo apt install ./dist/piloti-desktop_<version>-1_all.deb
 ```
 
-A bootable Debian live image is built by the *Build image* workflow, see [debian/iso/README.md](https://github.com/yanbab/piloti-desktop/blob/main/debian/iso/README.md).
+A bootable Debian live image is built by the *Build image* workflow, see [packaging/live-iso/README.md](https://github.com/yanbab/piloti-desktop/blob/main/packaging/live-iso/README.md).

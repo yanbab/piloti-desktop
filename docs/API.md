@@ -1,30 +1,23 @@
 # Piloti API
 
-`piloti` is Domicile's desktop (SDK 3.0.0) plus what the shell adds.
+`piloti` is Domicile's desktop (SDK 3.0.0) plus `vfs`, `apps`, `openUrl`, `notify`, `desktop`,
+`settings`, `plugins`, `toggleLauncher` and `toggleOverview`. It is one object: `usePiloti()`, the
+`piloti` argument in engine code, a plugin's `ctx.piloti`, and `window.piloti` for scripts and the
+console. Inside: [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-| Member | What |
-|---|---|
-| `.vfs` | files |
-| `.apps`, `.openUrl`, `.notify`, `.desktop`, `.settings`, `.plugins` | what the shell adds |
-| `.files`, `.processes`, `.dbus`… | Domicile, left as it is |
-
-It is one object: `usePiloti()`, the `piloti` argument in engine code, a
-plugin's `ctx.piloti`, and `window.piloti` for scripts and the console. App
-modules only have `vfs` of the additions.
-
-The additions are typed in `src/core/ports/shell-api.ts`; changing them is an
-API change. Live lists are a property plus `on("change", fn)`, as in Domicile, so
-`useWatch` works. Actions return nothing, and an unknown id does nothing.
+The additions are typed in `src/core/ports/shell-api.ts`; changing them is an API change (a test
+checks this page names every member). Live lists are a property plus `on("change", fn)`, as in
+Domicile, so `useWatch` works. Actions return nothing, and an unknown id does nothing.
 
 ## vfs
 
-`src/core/ports/vfs.ts`. Absolute paths, async, rejects with a `VfsError`
-(`not-found`, `exists`, `failed`).
+`src/core/ports/vfs.ts`. Absolute paths, async, rejects with a `VfsError` (`not-found`, `exists`,
+`failed`).
 
 ```
 readText(path)  read(path)          content, or null if missing
-write(path, data)                   folder must exist; follows symlinks
-stat(path)  list(dir)               null if missing; list includes hidden
+write(path, data)                   the folder must exist; follows symlinks
+stat(path)  list(dir)               null if missing; list includes hidden files
 watch(path, onChange)               returns stop
 createDir(path)                     with parents
 move(from, to, {overwrite?})        `to` is the full new path
@@ -32,280 +25,212 @@ copy(from, to)  symlink(target, link)
 trash(path)  restore(trashPath)     restore returns the path
 remove(path)  emptyTrash()          for good
 metadata(path, keys)  setMetadata(path, patch)
-thumbnail(path)                     data URL or undefined
-fileInfo(path)                      mode, owner, group, opened/modified/created dates, or null
-entryDates(dir)                     opened and created dates of a folder's entries, by name
-chmod(path, mode, { recursive })    permission bits; recursive keeps plain files non-executable
+thumbnail(path, {generate?})        data URL or undefined
+fileInfo(path)                      mode, owner, group and dates, or null
+entryDetails(dir)                   dates and sizes of a folder's entries, by name
+chmod(path, mode, {recursive?})     recursive keeps plain files non-executable
 ```
 
 - `watch` calls once when in place (load there), then on changes. Not recursive.
-- Views use the file hooks, not `watch` (tested). Other code uses
-  `retainVfsWatch()` (`platform/shared/vfs-query.ts`) to share watches.
-- Undoable operations go through `platform/shared/fs-undo.ts`.
-- `platform/shared/fs-bridge.ts` operations update cached listings at once.
+- Views use the file hooks, other code `retainVfsWatch()` (`platform/shared/vfs-query.ts`), which
+  share watches; only engine code calls `vfs.watch` (tested).
+- Operations the user can undo go through `platform/shared/fs-undo.ts`.
 
 ## settings
 
-Schema id plus typed keys (`string`, `number`, `boolean`, `string[]`). Schema
-ids and key names are public.
+A schema id plus typed keys (`string`, `number`, `boolean`, `string[]`). Schema ids and key names
+are public.
 
 ```
 get(schema, key)  set(schema, key, value)  reset(schema, key)
-watch(schema, key, fn)    returns stop
-schemas                   defined schemas
+watch(schema, key, fn)              returns stop
+schemas                             the schemas defined so far
 ```
 
-In shell code (`core/state/settings.ts`):
-
-```ts
-const calc = defineSettings("org.piloti.calculator", { scientific: false });
-calc.get("scientific");   // also set, reset, subscribe
-```
+In code: `const calc = defineSettings("org.piloti.calculator", { scientific: false })`
+(`core/state/settings.ts`), then `calc.get`, `set`, `reset`, `subscribe`.
 
 | Schema | Stored in |
 |---|---|
-| `org.piloti.desktop[.*]` | dconf on Linux when Piloti's schema is installed (`gsettings get org.piloti.desktop.dock icon-size`); otherwise `~/.config/piloti/settings.ini` |
-| `org.piloti.<app>[.*]` | `~/.config/piloti/apps/<app>.ini` |
-| other | `~/.config/piloti/apps/<schema>.ini` |
+| `org.piloti.desktop[.*]` | dconf on Linux with Piloti's schema installed (`gsettings get org.piloti.desktop.dock icon-size`), else `~/.config/piloti/settings.ini` |
+| `org.piloti.<app>[.*]`, others | `~/.config/piloti/apps/<app or schema>.ini` |
 
-The `.deb` installs `/usr/share/glib-2.0/schemas/org.piloti.desktop.gschema.xml`,
-generated from the settings table (`bun scripts/generate-gschemas.ts`; a test
-checks it is current). The first start with it copies settings.ini into dconf;
-after that settings.ini is no longer read on Linux.
+- The first start with the schema copies `settings.ini` into dconf; it is then no longer read.
+- An app file's `[General]` section holds keys the shell applies to the app (`getSetting`,
+  `setSetting` below). Unknown schemas read as text.
+- **GNOME links** (Linux): `rootfs/usr/share/piloti/gsettings-links.ini` lists the Piloti keys that
+  follow a GNOME key (format in its header). While `sync-gnome-settings` is on, a linked key reads
+  GNOME's value once one is set, and a change writes both. First-run values are not sent to GNOME;
+  the icon theme is only sent.
 
-**GNOME links** (Linux). `data/files/usr/share/piloti/gsettings-links.ini`
-(installed to `/usr/share/piloti/`) lists the Piloti keys that follow a GNOME
-key: appearance, clock, fonts, wallpaper, window buttons, notifications. While
-`org.piloti.desktop.system sync-gnome-settings` is on, a linked key reads
-GNOME's value once one is set, and a change writes both. First-run values are
-not sent to GNOME. The icon theme is sent only. Needs `dconf`; the file's
-header gives the format.
-
-An app file's `[General]` section holds keys the shell applies to the app
-(`getAppSetting`, `setAppSetting`, `piloti.apps`). Unknown schemas read as text.
-Remembered state (window bounds, history) is not a setting.
-
-## apps, windows and the desktop
+## apps, windows, the desktop
 
 ```
-apps.list(options?)                     the installed apps a menu shows (async)
+apps.list(options?)                           installed apps a menu shows (async)
 apps.launch(appId, { payload?, forceNew? })
-apps.getSetting(appId, key)             keys the shell applies to an app
-apps.setSetting(appId, key, value)      null removes it
+apps.getSetting(appId, key)                   keys the shell applies to an app
+apps.setSetting(appId, key, value)            null removes it
 
 openUrl(url, { title?, asApp? })
-notify({ summary, body?, urgency?, appName?, launch? })  // launch: an app to offer opening, with a button
+notify({ summary, body?, urgency?, appName?, launch? })   launch: an app to offer opening
 toggleLauncher()  toggleOverview()
 
-desktop.windows.list  .get(id)          { id, appId, kind, workspace, title,
-desktop.windows.on("change", fn)          position, size, minimized, maximized }
+desktop.windows.list  .get(id)  .on("change", fn)
 desktop.windows.focus(id)  close(id)  minimize(id)  toggleMaximize(id)
-desktop.windows.workArea                what a maximized window fills
+desktop.windows.workArea                      what a maximized window fills
 ```
 
-`kind` is `shell` (a built-in app), `module` (an app module), `web` or `native` (a Linux client).
-`piloti.windows` is Domicile's own (Linux client windows, the compositor's
-plumbing), so the desktop's every window is `desktop.windows` in the shell.
-An app outside the shell (an app module, a demo iframe) sees a flat contract
-instead, with `windows` meaning `desktop.windows`: see
-[MODULE-PROTOCOL.md](./MODULE-PROTOCOL.md). That contract also has
-`devlog.read(after?, limit?)` and `devlog.setVerbose(on)`, the shell's trace
-for the Logs app (not on `window.piloti`).
+A window is `{ id, appId, kind, title, workspace, position, size, minimized, maximized }`; `kind` is
+`shell` (a built-in app), `module` (an app module), `web` or `native` (a Linux client).
+`piloti.windows` is Domicile's own list (Linux clients only).
+
+## App contract
+
+An app outside the shell (app module, demo iframe) does not get the object above but
+`SHELL_CALLS` (`core/ports/shell-calls.ts`), each returning a promise:
+
+```
+apiVersion()
+apps.list  apps.launch  apps.getSetting  apps.setSetting
+apps.setBadgeCount(appId, n)  apps.setProgress(appId, 0..1 | null)
+windows.focus  windows.close  windows.minimize  windows.toggleMaximize
+openUrl  notify
+devlog.read(after?, limit?)  devlog.setVerbose(on)      the shell's trace, for the Logs app
+```
+
+- `SHELL_CALLS` is an allowlist. Arguments are JSON and checked (`checkArgs`): anything else is
+  refused. A call without an answer rejects after 15 s.
+- Raise `SHELL_API_VERSION` for a change old apps cannot follow; a module warns if it differs.
+- What needs the shell's UI (opening a file, drags) is a request:
+  [module protocol](./ARCHITECTURE.md#module-protocol).
 
 ## plugins
 
+`plugins.list` and `.on("change", fn)`: `{ id, name, kind, version?, enabled, error? }`.
+
+Plugins live in `~/.config/piloti/plugins/` (user) and `/usr/share/piloti/plugins/` (system), with no
+build step: a `name.css`, a `name.js`/`.mjs`, or a folder with an optional `manifest.json` (else
+`style.css`, `index.js` or `index.mjs`). Settings ▸ Extensions manages them; `?safe-mode=1` skips
+JavaScript. They are not sandboxed.
+
+**On Linux** the security policy only runs the shell's own code: scripts work only in the plugins
+built into it (`core/plugins/bundled.ts`). Yours can use CSS and manifest entries; their scripts run
+in the demo only.
+
+Manifest, all optional (`core/plugins/types.ts`): `id`, `name`, `version`, `description`, `type`
+(`plugin`, `theme`), `style`, `script` or `main`, `gtk3Style`, `gtk4Style`, `wallpapers`, `commands`:
+
+```json
+{ "name": "Notes", "style": "style.css", "script": "index.js",
+  "commands": [{ "id": "notes", "title": "Quick Notes", "exec": ["gnome-text-editor", "notes.md"] }] }
 ```
-list  on("change", fn)      { id, name, kind, version?, enabled, error? }
+
+A command takes `exec`, `url` or `appId`.
+
+```js
+export function activate(ctx) {            // deactivate() is optional
+  const item = ctx.menubar.addStatusItem({
+    id: "hello", label: "Hello", onClick: () => ctx.notify({ summary: "Hello" }),
+  });
+  ctx.onCleanup(() => item.remove());
+}
 ```
 
-Writing one: [PLUGINS.md](./PLUGINS.md).
-
-## Domicile
-
-Types: `node_modules/@domicile-desktop/sdk/dist/desktop/`.
-
-- Fallible calls return a `Result`; errors are `{ kind, message }`.
-- State (`list`, `current`) may be `undefined` at first; `x.on("change", fn)`.
-- Relative paths start at home.
-
-| Namespace | Members |
+| `ctx` | Members (undone when the plugin stops) |
 |---|---|
-| `files` | `read`, `readText`, `write`, `createDir`, `readDir`, `stat`, `watch`, `search`. Prefer `vfs`; else `hostFiles(piloti)` (tested) |
-| `processes` | `run(argv)`, `spawn(argv)`, `launch(argv)`. No shell; check `code` |
-| `dbus` | `call(…)`, `match(…)` |
-| `windows` | `list`, `focused`, `focus`, `focusShell`, `close`, `setBounds`, `setStates`, `requests`, `syncFrames` |
-| `displays`, `capture`, `pointer` | `list`, `addVirtual`, `setColorTemperature`; `screenshot`, `screenRecord`, `preview`; `warp` |
-| `keyboard`, `gestures` | `grab`, `ungrab`, `modifiers`, `keymaps`, `selectKeymap` |
-| `session` | `idle`, `locked`, `lock`, `unlock`, `idleWarnings`, `idleHolds`, `unlockRefusals` |
-| `notifications`, `tray` | `list`, `dismiss`, `invoke`, `reply`; `items`, `activate`, `menu` |
-| `clipboard`, `downloads` | `entries`, `copy`; `list`, `cancel`, `remove`, `clear` |
-| `portals` | `requests`, `capturing`, `boundShortcuts`, `wallpaper`, `answer`, recording |
-| `theme`, `appearance` | `current`, `set`; `accentColor`, `highContrast`, `reducedMotion` |
-| `browser` | `windows`, `open`, `openPrivate`, `openApp`, `close`, `fetch`, `countMatches` |
-| `extensions`, `googleCast`, `shell` | `list`, `activate`; `receivers`, `cast`, `stop`; `options`, `commands` |
+| `menubar`, `launcher` | `addStatusItem`; `registerProvider` |
+| `commands`, `wallpapers` | `register` |
+| `windows` | `setPresentation`, `getPresentation`, `addMenuItem` |
+| `storage` | `get`, `set` |
+| `notify`, `pluginId`, `piloti`, `onCleanup` | `notify` is in the plugin's name |
+
+`setPresentation(id, box)` shows a window moved and scaled (work-area coordinates) without changing
+its geometry; `null` restores it. `interactive: false` sends the pointer to `onPointerDown` and
+`onDoubleClick`; `above: true` keeps it on top; `floating: { resizable?, minWidth?, maxWidth? }` lets
+the shell drag, snap and resize it, reported to `onChange`. Example: the bundled
+`picture-in-picture`.
 
 ## Command line
 
-`piloti` is a wrapper that sends commands to the running shell
-(`domicile send-shell`). Commands it doesn't have go to
-[`domicile`](https://domicile-desktop.com/docs/reference/cli): `status`,
-`list-windows`, `list-displays`, `logs`, `list-shell-commands`…
+`piloti` sends commands to the running shell (`shell/desktop/shell-commands.ts`); the ones it does
+not have go to [`domicile`](https://domicile-desktop.com/docs/reference/cli) (`status`,
+`list-windows`, `logs`…). Use `piloti theme`, not `domicile theme`, which the shell does not follow.
 
-| `piloti` command | Does |
+| Command | Does |
 |---|---|
 | `session [args]` (default), `greeter` | start the desktop or the greeter |
 | `reload [shell.js]`, `which-shell` | reload, or print, the shell |
 | `open [--app] <app\|url\|file> [arg]` | open an app, URL or file |
-| `settings [pane]` | open Settings |
-| `theme dark\|light\|system\|toggle` | change Piloti's color scheme |
-| `launcher`, `overview` | open the Launcher; toggle the Overview |
+| `settings [pane]`, `launcher`, `overview` | open Settings, the Launcher; toggle the Overview |
+| `theme dark\|light\|system\|toggle` | change the color scheme |
 | `screenshot [file]`, `record` | capture |
 | `lock`, `logout`, `restart`, `poweroff` | session and power |
 | `install <url>`, `remove <url\|id>`, `list` | web apps (aliases `add`; `del`, `uninstall`) |
-| `send <word...>` | send a raw shell command |
-| `help`, `version` | usage, version |
+| `send <word...>`, `help`, `version` | raw shell command; usage; version |
 
-Shell commands live in `shell/desktop/shell-commands.ts`.
+## Piloti Shell
 
-Where names differ, Piloti's win (`open`, `lock`, `screenshot`). Prefer
-`piloti theme` to `domicile theme`, which the shell does not follow.
-
-## Piloti shell
-
-The Terminal's JavaScript mode (menu: Piloti Shell). A line is read as:
+The Terminal's JavaScript mode; `help` lists its functions, Tab completes. A line is read as:
 
 | Line | Runs |
 |---|---|
 | `name arg 'other arg'` | `name("arg", "other arg")`, for a function of the shell |
-| `git status` | the program of `$PATH`, or a path (`./run.sh`), Linux only |
+| `git status`, `./run.sh` | a program, on Linux only, on a pseudo-terminal |
 | anything else | JavaScript, `await` included |
 
-**Arguments.** Bare and quoted words are text; `*` and `?` match file names.
-`$name`, `$(expression)`, `{…}` and `[…]` are JavaScript values. For shell
-functions other than file commands, bare numbers, `true`, `false` and `null`
-keep their type. `name(…)`, `name = …` and `name + …` stay JavaScript.
+- Bare and quoted words are text; `*` and `?` match file names; `$name`, `$(expression)`, `{…}` and
+  `[…]` are JavaScript values. Outside file commands, bare numbers, `true`, `false` and `null` keep
+  their type.
+- Shell names win over programs (`/bin/ls` is the system's). No pipes, redirections or `&&`: use
+  `sh -c '…'`, or `run(cmd)` for `{ code, stdout, stderr }`.
+- File commands run on `piloti.vfs`, outside Folders' undo history. `rm` is for good and refuses `/`,
+  home and the current folder; `trash` is not. `ls -l` shows no permissions.
+- Arrays of objects print as tables of six columns at most; `-a` shows all.
+- **On Linux** the policy forbids `eval`: JavaScript is limited to expressions and simple statements,
+  and scripts run line by line with `const`/`let`, `for…of`, `while` and `if…else` blocks (one
+  construct per line, no functions). In the demo a script is one JavaScript program.
+- **Scripts** (`.psh`): `source file` or `./file.psh`. A command takes a whole line and prints its
+  result; JavaScript lines do not (use `echo`). To keep a result, call it:
+  `const text = await cat('a.txt')`. `#` starts a comment. The first error ends the script, a
+  program's exit code does not.
+- Loops pause every 50 ms so they cannot freeze the desktop (Ctrl+C stops them); one in a function
+  that is not `async` is stopped after 5 s.
+- Opening an executable file from Folders runs it in a Terminal
+  (`launchApp("terminal", { payload: "run:<path>" })`; a folder as payload opens there). In the demo
+  a `#!` first line stands for the execute bit.
 
-**On Linux** the shell's security policy forbids `eval`, so JavaScript is limited
-to expressions and simple statements (calls, `await`, `const`). A `.psh` script
-there runs line by line, with `const`/`let`, `x += …`, `for (const x of …) {`,
-`while (…) {` and `if (…) { … } else { … }` blocks (one construct per line, no
-functions). In the browser demo a script is one JavaScript program.
-
-**Programs** run on a pseudo-terminal in the current folder, so interactive ones
-work. Shell names win over programs (`ls` is the shell's; `/bin/ls` is not).
-There are no pipes, redirections or `&&`: use `sh -c '…'`.
-
-**Tab** completes command names, file paths and object members
-(`piloti.desktop.`); twice lists the choices.
-
-**Prompt.** The folder in the accent color: from home inside it
-(`Documents/files> `, just `> ` in home), else absolute (`/etc> `).
-
-**`ls`** takes `-a`, `-A`, `-l`, `-h`, with the usual colors (also in the string
-`await ls()` returns). `-l` is a table of type, size, date and name: the VFS has
-no permissions or owners, so executables are not colored.
-
-**Aliases.** `alias name='value'`, `alias`, `unalias name`. They live in the
-`[alias]` section of `~/.config/piloti-shell/piloti-shell.ini` and are saved on
-each change. While the file has no such section the defaults apply: `l`
-(`ls -a`), `la` (`ls -a`), `ll` (`ls -la`), `less` and `more` (`cat`). Setting
-`about=true` under `[startup]` prints `about` when a session starts.
-
-**`about`** prints what the About Computer window shows (OS, host, kernel, CPU,
-GPU, memory, Piloti version), neofetch style.
-
-**History.** The commands typed are kept, 500 at most, in
-`~/.config/piloti-shell/piloti-shell-history.ini` (`[history]`, numbered, oldest
-first), and the up arrow reaches them in new windows.
-
-**Scripts** (`.psh`) run with `source file` or `./file.psh`. A script is one
-JavaScript program in which a line may be a command, so variables, `if` and
-loops work across lines:
-
-```
-# backup.psh
-const folder = 'backup'
-mkdir -p $folder
-for (const name of ['a.txt', 'b.txt']) {
-  cp $name $folder
-}
-```
-
-- A command takes a whole line; `if (x) { ls }` on one line is JavaScript.
-- Commands print their result; JavaScript lines do not (use `echo`).
-- To keep a command's result, call it: `const text = await cat('a.txt')`.
-- A line starting with a name the script declares is JavaScript.
-- `#` starts a comment line. The first error ends the script; a program's exit
-  code does not. Ctrl+C stops it.
-
-**Loops** in scripts and typed lines are checked, so they cannot freeze the
-desktop: they pause every 50 ms and Ctrl+C stops them. In a function that is not
-`async` a loop cannot pause, and is stopped after 5 s.
-
-**Running a file from Folders.** Opening an executable file (Linux: its execute
-bit; demo: a `#!` first line) named `*.sh`, `*.psh`, `*.py`, `*.AppImage`… or
-without extension runs it in a Terminal window (`launchApp("terminal",
-{ payload: "run:<path>" })`): a `.psh` in Piloti Shell, from its folder, any
-other file as a program. A folder as payload opens the Terminal there.
-
-`~/.config/piloti-shell/autoexec.psh` runs when the shell starts, and goes on
-after a failed command (not after a JavaScript error): put aliases and `cd`
-there.
-
-**`top`** lists processes by CPU, from `/proc`, every 2 s; `q` or Ctrl+C quits.
-`/usr/bin/top` is the system's. The browser demo's `/proc` is made up
-(`stat`, `meminfo`, `<pid>/stat`), with a process per running app.
-
-**Tables.** A non-empty array of objects, or its JSON text (a result, `cat`, a
-program's output), prints as a table with a line under its header. It shows six
-columns at most (`id`, `name`, `title` first) and cuts wide cells with `…`.
-`-a` shows every column (`apps -a`, `cat list.json -a`), wrapping if need be;
-a program's `-a` is its own. `x.map(JSON.stringify)` avoids the table.
-
-| Functions | |
-|---|---|
-| `cd`, `pwd`, `ls [-alh]`, `cat`, `echo` | look around |
-| `touch`, `mkdir [-p]`, `cp [-r]`, `mv`, `ln -s` | create and move, on `piloti.vfs` |
-| `rm [-r] [-f]`, `rmdir`, `trash` | `rm` is for good; it refuses `/`, home and the current folder |
-| `open`, `clear`, `help` | open with its app; clear; list functions |
-| `windows`, `focus`, `close`, `settings`, `set`, `apps`, `launch`, `notify` | the desktop |
-| `chmod +x/-x file…` | make runnable (demo: a `#!` line) |
-| `alias`, `unalias`, `about`, `source`, `top` | see above |
-| `run(cmd)` | a `sh -c` command, returns `{ code, stdout, stderr }` |
-| `files`, `piloti` | Domicile's files; the desktop |
-
-File operations are not in the Folders undo history. Code:
-`apps/terminal/piloti-{repl,commands,programs,run,completion,table,top,script,loops}.ts`.
+Files in `~/.config/piloti-shell/`: `piloti-shell.ini` (`[alias]`, `[env]`, `about=true` under
+`[startup]`), `piloti-shell-history.ini` (500 commands), `autoexec.psh` (runs at start, goes on after
+a failed command).
 
 ## React hooks
 
 | Hook | Gives |
 |---|---|
-| `usePiloti()` | `piloti` |
+| `usePiloti()`, `useCapabilities()` | `piloti`; what the engine can do |
 | `useWatch(obj, "change", read)` | live Domicile state |
-| `useCapabilities()` | engine capabilities |
 | `useVfsList(dir)`, `useVfsText(path)`, `useVfsStat(path)` | cached, live file data (TanStack Query result) |
-| `useVfsWatch(path, fn)` | change calls |
-| `useVfsQuery(key, watchPath, load)`, `useVfsRefresh()` | own loader; refresh a `vfsKeys` key |
+| `useVfsWatch(path, fn)`, `useVfsQuery(key, watchPath, load)`, `useVfsRefresh()` | changes; own loader; refresh a `vfsKeys` key |
 | `useSetting(calc, "key")` | `[value, set]` |
-| `useDesktopSetting("dockSize")`, `useDesktopSettings([…])` | desktop settings, re-render on those only |
+| `useDesktopSetting("dockSize")`, `useDesktopSettings([…])` | desktop settings; re-render on those only |
 | `useUpdateSettings()`, `useSettingsSelector(fn)` | patch; derived value |
-| `useApps()`, `usePlugins()` | apps, plugins |
-| `useOpenPath()` | open a file or folder |
-| `useWindowActions()`, `useWindowManagerSelector(fn)` | window actions, window state |
+| `useApps()`, `usePlugins()`, `useOpenPath()` | apps; plugins; open a file or folder |
+| `useWindowActions()`, `useWindowManagerSelector(fn)` | window actions; window state |
 | `useFileUndoState()` | undo and redo labels |
 
 `useSettings()` re-renders on any change and is for contexts only (tested).
 
-## Notes on app-module IPC
+## Domicile
 
-- **Calls from an app module** use a persistent D-Bus bridge
-  (`data/files/usr/share/piloti-desktop/piloti-ipc-bridge.py`), started once by
-  the shell (`connectModuleIpc` in `platform/shared/module-ipc.ts`). Modules
-  send via native `dbus.call` to `org.piloti.Shell.Send` (no process spawn) and
-  receive replies/events via `dbus.match` on `org.piloti.Shell.Message`, which
-  the bridge emits directly over the open session bus connection. Before the
-  bridge is ready or in tests, `createModuleChannel` falls back to
-  `piloti send` and `sendToModule` falls back to `gdbus emit`.
-  Previously, every call spawned `piloti send` (~95 ms) and every reply spawned
-  `gdbus emit`; `stateQueued` still coalesces overlapping state updates.
+Types: `node_modules/@domicile-desktop/sdk/dist/desktop/`.
+[SDK reference](https://domicile-desktop.com/docs/reference/sdk).
+
+- Fallible calls return a `Result` and do not throw: see
+  [a refusal is a value](./ARCHITECTURE.md#data). Errors are `{ kind, message }`.
+- State (`list`, `current`) may be `undefined` at first. Relative paths start at home.
+- `processes.run`, `spawn` and `launch` take an argv, with no shell: check `code`.
+- `files`: prefer `vfs`, else `hostFiles(piloti)` (tested).
+
+Namespaces: `files`, `processes`, `dbus`, `windows`, `displays`, `capture`, `pointer`, `keyboard`,
+`gestures`, `session`, `notifications`, `tray`, `clipboard`, `downloads`, `portals`, `theme`,
+`appearance`, `browser`, `extensions`, `googleCast`, `shell`.
