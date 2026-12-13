@@ -8,7 +8,7 @@ import { lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds"
 import { placeNewWindow } from "@/core/windows/place-window";
 import { mruRaise } from "@/core/windows/mru";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame } from "xdg-desktop-entry";
-import { type XdgSessionWindow } from "@/core/xdg/xdg-session-management";
+import type { SessionRestore } from "@/core/windows/session-restore";
 import { resolveWaylandOuterConstraints } from "@/core/windows/window-bounds";
 import { type AppsContextValue } from "../AppsContext";
 import { type SettingsContextValue } from "../SettingsContext";
@@ -45,7 +45,7 @@ export interface UseExternalWindowsHost {
   pendingBrowserAppRef: React.MutableRefObject<number>;
   pendingModuleTabsRef: React.MutableRefObject<Array<{ group: string; moduleId: string; until: number }>>;
   pendingRestoreTabsRef: React.MutableRefObject<Map<string, string[]>>;
-  pendingSessionRestoreRef: React.MutableRefObject<Map<string, XdgSessionWindow>>;
+  pendingSession: SessionRestore;
   pendingTabGroupsRef: React.MutableRefObject<string[]>;
   reopenTabsRef: React.MutableRefObject<string[] | null>;
 }
@@ -77,7 +77,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
     pendingBrowserAppRef,
     pendingModuleTabsRef,
     pendingRestoreTabsRef,
-    pendingSessionRestoreRef,
+    pendingSession,
     pendingTabGroupsRef,
     reopenTabsRef,
   } = host;
@@ -123,13 +123,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           }
         }
         markWindowUnready(`browser:${bw.id}`, 180);
-        const sessionKey = bw.url ? `web:${bw.url}` : undefined;
-        const restored = sessionKey
-          ? pendingSessionRestoreRef.current.get(sessionKey)
-          : undefined;
-        if (sessionKey && restored) {
-          pendingSessionRestoreRef.current.delete(sessionKey);
-        }
+        const restored = bw.url ? pendingSession.takePage(bw.url) : undefined;
         const remembered = lookupSpatialWindowBounds(settings.savedWindowBounds, {
           appId: bw.appId || "webview",
           browserUrl: bw.url,
@@ -241,7 +235,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
     settings.activeWorkspace,
     settings.savedWindowBounds,
     settings.workspaceCount,
-    updateSettings, browserMetaRef, frameRootsRef, pendingBrowserAppRef, pendingModuleTabsRef, pendingRestoreTabsRef, pendingSessionRestoreRef, pendingTabGroupsRef, reopenTabsRef, setBrowserFavicons, setBrowserTitles, setFocusedWindowId, setFrameRoots, setMruIds]);
+    updateSettings, browserMetaRef, frameRootsRef, pendingBrowserAppRef, pendingModuleTabsRef, pendingRestoreTabsRef, pendingSession, pendingTabGroupsRef, reopenTabsRef, setBrowserFavicons, setBrowserTitles, setFocusedWindowId, setFrameRoots, setMruIds]);
 
   // Sync new Wayland windows and restore remembered geometry per desktopId
   const knownWaylandIdsRef = React.useRef<Set<string>>(new Set());
@@ -261,13 +255,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
       if (w.desktopId) idsToResolve.push(w.desktopId);
       if (!knownWaylandIdsRef.current.has(w.appId)) {
         const shortId = w.desktopId.replace(/\.desktop$/i, "");
-        const restored =
-          pendingSessionRestoreRef.current.get(w.desktopId) ??
-          pendingSessionRestoreRef.current.get(shortId);
-        if (restored) {
-          pendingSessionRestoreRef.current.delete(w.desktopId);
-          pendingSessionRestoreRef.current.delete(shortId);
-        }
+        const restored = pendingSession.take(w.desktopId, shortId);
         const remembered = w.dialog
           ? undefined
           : lookupSpatialWindowBounds(settings.savedWindowBounds, {
@@ -374,5 +362,5 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
     settings.savedWindowBounds,
     settings.workspaceCount,
     updateSettings,
-    waylandWindows, installedXdgAppsRef, pendingSessionRestoreRef, setFocusedWindowId, setMruIds, waylandMetaRef, windowDecorationModeRef]);
+    waylandWindows, installedXdgAppsRef, pendingSession, setFocusedWindowId, setMruIds, waylandMetaRef, windowDecorationModeRef]);
 }

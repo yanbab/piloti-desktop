@@ -45,6 +45,8 @@ export interface FilesHost {
   /** Stable functions. */
   useActions(): FilesActions;
   useOpenPath(): FilesOpenPath;
+  /** This window now shows this folder: the shell reopens it there. Unset in the shell. */
+  showsFolder?(path: string): void;
   /** The desktop's windows (to mark open folders and files), and the focused one. */
   useWindows(): { windows: readonly { appId: string; payload?: string }[]; focusedWindowId: string | null };
   /**

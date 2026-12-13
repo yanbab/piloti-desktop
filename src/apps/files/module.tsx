@@ -2,6 +2,7 @@
 import { DomicileProvider } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import type { AppDomicile } from "@domicile-desktop/sdk/desktop/app-desktop";
+import { WEB_VFS_HOME } from "@/core/files/vfs-paths";
 import type { Vfs } from "@/core/ports/vfs";
 import { PilotiQueryProvider, queryClient } from "@/platform/shared/query-client";
 import { prefetchVfsList } from "@/ui/hooks/use-vfs";
@@ -49,6 +50,10 @@ export const start: AppMain = (root, domicile) => {
   }, async (module) => {
     const path = await module.takeOpenFile();
     const { host: app, files, desktop, shell, instance } = module;
+    let waiting = Boolean(module.given);
+    void module.given?.then(() => {
+      waiting = false;
+    });
     const host = createStandaloneFilesHost({
       windowId: instance,
       desktop: {
@@ -68,6 +73,10 @@ export const start: AppMain = (root, domicile) => {
         module.request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
       dragItems: (paths, icon, appNames) =>
         module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null) }),
+      // Home is where a window opens by itself. One started in advance keeps its name until it is given a folder.
+      showsFolder: (folder) => {
+        if (!waiting) module.nameWindow(folder.startsWith("/") && folder !== WEB_VFS_HOME ? folder : "");
+      },
       watchDrag: module.onDrag,
       watchFocus: watchDocumentFocus,
     });

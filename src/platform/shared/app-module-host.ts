@@ -265,6 +265,8 @@ export async function createAppModuleHost(
     home,
     /** This window's name in the shell. */
     instance,
+    /** What this window shows, in its URL: the shell reopens it there. */
+    nameWindow,
     /** What the app remembers; a window about to close waits until it is written. */
     state: { pending: state.pending, flush: state.flush },
     publish: (patch: ModuleWindowState) => void channel.publish(patch),
