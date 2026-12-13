@@ -69,6 +69,12 @@ Nothing the entry imports up front may read `$HOME` (the build checks).
 | Settings | schema + key (`defineSettings`, `useDesktopSettings`) | desktop: dconf (Linux, schema installed) or `settings.ini`; apps: `apps/<app>.ini` |
 | Shell state | `core/state/vfs-state.ts`, read synchronously | `~/.local/state/piloti/`, `~/.cache/piloti/` |
 
+- **A refusal is a value.** Domicile's calls (files, processes, hardware) return
+  a result and do not throw when the system says no, so a `.catch` on them never
+  sees it. Use `must`, `warnIfFailed` or `readHostText`
+  (`core/files/host-result.ts`), and never write a file back after a read that
+  failed for another reason than "missing". `domicile.json` changes only through
+  `updateCompositorConfig` (`core/config/compositor-config.ts`).
 - **Default files, one source.** Whatever a normal install needs (including
   `etc/skel/` for new users) lives in `rootfs/`: the `.deb` stages it
   (`usr/` and `etc/`) and the web demo serves it as `__fs/`. `home/user/` there

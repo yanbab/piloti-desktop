@@ -1,5 +1,6 @@
 import { PortalTestButtons } from "@/ui/components/elements/portal-test-buttons";
 import { hostFiles } from "@/core/files/host-files";
+import { warnIfFailed } from "@/core/files/host-result";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import * as React from "react";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -110,9 +111,9 @@ export function AdvancedPane() {
         await piloti.vfs.write(`${dir}/${entry.id}`, content);
       } else {
         await hostFiles(piloti).createDir(".config/autostart");
-        await hostFiles(piloti).write(
-          `.config/autostart/${entry.id}`,
-          new TextEncoder().encode(content)
+        await warnIfFailed(
+          hostFiles(piloti).write(`.config/autostart/${entry.id}`, new TextEncoder().encode(content)),
+          `startup entry ${entry.id} not saved`
         );
       }
       await loadAutostart();

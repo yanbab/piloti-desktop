@@ -57,13 +57,13 @@ export interface FavoritesFile {
  */
 export async function createModuleEmblemStorage(file: FavoritesFile): Promise<EmblemStorage> {
   const read = async (): Promise<string[] | null> => {
-    const text = await file.read();
-    if (text === null) return [];
     try {
+      const text = await file.read();
+      if (text === null) return [];
       const value: unknown = JSON.parse(text);
       return isPathList(value) ? value : null;
     } catch {
-      return null; // half written
+      return null; // half written, or unreadable
     }
   };
   let writes: Promise<unknown> = Promise.resolve();
@@ -74,7 +74,10 @@ export async function createModuleEmblemStorage(file: FavoritesFile): Promise<Em
     pending += 1;
     writes = writes
       .then(async () => {
-        const saved = new Set((await read()) ?? []);
+        const before = await read();
+        // Never over a list that could not be read.
+        if (!before) throw new Error("the list is unreadable");
+        const saved = new Set(before);
         let differs = false;
         for (const path of changed) {
           const starred = map[path]?.includes("favorite") ?? false;

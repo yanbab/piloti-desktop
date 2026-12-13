@@ -24,7 +24,7 @@ export const webHardware: Hardware = {
   brightness: { watch: never, set: nothing },
   powerProfile: { watch: never, set: nothing },
   wifi: { watch: never, setEnabled: nothing, scan: nothing, connect: async () => "connected" },
-  bluetooth: { watch: never, setPowered: nothing, setConnected: nothing },
+  bluetooth: { watch: never, setPowered: nothing, setConnected: async () => true },
   drives: {
     watch: (_piloti, onChange) => {
       onChange(demoDrives());

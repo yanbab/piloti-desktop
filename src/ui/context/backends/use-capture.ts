@@ -1,3 +1,4 @@
+import { HOST_CANCELED } from "@/core/files/host-result";
 import * as React from "react";
 import { useCapturing } from "@domicile-desktop/react/portals";
 import { ScreenshotKeptKind } from "@domicile-desktop/sdk/system";
@@ -41,7 +42,11 @@ function useNativeCapture({ piloti, pushNotification, sound }: CaptureHost): Cap
           });
         }
       },
-      Err: () => {},
+      Err: (error) => {
+        if (error.kind === HOST_CANCELED) return;
+        console.warn("[Piloti] screenshot failed", error);
+        pushNotification({ appName: "Screenshot", summary: _("Screenshot Failed"), body: error.message });
+      },
     });
   }, [piloti, pushNotification, sound]);
 
@@ -57,7 +62,11 @@ function useNativeCapture({ piloti, pushNotification, sound }: CaptureHost): Cap
           actions: [captureOpenAction(filePath)],
         });
       },
-      Err: () => {},
+      Err: (error) => {
+        if (error.kind === HOST_CANCELED) return;
+        console.warn("[Piloti] screen recording failed", error);
+        pushNotification({ appName: "Screen Recorder", summary: _("Screen Recording Failed"), body: error.message });
+      },
     });
   }, [piloti.capture, pushNotification]);
 

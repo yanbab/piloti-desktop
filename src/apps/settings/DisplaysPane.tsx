@@ -23,10 +23,9 @@ import {
   readDisplayScalesFromDomicileConfig,
   writeDisplayScaleToDomicileConfig,
 } from "@/core/config/display-scale";
-import {
-  DEFAULT_COMPOSITOR_CONFIG,
-  USER_COMPOSITOR_CONFIG,
-} from "@/core/keyboard/keymaps";
+import { updateCompositorConfig } from "@/core/config/compositor-config";
+import { hostFiles } from "@/core/files/host-files";
+import { USER_COMPOSITOR_CONFIG } from "@/core/keyboard/keymaps";
 import {
   Select,
   SelectContent,
@@ -109,13 +108,11 @@ export function DisplaysPane() {
 
     setSavingScaleFor(displayName);
     try {
-      const existing =
-        (await piloti.vfs.readText(USER_COMPOSITOR_CONFIG).catch(() => null)) ??
-        (await piloti.vfs.readText(DEFAULT_COMPOSITOR_CONFIG).catch(() => null)) ??
-        "{}\n";
-      const nextText = writeDisplayScaleToDomicileConfig(existing, displayName, nextScale);
-      await piloti.vfs.write(USER_COMPOSITOR_CONFIG, nextText);
-    } catch {
+      await updateCompositorConfig(hostFiles(piloti), (config) =>
+        writeDisplayScaleToDomicileConfig(config, displayName, nextScale)
+      );
+    } catch (error) {
+      console.warn("[Piloti] display scale not saved", error);
       pushNotification({
         appName: _("Displays"),
         summary: _("Display Scale"),

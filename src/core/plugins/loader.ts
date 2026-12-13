@@ -1,3 +1,4 @@
+import { must, readHostText } from "@/core/files/host-result";
 import type { Files as HostFiles } from "@domicile-desktop/sdk/desktop/files";
 
 /** What plugin discovery reads: no search. */
@@ -317,7 +318,8 @@ export async function syncManagedGtkCssFile(
   blocks: ReadonlyArray<{ id: string; css: string }>
 ): Promise<void> {
   const filePath = `${relDir}/gtk.css`;
-  const existing = (await readOptionalText(files, filePath)) ?? "";
+  // Rejects on a file it cannot read: the user's own rules would be lost.
+  const existing = (await readHostText(files, filePath)) ?? "";
   const next = mergeManagedGtkCss(existing, blocks);
   if (next === existing) return;
   if (!next && !existing) return;
@@ -325,7 +327,7 @@ export async function syncManagedGtkCssFile(
     await files.createDir(".config").catch(() => undefined);
     await files.createDir(relDir).catch(() => undefined);
   }
-  await files.write(filePath, next);
+  await must(files.write(filePath, next), filePath);
 }
 
 export interface PluginModule {

@@ -1,3 +1,4 @@
+import { readHostText, warnIfFailed } from "@/core/files/host-result";
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
 import { setRootColorScheme } from "@/platform/shared/system-commands";
@@ -24,14 +25,10 @@ function unquote(raw: string): string {
 
 function nativeThemeHost(piloti: Piloti): ThemeHost {
   return {
-    async readText(path) {
-      const res = await piloti.files.readText(path);
-      return res.match({ Ok: (t) => t, Err: () => null });
-    },
+    readText: (path) => readHostText(piloti.files, path),
     async writeText(path, text) {
       await piloti.files.createDir(path.slice(0, path.lastIndexOf("/"))).catch(() => undefined);
-      const res = await piloti.files.write(path, text);
-      return res.match({ Ok: () => true, Err: () => false });
+      return warnIfFailed(piloti.files.write(path, text), `${path} not written`);
     },
     async gsettingsGet(schema, key) {
       const out = await runText(piloti, ["gsettings", "get", schema, key]);

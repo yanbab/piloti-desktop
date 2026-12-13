@@ -304,9 +304,14 @@ export function useSystemBackendsValue(
     async (path: string) => {
       if (!systemServices) return;
       const device = bluetoothDevices.find((d) => d.path === path);
-      if (device) await hardware().bluetooth.setConnected(piloti, path, !device.connected);
+      if (!device || (await hardware().bluetooth.setConnected(piloti, path, !device.connected))) return;
+      pushNotification({
+        appName: _("Bluetooth"),
+        summary: device.connected ? _("Could not disconnect %s", device.name) : _("Could not connect to %s", device.name),
+        body: device.connected ? "" : _("Check that it is on and near."),
+      });
     },
-    [bluetoothDevices, piloti, systemServices]
+    [bluetoothDevices, piloti, pushNotification, systemServices]
   );
 
   const selectAudioSink = React.useCallback(

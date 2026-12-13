@@ -118,7 +118,8 @@ export interface Hardware {
     /** `null` when there is no adapter. */
     watch(piloti: Piloti, onChange: (state: BluetoothState | null) => void): Stop;
     setPowered(piloti: Piloti, powered: boolean): Promise<void>;
-    setConnected(piloti: Piloti, devicePath: string, connected: boolean): Promise<void>;
+    /** Whether it was done. */
+    setConnected(piloti: Piloti, devicePath: string, connected: boolean): Promise<boolean>;
   };
   drives: {
     watch(piloti: Piloti, onChange: (drives: DriveInfo[]) => void): () => void;

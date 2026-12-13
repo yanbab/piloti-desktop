@@ -91,6 +91,7 @@ export function FilePathDialog({
     if (!open) return;
     let cancelled = false;
     setLoading(true);
+    setError(null);
     void vfs
       .list(currentDir)
       .then((listed) => {
@@ -105,8 +106,10 @@ export function FilePathDialog({
         setEntries(filtered);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) return;
+        console.warn("[Piloti] folder not listed", currentDir, error);
+        setError(_("Cannot open folder"));
         setEntries([]);
         setLoading(false);
       });

@@ -4,14 +4,14 @@
  */
 import * as React from "react";
 import {
-  DEFAULT_COMPOSITOR_CONFIG,
-  USER_COMPOSITOR_CONFIG,
   readKeymaps,
   writeKeymaps,
   type KeymapEntry,
 } from "@/core/keyboard/keymaps";
 import { DEMO_XKB_RULES, XKB_RULES_PATH, parseXkbRules, type XkbRules } from "@/core/keyboard/xkb-rules";
+import { readCompositorConfig, updateCompositorConfig } from "@/core/config/compositor-config";
 import { hostFiles } from "@/core/files/host-files";
+import { readHostText } from "@/core/files/host-result";
 import { usePiloti, type Piloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
@@ -36,30 +36,17 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-async function readFile(piloti: Piloti, path: string): Promise<string | null> {
-  try {
-    const res = await hostFiles(piloti).readText(path);
-    return res.match({ Ok: (content) => content, Err: () => null });
-  } catch {
-    return null;
-  }
-}
-
-/** The user's config, else the packaged one it was seeded from. */
-const readConfig = async (piloti: Piloti): Promise<string> =>
-  (await readFile(piloti, USER_COMPOSITOR_CONFIG)) ??
-  (await readFile(piloti, DEFAULT_COMPOSITOR_CONFIG)) ??
-  "{}";
-
 async function load(piloti: Piloti): Promise<void> {
   await writes;
   const before = writes;
-  const config = await readConfig(piloti);
-  // A save since then is newer than what was just read.
-  if (writes !== before) return;
   try {
+    const config = await readCompositorConfig(hostFiles(piloti));
+    // A save since then is newer than what was just read.
+    if (writes !== before) return;
     publish({ keymaps: readKeymaps(config), failed: false });
-  } catch {
+  } catch (error) {
+    if (writes !== before) return;
+    console.warn("[Piloti] keyboard layouts not read", error);
     publish({ keymaps: null, failed: true });
   }
 }
@@ -67,16 +54,9 @@ async function load(piloti: Piloti): Promise<void> {
 /** Writes the keymaps to the user's config; the compositor applies them. */
 export function saveKeymaps(piloti: Piloti, keymaps: KeymapEntry[]): Promise<void> {
   publish({ keymaps, failed: false });
-  // One at a time, each on the file the one before left.
-  writes = writes.then(async () => {
-    try {
-      const next = writeKeymaps(await readConfig(piloti), keymaps);
-      await hostFiles(piloti).createDir(".config/piloti").catch(() => undefined);
-      const res = await hostFiles(piloti).write(USER_COMPOSITOR_CONFIG, next);
-      res.match({ Ok: () => undefined, Err: () => publish({ keymaps, failed: true }) });
-    } catch {
-      publish({ keymaps, failed: true });
-    }
+  writes = updateCompositorConfig(hostFiles(piloti), (config) => writeKeymaps(config, keymaps)).catch((error) => {
+    console.warn("[Piloti] keyboard layouts not saved", error);
+    publish({ keymaps, failed: true });
   });
   return writes as Promise<void>;
 }
@@ -94,10 +74,10 @@ export function useXkbRules(): XkbRules | null {
   const [rules, setRules] = React.useState<XkbRules | null>(null);
   React.useEffect(() => {
     let live = true;
-    const read = systemServices ? readFile(piloti, XKB_RULES_PATH) : Promise.resolve(DEMO_XKB_RULES);
+    const read = systemServices ? readHostText(hostFiles(piloti), XKB_RULES_PATH) : Promise.resolve(DEMO_XKB_RULES);
     void read.then((content) => {
       if (live && content) setRules(parseXkbRules(content));
-    });
+    }).catch((error) => console.warn("[Piloti] keyboard list not read", error));
     return () => {
       live = false;
     };

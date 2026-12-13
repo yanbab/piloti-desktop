@@ -496,7 +496,6 @@
   "%s (Requires native Domicile; Web Store ID: %s)": "%s (nécessite Domicile natif ; ID Web Store : %s)",
   "Sample local Manifest V3 extension (%s)": "Exemple d'extension locale Manifest V3 (%s)",
   "Saved to ~/.config/piloti/domicile.json. Restart Domicile to apply.": "Enregistré dans ~/.config/piloti/domicile.json. Redémarrez Domicile pour appliquer.",
-  "Could not write ~/.config/piloti/domicile.json.": "Impossible d'écrire dans ~/.config/piloti/domicile.json.",
   "Configure extensions.unpacked or extensions.web_store in ~/.config/piloti/domicile.json": "Configurez extensions.unpacked ou extensions.web_store dans ~/.config/piloti/domicile.json",
   "Add a Chrome Web Store ID or unpacked path (e.g. /usr/share/piloti/extensions/piloti-demo) above.": "Ajoutez un ID Chrome Web Store ou un chemin décompressé (ex. /usr/share/piloti/extensions/piloti-demo) ci-dessus.",
   "App Store": "App Store",
@@ -1853,5 +1852,11 @@
   "Will be removed": "Seront supprimés",
   "Will be updated": "Seront mis à jour",
   "Working out what will change…": "Calcul des changements…",
-  "type to find others": "tapez pour en chercher d’autres"
+  "type to find others": "tapez pour en chercher d’autres",
+  "Could not connect to %s": "Impossible de se connecter à %s",
+  "Could not disconnect %s": "Impossible de déconnecter %s",
+  "Check that it is on and near.": "Vérifiez qu’il est allumé et à proximité.",
+  "Screenshot Failed": "Échec de la capture d’écran",
+  "Screen Recording Failed": "Échec de l’enregistrement de l’écran",
+  "Could not import %s": "Impossible d’importer %s"
 }
