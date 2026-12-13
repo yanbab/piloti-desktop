@@ -24,7 +24,8 @@ import { allowedChange, changedGeometry, createGeometryLog } from "@/core/window
 import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import { useAltTab } from "@/ui/context/windows/use-alt-tab";
 import { useSessionPersistence } from "@/ui/context/windows/use-session-persistence";
-import { clearXdgSession, loadXdgSession, type XdgSessionWindow } from "@/core/xdg/xdg-session-management";
+import { createSessionRestore } from "@/core/windows/session-restore";
+import { clearXdgSession, loadXdgSession } from "@/core/xdg/xdg-session-management";
 import { clampWindowBounds, clampWorkspace } from "@/core/windows/window-bounds";
 import { subscribeRenames } from "@/platform/shared/renames";
 import { demoFiles } from "@/core/ports/demo-files";
@@ -104,9 +105,7 @@ export function useWindowsValue(
     primaryDisplay?.height ??
     (typeof window !== "undefined" ? window.innerHeight : 900);
 
-  const pendingSessionRestoreRef = React.useRef<Map<string, XdgSessionWindow>>(
-    new Map()
-  );
+  const [pendingSession] = React.useState(() => createSessionRestore());
   const sessionHydratedRef = React.useRef(false);
   /** Tabs of a restored Browser window still to open, by its first tab's id. */
   const pendingRestoreTabsRef = React.useRef<Map<string, string[]>>(new Map());
@@ -187,7 +186,7 @@ export function useWindowsValue(
               payload: rec.payload,
             });
           } else {
-            pendingSessionRestoreRef.current.set(rec.id, rec);
+            pendingSession.add(rec);
           }
         }
         return restoredShell;
@@ -235,12 +234,12 @@ export function useWindowsValue(
     if (sessionHydratedRef.current) return;
     sessionHydratedRef.current = true;
     if (!settings.restoreWindowsOnLogin) {
-      pendingSessionRestoreRef.current.clear();
+      pendingSession.clear();
       return;
     }
 
     const moduleUrls: string[] = [];
-    for (const rec of pendingSessionRestoreRef.current.values()) {
+    for (const rec of pendingSession.all()) {
       if (rec.id.startsWith("web:domicile://app-")) {
         moduleUrls.push(rec.id.slice(4));
       } else if (rec.id.startsWith("web:")) {
@@ -252,7 +251,7 @@ export function useWindowsValue(
       }
     }
     void restoreModuleWindows(piloti, moduleUrls);
-  }, [piloti, systemServices, settings.restoreWindowsOnLogin]);
+  }, [piloti, systemServices, settings.restoreWindowsOnLogin, pendingSession]);
 
   // Where every window stands, keyed by window id (`windows/frame-meta.ts`).
   // Code for one kind of window sees its own records, by raw id.
@@ -359,7 +358,7 @@ export function useWindowsValue(
     pendingBrowserAppRef,
     pendingModuleTabsRef,
     pendingRestoreTabsRef,
-    pendingSessionRestoreRef,
+    pendingSession,
     pendingTabGroupsRef,
     reopenTabsRef,
   });

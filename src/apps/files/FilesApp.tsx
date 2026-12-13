@@ -106,6 +106,7 @@ export function FilesApp({
   React.useEffect(() => {
     return registerOpenFolderPath(currentPath);
   }, [currentPath]);
+  React.useEffect(() => host.showsFolder?.(currentPath), [host, currentPath]);
 
   // A filter typed in the address bar is for the folder it was typed in.
   React.useEffect(() => {

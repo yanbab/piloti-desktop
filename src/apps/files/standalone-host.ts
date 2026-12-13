@@ -91,6 +91,8 @@ export interface StandaloneFilesPort {
   dropOut(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
   /** Tells the shell about a drag in this window (none: it ended here). */
   dragItems(paths: readonly string[], icon?: string, appNames?: string[]): void;
+  /** The folder this window shows, for the shell (a frame has none to tell). */
+  showsFolder?(path: string): void;
   /** What the shell did with that drag. Returns stop. */
   watchDrag(listener: (event: AppDragEvent) => void): () => void;
   /** Whether this window has the focus, at once and on each change. Returns stop. */
@@ -297,6 +299,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
     },
     dropOutside: (paths, point, appNames) => port.dropOut(paths, point, appNames),
     appDrag: { report: (paths, icon, appNames) => port.dragItems(paths, icon, appNames), watch: (listener) => port.watchDrag(listener) },
+    showsFolder: (path) => port.showsFolder?.(path),
     useActions: () => actions,
     useOpenPath: () => openPath,
     useWindows() {

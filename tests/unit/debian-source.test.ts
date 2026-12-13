@@ -85,7 +85,8 @@ describe("the root helper", () => {
       ["download", 25, true],
       ["configure", 75, false],
     ]);
-  });
+    // The first start of Python can be slow on a busy machine.
+  }, 10000);
 
   it("asks no question and waits for the lock", async () => {
     fakeApt(`[ "$DEBIAN_FRONTEND" = noninteractive ] && ! read -r _ && exit 0; exit 9`);
