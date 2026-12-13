@@ -157,3 +157,25 @@ export function createRepeatGuard(withinMs = 500, now: () => number = Date.now) 
     return false;
   };
 }
+
+/** The `Exec` commands of our own desktop entries: the shell opens the app itself. */
+export const BUILTIN_BY_COMMAND: Readonly<Record<string, string>> = {
+  "piloti-files": "nautilus",
+  "piloti-shell": "terminal",
+  "piloti-terminal": "terminal",
+  "piloti-texts": "texts",
+  "piloti-calculator": "calculator",
+  "piloti-selfies": "selfies",
+  "piloti-monitor": "monitor",
+  "piloti-logs": "logs",
+  "piloti-browser": "browser",
+  "piloti-images": "images",
+  "piloti-login": "login-screen",
+  "piloti-appstore": "applications",
+  "piloti-applications": "applications",
+  "piloti-app-store": "applications",
+  "piloti-console": "console",
+  "piloti-desktop": "console",
+  "piloti-devtools": "console",
+  "piloti-settings": "settings",
+};

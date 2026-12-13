@@ -19,3 +19,6 @@ export function removeWorkspace(
     workspace === removed ? 1 : workspace > removed ? workspace - 1 : workspace;
   return { remap, count: count - 1, active: Math.min(count - 1, remap(active)) };
 }
+
+/** A workspace that exists, the nearest to `target`. */
+export const workspaceAt = (target: number, count: number): number => Math.max(1, Math.min(count, target));
