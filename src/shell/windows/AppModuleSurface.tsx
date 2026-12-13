@@ -5,11 +5,15 @@ import {
   WEBVIEW_GUEST_FOCUS_EVENT,
   WEBVIEW_LOADING_CHANGE_EVENT,
   WEBVIEW_PAGE_CHANGE_EVENT,
+  WEBVIEW_RENDER_PROCESS_CHANGE_EVENT,
 } from "@domicile-desktop/sdk/webview-element";
-import { initAppModules, moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
+import { initAppModules, moduleDocument, moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { parseDragRegions, TITLEBAR_HEIGHT, type Rect } from "@/core/apps/window-controls-overlay";
 import { moduleState, onModuleState, sendToModule } from "@/platform/shared/module-ipc";
+import { sendToAppModule } from "@/platform/shared/desktop-integration";
 import { usePiloti } from "@/platform/shared/piloti";
+import { _ } from "@/core/util/i18n";
+import { Button } from "@/ui/components/ui/button";
 import { DRAG_THRESHOLD } from "@/ui/fx/drag-feedback";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
@@ -209,7 +213,48 @@ function useModuleDrawn(instance: string | null | undefined): boolean {
   return drawn;
 }
 
-/** A Domicile app module window (`domicile open --app <entry.js>`). */
+/**
+ * Over the empty view of an app whose process ended: says so, and starts it
+ * again in the same window, on the same document.
+ */
+function AppStopped({
+  viewRef,
+  url,
+}: {
+  viewRef: React.RefObject<HTMLWebViewElement | null>;
+  url: string | undefined;
+}) {
+  const piloti = usePiloti();
+  const [gone, setGone] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const sync = () => setGone(view.renderProcessGone ?? null);
+    sync();
+    view.addEventListener(WEBVIEW_RENDER_PROCESS_CHANGE_EVENT, sync);
+    return () => view.removeEventListener(WEBVIEW_RENDER_PROCESS_CHANGE_EVENT, sync);
+  }, [viewRef]);
+  const mod = resolveAppModuleByUrl(url);
+  if (!gone || !mod) return null;
+  // A starting module asks what to open, as the first time.
+  const reopen = () =>
+    void sendToAppModule(piloti, mod.id, moduleDocument(url) ?? "")
+      .catch((error: unknown) => console.warn(`[piloti] ${mod.id}: its document was not passed on`, error))
+      .then(() => viewRef.current?.reload());
+  return (
+    <div
+      role="alert"
+      data-app-stopped
+      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-ui-window p-6 text-center text-ui-body text-ui-label"
+    >
+      {gone === "oom" ? _("This app ran out of memory") : _("This app stopped unexpectedly")}
+      <Button size="sm" variant="secondary" onClick={reopen}>
+        {_("Reopen")}
+      </Button>
+    </div>
+  );
+}
+
 /**
  * "+" beside the window menu while the tab bar is hidden: a new tab of the
  * same app (Editor, Viewer, Terminal, Folders). Its room is reserved by
@@ -312,6 +357,7 @@ export function AppModuleSurface({
           className={cn("block h-full w-full", background)}
         />
         {!drawn && <div data-module-cover className={cn("absolute inset-0 z-10", background)} />}
+        <AppStopped viewRef={viewRef} url={win.browserUrl} />
         <DropShield instance={moduleInstance(win.browserUrl)} />
         {isCsd && !tabbed && (
           <>
@@ -372,6 +418,7 @@ export function AppModuleSurface({
           className={cn("block h-full w-full", background)}
         />
         {!drawn && <div data-module-cover className={cn("absolute inset-0 z-10", background)} />}
+        <AppStopped viewRef={viewRef} url={win.browserUrl} />
       </div>
       <DropShield instance={moduleInstance(win.browserUrl)} />
     </div>

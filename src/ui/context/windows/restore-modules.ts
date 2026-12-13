@@ -3,16 +3,18 @@ import { initAppModules, moduleDocument, resolveAppModuleByUrl } from "@/core/da
 import { openAppModule } from "@/platform/shared/desktop-integration";
 import type { Piloti } from "@/platform/shared/piloti";
 
-/** A module takes its file from one request per app: give it time to. */
-const BETWEEN_MS = 2000;
-
+/** All at once: windows of one app take turns by themselves (`openAppModule`). */
 export async function restoreModuleWindows(piloti: Piloti, urls: readonly string[]): Promise<void> {
   if (urls.length === 0) return;
   await initAppModules();
-  for (const url of urls) {
-    const mod = resolveAppModuleByUrl(url);
-    if (!mod) continue;
-    await openAppModule(piloti, mod.id, moduleDocument(url) ?? undefined).catch(() => false);
-    await new Promise((resolve) => setTimeout(resolve, BETWEEN_MS));
-  }
+  await Promise.all(
+    urls.map(async (url) => {
+      const mod = resolveAppModuleByUrl(url);
+      if (!mod) return;
+      const document = moduleDocument(url) ?? undefined;
+      await openAppModule(piloti, mod.id, document).catch((error: unknown) =>
+        console.warn(`[piloti] ${mod.id} was not reopened`, error),
+      );
+    }),
+  );
 }
