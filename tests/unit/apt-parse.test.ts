@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { appIdKey } from "@/core/packages/match";
 import {
+  parseDep11Ids,
   aptFailure,
   controlDescription,
   controlTags,
@@ -172,4 +174,32 @@ it("a name is a name: no option, no path, no removal", () => {
   for (const name of ["gimp", "libstdc++6", "g++", "libc6:amd64", "7zip"]) expect(PACKAGE_NAME_RE.test(name)).toBe(true);
   for (const name of ["-y", "--purge", "vim-", "a b", "a;b", "$(id)", "../x", "/tmp/x.deb", "a\nb", "gimp/unstable", "gimp=1", "g*", ""])
     expect(PACKAGE_NAME_RE.test(name)).toBe(false);
+});
+
+describe("parseDep11Ids", () => {
+  it("maps each component's id to its package, whatever their order", () => {
+    const ids = parseDep11Ids(
+      [
+        "---",
+        "ID: org.gimp.GIMP",
+        "Package: gimp",
+        "---",
+        "Package: vlc",
+        "ID: org.videolan.vlc.desktop",
+        "---",
+        "ID: 'org.example.Quoted'",
+        "Package: quoted-app",
+        "---",
+        "ID: org.example.NoPackage",
+        "---",
+        "ID: org.example.Bad",
+        "Package: -o",
+      ].join("\n"),
+    );
+    expect(ids.get("org.gimp.gimp")).toBe("gimp");
+    expect(ids.get(appIdKey("org.videolan.VLC"))).toBe("vlc");
+    expect(ids.get("org.example.quoted")).toBe("quoted-app");
+    expect(ids.has("org.example.nopackage")).toBe(false);
+    expect(ids.has("org.example.bad")).toBe(false);
+  });
 });

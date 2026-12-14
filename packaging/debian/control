@@ -46,7 +46,8 @@ Recommends:
  python3-gi,
  openssh-client, console-setup, accountsservice,
  x11-xserver-utils,
- systemd-zram-generator
+ systemd-zram-generator,
+ appstream
 Suggests:
  orca,
  at-spi2-core,

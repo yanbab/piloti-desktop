@@ -1,0 +1,16 @@
+# Installs the system updates App Market prepared (`piloti-packages offline-prepare`)
+# at the boot after, before the desktop starts: systemd.offline-updates(7).
+# Pulled in by system-update.target.d/piloti-offline-update.conf; no [Install].
+[Unit]
+Description=Install system updates
+Documentation=man:systemd.offline-updates(7)
+DefaultDependencies=no
+Requires=sysinit.target dbus.socket
+After=sysinit.target dbus.socket systemd-journald.socket system-update-pre.target
+Before=shutdown.target system-update.target
+# The script restarts the computer itself when it is done; this is for a crash.
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/piloti-desktop/piloti-packages offline-run

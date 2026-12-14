@@ -11,6 +11,7 @@ import { aptAdminLabel, aptAdminScript } from "@/core/apt/apt-privilege";
 import {
   aptErrorLine,
   aptFailure,
+  parseDep11Ids,
   controlDescription,
   controlTags,
   DESKTOP_PACKAGES,
@@ -80,7 +81,9 @@ export function helperArgs(action: PackageAction, options: { noRemove?: boolean 
     case "update":
       return ["update-only", ...keep, action.id];
     case "update-all":
-      return ["upgrade"];
+      return [action.offline ? "offline-prepare" : "upgrade"];
+    case "cancel-offline":
+      return ["offline-cancel"];
     case "install-file":
       return ["install-file", action.path];
     case "repair":
@@ -118,6 +121,14 @@ export function isSafeAction(action: PackageAction): boolean {
   return true;
 }
 
+/**
+ * The ids lines of the DEP-11 catalogs apt downloads when the `appstream`
+ * package is installed (its `50appstream` apt configuration). `apt-helper
+ * cat-file` reads them however apt stored them (plain, gz, lz4, xz...).
+ */
+const DEP11_IDS =
+  'for f in /var/lib/apt/lists/*_dep11_Components-*.yml*; do [ -e "$f" ] && /usr/lib/apt/apt-helper cat-file "$f"; done 2>/dev/null | grep -E "^(---|ID:|Package:)"; exit 0';
+
 const invalid = () => ({ ok: false, error: _("Invalid package name") });
 
 export function createDebianSource(host: PackageHost): PackageSource {
@@ -147,20 +158,26 @@ export function createDebianSource(host: PackageHost): PackageSource {
 
   /** By name without architecture: a search finds `libc6`, dpkg has `libc6:amd64`. */
   let installed = new Map<string, PackageEntry>();
+  /** Read once, and again after `apt-get update`. */
+  let appIds: Promise<ReadonlyMap<string, string>> | null = null;
 
   return {
     id: ID,
     name: "Debian",
     title: "System Packages",
-    can: { links: ["apt"], deleteData: "Remove configuration files", installFile: ["deb"], libraries: true },
+    can: { links: ["apt"], deleteData: "Remove configuration files", installFile: ["deb"], libraries: true, offlineUpdates: true },
 
     async probe() {
       const out = await read([
         "sh",
         "-c",
-        'command -v dpkg-query >/dev/null && command -v apt-get >/dev/null || exit 1; [ -n "$(dpkg --audit 2>/dev/null)" ] && echo interrupted; [ -n "$(ls /var/lib/dpkg/updates 2>/dev/null)" ] && echo interrupted; exit 0',
+        'command -v dpkg-query >/dev/null && command -v apt-get >/dev/null || exit 1; [ -n "$(dpkg --audit 2>/dev/null)" ] && echo interrupted; [ -n "$(ls /var/lib/dpkg/updates 2>/dev/null)" ] && echo interrupted; [ "$(readlink /system-update 2>/dev/null)" = /var/lib/piloti/offline-update ] && echo offline; exit 0',
       ]);
-      return { available: out !== null, interrupted: Boolean(out?.includes("interrupted")) };
+      return {
+        available: out !== null,
+        interrupted: Boolean(out?.includes("interrupted")),
+        offlinePending: Boolean(out?.includes("offline")),
+      };
     },
 
     async listInstalled() {
@@ -275,6 +292,11 @@ export function createDebianSource(host: PackageHost): PackageSource {
       };
     },
 
+    appIds() {
+      appIds ??= read(["sh", "-c", DEP11_IDS]).then((out) => parseDep11Ids(out ?? ""));
+      return appIds;
+    },
+
     describe(action) {
       const args = helperArgs(action);
       return args ? `pkexec piloti-packages ${args.join(" ")}` : aptAdminLabel("update");
@@ -284,6 +306,7 @@ export function createDebianSource(host: PackageHost): PackageSource {
       if (!isSafeAction(action)) return invalid();
       const args = helperArgs(action, { noRemove: planned.get(planKey(action)) });
       planned.delete(planKey(action));
+      if (action.kind === "refresh") appIds = null;
       return args
         ? runHelper(host, args, options)
         : finish(await runLines(host, ["sh", "-c", aptAdminScript("update")], options), options);

@@ -10,11 +10,20 @@ checked, and they are arguments of apt-get, never text of a shell line.
   piloti-packages remove NAME...
   piloti-packages purge NAME...
   piloti-packages repair
+  piloti-packages offline-prepare     download the upgrade, install it at the next boot
+  piloti-packages offline-cancel
+  piloti-packages offline-run         piloti-offline-update.service only, at that boot
 
 Output: what apt-get prints, plus its status lines (`pmstatus:`, `dlstatus:`...).
 `cancel` on the standard input, or its end (the window closed), stops the
 download. Once dpkg has started nothing does: stopping it would leave packages
 half installed. Exit 130 when canceled.
+
+Offline updates follow systemd.offline-updates(7): `offline-prepare` downloads,
+writes OFFLINE_MARK and points /system-update at it; at the next boot systemd
+starts system-update.target instead of the desktop, whose
+piloti-offline-update.service runs `offline-run`: apt-get installs what was
+downloaded, with its progress on the Plymouth splash, then the computer restarts.
 """
 import os
 import re
@@ -23,6 +32,9 @@ import subprocess
 import sys
 import threading
 
+OFFLINE_MARK = "/var/lib/piloti/offline-update"
+OFFLINE_RESULT = "/var/lib/piloti/offline-update-result"
+SYSTEM_UPDATE = "/system-update"
 NAME = re.compile(r"[a-z0-9][a-z0-9+.-]*[a-z0-9+](:[a-z0-9-]+)?")
 CANCELED = 130
 
@@ -48,7 +60,7 @@ ENV = {
 
 
 def usage():
-    sys.stderr.write("usage: piloti-packages install|install-file|update-only|upgrade|remove|purge|repair [--no-remove] [NAME...]\n")
+    sys.stderr.write("usage: piloti-packages install|install-file|update-only|upgrade|remove|purge|repair|offline-prepare|offline-cancel [--no-remove] [NAME...]\n")
     sys.exit(2)
 
 
@@ -62,6 +74,11 @@ def commands(argv):
             (["/usr/bin/dpkg", "--configure", "-a", "--force-confdef", "--force-confold"], False),
             (APT + ["-f", "install"], False),
         ]
+    if verb == "offline-prepare" and not args:
+        # The download only: the upgrade itself waits for the next boot.
+        return [(APT + ["--download-only", "upgrade"], True), (mark_offline, False)]
+    if verb == "offline-cancel" and not args:
+        return [(unmark_offline, False)]
     if verb == "upgrade" and not args:
         what = ["upgrade"]
     else:
@@ -88,8 +105,87 @@ def commands(argv):
     return [(APT + ["--download-only"] + what, True), (APT + what, False)]
 
 
+def ours(path):
+    """Whether /system-update is App Market's (PackageKit or another may set one)."""
+    try:
+        return os.readlink(path) == OFFLINE_MARK
+    except OSError:
+        return False
+
+
+def mark_offline():
+    if os.path.lexists(SYSTEM_UPDATE) and not ours(SYSTEM_UPDATE):
+        sys.stdout.write("E: Another program has prepared updates for the next restart\n")
+        return 1
+    os.makedirs(os.path.dirname(OFFLINE_MARK), exist_ok=True)
+    with open(OFFLINE_MARK, "w") as mark:
+        mark.write("upgrade\n")
+    if not os.path.lexists(SYSTEM_UPDATE):
+        os.symlink(OFFLINE_MARK, SYSTEM_UPDATE)
+    sys.stdout.write("Updates will be installed at the next restart\n")
+    return 0
+
+
+def unmark_offline():
+    if ours(SYSTEM_UPDATE):
+        os.unlink(SYSTEM_UPDATE)
+    if os.path.exists(OFFLINE_MARK):
+        os.unlink(OFFLINE_MARK)
+    return 0
+
+
+def plymouth(*args):
+    """Best effort: there may be no splash (no `splash` on the command line)."""
+    try:
+        subprocess.run(["/usr/bin/plymouth", *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=5, env=ENV)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def offline_run():
+    """At the boot after `offline-prepare`, from system-update.target. Never leaves
+    /system-update behind: a failure must not start the update again at every boot."""
+    if os.path.lexists(SYSTEM_UPDATE) and not ours(SYSTEM_UPDATE):
+        return 0  # Another updater's: its own service runs it.
+    prepared = os.path.exists(OFFLINE_MARK)
+    unmark_offline()
+    code = 0
+    if prepared:
+        plymouth("change-mode", "--updates")
+        plymouth("system-update", "--progress=0")
+        plymouth("display-message", "--text=Installing updates. Do not turn off the computer.")
+        runner = Runner(on_status=offline_progress)
+        code = runner.run(["/usr/bin/dpkg", "--configure", "-a", "--force-confdef", "--force-confold"], False)
+        if not code:
+            # What was downloaded only: no network at this point of the boot.
+            code = runner.run(APT + ["--no-download", "upgrade"], False)
+        try:
+            with open(OFFLINE_RESULT, "w") as result:
+                result.write("ok\n" if not code else "failed %d\n" % code)
+        except OSError:
+            pass
+        plymouth("system-update", "--progress=100")
+        plymouth("display-message", "--text=Restarting…" if not code else "--text=Updates could not be installed. Restarting…")
+    sys.stdout.flush()
+    subprocess.run(["/usr/bin/systemctl", "reboot"], env=ENV)
+    return 1 if code else 0
+
+
+def offline_progress(line):
+    """`pmstatus:pkg:percent:text` from apt-get, as the splash's progress."""
+    parts = line.decode("utf-8", "replace").split(":", 3)
+    if len(parts) == 4 and parts[0] == "pmstatus":
+        try:
+            percent = int(float(parts[2]))
+        except ValueError:
+            return
+        plymouth("system-update", "--progress=%d" % percent)
+
+
 class Runner:
-    def __init__(self):
+    def __init__(self, on_status=None):
+        self.on_status = on_status
         self.lock = threading.Lock()
         self.process = None
         self.canceled = False
@@ -117,6 +213,11 @@ class Runner:
                 self.process.terminate()
 
     def run(self, argv, stoppable):
+        if callable(argv):
+            with self.lock:
+                if self.canceled:
+                    return CANCELED
+            return argv()
         read_fd, write_fd = os.pipe()
         if argv[0].endswith("apt-get"):
             argv = argv[:1] + ["-o", "APT::Status-Fd=%d" % write_fd] + argv[1:]
@@ -137,6 +238,8 @@ class Runner:
             with os.fdopen(read_fd, "rb") as status:
                 for line in status:
                     self.say(line)
+                    if self.on_status:
+                        self.on_status(line)
 
         thread = threading.Thread(target=relay_status, daemon=True)
         thread.start()
@@ -156,6 +259,9 @@ def main():
     for number in (signal.SIGHUP, signal.SIGPIPE, signal.SIGTERM, signal.SIGINT):
         # A handler, not SIG_IGN: apt-get would inherit that and could not be stopped.
         signal.signal(number, lambda *_: None)
+    if sys.argv[1:] == ["offline-run"]:
+        sys.stdout.flush()
+        os._exit(offline_run())
     steps = commands(sys.argv[1:])
     runner = Runner()
     threading.Thread(target=runner.watch_input, daemon=True).start()

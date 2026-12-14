@@ -103,6 +103,9 @@ both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windo
   `create<Name>Source(host)` in `core/packages/<name>.ts` and list it in `sources.ts`. Run programs
   with `runLines`, parse output made with `LC_ALL=C.UTF-8`, pass names as arguments. The demo's
   are in `platform/web/package-sources.ts`.
+- A catalog app found in another source (`appIds`, Debian's DEP-11 AppStream ids, read with
+  `apt-helper cat-file` when the `appstream` package makes apt download them) gets a split Install
+  button; once installed from there, its row opens and removes that copy.
 
 ## App modules
 
@@ -234,6 +237,14 @@ the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autost
 - Package changes run `piloti-packages` through `pkexec`, which asks each time. It knows a few verbs,
   checks names and passes them as arguments. The download can be canceled, dpkg cannot. Changed
   configuration files are kept. `apt-get -s` shows the plan first, which is why it is not PackageKit.
+- Offline updates (systemd.offline-updates(7)): `apt-daily` downloads in the background
+  (`/etc/apt/apt.conf.d/10piloti-periodic`, nothing installed). "Update at Restart" runs
+  `piloti-packages offline-prepare`: download, `/var/lib/piloti/offline-update`, and `/system-update`
+  pointing at it. The next boot reaches `system-update.target`, whose drop-in starts
+  `piloti-offline-update.service` (`offline-run`): it removes the link first (no boot loop), runs
+  `apt-get --no-download upgrade` with its progress on Plymouth (`plymouth system-update
+  --progress`), writes `offline-update-result` and reboots. A `/system-update` that points elsewhere
+  belongs to another updater and is left alone.
 - Root's X apps (Synaptic) are allowed on Xwayland with `xhost +si:localuser:root`, once it runs:
   connecting would start it.
 

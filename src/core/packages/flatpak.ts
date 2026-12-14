@@ -1023,6 +1023,8 @@ export function describeFlatpakAction(action: Parameters<PackageSource["describe
       return `flatpak install --user -y ${action.path}`;
     case "repair":
       return "flatpak repair --user";
+    case "cancel-offline":
+      return "";
   }
 }
 
@@ -1116,6 +1118,7 @@ export function createFlatpakSource(host: PackageHost): PackageSource {
         case "install-file":
           return installFlatpakFile(host, action.path, opts);
         case "repair":
+        case "cancel-offline":
           return { ok: false, error: _("Command failed") };
       }
     },

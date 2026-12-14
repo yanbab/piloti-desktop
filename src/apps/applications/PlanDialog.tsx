@@ -28,7 +28,7 @@ function heading({ action, title }: PlanRequest): string {
     case "update":
       return _("Update %s?", title);
     case "update-all":
-      return _("Update the system?");
+      return action.offline ? _("Update the system at the next restart?") : _("Update the system?");
     default:
       return _("Install %s?", title);
   }
@@ -36,6 +36,7 @@ function heading({ action, title }: PlanRequest): string {
 
 function confirmLabel(action: PackageAction): string {
   if (action.kind === "remove") return _("Uninstall");
+  if (action.kind === "update-all" && action.offline) return _("Download");
   return action.kind === "update" || action.kind === "update-all" ? _("Update") : _("Install");
 }
 
@@ -54,6 +55,11 @@ function description({ action, plan, source }: PlanRequest): string {
     return _("This application requires additional platform runtimes to be downloaded.");
   }
   if (plan.changes.length === 0) return action.kind === "install-file" ? _("This file will be installed.") : _("Nothing to change.");
+  if (action.kind === "update-all" && action.offline) {
+    return plan.downloadSize
+      ? _("%s will be downloaded now, and installed when the computer restarts.", plan.downloadSize)
+      : _("The updates will be installed when the computer restarts.");
+  }
   return plan.downloadSize
     ? _("%s will be downloaded.", plan.downloadSize)
     : _("This is everything that will change.");

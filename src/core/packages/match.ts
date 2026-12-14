@@ -42,3 +42,6 @@ export function mergeSearch(
   for (const entry of installed) if (byId.has(entry.id) || matches(entry, query)) byId.set(entry.id, entry);
   return rankEntries([...byId.values()], query);
 }
+
+/** How an AppStream id is compared between sources: `org.videolan.VLC` is `org.videolan.vlc.desktop`. */
+export const appIdKey = (id: string): string => id.trim().toLowerCase().replace(/\.desktop$/, "");

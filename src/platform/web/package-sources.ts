@@ -28,6 +28,8 @@ interface DemoState {
   debianInstalled?: string[];
   debianRemoved?: string[];
   updated?: string[];
+  /** Debian's updates are prepared for the next restart. */
+  offlinePending?: boolean;
 }
 
 const readState = (): DemoState => readVfsStateJson<DemoState>(VFS_STATE_PATHS.appStoreMeta) ?? {};
@@ -173,10 +175,19 @@ export function createDemoDebian(): PackageSource {
     id: "debian",
     name: "Debian",
     title: "System Packages",
-    can: { links: ["apt"], deleteData: "Remove configuration files", installFile: ["deb"], libraries: true },
-    probe: async () => ({ available: true }),
+    can: { links: ["apt"], deleteData: "Remove configuration files", installFile: ["deb"], libraries: true, offlineUpdates: true },
+    probe: async () => ({ available: true, offlinePending: Boolean(readState().offlinePending) }),
     listInstalled: async () => installed(),
     listUpdates: async () => updates(),
+    // What Debian's AppStream catalog says of the demo's packages.
+    appIds: async () =>
+      new Map([
+        ["org.gimp.gimp", "gimp"],
+        ["org.videolan.vlc", "vlc"],
+        ["org.inkscape.inkscape", "inkscape"],
+        ["org.mozilla.firefox", "firefox-esr"],
+        ["org.geeqie.geeqie", "geeqie"],
+      ]),
     async search(query) {
       const q = query.trim().toLowerCase();
       const here = new Map(installed().map((p) => [p.id, p]));
@@ -245,6 +256,10 @@ export function createDemoDebian(): PackageSource {
       if (action.kind === "refresh") {
         return play([[220, say("Reading package lists…", 50)], [200, say("All packages are up to date.", 100)]], options);
       }
+      if (action.kind === "cancel-offline") {
+        patchState({ offlinePending: false });
+        return { ok: true };
+      }
       const name = targetName(action) || "dbus";
       // "Broken" in the name: to see a failure.
       if (/broken/.test(name)) {
@@ -284,7 +299,8 @@ export function createDemoDebian(): PackageSource {
         });
       }
       if (action.kind === "update") patchState({ updated: [...(state.updated ?? []), action.id] });
-      if (action.kind === "update-all") patchState({ updated: [...(state.updated ?? []), ...DEBIAN_UPDATES.map((u) => u.id)] });
+      if (action.kind === "update-all" && action.offline) patchState({ offlinePending: true });
+      else if (action.kind === "update-all") patchState({ updated: [...(state.updated ?? []), ...DEBIAN_UPDATES.map((u) => u.id)] });
       return result;
     },
   };
