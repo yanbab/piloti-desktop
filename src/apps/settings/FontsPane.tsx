@@ -170,14 +170,15 @@ function AppTextRenderingSection() {
   );
 }
 
-type RenderingStylePreset = "default" | "subpixel" | "geometric" | "darkened";
+// No subpixel preset: `-webkit-font-smoothing` does nothing on Linux. Subpixel
+// text is Smoothing under Text in Apps (fontconfig), which the shell follows.
+type RenderingStylePreset = "default" | "geometric" | "darkened";
 
 const RENDERING_STYLE_OPTIONS: Array<{
   value: RenderingStylePreset;
   label: string;
 }> = [
     { value: "default", label: "Default (Antialiased)" },
-    { value: "subpixel", label: "Subpixel (LCD)" },
     { value: "geometric", label: "Geometric Precision" },
     { value: "darkened", label: "Darkened" },
   ];
@@ -188,7 +189,6 @@ function inferRenderingStyle(settings: {
   cssTextStrokePx: number;
 }): RenderingStylePreset {
   if (settings.cssTextStrokePx > 0) return "darkened";
-  if (settings.cssFontSmoothing === "subpixel-antialiased") return "subpixel";
   if (settings.cssTextRendering === "geometricPrecision") return "geometric";
   return "default";
 }
@@ -397,16 +397,6 @@ export function FontsPane() {
         cssLetterSpacingEm: 0,
         cssTextStrokePx: 0,
       });
-    } else if (preset === "subpixel") {
-      updateSettings({
-        cssFontSmoothing: "subpixel-antialiased",
-        cssTextRendering: "optimizeLegibility",
-        cssFontOpticalSizing: "auto",
-        cssFontKerning: "normal",
-        cssFontSynthesis: "auto",
-        cssLetterSpacingEm: 0,
-        cssTextStrokePx: 0,
-      });
     } else if (preset === "geometric") {
       updateSettings({
         cssFontSmoothing: "antialiased",
@@ -501,7 +491,6 @@ export function FontsPane() {
                 onValueChange={(val) => {
                   if (
                     val === "default" ||
-                    val === "subpixel" ||
                     val === "geometric" ||
                     val === "darkened"
                   ) {
