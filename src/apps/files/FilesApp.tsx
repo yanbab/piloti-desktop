@@ -931,7 +931,9 @@ export function FilesApp({
                 ? _("Trash is empty")
                 : kind === "favorites"
                   ? _("No favorites yet")
-                  : _("Folder is empty")
+                  : kind === "network" || kind === "computer" || kind === "recents" || kind === "apps"
+                    ? _("Nothing here")
+                    : _("Folder is empty")
             }
           />
         ) : viewMode === "list" ? (

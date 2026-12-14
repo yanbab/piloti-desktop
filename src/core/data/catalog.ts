@@ -469,6 +469,11 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
  */
 export const APP_CATALOG: AppDefinition[] = [];
 
+/** The menus of a built-in app, whether or not the catalog is filled (an app's own process may not have read the desktop files). */
+export function builtinAppMenus(appId: string): AppMenuSection[] {
+  return APP_MENUS[appId] ?? [];
+}
+
 /** One app from a desktop file, or null when it isn't a Piloti app. */
 export function appFromDesktopFile(text: string): (AppDefinition & { order: number }) | null {
   const entry = parseIniText(text)["Desktop Entry"];
