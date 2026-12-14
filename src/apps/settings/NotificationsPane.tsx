@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Switch } from "@/ui/components/ui/switch";
 import {
   useSystemBackends,
@@ -47,23 +48,20 @@ export function NotificationsPane() {
 
   return (
     <GroupedForm>
+      <HeaderBar.Portal>
+        <label className="flex items-center gap-2 text-[13px]">
+          {_("Enable Notifications")}
+          <Switch
+            checked={settings.notificationsEnabled}
+            onCheckedChange={(checked) =>
+              updateSettings({ notificationsEnabled: Boolean(checked) })
+            }
+          />
+        </label>
+      </HeaderBar.Portal>
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Delivery & Do Not Disturb")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Enable Notifications")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.notificationsEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ notificationsEnabled: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>

@@ -152,19 +152,6 @@ export function AppearancePane() {
           </GroupedFormRow>
 
           <IconThemeRow />
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("High Contrast")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.highContrast}
-                onCheckedChange={(checked) =>
-                  updateSettings({ highContrast: checked })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
           <AdvancedSection />
         </GroupedFormGroup>
       </GroupedFormSection>
@@ -308,34 +295,6 @@ export function AppearancePane() {
               <Switch
                 checked={settings.coloredIcons}
                 onCheckedChange={(checked) => updateSettings({ coloredIcons: Boolean(checked) })}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Reduce Transparency")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={!settings.moreTransparency}
-                onCheckedChange={(checked) =>
-                  updateSettings({ moreTransparency: !Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Reduce Motion")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.reduceMotion}
-                onCheckedChange={(checked) =>
-                  updateSettings({ reduceMotion: Boolean(checked) })
-                }
               />
             </GroupedFormRowControl>
           </GroupedFormRow>

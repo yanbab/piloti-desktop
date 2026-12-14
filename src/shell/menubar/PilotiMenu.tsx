@@ -78,7 +78,7 @@ export function PilotiMenu({ model }: { model: "mac" | "pc" }) {
             launchApp("applications");
           }}
         >
-          {_("Applications…")}
+          {_("App Market…")}
         </MenubarItem>
         <MenubarSeparator />
         <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>

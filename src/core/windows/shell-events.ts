@@ -30,7 +30,7 @@ export interface ShellEventMap {
   "piloti:select-all": { windowId: string | null };
   /** Close every transient popup (menus, launcher, popovers). */
   "piloti:dismiss-popups": undefined;
-  /** Open Help ▸ Search menus with the field focused (Cmd/Ctrl+K). */
+  /** Open Help ▸ Search menus with the field focused (Shift+Cmd+K). */
   "piloti:open-command-hud": undefined;
   /** Open the clipboard history. */
   "piloti:open-clipboard-history": undefined;

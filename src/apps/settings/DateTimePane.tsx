@@ -96,14 +96,17 @@ export function DateTimePane() {
               </GroupedFormRowDescription>
             </GroupedFormRowLabel>
             <GroupedFormRowControl>
-              <Switch
-                aria-label={_("Automatic Date and Time")}
-                checked={state?.automatic ?? false}
-                disabled={disabled || !state?.canBeAutomatic}
-                onCheckedChange={(on) =>
-                  void apply({ automatic: Boolean(on), synchronized: false }, () => setAutomaticTime(piloti, Boolean(on)))
-                }
-              />
+              {/* Drawn once the state is known: it would slide from off to on at the start. */}
+              {state && (
+                <Switch
+                  aria-label={_("Automatic Date and Time")}
+                  checked={state.automatic}
+                  disabled={disabled || !state.canBeAutomatic}
+                  onCheckedChange={(on) =>
+                    void apply({ automatic: Boolean(on), synchronized: false }, () => setAutomaticTime(piloti, Boolean(on)))
+                  }
+                />
+              )}
             </GroupedFormRowControl>
           </GroupedFormRow>
           {state && !state.automatic && (

@@ -79,7 +79,7 @@ export function launcherKey(
     return { type: "query", query: newer < 0 ? "" : (history[newer] ?? ""), historyIndex: newer };
   }
   // Typing stays in the launcher (the menu must not treat letters as
-  // typeahead), but global shortcuts (Alt+Space, Alt+N, Cmd+K…) still
+  // typeahead), but global shortcuts (Alt+Space, Alt+N, Shift+Cmd+K…) still
   // reach the shell.
   return altKey || metaKey || ctrlKey ? { type: "pass" } : { type: "keep" };
 }

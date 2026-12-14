@@ -1,6 +1,6 @@
 import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 
-/** A runnable menu command, as listed by the Help ▸ search HUD (Cmd+K). */
+/** A runnable menu command, as listed by the Help ▸ search HUD (Shift+Cmd+K). */
 export interface MenuCommand {
   id: string;
   label: string;

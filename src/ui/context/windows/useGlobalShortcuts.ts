@@ -95,7 +95,7 @@ export function useGlobalShortcuts({
   React.useEffect(() => {
     if (locked) return;
     const unlisten = piloti.keyboard.on("shortcut", ({ chord }) => {
-      if (chord === "Meta+k" || chord === "Meta+K") {
+      if (chord === "Meta+Shift+k" || chord === "Meta+Shift+K") {
         piloti.windows.focusShell();
         emitShellEvent("piloti:open-command-hud");
       } else if (chord === "Meta+l" || chord === "Meta+L") {
@@ -139,7 +139,7 @@ export function useGlobalShortcuts({
         switchWorkspace(-1);
       } else if (chord === "Meta+Right") {
         switchWorkspace(1);
-      } else if (chord === "Meta+Up" || chord === "F3") {
+      } else if (chord === "Meta+Up" || chord === "Meta+Down" || chord === "F3") {
         toggleOverview();
       } else if (chord === "Print") {
         void takeScreenshot();
@@ -212,7 +212,7 @@ export function useGlobalShortcuts({
       }
       if (
         (e.key === "F3" && !e.altKey && !e.ctrlKey && !e.metaKey) ||
-        (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && e.key === "ArrowUp")
+        (e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown"))
       ) {
         e.preventDefault();
         toggleOverview();
@@ -227,10 +227,10 @@ export function useGlobalShortcuts({
       if (
         (e.metaKey || e.ctrlKey) &&
         !e.altKey &&
-        !e.shiftKey &&
+        e.shiftKey &&
         e.key.toLowerCase() === "k"
       ) {
-        // Cmd+K: Help ▸ search menus (application HUD).
+        // Shift+Cmd+K: Help ▸ search menus (application HUD).
         e.preventDefault();
         setOverviewOpen(false);
         emitShellEvent("piloti:open-command-hud");

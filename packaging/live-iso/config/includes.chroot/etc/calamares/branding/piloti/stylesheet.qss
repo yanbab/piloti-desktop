@@ -36,10 +36,26 @@ QScrollArea, QScrollArea > QWidget > QWidget, QScrollArea QLabel, #summaryContai
     background-color: transparent;
 }
 
-/* Partition page: hide the boot loader location row (the default, the disk's MBR/EFI, is kept).
-   The object names are guesses from Calamares' ChoicePage; check on the VM. */
-#bootloaderWidget, #bootLoaderWidget, #m_bootLoaderWidget, #bootloaderComboBox,
-#bootloaderLabel, #bootLoaderComboBox, #m_bootloaderComboBox {
+/* Sidebar buttons (About...): Qt's dark text on the dark sidebar could not be read. */
+#sidebarApp QPushButton,
+#sidebarApp QToolButton {
+    color: #ffffff;
+    background-color: #38383c;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+}
+
+#sidebarApp QPushButton:hover,
+#sidebarApp QToolButton:hover {
+    background-color: #45454a;
+}
+
+/* Manual partitioning: hide "Install boot loader on" (the default, the disk's MBR, is kept).
+   Only that page names its widget; the boot loader row of the main choice page has
+   no object name, so no stylesheet or setting can hide it there. It only shows on
+   BIOS machines (never with EFI). */
+#bootLoaderComboBox {
     max-height: 0px;
     max-width: 0px;
     min-height: 0px;

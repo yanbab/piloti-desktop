@@ -1,4 +1,4 @@
-/** Every menu entry that can run, for the search in Help (Cmd+K). */
+/** Every menu entry that can run, for the search in Help (Shift+Cmd+K). */
 import type { AppDefinition } from "@/core/data/catalog";
 import type { MenuBarPlan } from "@/core/menubar/app-menus";
 import { cleanMenuLabel, collectRemoteMenuCommands, type MenuCommand } from "@/core/menubar/menu-commands";
