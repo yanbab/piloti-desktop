@@ -2,6 +2,37 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.32.1 — 2026-12-14
+
+Changes since v0.32.0.
+
+- `64ffa219` Dock: a click gives the keyboard to the window; session: tabs stay tabs after a reload, windows still to come back stay saved
+- `9f811b0e` Session restore: Folders reopens on its folder, app windows in their place, two windows on one page both come back
+- `dc98d3a7` Drags from Folders: a window covered by another no longer takes the drop; the drag keeps its picture over other windows
+- `dbdcfffc` PDF, audio and video open in the Browser on Linux too; our own entries no longer outrank the default order
+- `ef4749f2` Browser: files dropped on a page open in it; drags from an app's window are followed from their start
+- `42cfdc69` Tiled windows: the neighbour's width is remembered too; tests follow apps opening on the current workspace
+- `bf000b8a` try.sh vm: leave the live image out, rsync failed on one of its links
+- `d4ea3c5c` Menu bar: the missing import that kept the desktop from starting
+- `3cd4e54b` A new window gets the keyboard once drawn, even if another opens in the same frame (not yet checked on the VM)
+- `bb960e52` A new app window gets the keyboard
+- `b5ad0aeb` Windows: the cascade stays above the Dock, a window behind no longer takes the keyboard, desktop shortcuts work from the Terminal (demo)
+- `aa0e8179` Web fixes: Adwaita tokens & materials, workspace slide, MenuBar nav, PiP, shell ls /, Launcher units
+- `72ce1d41` An app whose process ended says so in its window, and reopens on its document
+- `6a51eba4` The last session's windows open together; windows of an app keep each other's state
+- `2954e101` AGENTS.md: no new doc file, and the VM's current name and address
+- `a21d63c9` The Editor keeps unsaved text per document, and takes files dropped on its Linux window
+- `b9878204` TypeScript checks every indexed access (noUncheckedIndexedAccess)
+- `8baec6bb` A file dropped on the Editor or the Viewer opens, and never over unsaved text
+- `3ab984b7` Docs: two files, API.md and ARCHITECTURE.md
+- `2042b40e` The Launcher's list, selection and keys are plain, tested code (core/launcher/)
+- `b167aeb9` Docs: FilesApp is smaller
+- `29d79433` The menu bar in pieces: which menus show is plain, tested code
+- `b2efdc1c` Folders in smaller pieces: location, listing, sidebar and header apart, decisions tested
+- `91b76bda` Opening apps, addresses and files is plain, tested code (core/windows/launcher.ts)
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.32.0 — 2026-12-13
 
 Changes since v0.31.0.
