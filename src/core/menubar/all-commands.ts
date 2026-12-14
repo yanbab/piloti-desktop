@@ -1,4 +1,4 @@
-/** Every menu entry that can run, for the search in Help (Cmd+K). */
+/** Every menu entry that can run, for the search in Help (Shift+Cmd+K). */
 import type { AppDefinition } from "@/core/data/catalog";
 import type { MenuBarPlan } from "@/core/menubar/app-menus";
 import { cleanMenuLabel, collectRemoteMenuCommands, type MenuCommand } from "@/core/menubar/menu-commands";
@@ -80,7 +80,7 @@ export function listMenuCommands(context: MenuCommandsContext, actions: MenuComm
   add(shell, _("Settings"), () => actions.launch("settings"), { shortcut: "Alt+," });
   add(shell, _("App Market"), () => actions.launch("applications"));
   add(_("Desktop"), _("Reload desktop"), actions.reload);
-  add(shell, _("Lock the Screen"), actions.lock, { shortcut: "⌃⌘Q" });
+  add(shell, _("Lock the Screen"), actions.lock, { shortcut: "⌘L" });
   add(shell, _("Suspend…"), () => actions.power("suspend"));
   add(shell, _("Restart…"), () => actions.power("restart"));
   add(shell, _("Turn Off…"), () => actions.power("poweroff"));

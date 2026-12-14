@@ -34,6 +34,8 @@ export function useFolderListing(options: {
   // VFS queries, refreshed by their watch.
   const isVirtual = isVirtualLocation(kind);
   const [virtualEntries, setVirtualEntries] = React.useState<WebVfsEntry[]>([]);
+  // A server or the network takes a while to list: say so instead of "empty".
+  const [listing, setListing] = React.useState(false);
   const folder = useVfsList(isVirtual ? null : currentPath);
   // A folder that is not there lists as empty: look before saying so.
   const listsNothing = kind === "folder" && folder.data?.length === 0;
@@ -46,11 +48,15 @@ export function useFolderListing(options: {
     // A slow listing (a server) must not replace the one asked after it.
     const turn = ++asked.current;
     const show = (entries: WebVfsEntry[]) => {
-      if (turn === asked.current) setVirtualEntries(entries);
+      if (turn !== asked.current) return;
+      setVirtualEntries(entries);
+      setListing(false);
     };
+    setListing(kind === "network");
     switch (kind) {
       case "apps":
         setVirtualEntries([]);
+        setListing(false);
         return;
       case "network":
         void listFsNetworkEntries(piloti, currentPath, () =>
@@ -106,7 +112,7 @@ export function useFolderListing(options: {
   return {
     entries: isVirtual ? virtualEntries : (folder.data ?? NO_ENTRIES),
     error: isVirtual ? null : folder.error,
-    isReading: !isVirtual && folder.data === undefined,
+    isReading: isVirtual ? listing : folder.data === undefined,
     isMissing,
     reload,
   };

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FolderOpenIcon, InfoIcon, RefreshCwIcon } from "lucide-react";
+import { FolderOpenIcon, InfoIcon, LockIcon, RefreshCwIcon, UnlockIcon } from "lucide-react";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   lockSharing,
@@ -147,6 +147,22 @@ export function SharingPane() {
   return (
     <GroupedForm>
       <HeaderBar.Portal>
+        {state?.canUnlock && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 gap-1.5 px-2"
+            title={
+              state.unlocked
+                ? _("Unlocked: changes don’t ask for your password for a few minutes.")
+                : _("Unlock to enter your password once for several changes.")
+            }
+            onClick={() => void (state.unlocked ? lockSharing : unlockSharing)(piloti).then(refresh)}
+          >
+            {state.unlocked ? <UnlockIcon className="size-3.5" /> : <LockIcon className="size-3.5" />}
+            {state.unlocked ? _("Lock") : _("Unlock")}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -158,31 +174,6 @@ export function SharingPane() {
           <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} />
         </Button>
       </HeaderBar.Portal>
-
-      {state?.canUnlock && (
-        <GroupedFormSection>
-          <GroupedFormGroup>
-            <GroupedFormRow>
-              <GroupedFormRowLabel>
-                <GroupedFormRowDescription>
-                  {state.unlocked
-                    ? _("Unlocked: changes don’t ask for your password for a few minutes.")
-                    : _("Unlock to enter your password once for several changes.")}
-                </GroupedFormRowDescription>
-              </GroupedFormRowLabel>
-              <GroupedFormRowControl>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void (state.unlocked ? lockSharing : unlockSharing)(piloti).then(refresh)}
-                >
-                  {state.unlocked ? _("Lock") : _("Unlock")}
-                </Button>
-              </GroupedFormRowControl>
-            </GroupedFormRow>
-          </GroupedFormGroup>
-        </GroupedFormSection>
-      )}
 
       <GroupedFormSection>
         {error && <Banner>{error}</Banner>}

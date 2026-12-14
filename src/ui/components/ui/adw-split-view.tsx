@@ -39,6 +39,7 @@ import {
   liftGhost,
 } from "@/ui/fx/drag-feedback";
 import { cn } from "@/core/util/utils";
+import { onShellEvent } from "@/core/windows/shell-events";
 
 export interface AdwSplitSidebarItem {
   id: string;
@@ -256,6 +257,46 @@ export function AdwSplitView({
   const [isCompact, setIsCompact] = React.useState(false);
   const [sidebarScrolled, setSidebarScrolled] = React.useState(false);
   const navRef = React.useRef<HTMLElement | null>(null);
+
+  // Items dragged over the sidebar: a place that takes them lights up, and over the
+  // bookmarks of a sidebar that takes folders a line shows where the bookmark would go.
+  // Set on the elements themselves: it follows the pointer, so no re-render.
+  React.useEffect(() => {
+    const clear = () => {
+      navRef.current?.querySelectorAll("[data-drop-over],[data-drop-before],[data-drop-after]").forEach((el) => {
+        el.removeAttribute("data-drop-over");
+        el.removeAttribute("data-drop-before");
+        el.removeAttribute("data-drop-after");
+      });
+    };
+    const off = onShellEvent("piloti:file-drag", (detail) => {
+      const nav = navRef.current;
+      clear();
+      if (!nav || !detail.active || detail.clientX === undefined || detail.clientY === undefined) return;
+      const rect = nav.getBoundingClientRect();
+      const { clientX: x, clientY: y } = detail;
+      if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return;
+      const hit = document
+        .elementsFromPoint(x, y)
+        .find((el) => nav.contains(el) && el.closest("[data-sidebar-item]"))
+        ?.closest<HTMLElement>("[data-sidebar-item]");
+      if (hit?.hasAttribute("data-vfs-drop-path")) {
+        hit.setAttribute("data-drop-over", "");
+        return;
+      }
+      const dirs = detail.items?.every((i) => i.kind === "directory") ?? false;
+      if (!dirs || !nav.hasAttribute("data-sidebar-bookmarks")) return;
+      const marks = Array.from(nav.querySelectorAll<HTMLElement>("[data-sidebar-item^='bookmark:']"));
+      if (marks.length === 0) return;
+      const target = marks.find((m) => y < m.getBoundingClientRect().top + m.getBoundingClientRect().height / 2);
+      if (target) target.setAttribute("data-drop-before", "");
+      else marks[marks.length - 1]!.setAttribute("data-drop-after", "");
+    });
+    return () => {
+      off();
+      clear();
+    };
+  }, []);
   const [dragOverlay, setDragOverlay] = React.useState<{
     id: string;
     width: number;
