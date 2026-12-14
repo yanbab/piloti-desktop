@@ -5,7 +5,75 @@
 import { adwaitaQtStyle, followsScheme } from "@/core/config/color-scheme";
 import { gnomeColorScheme, gtkPreferDark } from "@/core/config/color-scheme";
 import { replaceManagedBlock, upsertIniKeys } from "./ini-edit";
-import type { ThemeSpec } from "./spec";
+import type { FontRendering, ThemeSpec } from "./spec";
+
+// ---- Font rendering (every toolkit) ---------------------------------------
+
+const ANTIALIASING = new Set(["none", "grayscale", "rgba"]);
+const HINTING = new Set(["none", "slight", "medium", "full"]);
+const RGBA_ORDER = new Set(["rgb", "bgr", "vrgb", "vbgr"]);
+
+/** The rendering with unknown values (a hand-edited settings.ini) replaced by the defaults. */
+export function cleanFontRendering(rendering: FontRendering): FontRendering {
+  return {
+    antialiasing: ANTIALIASING.has(rendering.antialiasing) ? rendering.antialiasing : "grayscale",
+    hinting: HINTING.has(rendering.hinting) ? rendering.hinting : "slight",
+    rgbaOrder: RGBA_ORDER.has(rendering.rgbaOrder) ? rendering.rgbaOrder : "rgb",
+  };
+}
+
+/** fontconfig's and GTK's `rgba`: `none` unless subpixel antialiasing is on. */
+const subpixelOrder = (r: FontRendering): string => (r.antialiasing === "rgba" ? r.rgbaOrder : "none");
+
+/**
+ * Where Piloti writes the user's rendering, relative to `$HOME`. fontconfig's
+ * 50-user.conf reads this folder after the system's 10-* files (so it wins
+ * over them and over /etc/fonts/conf.d/11-piloti-rendering.conf) and before
+ * the per-font fixes packages ship later.
+ */
+export const FONTCONFIG_USER_CONF = ".config/fontconfig/conf.d/20-piloti-rendering.conf";
+
+/**
+ * The user's fontconfig file. Chromium (the shell, Electron apps), Qt, GTK 3,
+ * Firefox and Xft programs take antialiasing, hinting and subpixel order from
+ * fontconfig, font by font: this file is what makes them agree. Null leaves
+ * the file as it is.
+ */
+export function fontconfigRenderingConf(spec: ThemeSpec): string | null {
+  if (!spec.fontRendering) return null;
+  const r = cleanFontRendering(spec.fontRendering);
+  const antialias = r.antialiasing !== "none";
+  const hinting = r.hinting !== "none";
+  const edit = (name: string, value: string) => `    <edit name="${name}" mode="assign">${value}</edit>`;
+  return [
+    '<?xml version="1.0"?>',
+    '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">',
+    "<!-- Written by Piloti from Settings > Fonts (org.piloti.desktop.fonts gtk-font-*).",
+    "     Changing a font setting there rewrites this file. -->",
+    "<fontconfig>",
+    '  <match target="pattern">',
+    edit("antialias", `<bool>${antialias}</bool>`),
+    edit("hinting", `<bool>${hinting}</bool>`),
+    edit("hintstyle", `<const>hint${r.hinting}</const>`),
+    edit("rgba", `<const>${subpixelOrder(r)}</const>`),
+    edit("lcdfilter", "<const>lcddefault</const>"),
+    "  </match>",
+    "</fontconfig>",
+    "",
+  ].join("\n");
+}
+
+/** GTK's `gtk-xft-*` keys (settings.ini and gtkrc). */
+function gtkXftEntries(spec: ThemeSpec): [string, string][] {
+  if (!spec.fontRendering) return [];
+  const r = cleanFontRendering(spec.fontRendering);
+  return [
+    ["gtk-xft-antialias", r.antialiasing === "none" ? "0" : "1"],
+    ["gtk-xft-hinting", r.hinting === "none" ? "0" : "1"],
+    ["gtk-xft-hintstyle", `hint${r.hinting}`],
+    ["gtk-xft-rgba", subpixelOrder(r)],
+  ];
+}
 
 // ---- GNOME settings -------------------------------------------------------
 
@@ -28,9 +96,20 @@ export function gsettingsEntries(spec: ThemeSpec): GSettingsEntry[] {
     ["font-name", spec.uiFont],
     ["monospace-font-name", spec.monoFont],
     ["text-scaling-factor", spec.textScale],
+    ...fontRenderingGsettings(spec),
     ["enable-animations", spec.animations],
   ];
   return entries.filter(([, value]) => value).map(([key, value]) => ({ schema: IFACE, key, value }));
+}
+
+function fontRenderingGsettings(spec: ThemeSpec): [string, string][] {
+  if (!spec.fontRendering) return [];
+  const r = cleanFontRendering(spec.fontRendering);
+  return [
+    ["font-antialiasing", r.antialiasing],
+    ["font-hinting", r.hinting],
+    ["font-rgba-order", r.rgbaOrder],
+  ];
 }
 
 // ---- GTK 3 / 4 ------------------------------------------------------------
@@ -50,7 +129,12 @@ export function gtkSettingsEntries(spec: ThemeSpec, dir: (typeof GTK_DIRS)[numbe
     ["gtk-icon-theme-name", spec.iconTheme],
     ["gtk-cursor-theme-name", spec.cursorTheme],
     ["gtk-font-name", spec.uiFont],
+    ...gtkXftEntries(spec),
   ];
+  // GTK 4.16+ picks its own rendering by default (no hinting, whatever
+  // fontconfig says): "manual" makes it follow the gtk-xft-* keys above like
+  // everyone else. GTK 4 draws grayscale only, so gtk-xft-rgba is ignored there.
+  if (dir === ".config/gtk-4.0" && spec.fontRendering) entries.push(["gtk-font-rendering", "manual"]);
   return entries.filter(([, value]) => value);
 }
 
@@ -71,6 +155,8 @@ export function gtk2Rc(existing: string, spec: ThemeSpec): string {
   add("gtk-icon-theme-name", spec.iconTheme);
   add("gtk-cursor-theme-name", spec.cursorTheme);
   add("gtk-font-name", spec.uiFont);
+  // gtkrc writes numbers bare, strings quoted.
+  for (const [key, value] of gtkXftEntries(spec)) lines.push(/^\d+$/.test(value) ? `${key}=${value}` : `${key}="${value}"`);
   return replaceManagedBlock(existing, RC_BEGIN, RC_END, lines.length ? lines.join("\n") : null);
 }
 
@@ -125,10 +211,14 @@ export function qtLaunchEnv(
  * `Adwaita Sans 11` (GNOME) → `Adwaita Sans,11,...` (Qt's font string). Qt 5
  * rejects the longer Qt 6 form (and its regular weight is 50, not 400).
  */
-export function qtFontString(gnomeFont: string, version: QtVersion): string {
+export function qtFontString(gnomeFont: string, version: QtVersion, textScale = 1): string {
   const match = /^(.*\S)\s+(\d+(?:\.\d+)?)$/.exec(gnomeFont.trim());
   const family = match ? match[1] : gnomeFont.trim();
-  const size = match ? match[2] : "11";
+  const points = Number(match ? match[2] : "11");
+  // GTK multiplies its sizes by GNOME's text-scaling-factor; Qt doesn't read
+  // it, so the factor goes into the size (one decimal: Qt takes point sizes).
+  const scale = Number.isFinite(textScale) && textScale > 0 ? textScale : 1;
+  const size = String(Math.round(points * scale * 10) / 10);
   const rest = version === 5 ? "50,0,0,0,0,0" : "400,0,0,0,0,0,0,0,0,0,0,1";
   return `"${family},${size},-1,5,${rest}"`;
 }
@@ -197,8 +287,9 @@ export function qtctConf(
   if (palette.length) text = upsertIniKeys(text, palette, "Appearance");
   if (spec.iconTheme) text = upsertIniKeys(text, [["icon_theme", spec.iconTheme]], "Appearance");
   const fonts: [string, string][] = [];
-  if (spec.uiFont) fonts.push(["general", qtFontString(spec.uiFont, version)]);
-  if (spec.monoFont) fonts.push(["fixed", qtFontString(spec.monoFont, version)]);
+  const scale = Number(spec.textScale) || 1;
+  if (spec.uiFont) fonts.push(["general", qtFontString(spec.uiFont, version, scale)]);
+  if (spec.monoFont) fonts.push(["fixed", qtFontString(spec.monoFont, version, scale)]);
   return fonts.length ? upsertIniKeys(text, fonts, "Fonts") : text;
 }
 

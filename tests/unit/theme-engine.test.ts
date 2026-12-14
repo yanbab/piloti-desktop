@@ -15,6 +15,9 @@ import {
   qtPalettePath,
   qtFontString,
   qtStyleFor,
+  fontconfigRenderingConf,
+  gtkSettingsEntries,
+  FONTCONFIG_USER_CONF,
   qtctConf,
   replaceManagedBlock,
   themeSpecFromSettings,
@@ -101,6 +104,66 @@ describe("writers", () => {
     expect(qtFontString("Noto Sans 9.5", 6)).toStartWith('"Noto Sans,9.5,');
     // Qt 5 only reads the 10-field form.
     expect(qtFontString("Noto Sans 9.5", 5)).toBe('"Noto Sans,9.5,-1,5,50,0,0,0,0,0"');
+  });
+
+  it("gives Qt GNOME's text scaling in its point sizes", () => {
+    expect(qtFontString("Adwaita Sans 10", 6, 1.25)).toStartWith('"Adwaita Sans,12.5,');
+    expect(qtctConf("", spec({ textScale: "1.5" }), true, 5)).toContain('general="Adwaita Sans,15,-1,5,50');
+    expect(qtFontString("Adwaita Sans 10", 6, Number.NaN)).toStartWith('"Adwaita Sans,10,');
+  });
+});
+
+describe("font rendering", () => {
+  const rendering = (over = {}) => spec({ fontRendering: { antialiasing: "grayscale", hinting: "slight", rgbaOrder: "rgb", ...over } });
+
+  it("defaults to grayscale and slight hinting everywhere", () => {
+    expect(spec().fontRendering).toEqual({ antialiasing: "grayscale", hinting: "slight", rgbaOrder: "rgb" });
+    const conf = fontconfigRenderingConf(spec())!;
+    expect(conf).toContain("<const>hintslight</const>");
+    expect(conf).toContain('<edit name="rgba" mode="assign"><const>none</const></edit>');
+    expect(conf).toContain("<const>lcddefault</const>");
+    const gtk4 = Object.fromEntries(gtkSettingsEntries(spec(), ".config/gtk-4.0"));
+    expect(gtk4).toMatchObject({ "gtk-xft-hintstyle": "hintslight", "gtk-xft-rgba": "none", "gtk-font-rendering": "manual" });
+    expect(Object.fromEntries(gtkSettingsEntries(spec(), ".config/gtk-3.0"))["gtk-font-rendering"]).toBeUndefined();
+    const gnome = Object.fromEntries(gsettingsEntries(spec()).map((e) => [e.key, e.value]));
+    expect(gnome).toMatchObject({ "font-antialiasing": "grayscale", "font-hinting": "slight", "font-rgba-order": "rgb" });
+  });
+
+  it("uses the subpixel order only with subpixel smoothing", () => {
+    const lcd = rendering({ antialiasing: "rgba", rgbaOrder: "bgr", hinting: "none" });
+    expect(fontconfigRenderingConf(lcd)).toContain("<const>bgr</const>");
+    expect(fontconfigRenderingConf(lcd)).toContain('<edit name="hinting" mode="assign"><bool>false</bool></edit>');
+    expect(Object.fromEntries(gtkSettingsEntries(lcd, ".config/gtk-3.0"))["gtk-xft-rgba"]).toBe("bgr");
+    expect(gtk2Rc("", lcd)).toContain('gtk-xft-rgba="bgr"');
+    expect(gtk2Rc("", lcd)).toContain("gtk-xft-hinting=0");
+  });
+
+  it("replaces hand-edited nonsense by the defaults", () => {
+    const odd = spec({ fontRendering: { antialiasing: "x", hinting: "y", rgbaOrder: "z" } as never });
+    expect(fontconfigRenderingConf(odd)).toContain("<const>hintslight</const>");
+  });
+
+  it("leaves everything alone without GNOME sync", () => {
+    const off = themeSpecFromSettings({ ...DEFAULT_SETTINGS, syncGnomeSettings: false }, "light");
+    expect(off.fontRendering).toBeNull();
+    expect(fontconfigRenderingConf(off)).toBeNull();
+    expect(gtkSettingsEntries(off, ".config/gtk-4.0").map(([k]) => k)).not.toContain("gtk-font-rendering");
+  });
+
+  it("writes the user's fontconfig file through the applier", async () => {
+    const files = new Map<string, string>();
+    const host: ThemeHost = {
+      readText: async (p) => files.get(p) ?? null,
+      writeText: async (p, t) => (files.set(p, t), true),
+      gsettingsGet: async () => null,
+      gsettingsSet: async () => true,
+      homeDir: async () => "/home/u",
+      adwaitaQtAvailable: async () => true,
+      qtPlatformThemeInstalled: async () => true,
+    };
+    const result = await createThemeApplier(host).apply(spec());
+    expect(result.changed).toContain(FONTCONFIG_USER_CONF);
+    expect(files.get(FONTCONFIG_USER_CONF)).toContain("hintslight");
   });
 });
 

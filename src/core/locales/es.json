@@ -1865,5 +1865,18 @@
   "Check that it is on and near.": "Compruebe que está encendido y cerca.",
   "Screenshot Failed": "Error al capturar la pantalla",
   "Screen Recording Failed": "Error al grabar la pantalla",
-  "Could not import %s": "No se pudo importar %s"
+  "Could not import %s": "No se pudo importar %s",
+  "Text in Apps": "Texto en las apps",
+  "Smoothing": "Suavizado",
+  "Hinting": "Hinting",
+  "Grayscale": "Escala de grises",
+  "Slight": "Ligero",
+  "Full": "Completo",
+  "Subpixel Order": "Orden de subpíxeles",
+  "RGB": "RGB",
+  "BGR": "BGR",
+  "Vertical RGB": "RGB vertical",
+  "Vertical BGR": "BGR vertical",
+  "Subpixel is sharper on most LCD screens at 100%, but GTK 4 apps stay in grayscale.": "El subpíxel es más nítido en la mayoría de las pantallas LCD al 100 %, pero las apps GTK 4 siguen en escala de grises.",
+  "Fits letters to the pixel grid. Slight keeps their shapes.": "Ajusta las letras a la cuadrícula de píxeles. Ligero conserva su forma."
 }

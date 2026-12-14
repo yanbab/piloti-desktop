@@ -263,12 +263,21 @@ theme through `data-slot`, never by editing shared classes.
 | Qt 5 and 6 | `qt5ct.conf`, `qt6ct.conf`, an accent palette (one the user chose stays). `QT_QPA_PLATFORMTHEME=qt5ct` is the one name both versions read; needs a new login. qt5ct and qt6ct are only suggested: without their plugin, `piloti-session` sets `QT_STYLE_OVERRIDE` at login and `applyTheme` hands the current one to every program the shell starts (`setLaunchEnv` in `platform/native/exec.ts`), so new Qt apps follow light/dark; running ones and the accent palette need the plugin |
 | Chromium, libadwaita, the pointer | `theme` in `domicile.json` (accent through the Settings portal, cursor) |
 | X11 | `/etc/X11/Xresources/piloti-adwaita-{light,dark}`, merged again at each switch |
+| Text rendering (all of them) | fontconfig: `/etc/fonts/conf.d/11-piloti-rendering.conf`, then the user's `~/.config/fontconfig/conf.d/20-piloti-rendering.conf`; GTK's `gtk-xft-*` and GNOME's `font-*` keys hold the same values |
 
 - A GTK theme name is never empty (GTK would fall back to high contrast). High-contrast themes are
   written only when High Contrast is on. Without Adwaita-Qt, Qt gets `Fusion`.
 - The image installs without recommends: what theming needs is in the `.deb`'s Depends and in
   `packaging/live-iso/config/package-lists/piloti.list.chroot`.
+- **Text rendering.** Chromium, Qt, GTK 3, Firefox and Xft read antialiasing, hinting and subpixel
+  order from fontconfig font by font (Chromium lets it override its own defaults), so fontconfig is
+  the one source. GTK 4.16+ ignores it unless `gtk-font-rendering=manual`, and draws grayscale only:
+  grayscale is the default so GTK 4 looks like the rest. Chromium and Qt drop hinting by themselves
+  above scale 1. Qt doesn't read GNOME's `text-scaling-factor`: its point sizes in `qtXct.conf`
+  carry it. `-webkit-font-smoothing` does nothing on Linux.
 - Known limits: running Qt apps keep their accent until restarted; only Piloti recolours folder icons.
+  Chromium never rereads fontconfig: a rendering change reaches the shell and Electron apps at
+  their next start.
 
 ## Icons
 
