@@ -50,6 +50,13 @@ function x11DisplayEnv(display: string): Record<string, string> {
   return resources ? { DISPLAY: display, XENVIRONMENT: resources } : { DISPLAY: display };
 }
 
+let launchEnv: Record<string, string> = {};
+
+/** Variables every program started by the shell gets (the theme's Qt style), kept up to date by `applyTheme`. */
+export function setLaunchEnv(env: Record<string, string>): void {
+  launchEnv = env;
+}
+
 /**
  * Launches a Linux / XDG command using the compositor's native environment
  * (matching CLI launches), optionally overriding `cwd` or `extraEnv`.
@@ -88,9 +95,11 @@ export function launchDesktopCommand(
 
   const spawnWithEnv = (resolvedEnv?: Record<string, string>) => {
     const mergedEnv =
-      resolvedEnv || options?.extraEnv
-        ? { ...resolvedEnv, ...options?.extraEnv }
-        : undefined;
+      isBrowserMock || Object.keys(launchEnv).length === 0
+        ? resolvedEnv || options?.extraEnv
+          ? { ...resolvedEnv, ...options?.extraEnv }
+          : undefined
+        : { ...launchEnv, ...resolvedEnv, ...options?.extraEnv };
 
     if (
       options?.cwd ||

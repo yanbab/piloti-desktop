@@ -88,7 +88,7 @@ cups
 
 # Qt (the list is installed without recommends, so every Qt piece is named):
 # qt6-wayland: Wayland platform plugin (without it Calamares and any Qt 6 app cannot start in the session);
-# libqt6svg6: SVG icons and images (Calamares branding); qt6ct + adwaita-qt6: platform theme and Adwaita style.
+# libqt6svg6: SVG icons and images (Calamares branding); adwaita-qt6: Adwaita style (no qt6ct: the style is set with QT_STYLE_OVERRIDE).
 qt6-wayland
 # xcb fallback of the Qt platform (needs libxcb-cursor0 + xwayland above):
 libxcb-cursor0
@@ -104,13 +104,11 @@ qml6-module-qtquick-controls
 qml6-module-qtquick-layouts
 qml6-module-qtquick-templates
 qml6-module-qtqml-workerscript
-qt6ct
 adwaita-qt6
 # Qt 5 apps: Wayland platform plugin (without it: "no Qt platform plugin Wayland"), Adwaita style,
-# SVG icons (Adwaita/Papirus are SVG), qt5ct platform theme.
+# SVG icons (Adwaita/Papirus are SVG).
 qtwayland5
 adwaita-qt
-qt5ct
 libqt5svg5
 # Adwaita's colour icons for the standard names (document-open, go-previous...).
 adwaita-icon-theme-legacy

@@ -263,7 +263,8 @@ export async function createFsTextFile(
 }
 
 /**
- * Lists document templates from `$XDG_TEMPLATES_DIR` (`~/Templates`).
+ * Lists document templates from `$XDG_TEMPLATES_DIR` (`~/Templates`) and one level of
+ * folders in it (`core/files/templates.ts` groups them for the menus).
  */
 export async function listFsTemplates(
   piloti: Piloti,
@@ -273,17 +274,18 @@ export async function listFsTemplates(
     return demoFiles().templates();
   }
   const dir = normalizeVfsPath(templatesDirPath || WEB_VFS_TEMPLATES);
-  const entries = await listFsDir(piloti, dir).catch(() => [] as WebVfsEntry[]);
-  const dotHidden = entries.find((e) => e.name === ".hidden");
-  const hiddenNames = parseDotHiddenFile(dotHidden?.content);
-  return entries
-    .filter(
-      (e) =>
-        e.kind === "file" &&
-        !e.name.startsWith(".") &&
-        !hiddenNames.has(e.name),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const visible = async (folder: string) => {
+    const entries = await listFsDir(piloti, folder).catch(() => [] as WebVfsEntry[]);
+    const hiddenNames = parseDotHiddenFile(entries.find((e) => e.name === ".hidden")?.content);
+    return entries.filter((e) => !e.name.startsWith(".") && !hiddenNames.has(e.name));
+  };
+  const entries = await visible(dir);
+  const inFolders = await Promise.all(
+    entries.filter((e) => e.kind === "directory").map(async (folder) => (await visible(folder.path)).filter((e) => e.kind === "file")),
+  );
+  return [...entries.filter((e) => e.kind === "file"), ...inFolders.flat()].sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
 }
 
 /**

@@ -19,7 +19,6 @@ Depends:
  curl,
  pulseaudio-utils,
  libglib2.0-bin,
- qt6ct,
  adwaita-qt6,
  adwaita-qt,
  gnome-themes-extra,
@@ -27,7 +26,6 @@ Depends:
  libqt5svg5,
  qtwayland5,
  qt6-svg-plugins,
- qt5ct,
  xfonts-terminus,
  ${misc:Depends}
 Recommends:
@@ -49,6 +47,8 @@ Recommends:
  systemd-zram-generator,
  appstream
 Suggests:
+ qt5ct,
+ qt6ct,
  orca,
  at-spi2-core,
  tecla,

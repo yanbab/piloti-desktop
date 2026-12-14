@@ -1,4 +1,4 @@
-import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, compositorThemeConfig, qtPalette, qtPalettePath, type QtVersion } from "./targets";
+import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, compositorThemeConfig, qtPalette, qtLaunchEnv, qtPalettePath, type QtVersion } from "./targets";
 import { USER_COMPOSITOR_CONFIG } from "@/core/keyboard/keymaps";
 import { themeSpecKey, type ThemeSpec } from "./spec";
 
@@ -15,6 +15,8 @@ export interface ThemeHost {
   homeDir(): Promise<string>;
   /** Whether the Adwaita-Qt style plugin is installed for that Qt version. */
   adwaitaQtAvailable(version: QtVersion): Promise<boolean>;
+  /** Whether the qt5ct or qt6ct platform theme plugin is installed. */
+  qtPlatformThemeInstalled(): Promise<boolean>;
 }
 
 export interface ThemeApplyResult {
@@ -36,6 +38,8 @@ export function createThemeApplier(host: ThemeHost) {
   /** Keys GNOME doesn't have (accent-color before GNOME 47): not retried. */
   const unsupported = new Set<string>();
   const qtAvailable = new Map<QtVersion, boolean>();
+  let launchEnv: Record<string, string> = {};
+  let platformTheme: boolean | undefined;
 
   async function writeIfChanged(path: string, build: (current: string) => string, changed: string[]) {
     let current: string;
@@ -88,6 +92,11 @@ export function createThemeApplier(host: ThemeHost) {
       await writeIfChanged(`${dir}/${file}`, (text) => qtctConf(text, spec, available, version, home), changed);
       if (!available) warnings.push(`Adwaita-Qt for Qt ${version} is not installed: Qt ${version} apps use Fusion.`);
     }
+    platformTheme ??= await host.qtPlatformThemeInstalled();
+    launchEnv = qtLaunchEnv(spec, {
+      adwaitaAvailable: Boolean(qtAvailable.get(6) || qtAvailable.get(5)),
+      platformThemeInstalled: platformTheme,
+    });
     return { changed, warnings };
   }
 
@@ -109,7 +118,10 @@ export function createThemeApplier(host: ThemeHost) {
     return running;
   }
 
-  return { apply };
+  /** The environment the shell gives the programs it starts, as of the last apply. */
+  const getLaunchEnv = () => launchEnv;
+
+  return { apply, getLaunchEnv };
 }
 
 export type ThemeApplier = ReturnType<typeof createThemeApplier>;

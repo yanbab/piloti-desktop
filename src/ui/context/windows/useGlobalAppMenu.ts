@@ -150,6 +150,15 @@ export function useGlobalAppMenu({
             {
               label: "Change Wallpaper",
               actionId: "launch:wallpaper",
+              separatorAfter: true,
+            },
+            {
+              label: "Launcher",
+              actionId: "shell:launcher",
+            },
+            {
+              label: "Control Panel",
+              actionId: "shell:control-panel",
             },
           ],
         },
