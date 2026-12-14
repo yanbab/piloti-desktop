@@ -1,4 +1,4 @@
-import { GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, compositorThemeConfig, qtPalette, qtPalettePath, type QtVersion } from "./targets";
+import { FONTCONFIG_USER_CONF, fontconfigRenderingConf, GTK2_RC, GTK_DIRS, gtk2Rc, QT_CONF, gsettingsEntries, gtkAccentCss, gtkSettingsIni, qtctConf, compositorThemeConfig, qtPalette, qtPalettePath, type QtVersion } from "./targets";
 import { USER_COMPOSITOR_CONFIG } from "@/core/keyboard/keymaps";
 import { themeSpecKey, type ThemeSpec } from "./spec";
 
@@ -61,6 +61,10 @@ export function createThemeApplier(host: ThemeHost) {
     }
 
     await writeIfChanged(GTK2_RC, (text) => gtk2Rc(text, spec), changed);
+
+    // Apps opened afterwards follow it. Running GTK and Qt apps notice it within
+    // fontconfig's 30 s rescan; Chromium (the shell, Electron) never rescans.
+    await writeIfChanged(FONTCONFIG_USER_CONF, (text) => fontconfigRenderingConf(spec) ?? text, changed);
 
     for (const { schema, key, value } of gsettingsEntries(spec)) {
       const id = `${schema} ${key}`;

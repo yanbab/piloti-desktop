@@ -9,9 +9,11 @@ import {
   GroupedFormGroup,
   GroupedFormRow,
   GroupedFormRowControl,
+  GroupedFormRowDescription,
   GroupedFormRowLabel,
   GroupedFormRowTitle,
-  GroupedFormSection
+  GroupedFormSection,
+  GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
 import { Input } from "@/ui/components/ui/input";
 import {
@@ -24,6 +26,7 @@ import {
 import { Slider } from "@/ui/components/ui/slider";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import type { CssFontStyle } from "@/ui/context/SettingsContext";
+import type { GtkFontAntialiasing, GtkFontHinting, GtkFontRgbaOrder } from "@/core/config/desktop-settings";
 import { listInstalledFontFamilies } from "@/platform/shared/system-commands";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
@@ -54,6 +57,118 @@ const FONT_STYLE_OPTIONS: Array<{ value: CssFontStyle; label: string }> = [
   { value: "semibold", label: "Semibold" },
   { value: "italic", label: "Italic" },
 ];
+
+/** Names that only CSS knows: other apps keep their family when one is picked. */
+const CSS_ONLY_FAMILIES = new Set(["system-ui"]);
+
+/** `Adwaita Sans 10` with another family: the size stays. */
+function withFontFamily(gnomeFont: string, family: string): string {
+  const size = /\s(\d+(?:\.\d+)?)$/.exec(gnomeFont.trim())?.[1] ?? "10";
+  return `${family} ${size}`;
+}
+
+const SMOOTHING_OPTIONS: Array<{ value: GtkFontAntialiasing; label: string }> = [
+  { value: "grayscale", label: "Grayscale" },
+  { value: "rgba", label: "Subpixel (LCD)" },
+  { value: "none", label: "None" },
+];
+
+const HINTING_OPTIONS: Array<{ value: GtkFontHinting; label: string }> = [
+  { value: "none", label: "None" },
+  { value: "slight", label: "Slight" },
+  { value: "medium", label: "Medium" },
+  { value: "full", label: "Full" },
+];
+
+const RGBA_ORDER_OPTIONS: Array<{ value: GtkFontRgbaOrder; label: string }> = [
+  { value: "rgb", label: "RGB" },
+  { value: "bgr", label: "BGR" },
+  { value: "vrgb", label: "Vertical RGB" },
+  { value: "vbgr", label: "Vertical BGR" },
+];
+
+function ChoiceRow<T extends string>({
+  title,
+  description,
+  value,
+  options,
+  onChange,
+}: {
+  title: string;
+  description?: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  const items = options.map((opt) => ({ value: opt.value, label: _(opt.label) }));
+  return (
+    <GroupedFormRow>
+      <GroupedFormRowLabel>
+        <GroupedFormRowTitle>{title}</GroupedFormRowTitle>
+        {description && <GroupedFormRowDescription>{description}</GroupedFormRowDescription>}
+      </GroupedFormRowLabel>
+      <GroupedFormRowControl>
+        <Select
+          value={value}
+          items={items}
+          onValueChange={(val) => {
+            const picked = options.find((opt) => opt.value === val);
+            if (picked) onChange(picked.value);
+          }}
+        >
+          <SelectTrigger variant="borderless">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </GroupedFormRowControl>
+    </GroupedFormRow>
+  );
+}
+
+/**
+ * How GTK, Qt, Chromium and Electron apps draw text. The theme engine writes
+ * it to fontconfig, GTK's settings.ini and GNOME's keys (`core/theme/`).
+ */
+function AppTextRenderingSection() {
+  const settings = useDesktopSettings(["gtkFontAntialiasing", "gtkFontHinting", "gtkFontRgbaOrder"]);
+  const updateSettings = useUpdateSettings();
+  return (
+    <GroupedFormSection>
+      <GroupedFormSectionTitle>{_("Text in Apps")}</GroupedFormSectionTitle>
+      <GroupedFormGroup>
+        <ChoiceRow
+          title={_("Smoothing")}
+          description={_("Subpixel is sharper on most LCD screens at 100%, but GTK 4 apps stay in grayscale.")}
+          value={settings.gtkFontAntialiasing}
+          options={SMOOTHING_OPTIONS}
+          onChange={(gtkFontAntialiasing) => updateSettings({ gtkFontAntialiasing })}
+        />
+        <ChoiceRow
+          title={_("Hinting")}
+          description={_("Fits letters to the pixel grid. Slight keeps their shapes.")}
+          value={settings.gtkFontHinting}
+          options={HINTING_OPTIONS}
+          onChange={(gtkFontHinting) => updateSettings({ gtkFontHinting })}
+        />
+        {settings.gtkFontAntialiasing === "rgba" && (
+          <ChoiceRow
+            title={_("Subpixel Order")}
+            value={settings.gtkFontRgbaOrder}
+            options={RGBA_ORDER_OPTIONS}
+            onChange={(gtkFontRgbaOrder) => updateSettings({ gtkFontRgbaOrder })}
+          />
+        )}
+      </GroupedFormGroup>
+    </GroupedFormSection>
+  );
+}
 
 type RenderingStylePreset = "default" | "subpixel" | "geometric" | "darkened";
 
@@ -241,7 +356,7 @@ function FontPopoverSelector({
 
 export function FontsPane() {
   const piloti = usePiloti();
-  const settings = useDesktopSettings(["cssFontSmoothing", "cssTextRendering", "cssTextStrokePx", "fontMonoFamily", "fontSansFamily", "fontSansStyle", "fontScale"]);
+  const settings = useDesktopSettings(["cssFontSmoothing", "cssTextRendering", "cssTextStrokePx", "fontMonoFamily", "fontSansFamily", "fontSansStyle", "fontScale", "gtkFontName", "gtkMonospaceFontName"]);
   const updateSettings = useUpdateSettings();
   const { systemServices } = useCapabilities();
   const [installedFonts, setInstalledFonts] = React.useState<string[]>([]);
@@ -339,7 +454,12 @@ export function FontsPane() {
                 fonts={sansFonts}
                 summary={`${settings.fontSansFamily} · ${Math.round(13 * settings.fontScale)}px · ${styleLabel}`}
                 onSelectFont={(fontSansFamily) =>
-                  updateSettings({ fontSansFamily })
+                  // Other apps (GTK, Qt) get the same family.
+                  updateSettings(
+                    CSS_ONLY_FAMILIES.has(fontSansFamily)
+                      ? { fontSansFamily }
+                      : { fontSansFamily, gtkFontName: withFontFamily(settings.gtkFontName, fontSansFamily) },
+                  )
                 }
                 fontStyle={settings.fontSansStyle}
                 onChangeStyle={(fontSansStyle) =>
@@ -359,7 +479,10 @@ export function FontsPane() {
                 fonts={monoFonts}
                 summary={`${settings.fontMonoFamily} · ${Math.round(13 * settings.fontScale)}px`}
                 onSelectFont={(fontMonoFamily) =>
-                  updateSettings({ fontMonoFamily })
+                  updateSettings({
+                    fontMonoFamily,
+                    gtkMonospaceFontName: withFontFamily(settings.gtkMonospaceFontName, fontMonoFamily),
+                  })
                 }
               />
             </GroupedFormRowControl>
@@ -401,6 +524,7 @@ export function FontsPane() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
+      <AppTextRenderingSection />
     </GroupedForm>
   );
 }

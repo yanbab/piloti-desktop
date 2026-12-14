@@ -862,6 +862,9 @@ export function useSettingsValue(options?: {
     settings.gtkFontName,
     settings.gtkMonospaceFontName,
     settings.gtkTextScalingFactor,
+    settings.gtkFontAntialiasing,
+    settings.gtkFontHinting,
+    settings.gtkFontRgbaOrder,
     settings.reduceMotion,
     settings.syncGnomeSettings,
   ]);
