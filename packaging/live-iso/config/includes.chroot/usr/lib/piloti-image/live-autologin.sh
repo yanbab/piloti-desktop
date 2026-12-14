@@ -59,3 +59,18 @@ if [ -x /usr/bin/calamares ] && [ -f /usr/share/applications/piloti-install.desk
   ln -sfn /usr/share/applications/piloti-install.desktop "$desktop/piloti-install.desktop"
   chown -h "$user:$user" "$desktop/piloti-install.desktop"
 fi
+
+# The Dock gets "Install Piloti" as its last icon. Piloti reads only the dconf keys that
+# are set (a schema override is not read), so write the whole list for the live user:
+# the built-in apps pinned by default, in catalog order, Settings, then the installer.
+if command -v dconf >/dev/null 2>&1; then
+  apps=$(cd /usr/share/applications && for f in piloti-*.desktop; do
+    grep -q '^X-Piloti-Pinned=true' "$f" || continue
+    id=$(sed -n 's/^X-Piloti-AppId=//p' "$f")
+    ord=$(sed -n 's/^X-Piloti-Order=//p' "$f")
+    [ -n "$id" ] && [ "$id" != settings ] && echo "${ord:-1000} $id"
+  done | sort -n | cut -d' ' -f2 | sed "s/.*/'&'/" | tr '\n' ',')
+  runuser -u "$user" -- dconf write /org/piloti/desktop/dock/pinned-apps \
+    "[${apps}'settings', 'piloti-install.desktop']" >/dev/null 2>&1 \
+    || echo "live-autologin: could not write the Dock's apps" >&2
+fi

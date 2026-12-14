@@ -1,4 +1,4 @@
-import { APP_CATALOG } from "@/core/data/catalog";
+import { builtinAppMenus } from "@/core/data/catalog";
 import { topmostItems } from "@/core/files/folder-tree";
 import { ICON_SIZES } from "@/core/files/icon-sizes";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
@@ -32,9 +32,7 @@ export const NO_ENTRIES: WebVfsEntry[] = [];
 
 /** The Folders View menu, shared with the menu bar (catalog). */
 export const filesViewMenuItems = () =>
-  APP_CATALOG.find((app) => app.id === "nautilus")?.menus.find(
-    (section) => section.title === "View",
-  )?.items ?? [];
+  builtinAppMenus("nautilus").find((section) => section.title === "View")?.items ?? [];
 
 export const FILES_SETTINGS = [
   "accentColor",

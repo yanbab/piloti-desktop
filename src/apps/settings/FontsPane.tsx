@@ -217,7 +217,7 @@ function FontSizeRow() {
       </GroupedFormRowLabel>
       <GroupedFormRowControl>
         <span className="text-ui-small tabular-nums text-ui-label-secondary">
-          {Math.round(13 * scale)}px ({Math.round(scale * 100)}%)
+          {Math.round(13 * scale)}px · {Math.round(13 * scale * 0.75 * 10) / 10}pt ({Math.round(scale * 100)}%)
         </span>
         <div className="w-40">
           <Slider
@@ -442,7 +442,7 @@ export function FontsPane() {
               <FontPopoverSelector
                 value={settings.fontSansFamily}
                 fonts={sansFonts}
-                summary={`${settings.fontSansFamily} · ${Math.round(13 * settings.fontScale)}px · ${styleLabel}`}
+                summary={`${settings.fontSansFamily} · ${Math.round(13 * settings.fontScale)}px (${Math.round(13 * settings.fontScale * 0.75 * 10) / 10}pt) · ${styleLabel}`}
                 onSelectFont={(fontSansFamily) =>
                   // Other apps (GTK, Qt) get the same family.
                   updateSettings(
@@ -467,7 +467,7 @@ export function FontsPane() {
               <FontPopoverSelector
                 value={settings.fontMonoFamily}
                 fonts={monoFonts}
-                summary={`${settings.fontMonoFamily} · ${Math.round(13 * settings.fontScale)}px`}
+                summary={`${settings.fontMonoFamily} · ${Math.round(13 * settings.fontScale)}px (${Math.round(13 * settings.fontScale * 0.75 * 10) / 10}pt)`}
                 onSelectFont={(fontMonoFamily) =>
                   updateSettings({
                     fontMonoFamily,

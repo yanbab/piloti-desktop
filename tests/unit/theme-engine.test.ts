@@ -159,6 +159,7 @@ describe("font rendering", () => {
       gsettingsSet: async () => true,
       homeDir: async () => "/home/u",
       adwaitaQtAvailable: async () => true,
+      qtPlatformThemeInstalled: async () => true,
     };
     const result = await createThemeApplier(host).apply(spec());
     expect(result.changed).toContain(FONTCONFIG_USER_CONF);
@@ -198,7 +199,7 @@ describe("accent outside GTK", () => {
   });
 });
 
-function fakeHost(gnome: Record<string, string> = {}, adwaita = true) {
+function fakeHost(gnome: Record<string, string> = {}, adwaita = true, platformTheme = false) {
   const files = new Map<string, string>();
   const calls = { writes: [] as string[], sets: [] as string[], gets: 0 };
   const host: ThemeHost = {
@@ -208,6 +209,7 @@ function fakeHost(gnome: Record<string, string> = {}, adwaita = true) {
     gsettingsSet: async (s, k, v) => (gnome[`${s} ${k}`] = v, calls.sets.push(`${k}=${v}`), true),
     homeDir: async () => "/home/u",
     adwaitaQtAvailable: async () => adwaita,
+    qtPlatformThemeInstalled: async () => platformTheme,
   };
   return { host, files, calls, gnome };
 }
@@ -250,6 +252,19 @@ describe("theme applier", () => {
     await applier.apply(spec({ scheme: "light" }));
     expect(calls.gets).toBe(gets);
     expect(calls.sets).toEqual([]);
+  });
+
+  it("gives started programs the Qt style when no qt5ct/qt6ct plugin reads the config", async () => {
+    const dark = createThemeApplier(fakeHost(everyKey()).host);
+    await dark.apply(spec());
+    expect(dark.getLaunchEnv()).toEqual({ QT_STYLE_OVERRIDE: "Adwaita-Dark" });
+    // A theme switch is a new apply, and the next program gets the new style.
+    await dark.apply(spec({ scheme: "light" }));
+    expect(dark.getLaunchEnv()).toEqual({ QT_STYLE_OVERRIDE: "Adwaita" });
+    // With the plugin, qtXct.conf decides: nothing is forced.
+    const withPlugin = createThemeApplier(fakeHost(everyKey(), true, true).host);
+    await withPlugin.apply(spec());
+    expect(withPlugin.getLaunchEnv()).toEqual({});
   });
 
   it("warns and falls back to Fusion without Adwaita-Qt", async () => {

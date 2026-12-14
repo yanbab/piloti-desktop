@@ -1,0 +1,15 @@
+#!/bin/sh
+# The image is not a file server: drop Samba's server and winbind if something pulled
+# them in. Folders browses the network through gvfs (libsmbclient), which stays.
+# Skipped when the purge would take anything we need with it.
+set -u
+pkgs=""
+for p in samba winbind; do dpkg -s "$p" >/dev/null 2>&1 && pkgs="$pkgs $p"; done
+[ -n "$pkgs" ] || exit 0
+if DEBIAN_FRONTEND=noninteractive apt-get -s purge $pkgs | grep -E '^Remv (gvfs|piloti-desktop|calamares|domicile)' >/dev/null; then
+  echo "no-samba: purging$pkgs would remove a needed package, left in place" >&2
+  exit 0
+fi
+DEBIAN_FRONTEND=noninteractive apt-get -y purge $pkgs || true
+DEBIAN_FRONTEND=noninteractive apt-get -y autoremove --purge || true
+exit 0

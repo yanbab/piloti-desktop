@@ -950,6 +950,14 @@ export const Dock = React.memo(function Dock() {
                   </ContextMenuItem>
                 </>
               )}
+              {!contextAppRunning && launchingApps.includes(contextApp.id) && (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem variant="destructive" onClick={() => forceQuitApp(contextApp.id)}>
+                    {_("Force Quit %s", _(contextApp.shortName))}
+                  </ContextMenuItem>
+                </>
+              )}
               {contextAppRunning && (
                 <>
                   <ContextMenuSeparator />

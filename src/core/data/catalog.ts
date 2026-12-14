@@ -267,8 +267,22 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [
         { label: "Appearance", shortcut: "⌘1", actionId: "settings:appearance" },
         { label: "Fonts", shortcut: "⌘2", actionId: "settings:fonts" },
-        { label: "Dock & Menu Bar", shortcut: "⌘3", actionId: "settings:dock" },
-        { label: "Wallpaper", shortcut: "⌘4", actionId: "settings:wallpaper" },
+        { label: "Dock", shortcut: "⌘3", actionId: "settings:dock" },
+        { label: "Menubar", actionId: "settings:topbar" },
+        { label: "Wallpaper", shortcut: "⌘4", actionId: "settings:wallpaper", separatorAfter: true },
+        { label: "Displays", actionId: "settings:displays" },
+        { label: "Keyboard", actionId: "settings:keyboard" },
+        { label: "Sound", actionId: "settings:sound" },
+        { label: "Applications", actionId: "settings:default-apps" },
+        { label: "Date & Time", actionId: "settings:datetime", separatorAfter: true },
+        { label: "Extensions", actionId: "settings:extensions" },
+        { label: "Network", actionId: "settings:network" },
+        { label: "Accessibility", actionId: "settings:accessibility" },
+        { label: "Printers", actionId: "settings:printers" },
+        { label: "Notifications", actionId: "settings:notifications" },
+        { label: "Sharing", actionId: "settings:sharing" },
+        { label: "System", actionId: "settings:system" },
+        { label: "Users", actionId: "settings:users" },
       ],
     },
   ],
@@ -454,6 +468,11 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
  * carry what XDG has no key for.
  */
 export const APP_CATALOG: AppDefinition[] = [];
+
+/** The menus of a built-in app, whether or not the catalog is filled (an app's own process may not have read the desktop files). */
+export function builtinAppMenus(appId: string): AppMenuSection[] {
+  return APP_MENUS[appId] ?? [];
+}
 
 /** One app from a desktop file, or null when it isn't a Piloti app. */
 export function appFromDesktopFile(text: string): (AppDefinition & { order: number }) | null {

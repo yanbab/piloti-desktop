@@ -115,3 +115,27 @@
     white-space: nowrap;
   }
 }
+
+/* Items dragged over the sidebar: the place that takes them, or where a bookmark would go. */
+.ui-sidebar-item[data-drop-over] {
+  background-color: color-mix(in srgb, var(--ui-accent) 28%, transparent);
+  outline: 1.5px solid color-mix(in srgb, var(--ui-accent) 70%, transparent);
+  outline-offset: -1.5px;
+}
+.ui-sidebar-item[data-drop-before],
+.ui-sidebar-item[data-drop-after] {
+  position: relative;
+}
+.ui-sidebar-item[data-drop-before]::before,
+.ui-sidebar-item[data-drop-after]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ui-accent);
+  pointer-events: none;
+}
+.ui-sidebar-item[data-drop-before]::before { top: -1px; }
+.ui-sidebar-item[data-drop-after]::after { bottom: -1px; }

@@ -194,6 +194,20 @@ export function qtStyleFor(spec: ThemeSpec, adwaitaAvailable: boolean): string {
 }
 
 /**
+ * What a program started by the shell gets so its Qt follows the theme without the
+ * qt5ct/qt6ct platform theme: the style, by light/dark (or the user's own). An empty
+ * object when that plugin is installed (it reads qtXct.conf, which also has the
+ * accent palette and fonts, and a style forced here would override its choice).
+ */
+export function qtLaunchEnv(
+  spec: ThemeSpec,
+  options: { adwaitaAvailable: boolean; platformThemeInstalled: boolean },
+): Record<string, string> {
+  if (options.platformThemeInstalled) return {};
+  return { QT_STYLE_OVERRIDE: qtStyleFor(spec, options.adwaitaAvailable) };
+}
+
+/**
  * `Adwaita Sans 11` (GNOME) → `Adwaita Sans,11,...` (Qt's font string). Qt 5
  * rejects the longer Qt 6 form (and its regular weight is 50, not 400).
  */

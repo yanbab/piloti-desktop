@@ -19,7 +19,7 @@ import { _ } from "@/core/util/i18n";
 const LARGE_TEXT = 1.25;
 
 export function AccessibilityPane() {
-  const { fontScale, gtkTextScalingFactor, highContrast, reduceMotion, screenReader } = useDesktopSettings(["fontScale", "gtkTextScalingFactor", "highContrast", "reduceMotion", "screenReader"]);
+  const { fontScale, gtkTextScalingFactor, highContrast, moreTransparency, reduceMotion, screenReader } = useDesktopSettings(["fontScale", "gtkTextScalingFactor", "highContrast", "moreTransparency", "reduceMotion", "screenReader"]);
   const piloti = usePiloti();
   const [available, setAvailable] = React.useState(true);
   const [changed, setChanged] = React.useState(false);
@@ -57,6 +57,18 @@ export function AccessibilityPane() {
                 aria-label={_("High Contrast")}
                 checked={highContrast}
                 onCheckedChange={(on) => updateSettings({ highContrast: Boolean(on) })}
+              />
+            </GroupedFormRowControl>
+          </GroupedFormRow>
+          <GroupedFormRow>
+            <GroupedFormRowLabel>
+              <GroupedFormRowTitle>{_("Reduce Transparency")}</GroupedFormRowTitle>
+            </GroupedFormRowLabel>
+            <GroupedFormRowControl>
+              <Switch
+                aria-label={_("Reduce Transparency")}
+                checked={!moreTransparency}
+                onCheckedChange={(on) => updateSettings({ moreTransparency: !on })}
               />
             </GroupedFormRowControl>
           </GroupedFormRow>
