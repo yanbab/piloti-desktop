@@ -260,7 +260,7 @@ theme through `data-slot`, never by editing shared classes.
 | Target | Set through |
 |---|---|
 | GTK 3 and 4 | `settings.ini`, GNOME's gsettings, a managed block in `gtk.css` |
-| Qt 5 and 6 | `qt5ct.conf`, `qt6ct.conf`, an accent palette (one the user chose stays). `QT_QPA_PLATFORMTHEME=qt5ct` is the one name both versions read; needs a new login. qt5ct and qt6ct are only suggested: without them `piloti-session` sets `QT_STYLE_OVERRIDE` (Adwaita, light or dark at login) |
+| Qt 5 and 6 | `qt5ct.conf`, `qt6ct.conf`, an accent palette (one the user chose stays). `QT_QPA_PLATFORMTHEME=qt5ct` is the one name both versions read; needs a new login. qt5ct and qt6ct are only suggested: without their plugin, `piloti-session` sets `QT_STYLE_OVERRIDE` at login and `applyTheme` hands the current one to every program the shell starts (`setLaunchEnv` in `platform/native/exec.ts`), so new Qt apps follow light/dark; running ones and the accent palette need the plugin |
 | Chromium, libadwaita, the pointer | `theme` in `domicile.json` (accent through the Settings portal, cursor) |
 | X11 | `/etc/X11/Xresources/piloti-adwaita-{light,dark}`, merged again at each switch |
 
