@@ -16,6 +16,7 @@ import { parentPath } from "@/core/ports/vfs";
 import { AlertCircleIcon, FolderIcon } from "@/ui/components/ui/symbols";
 import { isOnDrive, useDrives } from "@/ui/hooks/use-drives";
 import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
+import { groupTemplates } from "@/core/files/templates";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { useLauncherItems } from "@/ui/hooks/use-launcher-items";
 import { useInfoPane } from "@/ui/components/ui/info-pane";
@@ -764,7 +765,7 @@ export function FilesApp({
   const bgMenuElement = bgMenu ? (
     <FolderBackgroundMenu
       at={bgMenu}
-      templates={templates}
+      templates={groupTemplates(templates, templatesDir)}
       canPaste={Boolean(clipboard && clipboard.paths.length > 0)}
       onClose={() => setBgMenu(null)}
       onNewFolder={handleNewFolder}

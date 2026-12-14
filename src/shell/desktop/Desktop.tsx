@@ -86,6 +86,7 @@ import { useFileClipboard } from "@/ui/hooks/use-file-clipboard";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { listFsTemplates } from "@/platform/shared/fs-bridge";
+import { groupTemplates, templateLabel } from "@/core/files/templates";
 import { useVfsQuery } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { fadeRoot } from "@/ui/fx/boot-fade";
@@ -185,6 +186,7 @@ function DesktopSurface() {
     useVfsQuery(vfsKeys.templates(templatesDir), desktopMenuOpen ? templatesDir : null, () =>
       listFsTemplates(piloti, templatesDir),
     ).data ?? NO_TEMPLATES;
+  const templateMenu = React.useMemo(() => groupTemplates(templates, templatesDir), [templates, templatesDir]);
 
   const brightnessFilter =
     simulatedHardware && settings.brightness < 100
@@ -257,25 +259,30 @@ function DesktopSurface() {
               >
                 {_("New Text File")}
               </ContextMenuItem>
-              {templates.length > 0 && (
-                <>
-                  <ContextMenuSeparator />
-                  {templates.map((tmpl) => {
-                    const label =
-                      tmpl.name.replace(/\.[a-z0-9]+$/i, "") || tmpl.name;
-                    return (
+              {templateMenu.top.length + templateMenu.groups.length > 0 && <ContextMenuSeparator />}
+              {templateMenu.top.map((tmpl) => (
+                <ContextMenuItem
+                  key={tmpl.path}
+                  onClick={() => emitShellEvent("piloti:desktop-new-from-template", tmpl)}
+                >
+                  {_(templateLabel(tmpl.name))}
+                </ContextMenuItem>
+              ))}
+              {templateMenu.groups.map((group) => (
+                <ContextMenuSub key={group.name}>
+                  <ContextMenuSubTrigger>{_(group.name)}</ContextMenuSubTrigger>
+                  <ContextMenuSubContent className="min-w-44">
+                    {group.templates.map((tmpl) => (
                       <ContextMenuItem
                         key={tmpl.path}
-                        onClick={() =>
-                          emitShellEvent("piloti:desktop-new-from-template", tmpl)
-                        }
+                        onClick={() => emitShellEvent("piloti:desktop-new-from-template", tmpl)}
                       >
-                        {_(label)}
+                        {_(templateLabel(tmpl.name))}
                       </ContextMenuItem>
-                    );
-                  })}
-                </>
-              )}
+                    ))}
+                  </ContextMenuSubContent>
+                </ContextMenuSub>
+              ))}
             </ContextMenuSubContent>
           </ContextMenuSub>
           <ContextMenuItem
