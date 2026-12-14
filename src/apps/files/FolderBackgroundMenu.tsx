@@ -5,6 +5,7 @@ import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { templateLabel, type TemplateMenu } from "@/core/files/templates";
+import { NewFileMenuLabel } from "@/ui/components/ui/file-type-icon";
 
 export function FolderBackgroundMenu({
   at,
@@ -56,7 +57,7 @@ export function FolderBackgroundMenu({
                   "w-full text-left hover:bg-ui-menu-highlight"
                 )}
               >
-                {_("New Text File")}
+                <NewFileMenuLabel fileName="Untitled.txt" label={_("New Text File")} />
               </button>
               {templates.top.length + templates.groups.length > 0 && <div className={MENU_SEPARATOR_CLASS} />}
               {templates.top.map((tmpl) => (
@@ -125,7 +126,7 @@ function TemplateItem({ tmpl, onPick }: { tmpl: WebVfsEntry; onPick: () => void 
       onClick={onPick}
       className={cn(MENU_ITEM_CLASS, "w-full text-left hover:bg-ui-menu-highlight")}
     >
-      <span className="truncate">{_(templateLabel(tmpl.name))}</span>
+      <NewFileMenuLabel fileName={tmpl.name} label={_(templateLabel(tmpl.name))} />
     </button>
   );
 }

@@ -3,6 +3,9 @@ import type { WebVfsEntry } from "@/core/files/vfs-paths";
 /** A template's menu label: its name without the extension. */
 export const templateLabel = (name: string): string => name.replace(/\.[a-z0-9]+$/i, "") || name;
 
+/** A template's extension, dot included (`.odt`), the part its label leaves out; "" when none. */
+export const templateExtension = (name: string): string => name.slice(templateLabel(name).length);
+
 export interface TemplateMenu {
   /** Templates directly in the Templates folder. */
   top: WebVfsEntry[];

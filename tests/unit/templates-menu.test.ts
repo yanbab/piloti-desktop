@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { groupTemplates, templateLabel } from "@/core/files/templates";
+import { groupTemplates, templateExtension, templateLabel } from "@/core/files/templates";
 import type { WebVfsEntry } from "@/core/files/vfs-paths";
 
 const file = (path: string): WebVfsEntry => {
@@ -33,4 +33,11 @@ test("only one level: deeper files join the folder of the first level", () => {
 test("the label drops the extension", () => {
   expect(templateLabel("Invoice.ods")).toBe("Invoice");
   expect(templateLabel(".hidden")).toBe(".hidden");
+});
+
+test("the extension is what the label leaves out", () => {
+  expect(templateExtension("Invoice.ods")).toBe(".ods");
+  expect(templateExtension("Archive.tar.gz")).toBe(".gz");
+  expect(templateExtension("README")).toBe("");
+  expect(templateExtension(".hidden")).toBe("");
 });
