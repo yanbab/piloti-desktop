@@ -80,7 +80,7 @@ export function listMenuCommands(context: MenuCommandsContext, actions: MenuComm
   add(shell, _("Settings"), () => actions.launch("settings"), { shortcut: "Alt+," });
   add(shell, _("App Market"), () => actions.launch("applications"));
   add(_("Desktop"), _("Reload desktop"), actions.reload);
-  add(shell, _("Lock the Screen"), actions.lock, { shortcut: "⌃⌘Q" });
+  add(shell, _("Lock the Screen"), actions.lock, { shortcut: "⌘L" });
   add(shell, _("Suspend…"), () => actions.power("suspend"));
   add(shell, _("Restart…"), () => actions.power("restart"));
   add(shell, _("Turn Off…"), () => actions.power("poweroff"));

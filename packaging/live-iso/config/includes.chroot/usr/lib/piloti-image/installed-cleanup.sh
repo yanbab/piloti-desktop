@@ -54,6 +54,12 @@ dpkg-divert --local --rename --remove /usr/bin/calamares_polkit >/dev/null 2>&1 
 # 3. No live-only packages or leftovers on the installed system.
 DEBIAN_FRONTEND=noninteractive apt-get -y purge live-boot live-boot-initramfs-tools \
   live-config live-config-systemd calamares >/dev/null 2>&1 || true
+# No file server on a new desktop (gvfs keeps libsmbclient for browsing).
+for p in samba winbind; do
+  dpkg -s "$p" >/dev/null 2>&1 || continue
+  DEBIAN_FRONTEND=noninteractive apt-get -s purge "$p" | grep -E '^Remv (gvfs|piloti-desktop|domicile)' >/dev/null ||
+    DEBIAN_FRONTEND=noninteractive apt-get -y purge "$p" >/dev/null 2>&1 || true
+done
 DEBIAN_FRONTEND=noninteractive apt-get -y autoremove --purge >/dev/null 2>&1 || true
 rm -rf /etc/calamares
 # The live user does not exist on the installed system; make sure nothing keeps it.

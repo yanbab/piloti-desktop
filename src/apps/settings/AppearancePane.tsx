@@ -1,7 +1,5 @@
 import { isCloseOnLeft } from "@/ui/components/ui/window";
 import * as React from "react";
-import { SunMoonIcon } from "lucide-react";
-import { MoonIcon, SunIcon } from "@/ui/components/ui/symbols";
 import {
   GroupedForm,
   GroupedFormExpanderRow,
@@ -22,6 +20,7 @@ import {
   SelectValue,
 } from "@/ui/components/ui/select";
 import { Segmented } from "@/ui/components/ui/segmented";
+import { StyleThumbnails } from "@/ui/components/ui/style-thumbnails";
 import { Slider } from "@/ui/components/ui/slider";
 import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
@@ -77,15 +76,7 @@ export function AppearancePane() {
               <GroupedFormRowTitle>{_("Style")}</GroupedFormRowTitle>
             </GroupedFormRowLabel>
             <GroupedFormRowControl>
-              <Segmented
-                value={settings.themeMode}
-                onChange={(themeMode) => updateSettings({ themeMode })}
-                options={[
-                  { id: "system", label: _("Auto"), icon: <SunMoonIcon className="size-3.5" /> },
-                  { id: "light", label: _("Light"), icon: <SunIcon className="size-3.5" /> },
-                  { id: "dark", label: _("Dark"), icon: <MoonIcon className="size-3.5" /> },
-                ]}
-              />
+              <StyleThumbnails value={settings.themeMode} onChange={(themeMode) => updateSettings({ themeMode })} labels={{ system: _("Auto"), light: _("Light"), dark: _("Dark"), group: _("Style") }} />
             </GroupedFormRowControl>
           </GroupedFormRow>
 

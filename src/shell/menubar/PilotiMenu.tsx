@@ -94,7 +94,7 @@ export function PilotiMenu({ model }: { model: "mac" | "pc" }) {
         <MenubarItem onClick={() => lockSession()}>
           {_("Lock the Screen")}
           <MenuShortcutLabel
-            shortcut="⌃⌘Q"
+            shortcut="⌘L"
             model={model}
           />
         </MenubarItem>

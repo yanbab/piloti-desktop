@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { DesktopSettings } from "@/core/config/desktop-settings";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { Popover } from "@base-ui/react/popover";
 import { ChevronsUpDownIcon } from "lucide-react";
@@ -271,7 +272,17 @@ export function FontsPane() {
 
   const renderingPreset = inferRenderingStyle(settings);
 
+  // -webkit-font-smoothing is a macOS-only CSS property: on Linux, Chromium draws text with
+  // fontconfig and the GNOME settings, as GTK apps do. So a preset also sets those.
+  const GTK_RENDERING: Record<RenderingStylePreset, Pick<DesktopSettings, "gtkFontAntialiasing" | "gtkFontHinting">> = {
+    default: { gtkFontAntialiasing: "grayscale", gtkFontHinting: "slight" },
+    subpixel: { gtkFontAntialiasing: "rgba", gtkFontHinting: "slight" },
+    geometric: { gtkFontAntialiasing: "grayscale", gtkFontHinting: "none" },
+    darkened: { gtkFontAntialiasing: "grayscale", gtkFontHinting: "medium" },
+  };
+
   const applyRenderingPreset = (preset: RenderingStylePreset) => {
+    updateSettings(GTK_RENDERING[preset]);
     if (preset === "default") {
       updateSettings({
         cssFontSmoothing: "antialiased",

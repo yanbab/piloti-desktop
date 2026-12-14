@@ -146,7 +146,7 @@ if [ "$MODE" = check ]; then
     echo "--- What the domicile package really depends on:"
     apt-cache show domicile | grep -E "^(Version|Architecture|Depends|Recommends):" || true
     echo "--- Optional packages Piloti uses, in this suite (none = not in Debian):"
-    for p in xwayland xwayland-satellite qt5ct fonts-adwaita tecla wvkbd; do
+    for p in xwayland xwayland-satellite fonts-adwaita tecla wvkbd; do
       printf "%-20s %s\n" "$p" "$(apt-cache policy "$p" | sed -n "s/^  Candidate: //p")"
     done
     echo "--- Simulated install:"
