@@ -15,10 +15,29 @@ export XDG_CURRENT_DESKTOP="Piloti:GNOME"
 export XDG_SESSION_DESKTOP="piloti"
 export DESKTOP_SESSION="piloti"
 export XDG_SESSION_TYPE="wayland"
-# Qt apps follow qt5ct/qt6ct (Settings > Appearance). "qt5ct" is the one name both read:
-# the qt6ct plugin answers to it too, while Qt 5 finds nothing under "qt6ct" (what older
-# versions exported, still possibly in the systemd user environment).
-case "${QT_QPA_PLATFORMTHEME:-}" in ""|qt6ct) export QT_QPA_PLATFORMTHEME=qt5ct ;; esac
+# Qt apps follow qt5ct/qt6ct (Settings > Appearance) when one of them is installed
+# (a suggestion, not a dependency). "qt5ct" is the one name both read: the qt6ct plugin
+# answers to it too, while Qt 5 finds nothing under "qt6ct" (what older versions
+# exported, still possibly in the systemd user environment).
+# Without them, Qt gets the Adwaita style of the current light or dark setting, fixed
+# until the next login.
+have_qtct() {
+  for d in /usr/lib/*/qt5/plugins/platformthemes /usr/lib/*/qt6/plugins/platformthemes; do
+    for f in "$d"/libqt5ct.so "$d"/libqt6ct.so; do [ -e "$f" ] && return 0; done
+  done
+  return 1
+}
+if have_qtct; then
+  case "${QT_QPA_PLATFORMTHEME:-}" in ""|qt6ct) export QT_QPA_PLATFORMTHEME=qt5ct ;; esac
+else
+  case "${QT_QPA_PLATFORMTHEME:-}" in qt5ct|qt6ct) unset QT_QPA_PLATFORMTHEME ;; esac
+  if [ -z "${QT_STYLE_OVERRIDE:-}" ]; then
+    case "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" in
+      *prefer-dark*) export QT_STYLE_OVERRIDE=adwaita-dark ;;
+      *) export QT_STYLE_OVERRIDE=adwaita ;;
+    esac
+  fi
+fi
 # Workaround until Domicile's settings portal publishes icon-theme (report
 # domicile-settings-portal-icon-theme.md): GTK 4 apps ask the portal first, get no icon theme and fall
 # back to hicolor. Without portals they read ~/.config/gtk-4.0/settings.ini (written by

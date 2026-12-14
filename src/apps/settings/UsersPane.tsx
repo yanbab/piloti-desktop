@@ -10,7 +10,9 @@ import {
   GroupedFormSection,
   GroupedFormSectionTitle,
 } from "@/ui/components/ui/grouped-form";
+import { PlusIcon } from "lucide-react";
 import { Button } from "@/ui/components/ui/button";
+import { HeaderBar } from "@/ui/components/elements/header-bar";
 import { Input } from "@/ui/components/ui/input";
 import { Switch } from "@/ui/components/ui/switch";
 import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
@@ -166,7 +168,21 @@ export function UsersPane() {
         </GroupedFormGroup>
       </GroupedFormSection>
 
-      <GroupedFormSection>
+      <HeaderBar.Portal>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="size-7 p-0"
+          title={_("Add user…")}
+          aria-label={_("Add user…")}
+          aria-pressed={adding}
+          onClick={() => setAdding(true)}
+        >
+          <PlusIcon className="size-3.5" />
+        </Button>
+      </HeaderBar.Portal>
+
+      {(adding || error) && <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Add user")}</GroupedFormSectionTitle>
         <GroupedFormGroup>
           {adding ? (
@@ -206,22 +222,14 @@ export function UsersPane() {
                 </GroupedFormRowControl>
               </GroupedFormRow>
             </>
-          ) : (
-            <GroupedFormRow>
-              <GroupedFormRowControl>
-                <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-                  {_("Add user…")}
-                </Button>
-              </GroupedFormRowControl>
-            </GroupedFormRow>
-          )}
+          ) : null}
           {error && (
             <GroupedFormRow>
               <GroupedFormRowDescription>{error}</GroupedFormRowDescription>
             </GroupedFormRow>
           )}
         </GroupedFormGroup>
-      </GroupedFormSection>
+      </GroupedFormSection>}
 
       {pictureFor && (
         <FilePathDialog

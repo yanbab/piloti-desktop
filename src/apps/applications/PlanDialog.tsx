@@ -50,8 +50,12 @@ function description({ action, plan, source }: PlanRequest): string {
       ? _("This package will be removed from your computer.")
       : _("This application will be removed from your computer.");
   }
+  // A catalog install whose plan lists nothing is not "nothing to change": the plan is a
+  // preview, and the install itself fetches whatever is missing.
   if (source.catalog && action.kind === "install") {
-    return _("This application requires additional platform runtimes to be downloaded.");
+    return plan.changes.length > 0
+      ? _("This application requires additional platform runtimes to be downloaded.")
+      : _("This application will be installed.");
   }
   if (plan.changes.length === 0) return action.kind === "install-file" ? _("This file will be installed.") : _("Nothing to change.");
   return plan.downloadSize
@@ -74,7 +78,8 @@ export function PlanDialog({
   const { source, action, plan } = request;
   const [alsoData, setAlsoData] = React.useState(deleteData);
   const removing = action.kind === "remove";
-  const nothing = Boolean(plan && plan.changes.length === 0 && action.kind !== "install-file" && !removing);
+  const catalogInstall = source.catalog && action.kind === "install";
+  const nothing = Boolean(plan && plan.changes.length === 0 && action.kind !== "install-file" && !removing && !catalogInstall);
   const refused = Boolean(plan?.error || plan?.essential.length || nothing);
   // A removal of the one thing named needs no list.
   const showList = plan && !refused && plan.changes.length > (removing ? 1 : 0);

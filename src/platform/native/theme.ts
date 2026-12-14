@@ -2,7 +2,7 @@ import { readHostText, warnIfFailed } from "@/core/files/host-result";
 import type { Piloti } from "@/platform/shared/piloti";
 import { createThemeApplier, type ThemeApplier, type ThemeHost, type ThemeSpec } from "@/core/theme";
 import { setRootColorScheme } from "@/platform/shared/system-commands";
-import { runText } from "./exec";
+import { runText, setLaunchEnv } from "./exec";
 import { refreshXresources } from "./xwayland";
 
 const STYLE_DIRS = {
@@ -16,6 +16,13 @@ const STYLE_DIRS = {
  * that do (without it `runText` returned nothing, so Qt always got Fusion).
  */
 export const qtStylePluginProbe = (dirs: string): string[] => ["sh", "-c", `ls ${dirs} 2>/dev/null; true`];
+
+/** The qt5ct and qt6ct platform theme plugins (`libqt5ct.so`, `libqt6ct.so`). */
+export const qtPlatformThemeProbe = (): string[] => [
+  "sh",
+  "-c",
+  "ls /usr/lib/*/qt5/plugins/platformthemes /usr/lib/*/qt6/plugins/platformthemes /usr/lib/qt5/plugins/platformthemes /usr/lib/qt6/plugins/platformthemes /usr/lib64/qt5/plugins/platformthemes /usr/lib64/qt6/plugins/platformthemes 2>/dev/null; true",
+];
 
 /** `gsettings get` prints GVariant text: `'Adwaita'`. */
 function unquote(raw: string): string {
@@ -46,6 +53,10 @@ function nativeThemeHost(piloti: Piloti): ThemeHost {
       const out = await runText(piloti, qtStylePluginProbe(STYLE_DIRS[version]));
       return Boolean(out && /(?:lib)?adwaita\.so/.test(out));
     },
+    async qtPlatformThemeInstalled() {
+      const out = await runText(piloti, qtPlatformThemeProbe());
+      return Boolean(out && /libqt[56]ct\.so/.test(out));
+    },
   };
 }
 
@@ -65,6 +76,8 @@ export async function applyTheme(piloti: Piloti, spec: ThemeSpec): Promise<void>
     appliers.set(piloti, applier);
   }
   const { changed, warnings } = await applier.apply(spec);
+  // Programs started from now on get the Qt style of this theme.
+  setLaunchEnv(applier.getLaunchEnv());
   // X11 programs started after a light/dark switch read the matching resources.
   if (changed.includes("org.gnome.desktop.interface color-scheme")) await refreshXresources(piloti);
   if (spec.syncSystem && rootSchemes.get(piloti) !== spec.scheme) {

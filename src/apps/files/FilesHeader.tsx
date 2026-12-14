@@ -19,6 +19,14 @@ import { InfoPaneToggle, type useInfoPane } from "@/ui/components/ui/info-pane";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, FolderIcon, LayoutGridIcon, ListIcon, Trash2Icon } from "@/ui/components/ui/symbols";
 
+// Back and Forward are a pair: go-previous and go-next. ChevronRightIcon is the tree's pan-end, another shape.
+const BackIcon = ({ className }: { className?: string }) => (
+  <SymbolicIcon name="go-previous" fallback={ChevronLeftIcon} className={className} />
+);
+const ForwardIcon = ({ className }: { className?: string }) => (
+  <SymbolicIcon name="go-next" fallback={ChevronRightIcon} className={className} />
+);
+
 export interface FilesHeaderProps {
   windowId?: string;
   title: string;
@@ -72,13 +80,13 @@ export function FilesHeader({
     <HeaderBar className="[&>[data-slot=header-bar-start]]:flex-1">
       <HeaderBar.Start>
         <HeaderButton
-          icon={ChevronLeftIcon}
+          icon={BackIcon}
           label={_("Back")}
           disabled={!canGoBack}
           onClick={() => onNavigate(-1)}
         />
         <HeaderButton
-          icon={ChevronRightIcon}
+          icon={ForwardIcon}
           label={_("Forward")}
           disabled={!canGoForward}
           onClick={() => onNavigate(1)}

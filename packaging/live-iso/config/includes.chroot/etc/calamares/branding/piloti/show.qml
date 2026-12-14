@@ -5,6 +5,9 @@ import calamares.slideshow 1.0
 
 Presentation {
     id: presentation
+    // Without this the install stays on the first slide.
+    autoAdvance: true
+    duration: 12000
     property string lang: Qt.locale().name.substring(0, 2)
 
     // English text -> { fr, es }

@@ -413,7 +413,7 @@ function WorkspaceOverview() {
               }}
               className={cn(
                 "group absolute flex cursor-default flex-col items-center rounded-[10px] ring-2 ring-transparent outline-none select-none",
-                settled && overviewOpen && "hover-fill:ring-white/85 focus-visible:ring-ui-accent",
+                settled && overviewOpen && "hover-fill:ring-white/85 focus-visible:ring-ui-accent/60",
               )}
             >
               <HoverCloseButton
