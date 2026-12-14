@@ -272,6 +272,11 @@
   font-size: var(--ui-font-body);
 }
 
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"]:not([data-selected]):not([data-slot="sidebar-item-group"][data-selected] *) > .ui-sidebar-icon {
+  color: var(--ui-accent);
+  opacity: 1;
+}
+
 /* Collapsed: centred in the 26px item, so icons stay where they were. */
 :root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-compact] {
   padding-inline: 0;
@@ -386,7 +391,8 @@
 }
 
 :root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is([data-highlighted], [data-popup-open], :hover) :is([data-slot$="-shortcut"], [data-slot$="-badge"]),
-:root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-selected] * {
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-selected] *,
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"][data-selected] * {
   color: inherit;
 }
 
