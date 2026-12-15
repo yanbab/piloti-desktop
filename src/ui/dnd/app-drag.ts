@@ -150,8 +150,10 @@ export function followAppDrag(
     // The app hides the items and its own ghost: from here this one is the drag.
     tell({ state: "outside" });
   };
-  const askLook = () => {
+  const started = performance.now();
+  const askLook = (why: string) => {
     if (ready) return;
+    console.debug(`[app-drag] no window picture (${why}, ${Math.round(performance.now() - started)} ms): the app draws the ghost`);
     ready = true;
     tell({ state: "look" });
     reveal();
@@ -224,22 +226,22 @@ export function followAppDrag(
   const cells = layout?.cells;
   const press = layout?.press;
   if (windowPicture && cells && press) {
-    const timer = window.setTimeout(askLook, PICTURE_WAIT_MS);
+    const timer = window.setTimeout(() => askLook("too slow"), PICTURE_WAIT_MS);
     void windowPicture()
       .then((url) => (url && !ready ? cutOut(url, frame, cells, press) : null))
       .then(
         (cut) => {
           if (ready) return;
           window.clearTimeout(timer);
-          if (!cut) return askLook();
+          if (!cut) return askLook("none");
           setPixels(cut);
           ready = true;
           reveal();
         },
-        () => askLook(),
+        (error: unknown) => askLook(String(error)),
       );
   } else {
-    askLook();
+    askLook(!windowPicture ? "no window" : "no cells");
   }
   const setLook = (nextIcon: string | undefined, nextLayout: DragGhostLayout | undefined) => {
     if (nextLayout?.picture) setPicture(nextLayout.picture);

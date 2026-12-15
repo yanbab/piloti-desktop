@@ -89,7 +89,20 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout; lookOnly?: true }
+  | {
+      do: "drag-items";
+      paths: string[];
+      icon?: string;
+      appNames?: string[];
+      ghost?: DragGhostLayout;
+      lookOnly?: true;
+      /**
+       * Which drag of the window this is (counted from 1); its end (no paths)
+       * carries the same. Requests can arrive out of order: a drag the shell
+       * hears of after its end is not followed.
+       */
+      seq?: number;
+    }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -315,6 +328,7 @@ export function parseRequestWords(
           ...(ghost ? { ghost } : null),
           // Only the look of the drag in progress, drawn late: never starts one.
           ...(request.lookOnly === true ? { lookOnly: true as const } : null),
+          ...(typeof request.seq === "number" && Number.isSafeInteger(request.seq) && request.seq > 0 ? { seq: request.seq } : null),
         };
       }
       case "call": {

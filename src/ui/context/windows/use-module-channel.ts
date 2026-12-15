@@ -143,7 +143,10 @@ export function useModuleChannel(
           if (request.do === "drop-items") {
             if (view) dropFromApp(pilotiRef.current, view, request);
           } else if (request.paths.length === 0 || !view) {
+            if (request.seq) endedDrags.set(id, Math.max(request.seq, endedDrags.get(id) ?? 0));
             endAppDrag(id);
+          } else if (!request.lookOnly && request.seq && request.seq <= (endedDrags.get(id) ?? 0)) {
+            // Already ended: its end came first.
           } else {
             const piloti = pilotiRef.current;
             const browserWindow = win.browserWindowId;
@@ -219,6 +222,9 @@ export function useModuleChannel(
 }
 
 /** A browser window's page as the compositor last drew it (a PNG `data:` URL), or null. */
+/** The last drag each module window ended (`seq`). */
+const endedDrags = new Map<string, number>();
+
 async function windowPicture(piloti: Piloti, browserWindowId: string): Promise<string | null> {
   const result = await piloti.capture.preview(PreviewedWindow.Browser(browserWindowId));
   return result.match({ Ok: (url) => url, Err: () => null });

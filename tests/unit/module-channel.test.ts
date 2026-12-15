@@ -157,6 +157,9 @@ describe("module channel", () => {
       ghost: { icon: { x: 0, y: 0, size: 64 } },
     });
     expect(read({ do: "drag-items", paths: ["/a"], ghost: { icon: { x: 0, y: 0, size: 1e9 } } })).toEqual({ do: "drag-items", paths: ["/a"] });
+    // Which drag it is, so a late start after its end is not followed.
+    expect(read({ do: "drag-items", paths: ["/a"], seq: 4 })).toEqual({ do: "drag-items", paths: ["/a"], seq: 4 });
+    expect(read({ do: "drag-items", paths: ["/a"], seq: -1 })).toEqual({ do: "drag-items", paths: ["/a"] });
     // The items' cells and the press, for the shell to cut them out of the window's picture.
     const cells = [{ x: 10, y: 20, width: 100, height: 90 }];
     expect(read({ do: "drag-items", paths: ["/a"], ghost: { ...ghost, cells, press: { x: 40, y: 50 } } })).toEqual({

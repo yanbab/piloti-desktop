@@ -1039,8 +1039,9 @@ export function FilesApp({
           text={
             isReading
               ? null
-              : selectedIds.length > 0
-                ? _("%d selected", selectedIds.length)
+              : selectedItems.length > 0
+                ? // Those still here: items moved away leave the selection.
+                  _("%d selected", selectedItems.length)
                 : itemCount(shownItems.length)
           }
           zoom={activeZoomIndex}

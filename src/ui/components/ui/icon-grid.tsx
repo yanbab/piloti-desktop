@@ -214,7 +214,7 @@ export function IconGrid({
   const host = useFilesHost();
   const settings = host.useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
   const { realFilesystem } = useCapabilities();
-  const { getAppIconUrl, ensureWaylandIcons, xdgUserDirs } = host.useApps();
+  const { getAppIconUrl, ensureWaylandIcons, iconLoading, xdgUserDirs } = host.useApps();
   React.useEffect(() => ensureWaylandIcons(THEME_EMBLEMS), [ensureWaylandIcons]);
   const { windows } = host.useWindows();
   const openFolderPaths = useOpenFolderPaths();
@@ -523,9 +523,17 @@ export function IconGrid({
     const loading = buttons.flatMap((btn) =>
       btn ? [...btn.querySelectorAll("img")].filter((img) => !img.complete) : [],
     );
-    const unresolved = arrived.some(
-      (item) => item.kind !== "directory" && Boolean(item.iconCandidates?.length) && !resolveItemIconUrl(item),
-    );
+    // An icon still to come before the one shown (`text-x-generic` drawn
+    // while `text-plain` loads): it would change under the user's eyes.
+    const unresolved = arrived.some((item) => {
+      if (item.kind === "directory" || !item.iconCandidates?.length) return false;
+      const shown = resolveItemIconUrl(item);
+      for (const name of item.iconCandidates) {
+        if (getAppIconUrl(name) === shown && shown) return false;
+        if (iconLoading?.(name)) return true;
+      }
+      return !shown;
+    });
     const waited = performance.now() - arrival.since;
     if ((unresolved || loading.length > 0 || buttons.includes(undefined)) && waited < ARRIVAL_ICON_WAIT_MS) {
       for (const btn of buttons) if (btn) btn.style.opacity = "0";
@@ -985,7 +993,9 @@ export function IconGrid({
     if (!isDragStarted || !appDrag) return;
     return appDrag.watch((event) => {
       const { state } = event;
-      if (dragRef.current) shellOwnsRef.current = true;
+      // The shell sees the pointer: from here the release is its own. Not on
+      // `look`, sent before it does: released by then, this drag ends here.
+      if (dragRef.current && state !== "look") shellOwnsRef.current = true;
       if (state === "outside") {
         setDragAway(true);
         return;

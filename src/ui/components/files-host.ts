@@ -22,6 +22,8 @@ export interface FilesApps {
   getAppIconUrl: (appIdOrName: string | undefined) => string | undefined;
   /** Loads the icons of these apps, if not yet. */
   ensureWaylandIcons: (ids: readonly string[]) => void;
+  /** Whether the icon named `id` may still come (not asked for, or loading). */
+  iconLoading?: (id: string) => boolean;
   xdgUserDirs: XdgUserDir[];
 }
 
