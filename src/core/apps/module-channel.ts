@@ -67,7 +67,17 @@ export interface DragGhostLayout {
    * `x`, `y` from the pointer: shown as it is, emblems and badges included.
    */
   picture?: { url: string; x: number; y: number; width: number; height: number };
+  /**
+   * Where the dragged items are drawn in the app's page, and the press, in
+   * its coordinates: the shell cuts them out of the window's own picture
+   * (Domicile's `previewWindow`), pixel for pixel.
+   */
+  cells?: Array<{ x: number; y: number; width: number; height: number }>;
+  press?: { x: number; y: number };
 }
+
+/** Most dragged items the shell cuts out of the window's picture. */
+export const MAX_GHOST_CELLS = 32;
 
 export type ModuleRequest =
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
@@ -101,7 +111,9 @@ export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
- * came from, that it draws it now (`outside`) and that it is over (`ended`);
+ * came from, that it draws it now (`outside`: the app hides the items and its
+ * own ghost), that it could not take the window's picture and wants the
+ * app's drawing of it (`look`), and that it is over (`ended`);
  * to a module window under the pointer, where it is (`over`, in the window's
  * coordinates), that it left (`leave`), and where it was dropped (`drop`).
  * The app the drag came from hears those over its own window too, `self`:
@@ -109,6 +121,7 @@ export type WindowAction = (typeof WINDOW_ACTIONS)[number];
  */
 export type AppDragEvent =
   | { state: "outside" }
+  | { state: "look" }
   /** `moved`: the items left the app's folder (it hides them until they are gone). */
   | { state: "ended"; moved?: boolean }
   | { state: "over"; paths: string[]; x: number; y: number; copy?: boolean; self?: true }
@@ -130,6 +143,15 @@ function parseGhostLayout(value: unknown): DragGhostLayout | undefined {
     cell?: Record<string, unknown>;
   };
   const url = picture?.url;
+  const { cells, press } = v as { cells?: unknown; press?: Record<string, unknown> };
+  const rects =
+    Array.isArray(cells) && cells.length > 0 && cells.length <= MAX_GHOST_CELLS
+      ? cells.flatMap((c: Record<string, unknown> | null) =>
+          c && ok(c.x) && ok(c.y) && ok(c.width, 1) && ok(c.height, 1)
+            ? [{ x: c.x, y: c.y, width: c.width, height: c.height }]
+            : [],
+        )
+      : [];
   return {
     icon: { x: icon.x, y: icon.y, size: icon.size },
     ...(label && ok(label.x) && ok(label.y) && ok(label.width, 1) ? { label: { x: label.x, y: label.y, width: label.width } } : null),
@@ -141,6 +163,7 @@ function parseGhostLayout(value: unknown): DragGhostLayout | undefined {
     ok(picture.x) && ok(picture.y) && ok(picture.width, 1) && ok(picture.height, 1)
       ? { picture: { url, x: picture.x, y: picture.y, width: picture.width, height: picture.height } }
       : null),
+    ...(rects.length > 0 && press && ok(press.x) && ok(press.y) ? { cells: rects, press: { x: press.x, y: press.y } } : null),
   };
 }
 
@@ -162,6 +185,8 @@ export function parseAppDragEvent(value: unknown): AppDragEvent | null {
       return v.moved === true ? { state: "ended", moved: true } : { state: "ended" };
     case "outside":
       return { state: "outside" };
+    case "look":
+      return { state: "look" };
     case "leave":
       return v.self === true ? { state: "leave", self: true } : { state: "leave" };
     case "over":

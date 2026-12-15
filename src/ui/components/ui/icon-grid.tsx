@@ -2,6 +2,7 @@ import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { startPointerDrag, swallowClickAfterDrag } from "@/ui/dnd/pointer-drag";
 import { findArrival, takeArrival } from "@/ui/dnd/arrivals";
+import { MAX_GHOST_CELLS } from "@/core/apps/module-channel";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -343,6 +344,8 @@ export function IconGrid({
   // alone moves, drops and ends it. On Linux the press's window still gets the
   // pointer until the release (Wayland's implicit grab), so ours is ignored.
   const shellOwnsRef = React.useRef(false);
+  /** Sends the shell our drawing of the ghost, when it asks (`look`). */
+  const sendLookRef = React.useRef<(() => void) | null>(null);
   const pendingSettleRef = React.useRef<{
     ids: Set<string>;
     oldCoords: Record<string, GridCoord>;
@@ -658,6 +661,7 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
+  const shellDraws = Boolean(host.appDrag);
   // Items whose ghost is flying back: they show once it lands, not twice meanwhile.
   const [returning, setReturning] = React.useState<ReadonlySet<string>>(new Set());
   React.useEffect(() => {
@@ -666,8 +670,9 @@ export function IconGrid({
     return () => window.clearTimeout(timer);
   }, [returning]);
   React.useEffect(() => {
-    if (ghostRef.current) ghostRef.current.style.opacity = dragAway ? "0" : "";
-  }, [dragAway]);
+    // The shell draws a module's drag: ours only flies back (`endDrag`).
+    if (ghostRef.current) ghostRef.current.style.opacity = dragAway || shellDraws ? "0" : "";
+  }, [dragAway, shellDraws]);
 
   const isDragStarted = Boolean(drag);
   /** Where the drag is, from the pointer here or from the shell once it owns the drag (`over`). */
@@ -820,35 +825,46 @@ export function IconGrid({
       ghostRef.current = el;
     }
     if (host.appDrag) {
+      // The shell draws this drag (Folders on its own). It cuts the items out
+      // of this window's picture as it is on screen, so they stay drawn here,
+      // untouched, until it says it has them (`outside`); ours stays unseen.
+      if (ghostRef.current) ghostRef.current.style.opacity = "0";
       const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
       const node = itemRefs.current.get(id);
       const { report, reportLook } = host.appDrag;
-      const layout = ghostLayout(node, { x: press.clientX, y: press.clientY });
+      const cells = ids.flatMap((i) => {
+        const r = itemRefs.current.get(i)?.getBoundingClientRect();
+        return r && r.width > 0 && r.height > 0 ? [{ x: r.left, y: r.top, width: r.width, height: r.height }] : [];
+      });
+      const base = ghostLayout(node, { x: press.clientX, y: press.clientY });
+      const layout = base && cells.length > 0
+        ? { ...base, cells: cells.slice(0, MAX_GHOST_CELLS), press: { x: press.clientX, y: press.clientY } }
+        : base;
       const icon = iconSnapshot(node);
       report(payload.paths, icon, payload.appNames, layout);
-      // Then the ghost exactly as drawn here (emblems, badges, the animation's
-      // frame, the other selected items), once this frame is out: the shell
-      // shows that picture instead of its own drawing, long before the
-      // pointer leaves the window.
+      // Only if the shell cannot take that picture (the demo): the ghost as
+      // drawn here (emblems, badges, the other selected items), rebuilt.
       const ghost = ghostRef.current;
       const still = () => dragRef.current?.itemId === id && ghostRef.current === ghost;
-      if (reportLook && ghost && rect) {
-        requestAnimationFrame(() =>
-          window.setTimeout(() => {
-            if (!still()) return;
-            const drawn = ghostPicture(ghost);
-            if (drawn && layout) {
-              const picture = { ...drawn, x: rect.left - press.clientX + drawn.x, y: rect.top - press.clientY + drawn.y };
-              reportLook(payload.paths, { ghost: { ...layout, picture } });
-            } else if (!icon) {
-              // Too big to send as it is (a Lottie folder, a theme's SVG): its icon alone, drawn into a PNG.
-              void iconPicture(node).then((url) => {
-                if (url && still()) reportLook(payload.paths, { icon: url });
-              });
+      sendLookRef.current =
+        reportLook && ghost && rect
+          ? () => {
+              sendLookRef.current = null;
+              if (!still()) return;
+              ghost.style.opacity = "";
+              const drawn = ghostPicture(ghost);
+              ghost.style.opacity = "0";
+              if (drawn && layout) {
+                const picture = { ...drawn, x: rect.left - press.clientX + drawn.x, y: rect.top - press.clientY + drawn.y };
+                reportLook(payload.paths, { ghost: { ...layout, picture } });
+              } else if (!icon) {
+                // Too big to send as it is (a Lottie folder, a theme's SVG): its icon alone, drawn into a PNG.
+                void iconPicture(node).then((url) => {
+                  if (url && still()) reportLook(payload.paths, { icon: url });
+                });
+              }
             }
-          }, 0),
-        );
-      }
+          : null;
     }
     setDrag({
       itemId: id,
@@ -867,6 +883,7 @@ export function IconGrid({
 
   const endDrag = (commit: boolean, flyBack = true) => {
     shellOwnsRef.current = false;
+    sendLookRef.current = null;
     stopPointerRef.current?.();
     stopPointerRef.current = null;
     const cur = dragRef.current;
@@ -971,6 +988,10 @@ export function IconGrid({
       if (dragRef.current) shellOwnsRef.current = true;
       if (state === "outside") {
         setDragAway(true);
+        return;
+      }
+      if (state === "look") {
+        sendLookRef.current?.();
         return;
       }
       // Our own drag over our window, as the shell sees it now that it owns
@@ -1288,7 +1309,7 @@ export function IconGrid({
     const selected = selectedSet.has(item.id);
     const isCut = Boolean(cutPaths?.has(item.path));
     const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
+    const isDragging = (Boolean(draggedIdSet?.has(item.id)) && (dragAway || !host.appDrag)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };
@@ -1713,7 +1734,7 @@ export function IconGrid({
   // Handlers read what changes often through `L`, so they are never stale.
   const L = latestRef;
   const renderGridItem = (item: IconGridItem) => {
-    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
+    const isDragging = (Boolean(draggedIdSet?.has(item.id)) && (dragAway || !host.appDrag)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };

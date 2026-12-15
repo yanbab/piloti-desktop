@@ -22,6 +22,8 @@ import { awaitArrival } from "@/ui/dnd/arrivals";
 
 /** Longest the ghost waits, after a drop in the app it came from, for the app to draw it. */
 const SELF_DROP_WAIT_MS = 500;
+/** Longest the drag waits for the window's picture before it asks the app to draw its ghost. */
+const PICTURE_WAIT_MS = 300;
 
 interface AppDrag {
   source: string;
@@ -54,7 +56,10 @@ function moduleAt(x: number, y: number, paths: readonly string[]): { instance: s
 /**
  * Follows the drag of `paths` that `source` (its window id) reports, over
  * `frame`, its view. `tell` reaches that app: what the shell did with the
- * drag, and the drag over its own window.
+ * drag, and the drag over its own window. `windowPicture` is the window as
+ * it is on screen (a PNG `data:` URL, Domicile's `previewWindow`): the
+ * ghost is the dragged items cut out of it, pixel for pixel. Without it, or
+ * while it does not come, the app is asked for its own drawing (`look`).
  */
 export function followAppDrag(
   piloti: Piloti,
@@ -62,6 +67,7 @@ export function followAppDrag(
   frame: Element,
   drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout; lookOnly?: boolean },
   tell: (event: AppDragEvent) => void,
+  windowPicture?: () => Promise<string | null>,
 ): void {
   const { icon, appNames, ghost: layout } = drag;
   const paths = [...drag.paths];
@@ -72,7 +78,7 @@ export function followAppDrag(
   current?.stop();
   if (paths.length === 0) return;
   const items = pathItems(paths, appNames);
-  const { ghost, setIcon, setPicture } = makeGhost(items[0]!.name, items.length, icon, layout);
+  const { ghost, setIcon, setPicture, setPixels } = makeGhost(items[0]!.name, items.length, icon, layout);
   // From now on the pointer is the shell's, wherever it is.
   const layer = document.createElement("div");
   layer.dataset.dragLayer = "";
@@ -80,6 +86,9 @@ export function followAppDrag(
   document.body.appendChild(layer);
   const own = frame.closest("[data-window-id]") ?? frame;
   let shown = false;
+  /** The ghost has its look: the window's pixels, or the app was asked for its drawing. */
+  let ready = false;
+  let movedYet = false;
   let frameId = 0;
   let last = { x: 0, y: 0, copy: false };
   /** The window under the drag that was told so: `source` for the app's own. */
@@ -130,13 +139,22 @@ export function followAppDrag(
     last = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
     // The ghost follows on this move; what is under it is looked up once a frame.
     ghost.style.transform = `translate3d(${last.x}px, ${last.y}px, 0)`;
-    if (!shown) {
-      shown = true;
-      ghost.style.visibility = "";
-      // The app hides its own ghost: from here this one is the drag.
-      tell({ state: "outside" });
-    }
+    movedYet = true;
+    reveal();
     frameId ||= requestAnimationFrame(place);
+  };
+  const reveal = () => {
+    if (shown || !ready || !movedYet || current?.source !== source) return;
+    shown = true;
+    ghost.style.visibility = "";
+    // The app hides the items and its own ghost: from here this one is the drag.
+    tell({ state: "outside" });
+  };
+  const askLook = () => {
+    if (ready) return;
+    ready = true;
+    tell({ state: "look" });
+    reveal();
   };
   const onUp = (e: PointerEvent) => {
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
@@ -203,6 +221,26 @@ export function followAppDrag(
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
+  const cells = layout?.cells;
+  const press = layout?.press;
+  if (windowPicture && cells && press) {
+    const timer = window.setTimeout(askLook, PICTURE_WAIT_MS);
+    void windowPicture()
+      .then((url) => (url && !ready ? cutOut(url, frame, cells, press) : null))
+      .then(
+        (cut) => {
+          if (ready) return;
+          window.clearTimeout(timer);
+          if (!cut) return askLook();
+          setPixels(cut);
+          ready = true;
+          reveal();
+        },
+        () => askLook(),
+      );
+  } else {
+    askLook();
+  }
   const setLook = (nextIcon: string | undefined, nextLayout: DragGhostLayout | undefined) => {
     if (nextLayout?.picture) setPicture(nextLayout.picture);
     else if (nextIcon) setIcon(nextIcon);
@@ -240,6 +278,7 @@ function makeGhost(
   ghost: HTMLElement;
   setIcon: (url: string) => void;
   setPicture: (picture: NonNullable<DragGhostLayout["picture"]>) => void;
+  setPixels: (cut: HTMLCanvasElement) => void;
 } {
   const iconBox = layout?.icon ?? { x: -32, y: -40, size: 64 };
   const labelBox = layout?.label ?? { x: -56, y: iconBox.y + iconBox.size + 4, width: 112 };
@@ -295,6 +334,7 @@ function makeGhost(
     next.src = picture.url;
     void next.decode().then(
       () => {
+        if (exact) return;
         drawn = true;
         body.replaceChildren(next);
       },
@@ -304,6 +344,49 @@ function makeGhost(
   const setIconUnlessDrawn = (url: string) => {
     if (!drawn) setIcon(url);
   };
+  /** The items cut out of the window's picture: nothing else replaces them. */
+  let exact = false;
+  const setPixels = (cut: HTMLCanvasElement) => {
+    exact = true;
+    drawn = true;
+    body.replaceChildren(cut);
+  };
+  const setPictureUnlessExact = (picture: NonNullable<DragGhostLayout["picture"]>) => {
+    if (!exact) setPicture(picture);
+  };
   if (layout?.picture) setPicture(layout.picture);
-  return { ghost, setIcon: setIconUnlessDrawn, setPicture };
+  return { ghost, setIcon: setIconUnlessDrawn, setPicture: setPictureUnlessExact, setPixels };
+}
+
+/**
+ * The dragged items cut out of their window's picture (`url`, as the
+ * compositor last drew it), placed around the pointer as they were around
+ * the press: one canvas, at the screen's pixel density.
+ */
+async function cutOut(
+  url: string,
+  frame: Element,
+  cells: NonNullable<DragGhostLayout["cells"]>,
+  press: { x: number; y: number },
+): Promise<HTMLCanvasElement | null> {
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  const view = frame.getBoundingClientRect();
+  const scale = view.width > 0 ? picture.naturalWidth / view.width : 0;
+  if (!(scale > 0)) return null;
+  const left = Math.min(...cells.map((c) => c.x));
+  const top = Math.min(...cells.map((c) => c.y));
+  const width = Math.max(...cells.map((c) => c.x + c.width)) - left;
+  const height = Math.max(...cells.map((c) => c.y + c.height)) - top;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  for (const c of cells) {
+    ctx.drawImage(picture, c.x * scale, c.y * scale, c.width * scale, c.height * scale, (c.x - left) * scale, (c.y - top) * scale, c.width * scale, c.height * scale);
+  }
+  canvas.style.cssText = `position:absolute;left:${left - press.x}px;top:${top - press.y}px;width:${width}px;height:${height}px;max-width:none`;
+  return canvas;
 }

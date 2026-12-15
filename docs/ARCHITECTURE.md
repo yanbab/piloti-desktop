@@ -159,13 +159,15 @@ shell owns a module's drag as a compositor does (or as it moves a window): as so
 it (`drag-items`), a layer over the screen takes the pointer and the shell moves the ghost, lights its
 targets and tells the window under the pointer where the drag is (`over`, `leave`, `drop`) at every
 frame (`ui/dnd/app-drag.ts`). The module the drag came from hears the same over its own window, marked
-`self`: its grid moves neighbours aside and drops in itself from them. The module hides its ghost on
-`outside`, the shell's first move: both are in the same place, and an overlap does not show where a
-gap blinks. The module sends where its ghost sits around the pointer (`ghost`), then, once its first
-frame is out, its ghost as drawn (`ghostPicture`: a clone with its computed styles in an SVG
-`foreignObject`, styles kept only where they differ from a bare element's in a shadow root), which the
-shell shows (`lookOnly`). Dropped into a folder, the shell's ghost stays until that folder's grid shows
-the items, which start from it, selected (`ui/dnd/arrivals.ts`); dropped in the module it came from,
+`self`: its grid moves neighbours aside and drops in itself from them; on Linux it also still gets the
+pointer until the release (Wayland's implicit grab) and ignores it, so only the shell ends the drag. The
+ghost is the items as already drawn: the shell takes the window's picture from the compositor
+(`previewWindow`) and cuts out the cells the module sent (`ghost.cells`, `ghost.press`). The module
+leaves the items drawn, untouched, until the shell has them and shows its ghost (`outside`), then hides
+them. Without that picture within 300 ms (the demo), the shell asks for the module's drawing (`look`):
+`ghostPicture`, a clone with its computed styles in an SVG `foreignObject`. Dropped into a folder, the
+shell's ghost stays until that folder's grid shows the items with their icons decoded (not the blank
+sheet), which then start from it, selected (`ui/dnd/arrivals.ts`); dropped in the module it came from,
 until that module ended its drag. Folders stays a module: in the shell (tried 2026-12-15), scrolling a
 big folder made the whole desktop stutter. The demo runs apps in frames with `?isolate=files` (or
 `?isolate` for all): the frame sends its drag's moves to the page as Domicile would (`frameDragHandoff`).

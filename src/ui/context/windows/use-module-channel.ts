@@ -1,6 +1,7 @@
 /** The shell's side of its app module windows: menus, size, and what they watch. */
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
+import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
 import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import * as React from "react";
@@ -145,8 +146,14 @@ export function useModuleChannel(
             endAppDrag(id);
           } else {
             const piloti = pilotiRef.current;
-            followAppDrag(piloti, id, view, request, (event) =>
-              sendToModule(piloti, { to: id, type: "drag", ...event }),
+            const browserWindow = win.browserWindowId;
+            followAppDrag(
+              piloti,
+              id,
+              view,
+              request,
+              (event) => sendToModule(piloti, { to: id, type: "drag", ...event }),
+              browserWindow ? () => windowPicture(piloti, browserWindow) : undefined,
             );
           }
           return;
@@ -209,4 +216,10 @@ export function useModuleChannel(
     },
     [],
   );
+}
+
+/** A browser window's page as the compositor last drew it (a PNG `data:` URL), or null. */
+async function windowPicture(piloti: Piloti, browserWindowId: string): Promise<string | null> {
+  const result = await piloti.capture.preview(PreviewedWindow.Browser(browserWindowId));
+  return result.match({ Ok: (url) => url, Err: () => null });
 }
