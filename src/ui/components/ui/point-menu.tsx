@@ -214,7 +214,7 @@ export function PointSubmenu({ label, children }: { label: string; children: Rea
         <ChevronRightIcon className="size-3.5" strokeWidth={2.25} />
       </button>
       {open && (
-        <div ref={popupRef} role="menu" className={cn(MENU_POPUP_CLASS, "absolute z-10 w-max min-w-44")}>
+        <div ref={popupRef} role="menu" className={cn(MENU_POPUP_CLASS, "absolute z-10 w-max min-w-44 overflow-visible")}>
           {children}
         </div>
       )}
