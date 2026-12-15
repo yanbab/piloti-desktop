@@ -631,20 +631,21 @@ export function IconGrid({
   }, [dragAway]);
 
   const isDragStarted = Boolean(drag);
+  /** Where the drag is, from the pointer here or from the shell once it owns the drag (`over`). */
+  const followPointerRef = React.useRef<((x: number, y: number, copy: boolean) => void) | null>(null);
   // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
   // on the spatial grid, preview where everything lands so neighbours slide out of the way.
   React.useEffect(() => {
     if (!isDragStarted) return;
     let rafId = 0;
-    const handlePointerMove = (e: PointerEvent) => {
+    const follow = (x: number, y: number, copy: boolean) => {
       const cur = dragRef.current;
       if (!cur) return;
-      lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: e.altKey || e.ctrlKey };
-      setDragAway(false);
-      cur.currentX = e.clientX;
-      cur.currentY = e.clientY;
+      lastPointerRef.current = { x, y, alt: copy };
+      cur.currentX = x;
+      cur.currentY = y;
       // Ctrl / Alt while dragging means "copy": show it with the cursor.
-      document.body.style.cursor = e.altKey || e.ctrlKey ? "copy" : "";
+      document.body.style.cursor = copy ? "copy" : "";
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
@@ -696,9 +697,12 @@ export function IconGrid({
         );
       });
     };
+    const handlePointerMove = (e: PointerEvent) => follow(e.clientX, e.clientY, e.altKey || e.ctrlKey);
+    followPointerRef.current = follow;
     window.addEventListener("pointermove", handlePointerMove);
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      followPointerRef.current = null;
       window.removeEventListener("pointermove", handlePointerMove);
       document.body.style.cursor = "";
     };
@@ -896,6 +900,17 @@ export function IconGrid({
       const { state } = event;
       if (state === "outside") {
         setDragAway(true);
+        return;
+      }
+      // Our own drag over our window, as the shell sees it now that it owns
+      // the pointer: neighbours move aside, folders light, and a drop here is ours.
+      if ((state === "over" || state === "leave" || state === "drop") && event.self) {
+        if (state === "over") followPointerRef.current?.(event.x, event.y, event.copy === true);
+        else if (state === "leave") followPointerRef.current?.(-1e5, -1e5, false);
+        else {
+          lastPointerRef.current = { x: event.x, y: event.y, alt: event.copy };
+          dragApiRef.current.end(true, false);
+        }
         return;
       }
       if (state !== "ended") return;

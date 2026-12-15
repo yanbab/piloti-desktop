@@ -246,6 +246,8 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
   // A drag the shell owns, over this window: light the folder under it, and
   // take a drop as the shell's own drops on this window (`dropped-paths.ts`).
   port.watchDrag((event) => {
+    // This window's own drag: its grid follows it (`IconGrid`).
+    if ("self" in event && event.self) return;
     if (event.state === "over") {
       const items = pathItems(event.paths);
       broadcastItemDrag(items[0]!, items, event.x, event.y);

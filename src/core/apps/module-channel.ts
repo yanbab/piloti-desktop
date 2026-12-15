@@ -101,17 +101,19 @@ export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
- * came from, that it took it over (`outside`) and that it is over (`ended`);
+ * came from, that it draws it now (`outside`) and that it is over (`ended`);
  * to a module window under the pointer, where it is (`over`, in the window's
  * coordinates), that it left (`leave`), and where it was dropped (`drop`).
+ * The app the drag came from hears those over its own window too, `self`:
+ * it drops in its own grid then.
  */
 export type AppDragEvent =
   | { state: "outside" }
   /** `moved`: the items left the app's folder (it hides them until they are gone). */
   | { state: "ended"; moved?: boolean }
-  | { state: "over"; paths: string[]; x: number; y: number }
-  | { state: "leave" }
-  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] };
+  | { state: "over"; paths: string[]; x: number; y: number; copy?: boolean; self?: true }
+  | { state: "leave"; self?: true }
+  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[]; self?: true };
 
 /** Longest drawn ghost an app may send: under Linux's 128 KiB for one argument of `piloti send`. */
 export const MAX_GHOST_PICTURE = 120_000;
@@ -159,13 +161,31 @@ export function parseAppDragEvent(value: unknown): AppDragEvent | null {
     case "ended":
       return v.moved === true ? { state: "ended", moved: true } : { state: "ended" };
     case "outside":
+      return { state: "outside" };
     case "leave":
-      return { state: v.state };
+      return v.self === true ? { state: "leave", self: true } : { state: "leave" };
     case "over":
-      return at && paths.length > 0 ? { state: "over", paths, x: v.x as number, y: v.y as number } : null;
+      return at && paths.length > 0
+        ? {
+            state: "over",
+            paths,
+            x: v.x as number,
+            y: v.y as number,
+            ...(v.copy === true ? { copy: true } : null),
+            ...(v.self === true ? { self: true as const } : null),
+          }
+        : null;
     case "drop":
       return at && paths.length > 0
-        ? { state: "drop", paths, x: v.x as number, y: v.y as number, copy: v.copy === true, ...(appNames ? { appNames } : null) }
+        ? {
+            state: "drop",
+            paths,
+            x: v.x as number,
+            y: v.y as number,
+            copy: v.copy === true,
+            ...(appNames ? { appNames } : null),
+            ...(v.self === true ? { self: true as const } : null),
+          }
         : null;
     default:
       return null;

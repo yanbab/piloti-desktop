@@ -84,8 +84,7 @@ both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windo
 - **Startup notification** (the Dock's bounce): `launchDesktopCommand({ startup })` starts it,
   `use-startup-notifications.ts` ends it. Launches by other GIO programs are heard on D-Bus
   (`core/xdg/gio-launch.ts`); a terminal command, a Qt launcher or D-Bus activation sends nothing.
-- A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, when Folders runs
-  on its own (on trial since 2026-12-15, it runs in the shell: `run-mode.ts`), because starting
+- A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, because starting
   a process and a page takes most of the opening time. It costs 65 to 110 MB: none is kept with less
   than 600 MB available.
 
@@ -155,19 +154,21 @@ window waiting in advance), `sync` (send the state again), `action` (a menu acti
 (whether the shell draws its controls over the titlebar), `windows` (at most every 250 ms), `reply`,
 `drag`.
 
-**Drags across windows.** Domicile sends each pointer move to the surface under the pointer. So a
-module only reports its drag; once the pointer leaves the window the shell owns it, draws the items
-and drops (`ui/dnd/app-drag.ts`), telling the module under the pointer (`over`, `leave`, `drop`).
-The module sends where its ghost sits around the pointer (`ghost`), so the shell's, made hidden at the
-start, shows in the same place on the first move out; the module hides its own on `outside` (an
-overlap of a frame or two is invisible, a gap blinks). Right after the drag starts the module sends its
-ghost as drawn (`ghostPicture`: a clone with its computed styles in an SVG `foreignObject`, styles
-kept only where they differ from a bare element's in a shadow root), and the shell shows that picture
-(`lookOnly`). Dropped into a folder, the shell's ghost stays until that folder's grid shows the items,
-which start from it, selected (`ui/dnd/arrivals.ts`). A drag inside the window stays the module's: through the shell, its
-targets would hear of it only every 33 ms. The demo runs apps in frames with `?isolate=files` (or
-`?isolate` for all): the frame hands a drag that leaves it to the page as Domicile does
-(`frameDragHandoff`).
+**Drags across windows.** Domicile sends each pointer move to the surface under the pointer, so the
+shell owns a module's drag as a compositor does (or as it moves a window): as soon as the module reports
+it (`drag-items`), a layer over the screen takes the pointer and the shell moves the ghost, lights its
+targets and tells the window under the pointer where the drag is (`over`, `leave`, `drop`) at every
+frame (`ui/dnd/app-drag.ts`). The module the drag came from hears the same over its own window, marked
+`self`: its grid moves neighbours aside and drops in itself from them. The module hides its ghost on
+`outside`, the shell's first move: both are in the same place, and an overlap does not show where a
+gap blinks. The module sends where its ghost sits around the pointer (`ghost`), then, once its first
+frame is out, its ghost as drawn (`ghostPicture`: a clone with its computed styles in an SVG
+`foreignObject`, styles kept only where they differ from a bare element's in a shadow root), which the
+shell shows (`lookOnly`). Dropped into a folder, the shell's ghost stays until that folder's grid shows
+the items, which start from it, selected (`ui/dnd/arrivals.ts`); dropped in the module it came from,
+until that module ended its drag. Folders stays a module: in the shell (tried 2026-12-15), scrolling a
+big folder made the whole desktop stutter. The demo runs apps in frames with `?isolate=files` (or
+`?isolate` for all): the frame sends its drag's moves to the page as Domicile would (`frameDragHandoff`).
 While the shell drags anything, a layer covers each module's view, else it would take the release.
 
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.

@@ -21,11 +21,10 @@ export const ISOLATABLE_APPS: readonly string[] = [
 const ISOLATABLE = new Set(ISOLATABLE_APPS);
 
 /**
- * Apps heavy enough to run on their own on Linux. Not Folders (2026-12-15,
- * on trial): in the shell, its drags are plain drags of one page, to the
- * Desktop, the Dock or another window, with no hand-over between processes.
+ * Apps heavy enough to run on their own on Linux. Folders too: tried in the
+ * shell (2026-12-15), scrolling a big folder made the whole desktop stutter.
  */
-const SEPARATE_BY_DEFAULT = new Set(["applications", "images", "monitor", "terminal", "texts"]);
+const SEPARATE_BY_DEFAULT = new Set(["applications", "files", "images", "monitor", "terminal", "texts"]);
 
 /** Apps that run on their own everywhere, the demo's frames too. */
 const ALWAYS_SEPARATE = new Set(["logs"]);

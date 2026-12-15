@@ -1,26 +1,27 @@
 /**
- * A drag that started in an app on its own (a module, the demo's iframe).
- * Domicile gives each pointer move to the surface under the pointer, so once
- * it leaves the app's window the app hears nothing more, not even the release.
- * As a compositor does (Wayland's `start_drag`), the shell then owns the drag:
- * a layer over the whole screen takes the pointer (until then, strips around the
- * app's window: the pointer may go straight into another app's), the shell draws the items
- * and lights its targets, and tells a module window under the pointer where
- * the drag is (`over`, `leave`) and where it was dropped (`drop`), so the
- * module lights and fills its own folders, the source's included.
- * In the demo's iframe the browser keeps the pointer in the frame: the frame
- * sends us the moves once they leave it (`frameDragHandoff`), as Domicile would.
+ * A drag that started in an app on its own (a module, the demo's iframe),
+ * owned by the shell as a compositor owns one (Wayland's `start_drag`, or a
+ * window being moved): from the moment the app reports it, a layer over the
+ * whole screen takes the pointer, the shell moves the app's picture of it,
+ * lights its own targets, and tells the window under the pointer where the
+ * drag is (`over`, `leave`) and where it was dropped (`drop`), at every
+ * frame. The app the drag came from hears the same, marked `self`: it moves
+ * its own icons out of the way and drops in its own grid from them.
+ * Domicile gives each pointer move to the surface under the pointer, so the
+ * layer is what lets the shell hear them over the app's window too; in the
+ * demo, the frame sends its moves on once its drag started (`frameDragHandoff`).
  */
 import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
 import { sendToModule } from "@/platform/shared/module-ipc";
 import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
+import { trackDrag } from "@/ui/dnd/drag-session";
 import { broadcastItemDrag, endItemDragBroadcast, pathItems, resolveTopDropTarget, routeItemDrop } from "@/ui/dnd/item-drop";
 import { liftGhost } from "@/ui/fx/drag-feedback";
 import { awaitArrival } from "@/ui/dnd/arrivals";
 
-/** How often a module under the drag hears where it is. */
-const MODULE_OVER_MS = 33;
+/** Longest the ghost waits, after a drop in the app it came from, for the app to draw it. */
+const SELF_DROP_WAIT_MS = 500;
 
 interface AppDrag {
   source: string;
@@ -31,10 +32,13 @@ interface AppDrag {
 }
 
 let current: AppDrag | null = null;
+/** A ghost left where the app it came from took the drop, until it has drawn the items there. */
+const settling = new Map<string, () => void>();
 
-/** Ends the drag `source` reported, if it is the one followed. */
+/** Ends the drag `source` reported, if it is the one followed: the app ended it, or drew its drop. */
 export function endAppDrag(source: string): void {
   if (current?.source === source) current.stop();
+  settling.get(source)?.();
 }
 
 /** The module window that would take a drop at a point, and the point in it: one covered there does not count. */
@@ -49,7 +53,8 @@ function moduleAt(x: number, y: number, paths: readonly string[]): { instance: s
 
 /**
  * Follows the drag of `paths` that `source` (its window id) reports, over
- * `frame`, its view. `tell` lets the app know what the shell did with it.
+ * `frame`, its view. `tell` reaches that app: what the shell did with the
+ * drag, and the drag over its own window.
  */
 export function followAppDrag(
   piloti: Piloti,
@@ -67,40 +72,53 @@ export function followAppDrag(
   current?.stop();
   if (paths.length === 0) return;
   const items = pathItems(paths, appNames);
-  // Made now, hidden: the pointer may leave the window any moment, and the
-  // ghost must be there, its picture decoded, on that very frame.
   const { ghost, setIcon, setPicture } = makeGhost(items[0]!.name, items.length, icon, layout);
-  let layer: HTMLElement | null = null;
-  const strips = surround(frame);
+  // From now on the pointer is the shell's, wherever it is.
+  const layer = document.createElement("div");
+  layer.dataset.dragLayer = "";
+  layer.style.cssText = "position:fixed;inset:0;z-index:2147483645;cursor:default";
+  document.body.appendChild(layer);
+  const own = frame.closest("[data-window-id]") ?? frame;
+  let shown = false;
   let frameId = 0;
-  let last = { x: 0, y: 0 };
-  let module: { instance: string; sentAt: number } | null = null;
+  let last = { x: 0, y: 0, copy: false };
+  /** The window under the drag that was told so: `source` for the app's own. */
+  let under: string | null = null;
 
   const toModule = (instance: string, event: AppDragEvent) =>
     sendToModule(piloti, { to: instance, type: "drag", ...event });
-  const own = frame.closest("[data-window-id]") ?? frame;
-  const overFrame = ({ clientX: x, clientY: y, target }: PointerEvent) => {
+  /** The app's own window under the point (not something over it), and the point in its view. */
+  const selfAt = (x: number, y: number): { x: number; y: number } | null => {
+    const top = document.elementsFromPoint(x, y).find((el) => el !== layer);
+    if (!top || !(own === top || own.contains(top))) return null;
     const r = frame.getBoundingClientRect();
-    if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) return false;
-    // Another window, or the Dock, may cover it there.
-    return !(target instanceof Element) || target.contains(own) || own.contains(target);
+    return { x: x - r.left, y: y - r.top };
+  };
+  const leave = () => {
+    if (under === source) tell({ state: "leave", self: true });
+    else if (under) toModule(under, { state: "leave" });
+    under = null;
   };
   const place = () => {
     frameId = 0;
-    const under = moduleAt(last.x, last.y, paths);
-    if (module && module.instance !== under?.instance) {
-      toModule(module.instance, { state: "leave" });
-      module = null;
-    }
-    if (under) {
-      // The module lights its own folders; the shell's targets stand down.
+    const self = selfAt(last.x, last.y);
+    if (self) {
+      if (under !== source) leave();
+      under = source;
       endItemDragBroadcast();
-      const now = performance.now();
-      if (module && now - module.sentAt < MODULE_OVER_MS) return;
-      module = { instance: under.instance, sentAt: now };
-      toModule(under.instance, { state: "over", paths, x: under.x, y: under.y });
+      tell({ state: "over", paths, x: self.x, y: self.y, copy: last.copy, self: true });
       return;
     }
+    const other = moduleAt(last.x, last.y, paths);
+    if (other) {
+      if (under !== other.instance) leave();
+      under = other.instance;
+      // The module lights its own folders; the shell's targets stand down.
+      endItemDragBroadcast();
+      toModule(other.instance, { state: "over", paths, x: other.x, y: other.y });
+      return;
+    }
+    leave();
     broadcastItemDrag(items[0]!, items, last.x, last.y);
   };
   const onMove = (e: PointerEvent) => {
@@ -109,39 +127,38 @@ export function followAppDrag(
       finish();
       return;
     }
-    // Still in the app's window, before the shell took it: the app draws it.
-    if (!layer && overFrame(e)) return;
-    if (!layer) {
-      layer = document.createElement("div");
-      layer.dataset.dragLayer = "";
-      layer.style.cssText = "position:fixed;inset:0;z-index:2147483645;cursor:default";
-      document.body.appendChild(layer);
-      strips.remove();
+    last = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
+    // The ghost follows on this move; what is under it is looked up once a frame.
+    ghost.style.transform = `translate3d(${last.x}px, ${last.y}px, 0)`;
+    if (!shown) {
+      shown = true;
       ghost.style.visibility = "";
+      // The app hides its own ghost: from here this one is the drag.
       tell({ state: "outside" });
     }
-    last = { x: e.clientX, y: e.clientY };
-    // The ghost follows on this move; finding what is under it waits a frame.
-    ghost.style.transform = `translate3d(${last.x}px, ${last.y}px, 0)`;
     frameId ||= requestAnimationFrame(place);
   };
   const onUp = (e: PointerEvent) => {
-    // Released at once, before any move out of the app's window was heard.
-    if (!layer && overFrame(e)) return;
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
-    // Shown: kept past `stop` for a drop into a folder (`awaitArrival`).
-    let keptGhost: HTMLElement | null = layer ? ghost : null;
-    if (keptGhost) ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
-    stop(keptGhost !== null);
+    if (shown) ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
+    stop(true);
+    let kept: HTMLElement | null = shown ? ghost : null;
     // Whether the items leave the app's folder: it then keeps them hidden
     // until they are gone, rather than showing them back for a moment.
     let moved = false;
-    const under = moduleAt(point.x, point.y, paths);
-    if (under) {
+    const self = selfAt(point.x, point.y);
+    const other = self ? null : moduleAt(point.x, point.y, paths);
+    if (self) {
+      // The app drops in its own grid. Ours stays until it has drawn that
+      // (it ends its drag: `endAppDrag`): an overlap does not show, a gap does.
+      tell({ state: "drop", paths, x: self.x, y: self.y, copy: point.copy, self: true, ...(appNames ? { appNames: [...appNames] } : null) });
+      if (kept) settleThenRemove(source, kept);
+      kept = null;
+    } else if (other) {
       // Apps are linked to, never moved.
-      moved = !appNames && !point.copy && under.instance !== source;
-      toModule(under.instance, {
-        state: "drop", paths, x: under.x, y: under.y, copy: point.copy, ...(appNames ? { appNames: [...appNames] } : null),
+      moved = !appNames && !point.copy;
+      toModule(other.instance, {
+        state: "drop", paths, x: other.x, y: other.y, copy: point.copy, ...(appNames ? { appNames: [...appNames] } : null),
       });
     } else {
       routeItemDrop(items[0]!, items, point, {
@@ -150,44 +167,42 @@ export function followAppDrag(
           void moveOrCopyFromApp(piloti, list, destPath, moved === false);
           // The ghost stays where it was let go until the folder shows the
           // items, which then start from there (`IconGrid`).
-          if (!appNames && layout?.cell && keptGhost) {
+          if (!appNames && layout?.cell && kept) {
             awaitArrival(
               destPath,
               list.map((item) => item.path.slice(item.path.lastIndexOf("/") + 1)),
               { x: point.x + layout.cell.x, y: point.y + layout.cell.y },
-              keptGhost,
+              kept,
             );
-            keptGhost = null;
+            kept = null;
           }
         },
       });
     }
-    keptGhost?.remove();
+    kept?.remove();
     tell({ state: "ended", ...(moved ? { moved } : null) });
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") finish();
   };
   const finish = () => {
     stop();
     tell({ state: "ended" });
   };
+  // Escape (grabbed from the compositor while a drag runs) or a lost release.
+  const untrack = trackDrag(() => finish(), { pressed: true });
   const stop = (keepGhost = false) => {
     if (current?.source !== source) return;
     current = null;
+    untrack();
     if (frameId) cancelAnimationFrame(frameId);
     window.removeEventListener("pointermove", onMove, true);
     window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
-    if (module) toModule(module.instance, { state: "leave" });
+    if (under && under !== source) toModule(under, { state: "leave" });
+    under = null;
     if (!keepGhost) ghost.remove();
-    layer?.remove();
-    strips.remove();
-    if (layer) endItemDragBroadcast();
+    layer.remove();
+    endItemDragBroadcast();
   };
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
   const setLook = (nextIcon: string | undefined, nextLayout: DragGhostLayout | undefined) => {
     if (nextLayout?.picture) setPicture(nextLayout.picture);
     else if (nextIcon) setIcon(nextIcon);
@@ -195,23 +210,19 @@ export function followAppDrag(
   current = { source, paths: paths.join("\n"), stop, setLook };
 }
 
-/** Four strips over all of the screen but `frame`: there, the shell hears the pointer. */
-function surround(frame: Element): HTMLElement {
-  const { left, top, right, bottom } = frame.getBoundingClientRect();
-  const group = document.createElement("div");
-  group.dataset.dragStrips = "";
-  for (const inset of [
-    `0 0 calc(100% - ${top}px) 0`,
-    `${bottom}px 0 0 0`,
-    `${top}px calc(100% - ${left}px) calc(100% - ${bottom}px) 0`,
-    `${top}px 0 calc(100% - ${bottom}px) ${right}px`,
-  ]) {
-    const strip = document.createElement("div");
-    strip.style.cssText = `position:fixed;z-index:2147483645;inset:${inset}`;
-    group.appendChild(strip);
-  }
-  document.body.appendChild(group);
-  return group;
+/** Removes `ghost` once `source` drew the drop (`endAppDrag`), two frames later, or after a while. */
+function settleThenRemove(source: string, ghost: HTMLElement): void {
+  settling.get(source)?.();
+  let timer = 0;
+  const done = () => {
+    if (settling.get(source) !== done) return;
+    settling.delete(source);
+    window.clearTimeout(timer);
+    // Its new frame is on screen by then.
+    requestAnimationFrame(() => requestAnimationFrame(() => ghost.remove()));
+  };
+  settling.set(source, done);
+  timer = window.setTimeout(done, SELF_DROP_WAIT_MS);
 }
 
 /**
