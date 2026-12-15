@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
 import {
@@ -20,6 +21,11 @@ import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { useOptionalApps } from "@/ui/context/AppsContext";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
+import { APP_MODULES } from "@/core/data/app-modules";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
+import { emitShellEvent } from "@/core/windows/shell-events";
+import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
+import type { WindowAction } from "@/core/apps/module-channel";
 import {
   getWindowMenuItems,
   subscribeWindowPresentation,
@@ -155,10 +161,11 @@ export function WindowMenuItems({
     tileWindow,
     closeWindow,
   } = useWindowActions();
-  const { maximized, fullscreen, pinned, alwaysOnTop } = useWindowManagerSelector(
+  const { maximized, fullscreen, pinned, alwaysOnTop, appId } = useWindowManagerSelector(
     (wm) => {
       const win = wm.windows.find((w) => w.id === windowId);
       return {
+        appId: win?.appId,
         maximized: Boolean(win?.maximized),
         fullscreen: Boolean(win?.fullscreen),
         pinned: Boolean(win?.pinned),
@@ -175,6 +182,18 @@ export function WindowMenuItems({
   const visiblePluginItems = pluginItems.filter(
     (item) => item.visible?.(windowId) ?? true
   );
+  // Editor, Viewer, Terminal and Folders: windows and tabs of one app.
+  const appActions: [string, WindowAction][] | null =
+    appId && !isSingleWindowApp(appId) && APP_MODULES.some((m) => (m.appId ?? m.id) === appId)
+      ? [
+          [_("New Window"), "new-window"],
+          [_("New Tab"), "new-tab"],
+          [_("Close Tab"), "close-tab"],
+          ...(appId === "terminal" ? [] : ([[_("Reopen Closed Tab"), "reopen-tab"]] as [string, WindowAction][])),
+          [_("Quit"), "quit"],
+          [_("Force Quit…"), "force-quit"],
+        ]
+      : null;
   const run = (fn: () => void) => () => {
     fn();
     onSelect?.();
@@ -235,6 +254,20 @@ export function WindowMenuItems({
         ),
       )}
       <DropdownMenuSeparator />
+      {appActions && (
+        <>
+          {appActions.map(([label, action]) => (
+            <DropdownMenuItem
+              key={action}
+              onClick={run(() => emitShellEvent("piloti:module-window-action", { instance: "", action }))}
+            >
+              {label}
+              <DropdownMenuShortcut>{windowShortcutLabel(action, appId === "terminal")}</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem onClick={run(() => closeWindow(windowId))}>
         {_("Close")}
       </DropdownMenuItem>

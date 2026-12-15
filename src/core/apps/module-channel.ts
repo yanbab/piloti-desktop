@@ -73,10 +73,14 @@ export type ModuleRequest =
    */
   | { do: "drag-window"; on: boolean; x?: number; y?: number }
   /**
-   * A shortcut of a multi-window app (its File ▸ New Window / New Tab), or a
-   * double click on its title bar (`zoom`).
+   * A shortcut of a multi-window app (its File ▸ New Window, New Tab, Reopen
+   * Closed Tab, Close Tab, Quit, Force Quit), or a double click on its title
+   * bar (`zoom`).
    */
-  | { do: "window-action"; action: "new-window" | "new-tab" | "zoom" };
+  | { do: "window-action"; action: WindowAction };
+
+export const WINDOW_ACTIONS = ["new-window", "new-tab", "reopen-tab", "close-tab", "quit", "force-quit", "zoom"] as const;
+export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /**
  * What the shell tells an app of a drag it owns (`drag-items`): to the app it
@@ -230,8 +234,8 @@ export function parseRequestWords(
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
       case "window-action":
-        return request.action === "new-window" || request.action === "new-tab" || request.action === "zoom"
-          ? { do: "window-action", action: request.action }
+        return WINDOW_ACTIONS.find((a) => a === request.action)
+          ? { do: "window-action", action: request.action as WindowAction }
           : null;
       default:
         return null;

@@ -16,14 +16,11 @@ import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";
 import { useAppChrome } from "@/ui/components/elements/app-chrome";
 import { HeaderBar } from "@/ui/components/elements/header-bar";
-import { isCloseOnLeft, useWindowContext, WindowControls } from "@/ui/components/ui/window";
+import { useWindowContext, WindowControls } from "@/ui/components/ui/window";
 import { DropShield } from "@/shell/windows/DropShield";
-import { BrowserNewTabButton } from "@/shell/windows/BrowserNewTabButton";
 import { mayTakeKeyboard } from "@/core/windows/focus";
-import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { WindowMenuButton } from "@/ui/components/elements/WindowMenuButton";
 import {
-  useDesktopSettings,
   useWindowActions,
   useWindowManagerSelector,
   type DesktopWindowInstance,
@@ -139,18 +136,6 @@ function AppStopped({
 }
 
 /**
- * "+" beside the window menu while the tab bar is hidden: a new tab of the
- * same app (Editor, Viewer, Terminal, Folders). Its room is reserved by
- * `hostControlInsets`.
- */
-function NewTabSlot({ side, win }: { side: "left" | "right"; win: DesktopWindowInstance }) {
-  const { windowButtonLayout } = useDesktopSettings(["windowButtonLayout"]);
-  if (isSingleWindowApp(win.appId)) return null;
-  if (side !== (isCloseOnLeft(windowButtonLayout) ? "right" : "left")) return null;
-  return <BrowserNewTabButton windowId={win.id} appId={win.appId} compact />;
-}
-
-/**
  * Our own frame around an isolated app module: standard titlebar (controls,
  * window menu, title), no address bar; the module's page fills the rest.
  */
@@ -263,14 +248,12 @@ export function AppModuleSurface({
               <WindowControls side="left" />
               {/* The window menu (the app's menus too), as in the shell's own header bars. */}
               <WindowMenuButton side="left" windowId={win.id} />
-              <NewTabSlot side="left" win={win} />
             </div>
             <div
               className="absolute top-0 right-0 z-20 flex items-center gap-1.5 pr-[9px]"
               style={{ height: controlsHeight }}
               data-window-no-drag
             >
-              <NewTabSlot side="right" win={win} />
               <WindowMenuButton side="right" windowId={win.id} />
               <WindowControls side="right" />
             </div>

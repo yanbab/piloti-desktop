@@ -22,6 +22,7 @@ import { CaptureIndicators } from "./CaptureIndicators";
 import { ClockMenu } from "./ClockMenu";
 import { ControlPanelButton } from "./ControlPanelButton";
 import { EditMenu } from "./EditMenu";
+import { ForceQuitConfirm } from "./ForceQuitConfirm";
 import { HelpMenu } from "./HelpMenu";
 import { KeyboardMenu } from "./KeyboardMenu";
 import { LauncherButton } from "./LauncherButton";
@@ -172,6 +173,7 @@ export const MenuBar = React.memo(function MenuBar() {
   return (
     <header ref={headerRef} className="relative z-[200] flex h-[30px] w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 ui-material-hud" />
+      <ForceQuitConfirm />
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear
             whole (last ones first) instead of being cut mid-word. */}

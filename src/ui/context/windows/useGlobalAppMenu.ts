@@ -10,6 +10,8 @@ import { describeNativeApp } from "@/ui/context/AppsContext";
 import type { SystemBackendsContextValue } from "@/ui/context/SystemBackendsContext";
 import type { DesktopWindowInstance } from "@/ui/context/WindowsContext";
 import { APP_MODULES } from "@/core/data/app-modules";
+import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
+import type { WindowAction } from "@/core/apps/module-channel";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 
 export interface UseGlobalAppMenuParams {
@@ -27,6 +29,10 @@ export interface UseGlobalAppMenuParams {
     options?: { payload?: string; forceNew?: boolean; forceCsd?: boolean },
   ) => void;
   openModuleTab?: (windowId: string, moduleId: string) => void;
+  closeBrowserTab?: (windowId: string, tabId: string) => void;
+  reopenClosedBrowserTab?: (windowId: string) => boolean;
+  /** Every window of the app closes. */
+  quitApp?: (appId: string) => void;
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -43,6 +49,9 @@ export function useGlobalAppMenu({
   tileWindow,
   launchApp,
   openModuleTab,
+  closeBrowserTab,
+  reopenClosedBrowserTab,
+  quitApp,
   setLauncherOpen,
   setControlPanelOpen,
 }: UseGlobalAppMenuParams) {
@@ -181,9 +190,23 @@ export function useGlobalAppMenu({
   const activeAppDef = React.useMemo<AppDefinition>(() => {
     if (!fwAppId || fwAppId === "browser" || isSingleWindowApp(fwAppId)) return baseAppDef;
     if (!APP_MODULES.some((m) => (m.appId ?? m.id) === fwAppId)) return baseAppDef;
+    const terminal = fwAppId === "terminal";
+    const key = (action: WindowAction) => windowShortcutLabel(action, terminal);
     const items = [
-      { label: "New Window", shortcut: "Ctrl+Shift+N", actionId: "app:new-window" },
-      { label: "New Tab", shortcut: "Ctrl+Shift+T", actionId: "app:new-tab", separatorAfter: true },
+      { label: "New Window", shortcut: key("new-window"), actionId: "app:new-window" },
+      { label: "New Tab", shortcut: key("new-tab"), actionId: "app:new-tab" },
+      { label: "Close Tab", shortcut: key("close-tab"), actionId: "app:close-tab" },
+      // The terminal's Ctrl+Shift+T is its new tab.
+      ...(terminal
+        ? []
+        : [{ label: "Reopen Closed Tab", shortcut: key("reopen-tab"), actionId: "app:reopen-tab" }]),
+      { label: "Quit", shortcut: key("quit"), actionId: "app:quit" },
+      {
+        label: "Force Quit…",
+        shortcut: key("force-quit"),
+        actionId: "app:force-quit",
+        separatorAfter: true,
+      },
     ];
     const menus = baseAppDef.menus.some((m) => m.title === "File")
       ? baseAppDef.menus.map((m) =>
@@ -212,6 +235,21 @@ export function useGlobalAppMenu({
           (m) => (m.appId ?? m.id) === focusedWindow.appId,
         );
         if (mod) openModuleTab?.(focusedWindow.id, mod.id);
+      } else if (actionId === "app:close-tab" && focusedWindow) {
+        if (focusedWindow.browserWindowId && closeBrowserTab) {
+          closeBrowserTab(focusedWindow.id, focusedWindow.browserWindowId);
+        } else {
+          closeWindow(focusedWindow.id);
+        }
+      } else if (actionId === "app:reopen-tab" && focusedWindow) {
+        reopenClosedBrowserTab?.(focusedWindow.id);
+      } else if (actionId === "app:quit" && focusedWindow) {
+        quitApp?.(focusedWindow.appId);
+      } else if (actionId === "app:force-quit" && focusedWindow) {
+        emitShellEvent("piloti:confirm-force-quit", {
+          appId: focusedWindow.appId,
+          name: baseAppDef.shortName,
+        });
       } else if (actionId === "edit:select-all") {
         // Once the menu has closed and given focus back.
         window.setTimeout(() => {
@@ -271,11 +309,15 @@ export function useGlobalAppMenu({
     },
     [
       backendsCtx,
+      baseAppDef.shortName,
+      closeBrowserTab,
       closeWindow,
       focusedWindow,
       focusedWindowId,
       launchApp,
       openModuleTab,
+      quitApp,
+      reopenClosedBrowserTab,
       setControlPanelOpen,
       setLauncherOpen,
       tileWindow,
@@ -292,6 +334,10 @@ export function useGlobalAppMenu({
       const action = detail?.action;
       if (action === "new-window") handleRef.current("app:new-window");
       else if (action === "new-tab") handleRef.current("app:new-tab");
+      else if (action === "reopen-tab") handleRef.current("app:reopen-tab");
+      else if (action === "close-tab") handleRef.current("app:close-tab");
+      else if (action === "quit") handleRef.current("app:quit");
+      else if (action === "force-quit") handleRef.current("app:force-quit");
       // The double-clicked window is the focused one.
       else if (action === "zoom") handleRef.current("window:zoom");
     };

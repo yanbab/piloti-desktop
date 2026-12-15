@@ -450,8 +450,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         return false;
       }
       if (e.shiftKey && key === "v") return false;
-      // Ctrl+Shift+N / +T are the window's (New Window, New Tab), not the shell's.
-      if (e.shiftKey && (key === "n" || key === "t")) return false;
+      // Ctrl+Shift+N / T / W / Q are the window's (New Window, New Tab, Close Tab, Quit), not the shell's.
+      if (e.shiftKey && (key === "n" || key === "t" || key === "w" || key === "q")) return false;
       if (e.shiftKey && (key === "f" || key === "h")) {
         e.preventDefault();
         keyHandlersRef.current.openSearch();

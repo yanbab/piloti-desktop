@@ -35,6 +35,7 @@ import { typeKeyChord } from "@/platform/shared/system-commands";
 import type { Vfs } from "@/core/ports/vfs";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
+import { windowShortcutAction } from "@/core/windows/window-shortcuts";
 
 export type ModuleRuntime = Awaited<ReturnType<typeof createAppModuleHost>> & {
   files: ModuleFiles;
@@ -150,7 +151,7 @@ export function mountModuleApp(
         const geometry = () => ({
           visible,
           insets: visible
-            ? hostControlInsets(settings.windowButtonLayout, settings.showWindowMenu, multiWindow)
+            ? hostControlInsets(settings.windowButtonLayout, settings.showWindowMenu)
             : { left: 0, right: 0 },
           height: titlebarHeight,
         });
@@ -163,13 +164,16 @@ export function mountModuleApp(
             module.publish({ dragRegions: regions, titlebarHeight });
           });
           if (multiWindow) {
-            // Ctrl/Cmd+Shift+N and +T: File ▸ New Window / New Tab.
+            // File ▸ New Window, New Tab, Reopen Closed Tab, Close Tab, Quit,
+            // Force Quit. A terminal keeps Ctrl+N/T/W/Q for the shell it runs:
+            // it takes the Shift variants (as GNOME Terminal does).
+            const terminal = options.appId === "terminal";
             addEventListener("keydown", (e) => {
-              if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
-              const key = e.key.toLowerCase();
-              if (key !== "n" && key !== "t") return;
+              if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+              const action = windowShortcutAction(e.key, e.shiftKey, terminal);
+              if (!action) return;
               e.preventDefault();
-              module.request({ do: "window-action", action: key === "n" ? "new-window" : "new-tab" });
+              module.request({ do: "window-action", action });
             });
           }
           watchTitlebarDoubleClick(() => module.request({ do: "window-action", action: "zoom" }));
@@ -211,13 +215,13 @@ export function mountModuleApp(
             ? {
                 overlaid: overlay.visible,
                 insets: overlay.visible
-                  ? hostControlInsets(overlay.layout, overlay.menu, multiWindow)
+                  ? hostControlInsets(overlay.layout, overlay.menu)
                   : hostControlInsets(""),
                 buttonInsets: hostControlInsets(overlay.visible ? overlay.layout : ""),
               }
             : null),
         },
-      [app, overlay, multiWindow]
+      [app, overlay]
     );
     return app && chrome ? (
       <AppChromeProvider value={chrome}>

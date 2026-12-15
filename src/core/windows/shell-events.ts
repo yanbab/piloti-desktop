@@ -81,6 +81,8 @@ export interface ShellEventMap {
   /** An app module asks to be moved, or for a window action. */
   "piloti:module-drag-window": { instance: string; on: boolean; x?: number; y?: number };
   "piloti:module-window-action": { instance: string; action: string };
+  /** Asks to confirm force quitting an app (`ForceQuitConfirm`). */
+  "piloti:confirm-force-quit": { appId: string; name: string };
   /** A workspace was chosen in the Overview: zoom from its thumbnail. */
   "piloti:workspace-zoom-from-thumb": { left: number; top: number; width: number; height: number };
 }

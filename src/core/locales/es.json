@@ -1895,5 +1895,10 @@
   "Vertical RGB": "RGB vertical",
   "Vertical BGR": "BGR vertical",
   "Subpixel is sharper on most LCD screens at 100%, but GTK 4 apps stay in grayscale.": "El subpíxel es más nítido en la mayoría de las pantallas LCD al 100 %, pero las apps GTK 4 siguen en escala de grises.",
-  "Fits letters to the pixel grid. Slight keeps their shapes.": "Ajusta las letras a la cuadrícula de píxeles. Ligero conserva su forma."
+  "Fits letters to the pixel grid. Slight keeps their shapes.": "Ajusta las letras a la cuadrícula de píxeles. Ligero conserva su forma.",
+  "Force Quit %s?": "¿Forzar el cierre de %s?",
+  "Unsaved changes in its windows will be lost.": "Se perderán los cambios sin guardar de sus ventanas.",
+  "Force Quit": "Forzar cierre",
+  "Force Quit…": "Forzar cierre…",
+  "Quit": "Salir"
 }

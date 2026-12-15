@@ -158,12 +158,19 @@ export function HeaderNote(props: Omit<React.ComponentProps<"span">, "className"
 }
 
 /**
+ * How a header button shows its state, as the window menu button does: no
+ * hover, no background, no transition; while pressed, open or on, the symbol
+ * goes full black (white in the dark).
+ */
+const headerStateClass =
+  "bg-transparent text-[color-mix(in_oklab,var(--ui-label)_85%,transparent)] active:bg-transparent active:text-black data-popup-open:bg-transparent data-popup-open:text-black aria-pressed:bg-transparent aria-pressed:text-black dark:active:text-white dark:data-popup-open:text-white dark:aria-pressed:text-white";
+
+/**
  * The look of a header bar's icon button for a plain `<button>` (one wrapped
- * in a menu or that keeps the header's tint): `HeaderButton`'s size, hover,
+ * in a menu or that keeps the header's tint): `HeaderButton`'s size and its
  * pressed and open states.
  */
-export const headerButtonClass =
-  "flex size-ui-toolbar shrink-0 items-center justify-center rounded-ui-control outline-none transition-colors hover-fill:bg-black/8 active:bg-[var(--ui-control-pressed)] data-popup-open:bg-black/10 disabled:pointer-events-none disabled:opacity-35 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15";
+export const headerButtonClass = `flex size-ui-toolbar shrink-0 items-center justify-center rounded-ui-control outline-none disabled:pointer-events-none disabled:opacity-35 ${headerStateClass}`;
 
 /** An icon button in a header bar. `label` is its tooltip and accessible name. */
 export function HeaderButton({
@@ -183,7 +190,8 @@ export function HeaderButton({
       aria-label={label}
       title={label}
       className={cn(
-        "size-ui-toolbar hover-fill:bg-black/8 data-popup-open:bg-black/10 aria-pressed:bg-black/10 dark:hover-fill:bg-white/10 dark:data-popup-open:bg-white/15 dark:aria-pressed:bg-white/15",
+        "size-ui-toolbar",
+        headerStateClass,
         className,
       )}
       {...props}
@@ -195,13 +203,13 @@ export function HeaderButton({
 
 /**
  * A split button, as in Nautilus: `Main` acts on click, `Arrow` opens a menu.
- * Both are header buttons joined in one rounded fill.
+ * Two flat header buttons side by side: no fill at rest, none when open.
  */
 export function HeaderSplitButton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="header-split-button"
-      className={cn("flex items-center rounded-ui-control bg-black/6 dark:bg-white/10", className)}
+      className={cn("flex items-center", className)}
       {...props}
     />
   );

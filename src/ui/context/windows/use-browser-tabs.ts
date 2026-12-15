@@ -207,10 +207,13 @@ export function useBrowserTabs(host: UseBrowserTabsHost) {
       const taken = takeClosedTab(closedTabs());
       if (!taken) return false;
       saveClosedTabs(taken.rest);
-      openBrowserTab(windowId, taken.url);
+      // One of our apps comes back as that app, not as a web page.
+      const mod = resolveAppModuleByUrl(taken.url);
+      if (mod) openModuleTab(windowId, mod.id);
+      else openBrowserTab(windowId, taken.url);
       return true;
     },
-    [closedTabs, openBrowserTab, saveClosedTabs]
+    [closedTabs, openBrowserTab, openModuleTab, saveClosedTabs]
   );
 
   const closeBrowserTab = React.useCallback(

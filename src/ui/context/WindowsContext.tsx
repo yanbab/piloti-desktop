@@ -827,6 +827,13 @@ export function useWindowsValue(
   );
 
 
+  const quitApp = React.useCallback(
+    (appId: string) => {
+      for (const win of combinedWindows) if (win.appId === appId) closeWindow(win.id);
+    },
+    [closeWindow, combinedWindows],
+  );
+
   // A document window follows its file, so opening it again finds the window.
   React.useEffect(
     () =>
@@ -1065,6 +1072,9 @@ export function useWindowsValue(
     tileWindow,
     launchApp,
     openModuleTab,
+    closeBrowserTab,
+    reopenClosedBrowserTab,
+    quitApp,
     setLauncherOpen,
     setControlPanelOpen,
   });
