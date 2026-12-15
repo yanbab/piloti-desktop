@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { startPointerDrag } from "../../src/ui/dnd/pointer-drag";
+import { startPointerDrag, swallowClickAfterDrag } from "../../src/ui/dnd/pointer-drag";
 import { DRAG_THRESHOLD, dragShuffleCss } from "../../src/ui/fx/drag-feedback";
 
 function pointer(type: string, clientX: number, clientY: number, pointerId = 1): Event {
@@ -81,5 +81,52 @@ describe("drag feedback", () => {
     expect(dragShuffleCss("left", "top")).toBe(
       "left 320ms cubic-bezier(0.34, 1.45, 0.5, 1), top 320ms cubic-bezier(0.34, 1.45, 0.5, 1)",
     );
+  });
+});
+
+describe("swallowClickAfterDrag", () => {
+  const click = () => new Event("click", { cancelable: true });
+
+  test("eats the click that follows the release, and only that one", () => {
+    const target = new EventTarget();
+    swallowClickAfterDrag(target);
+    let clicks = 0;
+    // On a real page the window's capture listener runs first.
+    target.addEventListener("click", (e) => {
+      if (!e.defaultPrevented) clicks++;
+    });
+    target.dispatchEvent(pointer("pointerup", 0, 0));
+    const first = click();
+    target.dispatchEvent(first);
+    expect(first.defaultPrevented).toBe(true);
+    target.dispatchEvent(click());
+    expect(clicks).toBe(1);
+  });
+
+  test("a release with no click: the next real click goes through", async () => {
+    const target = new EventTarget();
+    swallowClickAfterDrag(target);
+    let clicks = 0;
+    // On a real page the window's capture listener runs first.
+    target.addEventListener("click", (e) => {
+      if (!e.defaultPrevented) clicks++;
+    });
+    target.dispatchEvent(pointer("pointerup", 0, 0));
+    await new Promise((r) => setTimeout(r, 5));
+    target.dispatchEvent(click());
+    expect(clicks).toBe(1);
+  });
+
+  test("a new press disarms it (a release that never came)", () => {
+    const target = new EventTarget();
+    swallowClickAfterDrag(target);
+    let clicks = 0;
+    // On a real page the window's capture listener runs first.
+    target.addEventListener("click", (e) => {
+      if (!e.defaultPrevented) clicks++;
+    });
+    target.dispatchEvent(pointer("pointerdown", 0, 0));
+    target.dispatchEvent(click());
+    expect(clicks).toBe(1);
   });
 });

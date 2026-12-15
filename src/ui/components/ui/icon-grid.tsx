@@ -1,6 +1,6 @@
 import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
-import { startPointerDrag } from "@/ui/dnd/pointer-drag";
+import { startPointerDrag, swallowClickAfterDrag } from "@/ui/dnd/pointer-drag";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -327,7 +327,6 @@ export function IconGrid({
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
   const dragGhostRef = React.useRef<HTMLDivElement | null>(null);
-  const suppressClickRef = React.useRef<string | null>(null);
   const suppressContainerClickRef = React.useRef(false);
   const [size, setSize] = React.useState<{ width: number; height: number }>({
     width: 1200,
@@ -570,10 +569,11 @@ export function IconGrid({
   // The ghost is a plain element moved by `transform` from the pointer events:
   // no React state per move.
   const ghostRef = React.useRef<HTMLDivElement | null>(null);
+  // Unmounted mid-drag (the folder changed): the shell and the Dock forget it too.
   React.useEffect(
     () => () => {
-      stopPointerRef.current?.();
-      ghostRef.current?.remove();
+      if (dragRef.current || ghostRef.current) dragApiRef.current.end(false, false);
+      else stopPointerRef.current?.();
     },
     [],
   );
@@ -704,6 +704,8 @@ export function IconGrid({
     lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
     previewKeyRef.current = "";
     setDragAway(false);
+    // dnd-kit did this: the release never also clicks (opens) the item.
+    swallowClickAfterDrag();
     if (rect) {
       const el = document.createElement("div");
       el.setAttribute("data-drag-ghost", "");
@@ -759,7 +761,6 @@ export function IconGrid({
     // drop point (see the settle effect).
     let fly = flyBack;
     if (cur && commit) {
-      suppressClickRef.current = cur.itemId;
       if (commitDrop(cur, lastPointerRef.current) !== "none") fly = false;
     }
     const ghost = ghostRef.current;
@@ -1220,10 +1221,6 @@ export function IconGrid({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              if (suppressClickRef.current === item.id) {
-                suppressClickRef.current = null;
-                return;
-              }
               if (e.metaKey || e.ctrlKey || e.shiftKey) {
                 return;
               }

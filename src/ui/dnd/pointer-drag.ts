@@ -127,3 +127,34 @@ export function startPointerDrag(press: PressPoint, options: PointerDragOptions)
   target.addEventListener("pointercancel", finish, listen);
   return stop;
 }
+
+/**
+ * Swallows the click that follows a drag's release, whatever the drag became
+ * (dropped, cancelled with Escape while the button was still held): a press
+ * and release on the same item would otherwise open it. Armed when the drag
+ * starts; disarmed just after the next release, or by the next press, so it
+ * never eats a later, real click.
+ */
+export function swallowClickAfterDrag(target: EventTarget = globalThis as unknown as EventTarget): void {
+  const capture = { capture: true };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const swallow = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    disarm();
+  };
+  const onUp = () => {
+    clearTimeout(timer);
+    // The click is dispatched right after the release, in the same task.
+    timer = setTimeout(disarm, 0);
+  };
+  const disarm = () => {
+    clearTimeout(timer);
+    target.removeEventListener("click", swallow, capture);
+    target.removeEventListener("pointerup", onUp, capture);
+    target.removeEventListener("pointerdown", disarm, capture);
+  };
+  target.addEventListener("click", swallow, capture);
+  target.addEventListener("pointerup", onUp, capture);
+  target.addEventListener("pointerdown", disarm, capture);
+}
