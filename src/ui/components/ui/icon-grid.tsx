@@ -356,10 +356,14 @@ export function IconGrid({
     const el = containerRef.current;
     if (!el) return;
 
+    // Layout size, not getBoundingClientRect: a window opening with a scale
+    // animation would be measured small, and the ResizeObserver never fires
+    // again for a transform (one column in a wide window).
     const update = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setSize({ width: rect.width, height: rect.height });
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      if (width > 0 && height > 0) {
+        setSize((cur) => (cur.width === width && cur.height === height ? cur : { width, height }));
       }
     };
     update();
@@ -404,10 +408,15 @@ export function IconGrid({
   const flowRowCount = virtualizeFlow ? Math.ceil(items.length / flowCols) : 0;
 
   const rowVirtualizer = useVirtualizer({
+    // Off, it doesn't follow the scroll: a small folder never renders for it.
+    enabled: virtualizeFlow,
     count: flowRowCount,
     getScrollElement: () => containerRef.current,
     estimateSize: () => flowRowStride,
     overscan: 4,
+    // A row coming in renders with the next frame, not inside the scroll
+    // event (flushSync): the scroll itself never waits for React.
+    useFlushSync: false,
   });
 
   React.useEffect(() => {
