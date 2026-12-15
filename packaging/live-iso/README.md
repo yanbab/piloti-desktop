@@ -135,6 +135,12 @@ and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… cala
 (the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
 run `/usr/lib/piloti-debian/iso/launch-installer` in a terminal on the live system.
 
+Calamares runs under `systemd-run --scope --slice=installer.slice`
+(`etc/systemd/system/installer.slice`, live only): CPU and disk weight 20 against the
+session's 100, and `MemoryHigh=30%` so the copy's page cache is reclaimed before the
+desktop's pages. The desktop stays usable during the install; idle CPU still goes to
+the install. Check it on the live system with `systemctl status piloti-installer.scope`.
+
 ### Choosing software at install
 
 After the user page, Calamares shows a **Software** page (module `packagechooser`,

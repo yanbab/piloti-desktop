@@ -1,0 +1,18 @@
+# Live system only (removed by installed-cleanup.sh). launch-installer starts
+# Calamares in this slice so the install (rsync out of the squashfs, apt,
+# update-initramfs) gives way to the live desktop.
+# A top-level slice (no dash in the name), so its weights are weighed against
+# user.slice, where the Piloti session runs.
+[Unit]
+Description=Piloti installer (Calamares)
+
+[Slice]
+# Under contention the desktop gets 5x the installer's CPU; idle CPU still goes to
+# the install, so on a quiet desktop it is not slower.
+CPUWeight=20
+# Same for disk reads and writes (needs the BFQ scheduler or io.cost to apply).
+IOWeight=20
+# The page cache that the copy fills is charged here: past this, the kernel
+# reclaims the installer's own cache first instead of the desktop's pages
+# (the shell's code is on the slow live medium). Throttles, never kills.
+MemoryHigh=30%

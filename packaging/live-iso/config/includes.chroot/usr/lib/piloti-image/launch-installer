@@ -52,7 +52,14 @@ fi
   echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY DISPLAY=${DISPLAY:-} XAUTHORITY=${XAUTHORITY:-}"
   ls -l "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" 2>&1
 } >>"$LOG" 2>&1
-sudo env \
+# Keep the live desktop usable during the install: Calamares and everything it
+# starts run in installer.slice (low CPU and disk weight, page cache capped),
+# outside the user's session where the shell runs. Without systemd-run, as before.
+SCOPE=""
+if command -v systemd-run >/dev/null 2>&1 && [ -f /etc/systemd/system/installer.slice ]; then
+  SCOPE="systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer"
+fi
+sudo $SCOPE env \
   XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
   WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
   DISPLAY="${DISPLAY:-}" \
