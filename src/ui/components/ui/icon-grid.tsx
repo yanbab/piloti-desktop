@@ -1,6 +1,6 @@
 import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
-import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
+import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -11,17 +11,6 @@ import {
 import * as React from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
-import { createPortal } from "react-dom";
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  useDraggable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
 import { BanIcon, BriefcaseIcon, LockIcon, PlayIcon, StarIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
@@ -33,7 +22,8 @@ import { pulseIcon } from "@/ui/fx/open-pulse";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import {
   DRAG_THRESHOLD,
-  dragFlyBackAnimation,
+  DRAG_DURATION,
+  DRAG_EASE_FLY_BACK,
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
@@ -154,7 +144,6 @@ interface MarqueeState {
 }
 
 const ICON_DRAG_THRESHOLD = 3;
-const ICON_SENSOR_OPTIONS = { activationConstraint: { distance: ICON_DRAG_THRESHOLD } };
 
 interface LatestGridState {
   selectedIds: readonly string[];
@@ -577,11 +566,19 @@ export function IconGrid({
     Boolean(onDropItem || onDropItems);
   const pendingDragIdsRef = React.useRef<string[] | null>(null);
   const lastPointerRef = React.useRef({ x: 0, y: 0, alt: false });
-  const trackPointerRef = React.useRef<(() => void) | null>(null);
-  React.useEffect(() => () => trackPointerRef.current?.(), []);
+  const stopPointerRef = React.useRef<(() => void) | null>(null);
+  // The ghost is a plain element moved by `transform` from the pointer events:
+  // no React state per move.
+  const ghostRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(
+    () => () => {
+      stopPointerRef.current?.();
+      ghostRef.current?.remove();
+    },
+    [],
+  );
   const [preview, setPreview] = React.useState<Record<string, GridCoord> | null>(null);
   const previewKeyRef = React.useRef("");
-  const [dropAnimOff, setDropAnimOff] = React.useState(false);
   // Folders on its own: the drag left its window, the shell draws it there.
   const [dragAway, setDragAway] = React.useState(false);
   // Items just dropped elsewhere by the shell, hidden until they are gone.
@@ -593,9 +590,9 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
-  // Icons start moving after 3 px, not 5: the drag feels instant.
-  // Constant options: new ones per render change every icon's listeners.
-  const dndSensors = useSensors(useSensor(PointerSensor, ICON_SENSOR_OPTIONS));
+  React.useEffect(() => {
+    if (ghostRef.current) ghostRef.current.style.opacity = dragAway ? "0" : "";
+  }, [dragAway]);
 
   const isDragStarted = Boolean(drag);
   // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
@@ -671,31 +668,65 @@ export function IconGrid({
     };
   }, [currentDirPath, isDragStarted, items, metrics, mode]);
 
-  const onDndStart = (e: DragStartEvent) => {
-    const id = String(e.active.id);
-    const ev = e.activatorEvent as PointerEvent;
+  /** Tracks a press on an icon; past the threshold it becomes a drag. */
+  const startItemDrag = (
+    id: string,
+    press: { clientX: number; clientY: number; pointerId: number },
+  ) => {
+    stopPointerRef.current?.();
+    stopPointerRef.current = startPointerDrag(press, {
+      // 3 px, not 5: the drag feels instant.
+      threshold: ICON_DRAG_THRESHOLD,
+      onStart: (ev) => dragApiRef.current.begin(id, press, ev),
+      onMove: (ev, d) => {
+        lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
+        const ghost = ghostRef.current;
+        if (ghost) ghost.style.transform = `translate3d(${d.dx}px, ${d.dy}px, 0)`;
+      },
+      onEnd: (ev, end) => {
+        stopPointerRef.current = null;
+        if (!end.moved) return;
+        lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
+        // Escape cancels; a release the shell never saw drops where it last was.
+        dragApiRef.current.end(!end.escaped && ev.type !== "pointercancel");
+      },
+    });
+  };
+
+  const beginDrag = (
+    id: string,
+    press: { clientX: number; clientY: number; pointerId: number },
+    ev: PointerEvent,
+  ) => {
     const pending = pendingDragIdsRef.current;
     const ids = pending?.includes(id) ? pending : [id];
     const rect = itemRefs.current.get(id)?.getBoundingClientRect();
     lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
-    // The drop lands where the button was released. Followed from here, not
-    // once the drag effect runs: a few quick moves (a real flick, or Domicile
-    // sending them sparsely) would leave the drop at the start, and a release
-    // can come with no move at its own point.
-    trackPointerRef.current?.();
-    const track = (e: PointerEvent) => {
-      lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: e.altKey || e.ctrlKey };
-    };
-    window.addEventListener("pointermove", track, true);
-    window.addEventListener("pointerup", track, true);
-    trackPointerRef.current = () => {
-      window.removeEventListener("pointermove", track, true);
-      window.removeEventListener("pointerup", track, true);
-      trackPointerRef.current = null;
-    };
     previewKeyRef.current = "";
-    setDropAnimOff(false);
     setDragAway(false);
+    if (rect) {
+      const el = document.createElement("div");
+      el.setAttribute("data-drag-ghost", "");
+      el.style.cssText = [
+        "position:fixed",
+        `left:${rect.left}px`,
+        `top:${rect.top}px`,
+        `width:${rect.width}px`,
+        `height:${rect.height}px`,
+        "z-index:9999",
+        "pointer-events:none",
+        "user-select:none",
+        "will-change:transform",
+      ].join(";");
+      buildDragGhost(el, {
+        ids,
+        primaryId: id,
+        nodeOf: (i) => itemRefs.current.get(i),
+        origin: rect,
+      });
+      document.body.appendChild(el);
+      ghostRef.current = el;
+    }
     if (host.appDrag) {
       const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
       host.appDrag.report(payload.paths, iconSnapshot(itemRefs.current.get(id)), payload.appNames);
@@ -703,9 +734,9 @@ export function IconGrid({
     setDrag({
       itemId: id,
       draggedIds: ids,
-      pointerId: ev.pointerId,
-      startX: ev.clientX,
-      startY: ev.clientY,
+      pointerId: press.pointerId,
+      startX: press.clientX,
+      startY: press.clientY,
       originLeft: rect?.left ?? 0,
       originTop: rect?.top ?? 0,
       currentX: ev.clientX,
@@ -715,20 +746,32 @@ export function IconGrid({
     });
   };
 
-  const endDrag = (commit: boolean) => {
-    trackPointerRef.current?.();
+  const endDrag = (commit: boolean, flyBack = true) => {
+    stopPointerRef.current?.();
+    stopPointerRef.current = null;
     const cur = dragRef.current;
     previewKeyRef.current = "";
     setPreview(null);
     endItemDragBroadcast();
     if (cur) host.appDrag?.report([]);
+    // The ghost only flies back when nothing moved. Dropped elsewhere, it
+    // disappears there; moved in this grid, the items take over from the
+    // drop point (see the settle effect).
+    let fly = flyBack;
     if (cur && commit) {
       suppressClickRef.current = cur.itemId;
-      const outcome = commitDrop(cur, lastPointerRef.current);
-      // The ghost only flies back when nothing moved. Dropped elsewhere, it
-      // disappears there; moved in this grid, the items take over from the
-      // drop point (see the settle effect).
-      if (outcome !== "none") setDropAnimOff(true);
+      if (commitDrop(cur, lastPointerRef.current) !== "none") fly = false;
+    }
+    const ghost = ghostRef.current;
+    ghostRef.current = null;
+    if (ghost) {
+      if (fly) {
+        ghost.style.transition = `transform ${DRAG_DURATION.flyBack}ms ${DRAG_EASE_FLY_BACK}`;
+        ghost.style.transform = "translate3d(0, 0, 0)";
+        window.setTimeout(() => ghost.remove(), DRAG_DURATION.flyBack + 30);
+      } else {
+        ghost.remove();
+      }
     }
     dragRef.current = null;
     setDrag(null);
@@ -775,12 +818,13 @@ export function IconGrid({
     return outcome === "blocked" ? "none" : moveWithinGrid();
   };
 
-  const onDndEnd = (_e: DragEndEvent) => endDrag(true);
 
   // The shell took the drag over (Folders on its own): it hides ours while it
   // draws it, and once it dropped, ours ends where it is.
-  const endDragRef = React.useRef(endDrag);
-  endDragRef.current = endDrag;
+  const dragApiRef = React.useRef({ begin: beginDrag, end: endDrag });
+  dragApiRef.current = { begin: beginDrag, end: endDrag };
+  const startItemDragRef = React.useRef(startItemDrag);
+  startItemDragRef.current = startItemDrag;
   const appDrag = host.appDrag;
   React.useEffect(() => {
     if (!isDragStarted || !appDrag) return;
@@ -795,11 +839,7 @@ export function IconGrid({
       // instead of showing them back in place for a moment.
       const dragged = dragRef.current?.draggedIds;
       if (event.moved && dragged) setLeaving(new Set(dragged));
-      setDropAnimOff(true);
-      endDragRef.current(false);
-      // dnd-kit still waits for a release this window will never see: its
-      // pointer sensor cancels when the window's visibility changes.
-      window.dispatchEvent(new Event("visibilitychange"));
+      dragApiRef.current.end(false, false);
     });
   }, [appDrag, isDragStarted]);
 
@@ -1125,11 +1165,10 @@ export function IconGrid({
         };
 
     return (
-      <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled} deps={deps}>
-        {(dnd) => (
+      <CachedItem key={item.id} deps={deps}>
+        {() => (
           <button
             ref={(node) => {
-              dnd.setNodeRef(node);
               if (node) {
                 itemRefs.current.set(item.id, node);
               } else {
@@ -1177,7 +1216,7 @@ export function IconGrid({
                 ? nextSelectedIds
                 : [item.id];
               pendingDragIdsRef.current = activeDraggedIds;
-              if (dragEnabled) dnd.listeners?.onPointerDown?.(e);
+              if (dragEnabled) startItemDragRef.current(item.id, e);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -1518,7 +1557,7 @@ export function IconGrid({
             )}
           </button>
         )}
-      </GridDraggable>
+      </CachedItem>
     );
   };
 
@@ -1545,13 +1584,7 @@ export function IconGrid({
   };
 
   return (
-    <DndContext
-      sensors={dndSensors}
-      onDragStart={onDndStart}
-      onDragEnd={onDndEnd}
-      onDragCancel={() => endDrag(false)}
-    >
-      <DndKitDragSession />
+    <>
       <div
         ref={containerRef}
         role="grid"
@@ -1642,67 +1675,15 @@ export function IconGrid({
         )}
 
       </div>
-      {typeof document !== "undefined" &&
-        createPortal(
-          <DragOverlay
-            zIndex={9999}
-            dropAnimation={
-              dropAnimOff ? null : dragFlyBackAnimation
-            }
-          >
-            {drag?.active ? (
-              <div
-                data-drag-ghost
-                ref={(el) => {
-                  const latest = dragRef.current;
-                  if (!el || !latest) return;
-                  const origin = itemRefs.current.get(latest.itemId)?.getBoundingClientRect();
-                  if (!origin) return;
-                  buildDragGhost(el, {
-                    ids: latest.draggedIds,
-                    primaryId: latest.itemId,
-                    nodeOf: (id) => itemRefs.current.get(id),
-                    origin,
-                  });
-                }}
-                className={cn("pointer-events-none size-full select-none", dragAway && "opacity-0")}
-              />
-            ) : null}
-          </DragOverlay>,
-          document.body,
-        )}
-    </DndContext>
+    </>
   );
 }
 
-/** Makes one grid icon draggable with dnd-kit (the pointer sensor lives on the DndContext). */
-function GridDraggable({
-  id,
-  disabled,
-  deps,
-  children,
-}: {
-  id: string;
-  disabled: boolean;
-  /** What `children` draws from: the icon is rebuilt only when one changes. */
-  deps: readonly unknown[];
-  children: (dnd: ReturnType<typeof useDraggable>) => React.ReactNode;
-}) {
-  countRender("GridDraggable");
-  const dnd = useDraggable({ id, disabled });
-  // dnd-kit re-renders this on every pointer move of a drag: the icon's
-  // tree is built again only when its own inputs changed.
-  const cache = React.useRef<{ deps: readonly unknown[]; node: React.ReactNode } | null>(null);
-  const key = [dnd.setNodeRef, dnd.listeners, ...deps];
-  if (
-    !cache.current ||
-    cache.current.deps.length !== key.length ||
-    cache.current.deps.some((d, n) => !Object.is(d, key[n]))
-  ) {
+/** One icon, drawn again only when `deps` changed (a lasso or a drag changes few). */
+const CachedItem = React.memo(
+  ({ children }: { deps: readonly unknown[]; children: () => React.ReactNode }) => {
     countRender("GridItemBuilt");
-    cache.current = { deps: key, node: children(dnd) };
-  }
-  return <>{cache.current.node}</>;
-}
-
-
+    return <>{children()}</>;
+  },
+  (a, b) => a.deps.length === b.deps.length && a.deps.every((d, i) => Object.is(d, b.deps[i])),
+);

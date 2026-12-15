@@ -1,7 +1,8 @@
 /**
  * Hand-rolled pointer drags for moving or resizing surfaces (launcher,
- * floating presentations, split-view handles). Item drag-and-drop (lists,
- * grids, sortable) uses dnd-kit instead.
+ * floating presentations, split-view handles) and the icon grid's items (its
+ * ghost moves by `transform` with no React state). Other item drag-and-drop
+ * (lists, sortable) uses dnd-kit.
  *
  * One press → move → release lifecycle: a threshold before the drag starts,
  * listeners on the window (capture phase) or on an element holding pointer
