@@ -68,6 +68,8 @@ export interface FilesHost {
      * `ghost`: where it sits around the pointer); none: the drag ended here.
      */
     report(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
+    /** A press on an item, maybe a drag soon: the shell takes the window's picture now. */
+    prepare?(): void;
     /** The look of the drag in progress, drawn after it started. */
     reportLook?(paths: readonly string[], look: { icon?: string; ghost?: DragGhostLayout }): void;
     /** "outside": the shell draws the drag now; "ended": it dropped or let go. */

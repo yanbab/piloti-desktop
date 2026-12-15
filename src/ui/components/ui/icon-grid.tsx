@@ -777,6 +777,9 @@ export function IconGrid({
     press: { clientX: number; clientY: number; pointerId: number },
   ) => {
     stopPointerRef.current?.();
+    // Folders on its own: the shell takes this window's picture while the
+    // press may still become a drag, to cut the ghost out of it then.
+    host.appDrag?.prepare?.();
     stopPointerRef.current = startPointerDrag(press, {
       // 3 px, not 5: the drag feels instant.
       threshold: ICON_DRAG_THRESHOLD,

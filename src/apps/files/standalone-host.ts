@@ -91,6 +91,8 @@ export interface StandaloneFilesPort {
   dropOut(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
   /** Tells the shell about a drag in this window (none: it ended here). */
   dragItems(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
+  /** A press that may start a drag: the shell takes the window's picture now. */
+  dragPrepare?(): void;
   /** The look of that drag, drawn after it started. */
   dragLook?(paths: readonly string[], look: { icon?: string; ghost?: DragGhostLayout }): void;
   /** The folder this window shows, for the shell (a frame has none to tell). */
@@ -302,7 +304,7 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
       );
     },
     dropOutside: (paths, point, appNames) => port.dropOut(paths, point, appNames),
-    appDrag: { report: (paths, icon, appNames, ghost) => port.dragItems(paths, icon, appNames, ghost), reportLook: (paths, look) => port.dragLook?.(paths, look), watch: (listener) => port.watchDrag(listener) },
+    appDrag: { report: (paths, icon, appNames, ghost) => port.dragItems(paths, icon, appNames, ghost), reportLook: (paths, look) => port.dragLook?.(paths, look), prepare: () => port.dragPrepare?.(), watch: (listener) => port.watchDrag(listener) },
     showsFolder: (path) => port.showsFolder?.(path),
     useActions: () => actions,
     useOpenPath: () => openPath,

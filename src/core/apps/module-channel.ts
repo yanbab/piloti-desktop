@@ -113,6 +113,11 @@ export type ModuleRequest =
    */
   | { do: "drag-window"; on: boolean; x?: number; y?: number }
   /**
+   * A press on an item that may become a drag: the shell takes the window's
+   * picture now, so the drag's ghost (cut out of it) is ready when it starts.
+   */
+  | { do: "drag-prepare" }
+  /**
    * A shortcut of a multi-window app (its File ▸ New Window, New Tab, Reopen
    * Closed Tab, Close Tab, Quit, Force Quit), or a double click on its title
    * bar (`zoom`).
@@ -342,6 +347,8 @@ export function parseRequestWords(
         const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
+      case "drag-prepare":
+        return { do: "drag-prepare" };
       case "window-action":
         return WINDOW_ACTIONS.find((a) => a === request.action)
           ? { do: "window-action", action: request.action as WindowAction }

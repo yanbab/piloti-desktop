@@ -188,6 +188,7 @@ export function followAppDrag(
           void moveOrCopyFromApp(piloti, list, destPath, moved === false);
           // The ghost stays where it was let go until the folder shows the
           // items, which then start from there (`IconGrid`).
+          console.debug(`[app-drag] into ${destPath}: ${!appNames && layout?.cell && kept ? "awaiting the items" : `no arrival (cell ${Boolean(layout?.cell)}, shown ${Boolean(kept)})`}`);
           if (!appNames && layout?.cell && kept) {
             awaitArrival(
               destPath,
@@ -200,6 +201,7 @@ export function followAppDrag(
         },
       });
     }
+    console.debug(`[app-drag] dropped ${self ? "in its app" : other ? "in another app" : "in the shell"}${kept ? ", ghost removed" : ""}`);
     kept?.remove();
     tell({ state: "ended", ...(moved ? { moved } : null) });
   };
@@ -229,10 +231,14 @@ export function followAppDrag(
   if (windowPicture && cells && press) {
     const timer = window.setTimeout(() => askLook("too slow"), PICTURE_WAIT_MS);
     void windowPicture()
-      .then((url) => (url && !ready ? cutOut(url, frame, cells, press) : null))
+      .then((url) => (url && current?.source === source ? cutOut(url, frame, cells, press) : null))
       .then(
         (cut) => {
-          if (ready) return;
+          // Late, while the app's drawing stands in: the real pixels still win.
+          if (ready) {
+            if (cut && current?.source === source) setPixels(cut);
+            return;
+          }
           window.clearTimeout(timer);
           if (!cut) return askLook("none");
           setPixels(cut);

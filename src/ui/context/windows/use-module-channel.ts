@@ -137,6 +137,11 @@ export function useModuleChannel(
   React.useEffect(
     () =>
       onModuleRequest((id, request) => {
+        if (request.do === "drag-prepare") {
+          const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
+          if (win?.browserWindowId) prepareWindowPicture(pilotiRef.current, id, win.browserWindowId);
+          return;
+        }
         if (request.do === "drop-items" || request.do === "drag-items") {
           const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
           const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
@@ -156,7 +161,7 @@ export function useModuleChannel(
               view,
               request,
               (event) => sendToModule(piloti, { to: id, type: "drag", ...event }),
-              browserWindow ? () => windowPicture(piloti, browserWindow) : undefined,
+              browserWindow ? () => takeWindowPicture(piloti, id, browserWindow) : undefined,
             );
           }
           return;
@@ -222,6 +227,27 @@ export function useModuleChannel(
 }
 
 /** A browser window's page as the compositor last drew it (a PNG `data:` URL), or null. */
+/** Longest a picture taken at a press serves a drag that starts after it. */
+const PREPARED_PICTURE_MS = 1500;
+/** Each module window's picture taken at the last press on an item (`drag-prepare`). */
+const prepared = new Map<string, { at: number; picture: Promise<string | null> }>();
+
+function prepareWindowPicture(piloti: Piloti, instance: string, browserWindowId: string): void {
+  const last = prepared.get(instance);
+  // A double click presses twice: one picture serves both.
+  if (last && performance.now() - last.at < 300) return;
+  const picture = windowPicture(piloti, browserWindowId).catch(() => null);
+  prepared.set(instance, { at: performance.now(), picture });
+}
+
+/** The picture taken at the press, if recent, else a new one. */
+function takeWindowPicture(piloti: Piloti, instance: string, browserWindowId: string): Promise<string | null> {
+  const last = prepared.get(instance);
+  prepared.delete(instance);
+  if (last && performance.now() - last.at < PREPARED_PICTURE_MS) return last.picture;
+  return windowPicture(piloti, browserWindowId);
+}
+
 /** The last drag each module window ended (`seq`). */
 const endedDrags = new Map<string, number>();
 

@@ -77,6 +77,7 @@ export const start: AppMain = (root, domicile) => {
         module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null), ...(ghost ? { ghost } : null), seq: dragSeq });
       },
       dragLook: (paths, look) => module.request({ do: "drag-items", paths: [...paths], ...look, lookOnly: true, seq: dragSeq }),
+      dragPrepare: () => module.request({ do: "drag-prepare" }),
       // Home is where a window opens by itself. One started in advance keeps its name until it is given a folder.
       showsFolder: (folder) => {
         if (!waiting) module.nameWindow(folder.startsWith("/") && folder !== WEB_VFS_HOME ? folder : "");
