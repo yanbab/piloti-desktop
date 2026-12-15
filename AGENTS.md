@@ -82,10 +82,16 @@ Paths without a root are under `src/`.
 
 ## Workflow
 
-- Commit or push only when asked. No co-author trailer.
+- **Everything goes to `main`.** Commit and push each finished change straight
+  to `main`, without being asked: no feature branch on GitHub, no PR unless the
+  user asks for one. So `scripts/try.sh main deb` always tries the latest work.
+  Before pushing: `npm run typecheck` and `npm test` pass, then
+  `git pull --rebase origin main` and `git push origin HEAD:main`. No co-author trailer.
+  When the user asks for a branch (or a PR), push a branch instead: then
+  `scripts/try.sh --all deb` tries `main` with every branch merged in.
 - One session, one worktree, unless told to use the main checkout:
   `git worktree add .claude/worktrees/<name> -b <name> main`, `npm ci`,
-  `npm run dev -- --port <free>`. Merge or open a PR when asked, then
+  `npm run dev -- --port <free>`. Push with `git push origin HEAD:main`, then
   `git worktree remove`.
 - In the main checkout, others may be editing: read `git diff` first, commit
   explicit paths, never `git add -A`.
@@ -111,7 +117,7 @@ Paths without a root are under `src/`.
   rebuilds the shell on the VM and reloads it, `deb` builds and installs the
   `.deb` there. Over ssh; address, folder and repo are in `scripts/try.conf`; the VM keeps its own clone. `--list`
   shows recent branches, `--clean` removes the worktrees.
-- A cloud thread tries a pushed branch with `scripts/try.sh <branch> vm|deb`
+- A cloud thread pushes to `main` and tries it with `scripts/try.sh main vm|deb`
   through Remote Control. `deb` builds but cannot install there (sudo needs a
   terminal): the user finishes with the `ssh -t … sudo apt-get install` line in
   [scripts/README.md](./scripts/README.md).
