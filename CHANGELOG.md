@@ -2,6 +2,18 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.34.0 — 2026-12-15
+
+Changes since v0.33.0.
+
+- `70223428` App Market: install from Flatpak or Debian, offline updates at restart (#130)
+- `eb94c250` Folders and Desktop: New… menu shows each type's icon and extension (#131)
+- `e1afbaf2` Fonts: one text rendering for GTK, Qt and Chromium (#129)
+- `09b1a73c` 0.33 papercuts: installer and live image, Settings, Folders, shortcuts, Qt theme without qt5ct/qt6ct, template subfolders (#128)
+- `dc3da1aa` Color unselected sidebar icons with accent in Piloti theme
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.33.0 — 2026-12-14
 
 Changes since v0.32.1.
