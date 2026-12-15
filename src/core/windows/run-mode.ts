@@ -36,6 +36,21 @@ export function getRunIn(windowAppId: string): RunIn {
   if (!canRunIsolated(appId)) return "shell";
   // DevTools stays out of the shell, the demo included, so the shell does not carry it.
   if (ALWAYS_SEPARATE.has(appId)) return "isolated";
-  // The demo's frames are not processes: nothing to gain there.
-  return getEngine().capabilities.systemServices && SEPARATE_BY_DEFAULT.has(appId) ? "isolated" : "shell";
+  if (!getEngine().capabilities.systemServices) {
+    // The demo's frames are not processes: nothing to gain there, except
+    // trying an app as it runs on Linux (`?isolate=files,texts`, or all with `?isolate`).
+    return demoIsolated()?.has(appId) ? "isolated" : "shell";
+  }
+  return SEPARATE_BY_DEFAULT.has(appId) ? "isolated" : "shell";
+}
+
+let demoIsolatedApps: ReadonlySet<string> | null | undefined;
+/** Apps the demo's address asks to run in frames (`?isolate=files`), as on Linux. */
+function demoIsolated(): ReadonlySet<string> | null {
+  if (demoIsolatedApps !== undefined) return demoIsolatedApps;
+  const search = (globalThis as { location?: { search?: string } }).location?.search ?? "";
+  const asked = new URLSearchParams(search).get("isolate");
+  demoIsolatedApps =
+    asked === null ? null : new Set(asked ? asked.split(",").map((id) => runId(id.trim())) : SEPARATE_BY_DEFAULT);
+  return demoIsolatedApps;
 }

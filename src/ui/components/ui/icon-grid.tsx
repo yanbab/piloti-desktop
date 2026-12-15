@@ -27,7 +27,7 @@ import {
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
-import { buildDragGhost, ghostLayout, iconSnapshot } from "@/ui/dnd/drag-ghost";
+import { buildDragGhost, ghostLayout, iconPicture, iconSnapshot } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   dragPayload,
@@ -602,27 +602,6 @@ export function IconGrid({
   React.useEffect(() => {
     if (ghostRef.current) ghostRef.current.style.opacity = dragAway ? "0" : "";
   }, [dragAway]);
-  // Folders on its own: the moment the pointer leaves the window, the shell's
-  // ghost shows there. Ours goes at once, not when the shell's "outside"
-  // message arrives, so two never show (and ours never freezes at the edge).
-  const hasAppDrag = Boolean(host.appDrag);
-  const isDragActive = Boolean(drag);
-  React.useEffect(() => {
-    if (!isDragActive || !hasAppDrag) return;
-    const show = (visible: boolean) => (e: PointerEvent) => {
-      if (e.relatedTarget) return;
-      const ghost = ghostRef.current;
-      if (ghost) ghost.style.visibility = visible ? "" : "hidden";
-    };
-    const out = show(false);
-    const over = show(true);
-    window.addEventListener("pointerout", out, true);
-    window.addEventListener("pointerover", over, true);
-    return () => {
-      window.removeEventListener("pointerout", out, true);
-      window.removeEventListener("pointerover", over, true);
-    };
-  }, [hasAppDrag, isDragActive]);
 
   const isDragStarted = Boolean(drag);
   // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
@@ -762,12 +741,17 @@ export function IconGrid({
     if (host.appDrag) {
       const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
       const node = itemRefs.current.get(id);
-      host.appDrag.report(
-        payload.paths,
-        iconSnapshot(node),
-        payload.appNames,
-        ghostLayout(node, { x: press.clientX, y: press.clientY }),
-      );
+      const { report, reportIcon } = host.appDrag;
+      const layout = ghostLayout(node, { x: press.clientX, y: press.clientY });
+      const icon = iconSnapshot(node);
+      report(payload.paths, icon, payload.appNames, layout);
+      // Too big to send as it is (a Lottie folder, a theme's SVG): drawn into
+      // a small PNG, sent again while the drag runs (long before it leaves).
+      if (!icon && reportIcon) {
+        void iconPicture(node).then((picture) => {
+          if (picture && dragRef.current?.itemId === id) reportIcon(payload.paths, picture);
+        });
+      }
     }
     setDrag({
       itemId: id,

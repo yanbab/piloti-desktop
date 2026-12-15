@@ -8,8 +8,8 @@
  * and lights its targets, and tells a module window under the pointer where
  * the drag is (`over`, `leave`) and where it was dropped (`drop`), so the
  * module lights and fills its own folders, the source's included.
- * In the demo's iframe the browser keeps the pointer in the frame, so nothing
- * arrives here and the app drops itself (`drop-items`).
+ * In the demo's iframe the browser keeps the pointer in the frame: the frame
+ * sends us the moves once they leave it (`frameDragHandoff`), as Domicile would.
  */
 import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
 import { sendToModule } from "@/platform/shared/module-ipc";
@@ -23,7 +23,10 @@ const MODULE_OVER_MS = 33;
 
 interface AppDrag {
   source: string;
+  paths: string;
   stop(): void;
+  /** The app sent the same drag again with its icon drawn (see `iconPicture`). */
+  setIcon(icon: string): void;
 }
 
 let current: AppDrag | null = null;
@@ -51,17 +54,21 @@ export function followAppDrag(
   piloti: Piloti,
   source: string,
   frame: Element,
-  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout },
+  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout; iconOnly?: boolean },
   tell: (event: AppDragEvent) => void,
 ): void {
   const { icon, appNames, ghost: layout } = drag;
   const paths = [...drag.paths];
+  if (drag.iconOnly) {
+    if (icon && current?.source === source && current.paths === paths.join("\n")) current.setIcon(icon);
+    return;
+  }
   current?.stop();
   if (paths.length === 0) return;
   const items = pathItems(paths, appNames);
   // Made now, hidden: the pointer may leave the window any moment, and the
   // ghost must be there, its picture decoded, on that very frame.
-  const ghost = makeGhost(items[0]!.name, items.length, icon, layout);
+  const { ghost, setIcon } = makeGhost(items[0]!.name, items.length, icon, layout);
   let layer: HTMLElement | null = null;
   const strips = surround(frame);
   let frameId = 0;
@@ -165,7 +172,7 @@ export function followAppDrag(
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("keydown", onKey, true);
-  current = { source, stop };
+  current = { source, paths: paths.join("\n"), stop, setIcon };
 }
 
 /** Four strips over all of the screen but `frame`: there, the shell hears the pointer. */
@@ -198,7 +205,7 @@ function makeGhost(
   count: number,
   icon: string | undefined,
   layout: DragGhostLayout | undefined,
-): HTMLElement {
+): { ghost: HTMLElement; setIcon: (url: string) => void } {
   const iconBox = layout?.icon ?? { x: -32, y: -40, size: 64 };
   const labelBox = layout?.label ?? { x: -56, y: iconBox.y + iconBox.size + 4, width: 112 };
   const ghost = document.createElement("div");
@@ -207,14 +214,24 @@ function makeGhost(
     "position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none;visibility:hidden;will-change:transform";
   const body = document.createElement("div");
   body.style.cssText = "position:absolute;left:0;top:0";
-  if (icon) {
-    const img = document.createElement("img");
-    img.src = icon;
-    img.alt = "";
-    img.style.cssText = `position:absolute;left:${iconBox.x}px;top:${iconBox.y}px;width:${iconBox.size}px;height:${iconBox.size}px;object-fit:contain`;
-    void img.decode?.().catch(() => undefined);
-    body.appendChild(img);
-  }
+  const img = document.createElement("img");
+  img.alt = "";
+  // max-width: none, or the page's `img { max-width: 100% }` shrinks it to
+  // its 0-wide parent.
+  img.style.cssText = `position:absolute;left:${iconBox.x}px;top:${iconBox.y}px;width:${iconBox.size}px;height:${iconBox.size}px;max-width:none;object-fit:contain`;
+  const setIcon = (url: string) => {
+    // Decoded before it is shown: never a blank frame.
+    const next = new Image();
+    next.src = url;
+    void next.decode().then(
+      () => {
+        img.src = url;
+        if (!img.isConnected) body.prepend(img);
+      },
+      () => undefined,
+    );
+  };
+  if (icon) setIcon(icon);
   // As the grid's selected label (`data-slot="icon-label"`).
   const label = document.createElement("div");
   label.className = "rounded px-1.5 py-0.5 text-center text-ui-body leading-[1.3] font-medium bg-ui-accent text-white";
@@ -233,5 +250,5 @@ function makeGhost(
   liftGhost(body);
   ghost.appendChild(body);
   document.body.appendChild(ghost);
-  return ghost;
+  return { ghost, setIcon };
 }

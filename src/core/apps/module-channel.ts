@@ -72,7 +72,7 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout }
+  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout; iconOnly?: true }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -245,6 +245,8 @@ export function parseRequestWords(
           ...(icon?.startsWith("data:image/") ? { icon } : null),
           ...(appNames ? { appNames } : null),
           ...(ghost ? { ghost } : null),
+          // Only the icon of the drag in progress, drawn late: never starts one.
+          ...(request.iconOnly === true ? { iconOnly: true as const } : null),
         };
       }
       case "call": {

@@ -106,3 +106,44 @@ export function ghostLayout(
       : null),
   };
 }
+
+/**
+ * The item's icon drawn into a small PNG `data:` URL, whatever it is (an SVG,
+ * a Lottie animation, a theme's picture from another origin): what
+ * `iconSnapshot` can't send. Asynchronous: an SVG must load as a picture first.
+ */
+export async function iconPicture(node: HTMLElement | null | undefined): Promise<string | undefined> {
+  const icon = node?.querySelector("img, svg, canvas");
+  if (!icon) return undefined;
+  const box = icon.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return undefined;
+  try {
+    let source: CanvasImageSource;
+    if (icon instanceof SVGSVGElement) {
+      const clone = icon.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", String(box.width));
+      clone.setAttribute("height", String(box.height));
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`;
+      await img.decode();
+      source = img;
+    } else if (icon instanceof HTMLImageElement) {
+      await icon.decode();
+      source = icon;
+    } else {
+      source = icon as HTMLCanvasElement;
+    }
+    for (const scale of [Math.min(2, globalThis.devicePixelRatio || 1), 1]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(box.width * scale));
+      canvas.height = Math.max(1, Math.round(box.height * scale));
+      canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL("image/png");
+      if (url.length <= MAX_ICON_URL) return url;
+    }
+  } catch {
+    // A picture from another origin (the canvas refuses it), or one that failed to load.
+  }
+  return undefined;
+}

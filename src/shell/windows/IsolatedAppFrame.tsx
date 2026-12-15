@@ -200,6 +200,21 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
           summary: data.summary,
           body: data.body ?? "",
         });
+      } else if (data.type === "piloti:frame-pointer") {
+        // A drag that left the frame (`frameDragHandoff`): heard here, as Domicile would give it.
+        const rect = iframeRef.current?.getBoundingClientRect();
+        if (rect) {
+          window.dispatchEvent(
+            new PointerEvent(data.kind === "move" ? "pointermove" : "pointerup", {
+              clientX: rect.left + data.x,
+              clientY: rect.top + data.y,
+              buttons: data.buttons,
+              altKey: data.altKey,
+              ctrlKey: data.ctrlKey,
+              bubbles: true,
+            }),
+          );
+        }
       } else if (data.type === "piloti:shell-request") {
         const { request } = data;
         if (request.do === "watch-windows") setWatchingWindows(request.on);
