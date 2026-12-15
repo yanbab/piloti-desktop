@@ -526,6 +526,8 @@ export function IconGrid({
     // An icon still to come before the one shown (`text-x-generic` drawn
     // while `text-plain` loads): it would change under the user's eyes.
     const unresolved = arrived.some((item) => {
+      // Seen empty while it is being written: its type, so its icon, is to come.
+      if (item.kind === "file" && item.isEmpty) return true;
       if (item.kind === "directory" || !item.iconCandidates?.length) return false;
       const shown = resolveItemIconUrl(item);
       for (const name of item.iconCandidates) {
@@ -886,7 +888,7 @@ export function IconGrid({
             }
           : null;
     }
-    setDrag({
+    const started: DragState = {
       itemId: id,
       draggedIds: ids,
       pointerId: press.pointerId,
@@ -898,7 +900,11 @@ export function IconGrid({
       currentY: ev.clientY,
       active: true,
       targetCell: resolvedPositionsRef.current[id] ?? { col: 0, row: 0 },
-    });
+    };
+    // Now, not at the next render: a release before it (a busy module) still
+    // ends this drag, and tells the shell (`report([])`).
+    dragRef.current = started;
+    setDrag(started);
   };
 
   const endDrag = (commit: boolean, flyBack = true) => {

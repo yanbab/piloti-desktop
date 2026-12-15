@@ -394,8 +394,53 @@ async function cutOut(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   for (const c of cells) {
-    ctx.drawImage(picture, c.x * scale, c.y * scale, c.width * scale, c.height * scale, (c.x - left) * scale, (c.y - top) * scale, c.width * scale, c.height * scale);
+    const x = Math.round((c.x - left) * scale);
+    const y = Math.round((c.y - top) * scale);
+    const w = Math.round(c.width * scale);
+    const h = Math.round(c.height * scale);
+    ctx.drawImage(picture, c.x * scale, c.y * scale, c.width * scale, c.height * scale, x, y, w, h);
+    if (w > 2 && h > 2) clearBackground(ctx, x, y, w, h);
   }
   canvas.style.cssText = `position:absolute;left:${left - press.x}px;top:${top - press.y}px;width:${width}px;height:${height}px;max-width:none`;
   return canvas;
+}
+
+/**
+ * The window's own background taken out of a cell cut from its picture, so
+ * the icon floats over what it is dragged across: the colour its corners
+ * share becomes transparent, and the edges blended into it keep their
+ * shape ("colour to alpha"). Left as is when the corners differ (no plain
+ * background there).
+ */
+export function clearBackground(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  const image = ctx.getImageData(x, y, w, h);
+  if (clearPlainBackground(image.data, w, h)) ctx.putImageData(image, x, y);
+}
+
+/** `clearBackground` on RGBA pixels; false when the corners share no colour. */
+export function clearPlainBackground(px: Uint8ClampedArray, w: number, h: number): boolean {
+  const at = (i: number) => [px[i]!, px[i + 1]!, px[i + 2]!] as const;
+  const corners = [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4].map(at);
+  const near = (a: readonly number[], b: readonly number[]) => a.every((v, k) => Math.abs(v - b[k]!) <= 3);
+  // The colour most corners have: one may sit under a neighbour's highlight.
+  const bg = corners.find((c) => corners.filter((o) => near(c, o)).length >= 3);
+  if (!bg) return false;
+  for (let i = 0; i < px.length; i += 4) {
+    let alpha = 0;
+    for (let k = 0; k < 3; k++) {
+      const p = px[i + k]!;
+      const b = bg[k]!;
+      const a = p > b ? (p - b) / (255 - b || 1) : p < b ? (b - p) / (b || 1) : 0;
+      if (a > alpha) alpha = a;
+    }
+    if (alpha < 1 / 255) {
+      px[i + 3] = 0;
+      continue;
+    }
+    for (let k = 0; k < 3; k++) {
+      px[i + k] = (px[i + k]! - bg[k]!) / alpha + bg[k]!;
+    }
+    px[i + 3] = Math.round(alpha * px[i + 3]!);
+  }
+  return true;
 }
