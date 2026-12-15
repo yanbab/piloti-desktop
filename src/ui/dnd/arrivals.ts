@@ -12,6 +12,8 @@ export interface Arrival {
   /** Where the first item's cell was on screen when released (top-left). */
   at: { x: number; y: number };
   ghost: HTMLElement | null;
+  /** When it was let go (`performance.now()`). */
+  since: number;
 }
 
 /** Longest the ghost waits for the folder to show the items. */
@@ -22,7 +24,7 @@ const norm = (dir: string) => dir.replace(/\/+$/, "") || "/";
 
 /** Leaves `ghost` where it is until `names` show in `dir` (or a while has passed). */
 export function awaitArrival(dir: string, names: readonly string[], at: { x: number; y: number }, ghost: HTMLElement | null): void {
-  const arrival: Arrival = { dir: norm(dir), names, at, ghost };
+  const arrival: Arrival = { dir: norm(dir), names, at, ghost, since: performance.now() };
   waiting.set(
     arrival,
     setTimeout(() => {
@@ -32,16 +34,19 @@ export function awaitArrival(dir: string, names: readonly string[], at: { x: num
   );
 }
 
-/** The arrival in `dir` whose items are all there now, taken off the list. */
-export function takeArrival(dir: string, has: (name: string) => boolean): Arrival | null {
+/** The arrival in `dir` whose items are all there now, still waiting. */
+export function findArrival(dir: string, has: (name: string) => boolean): Arrival | null {
   const want = norm(dir);
-  for (const [arrival, timer] of waiting) {
-    if (arrival.dir !== want || !arrival.names.every(has)) continue;
-    clearTimeout(timer);
-    waiting.delete(arrival);
-    return arrival;
+  for (const arrival of waiting.keys()) {
+    if (arrival.dir === want && arrival.names.every(has)) return arrival;
   }
   return null;
+}
+
+/** Takes `arrival` off the list: its view shows the items now. */
+export function takeArrival(arrival: Arrival): void {
+  clearTimeout(waiting.get(arrival));
+  waiting.delete(arrival);
 }
 
 function fadeAway(ghost: HTMLElement | null): void {

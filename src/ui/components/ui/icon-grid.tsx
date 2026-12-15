@@ -1,7 +1,7 @@
 import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { startPointerDrag, swallowClickAfterDrag } from "@/ui/dnd/pointer-drag";
-import { takeArrival } from "@/ui/dnd/arrivals";
+import { findArrival, takeArrival } from "@/ui/dnd/arrivals";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -33,6 +33,7 @@ import {
   broadcastItemDrag,
   dragPayload,
   endItemDragBroadcast,
+  isVirtualAppItem,
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
@@ -144,6 +145,8 @@ interface MarqueeState {
   additive: boolean;
 }
 
+/** Longest an arriving item waits for its icon before it shows anyway. */
+const ARRIVAL_ICON_WAIT_MS = 800;
 const ICON_DRAG_THRESHOLD = 3;
 
 interface LatestGridState {
@@ -336,6 +339,10 @@ export function IconGrid({
   const [drag, setDrag] = React.useState<DragState | null>(null);
   const dragRef = React.useRef<DragState | null>(null);
   dragRef.current = drag;
+  // The shell owns this drag (Folders on its own, once the shell spoke): it
+  // alone moves, drops and ends it. On Linux the press's window still gets the
+  // pointer until the release (Wayland's implicit grab), so ours is ignored.
+  const shellOwnsRef = React.useRef(false);
   const pendingSettleRef = React.useRef<{
     ids: Set<string>;
     oldCoords: Record<string, GridCoord>;
@@ -499,18 +506,42 @@ export function IconGrid({
   }, [spatialCellHeight, spatialCellWidth, mode, resolvedPositions]);
 
   // Items another window dropped here (`awaitArrival`): they start from where
-  // they were let go, as its ghost showed them, and come in selected; the
-  // ghost goes on this same frame.
+  // they were let go, as its ghost showed them, and come in selected. The
+  // ghost stays until they are drawn as it showed them: their icon found and
+  // decoded, not the blank sheet that stands in for it meanwhile.
+  const [arrivalTick, setArrivalTick] = React.useState(0);
   React.useLayoutEffect(() => {
     if (!currentDirPath) return;
     const byName = new Map(items.map((item) => [item.path.slice(item.path.lastIndexOf("/") + 1), item]));
-    const arrival = takeArrival(currentDirPath, (name) => byName.has(name));
+    const arrival = findArrival(currentDirPath, (name) => byName.has(name));
     if (!arrival) return;
     const arrived = arrival.names.map((name) => byName.get(name)!);
-    const first = itemRefs.current.get(arrived[0]!.id)?.getBoundingClientRect();
+    const buttons = arrived.map((item) => itemRefs.current.get(item.id));
+    const loading = buttons.flatMap((btn) =>
+      btn ? [...btn.querySelectorAll("img")].filter((img) => !img.complete) : [],
+    );
+    const unresolved = arrived.some(
+      (item) => item.kind !== "directory" && Boolean(item.iconCandidates?.length) && !resolveItemIconUrl(item),
+    );
+    const waited = performance.now() - arrival.since;
+    if ((unresolved || loading.length > 0 || buttons.includes(undefined)) && waited < ARRIVAL_ICON_WAIT_MS) {
+      for (const btn of buttons) if (btn) btn.style.opacity = "0";
+      // Looked at again once decoded, or once waited long enough.
+      let live = true;
+      void Promise.allSettled(loading.map((img) => img.decode())).then(() => {
+        if (live && loading.length > 0) setArrivalTick((n) => n + 1);
+      });
+      const timer = window.setTimeout(() => setArrivalTick((n) => n + 1), ARRIVAL_ICON_WAIT_MS - waited);
+      return () => {
+        live = false;
+        window.clearTimeout(timer);
+      };
+    }
+    takeArrival(arrival);
+    for (const btn of buttons) if (btn) btn.style.opacity = "";
+    const first = buttons[0]?.getBoundingClientRect();
     if (mode === "spatial" && first) {
-      for (const item of arrived) {
-        const btn = itemRefs.current.get(item.id);
+      for (const btn of buttons) {
         if (!btn) continue;
         const r = btn.getBoundingClientRect();
         // Keeps the group's shape: each one where it sits from the first.
@@ -522,7 +553,8 @@ export function IconGrid({
     arrival.ghost?.remove();
     onSelectIdsRef.current(arrived.map((item) => item.id));
     // Not cancelled by the next listing: they finish their way in.
-  }, [currentDirPath, items, mode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentDirPath, items, mode, arrivalTick]);
 
   /** Opens an item, with the same feedback everywhere (desktop and Folders). */
   const activateItem = (item: IconGridItem) => {
@@ -626,6 +658,13 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
+  // Items whose ghost is flying back: they show once it lands, not twice meanwhile.
+  const [returning, setReturning] = React.useState<ReadonlySet<string>>(new Set());
+  React.useEffect(() => {
+    if (returning.size === 0) return;
+    const timer = window.setTimeout(() => setReturning(new Set()), DRAG_DURATION.flyBack);
+    return () => window.clearTimeout(timer);
+  }, [returning]);
   React.useEffect(() => {
     if (ghostRef.current) ghostRef.current.style.opacity = dragAway ? "0" : "";
   }, [dragAway]);
@@ -697,7 +736,9 @@ export function IconGrid({
         );
       });
     };
-    const handlePointerMove = (e: PointerEvent) => follow(e.clientX, e.clientY, e.altKey || e.ctrlKey);
+    const handlePointerMove = (e: PointerEvent) => {
+      if (!shellOwnsRef.current) follow(e.clientX, e.clientY, e.altKey || e.ctrlKey);
+    };
     followPointerRef.current = follow;
     window.addEventListener("pointermove", handlePointerMove);
     return () => {
@@ -719,6 +760,7 @@ export function IconGrid({
       threshold: ICON_DRAG_THRESHOLD,
       onStart: (ev) => dragApiRef.current.begin(id, press, ev),
       onMove: (ev, d) => {
+        if (shellOwnsRef.current) return;
         lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
         const ghost = ghostRef.current;
         if (ghost) ghost.style.transform = `translate3d(${d.dx}px, ${d.dy}px, 0)`;
@@ -726,6 +768,14 @@ export function IconGrid({
       onEnd: (ev, end) => {
         stopPointerRef.current = null;
         if (!end.moved) return;
+        if (shellOwnsRef.current) {
+          // The shell drops or ends it (`appDrag.watch`); if it never says, it lost it.
+          const cur = dragRef.current;
+          window.setTimeout(() => {
+            if (cur && dragRef.current === cur) dragApiRef.current.end(false);
+          }, 1500);
+          return;
+        }
         lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
         // Escape cancels; a release the shell never saw drops where it last was.
         dragApiRef.current.end(!end.escaped && ev.type !== "pointercancel");
@@ -816,6 +866,7 @@ export function IconGrid({
   };
 
   const endDrag = (commit: boolean, flyBack = true) => {
+    shellOwnsRef.current = false;
     stopPointerRef.current?.();
     stopPointerRef.current = null;
     const cur = dragRef.current;
@@ -834,9 +885,19 @@ export function IconGrid({
     ghostRef.current = null;
     if (ghost) {
       if (fly) {
+        if (cur && ghost.style.opacity === "0") {
+          // The shell drew the drag (Folders on its own): ours takes over
+          // where it was let go, under the shell's, then flies back.
+          ghost.style.transition = "none";
+          ghost.style.transform = `translate3d(${lastPointerRef.current.x - cur.startX}px, ${lastPointerRef.current.y - cur.startY}px, 0)`;
+          ghost.style.opacity = "";
+          void ghost.offsetWidth;
+        }
         ghost.style.transition = `transform ${DRAG_DURATION.flyBack}ms ${DRAG_EASE_FLY_BACK}`;
         ghost.style.transform = "translate3d(0, 0, 0)";
-        window.setTimeout(() => ghost.remove(), DRAG_DURATION.flyBack + 30);
+        if (cur) setReturning(new Set(cur.draggedIds));
+        // Until the item, shown again as it lands, has faded in under it.
+        window.setTimeout(() => ghost.remove(), DRAG_DURATION.flyBack + 200);
       } else {
         ghost.remove();
       }
@@ -879,7 +940,16 @@ export function IconGrid({
     }
     const outcome = routeItemDrop(draggedItem, draggedItems, { x: pt.x, y: pt.y, copy: pt.alt }, {
       currentDirPath,
-      onDropItems,
+      onDropItems: onDropItems
+        ? (list, destPath, opts) => {
+            // Moved into a folder: hidden until the listing drops them, never
+            // shown back in place for a moment.
+            if (opts?.copy !== true && list.every((i) => !isVirtualAppItem(i))) {
+              setLeaving(new Set(list.map((i) => i.id)));
+            }
+            onDropItems(list, destPath, opts);
+          }
+        : undefined,
       onDropItem,
     });
     if (outcome === "external") return "external";
@@ -898,6 +968,7 @@ export function IconGrid({
     if (!isDragStarted || !appDrag) return;
     return appDrag.watch((event) => {
       const { state } = event;
+      if (dragRef.current) shellOwnsRef.current = true;
       if (state === "outside") {
         setDragAway(true);
         return;
@@ -909,7 +980,8 @@ export function IconGrid({
         else if (state === "leave") followPointerRef.current?.(-1e5, -1e5, false);
         else {
           lastPointerRef.current = { x: event.x, y: event.y, alt: event.copy };
-          dragApiRef.current.end(true, false);
+          // Nothing taken here: it flies back, as in any window.
+          dragApiRef.current.end(true);
         }
         return;
       }
@@ -1216,7 +1288,7 @@ export function IconGrid({
     const selected = selectedSet.has(item.id);
     const isCut = Boolean(cutPaths?.has(item.path));
     const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };
@@ -1641,7 +1713,7 @@ export function IconGrid({
   // Handlers read what changes often through `L`, so they are never stale.
   const L = latestRef;
   const renderGridItem = (item: IconGridItem) => {
-    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };
