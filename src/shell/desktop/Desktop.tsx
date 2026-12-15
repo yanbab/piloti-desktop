@@ -87,6 +87,7 @@ import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { type WebVfsEntry } from "@/core/files/vfs-paths";
 import { listFsTemplates } from "@/platform/shared/fs-bridge";
 import { groupTemplates, templateLabel } from "@/core/files/templates";
+import { NewFileMenuLabel } from "@/ui/components/ui/file-type-icon";
 import { useVfsQuery } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
 import { fadeRoot } from "@/ui/fx/boot-fade";
@@ -257,7 +258,7 @@ function DesktopSurface() {
                   emitShellEvent("piloti:desktop-new-file")
                 }
               >
-                {_("New Text File")}
+                <NewFileMenuLabel fileName="Untitled.txt" label={_("New Text File")} />
               </ContextMenuItem>
               {templateMenu.top.length + templateMenu.groups.length > 0 && <ContextMenuSeparator />}
               {templateMenu.top.map((tmpl) => (
@@ -265,7 +266,7 @@ function DesktopSurface() {
                   key={tmpl.path}
                   onClick={() => emitShellEvent("piloti:desktop-new-from-template", tmpl)}
                 >
-                  {_(templateLabel(tmpl.name))}
+                  <NewFileMenuLabel fileName={tmpl.name} label={_(templateLabel(tmpl.name))} />
                 </ContextMenuItem>
               ))}
               {templateMenu.groups.map((group) => (
@@ -277,7 +278,7 @@ function DesktopSurface() {
                         key={tmpl.path}
                         onClick={() => emitShellEvent("piloti:desktop-new-from-template", tmpl)}
                       >
-                        {_(templateLabel(tmpl.name))}
+                        <NewFileMenuLabel fileName={tmpl.name} label={_(templateLabel(tmpl.name))} />
                       </ContextMenuItem>
                     ))}
                   </ContextMenuSubContent>
