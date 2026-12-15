@@ -154,6 +154,19 @@ interface MarqueeState {
 }
 
 const ICON_DRAG_THRESHOLD = 3;
+const ICON_SENSOR_OPTIONS = { activationConstraint: { distance: ICON_DRAG_THRESHOLD } };
+
+interface LatestGridState {
+  selectedIds: readonly string[];
+  selectedSet: ReadonlySet<string>;
+  primarySelectedId: string | null;
+  orderedIds: string[];
+  onSelectIds: (ids: string[]) => void;
+  activateItem: (item: IconGridItem) => void;
+  onContextMenuItem: IconGridProps["onContextMenuItem"];
+  onCommitRename: IconGridProps["onCommitRename"];
+  onCancelRename: IconGridProps["onCancelRename"];
+}
 
 /** A point past this document's edges: the pointer left the window. */
 const outsideWindow = (pt: { x: number; y: number }) =>
@@ -581,9 +594,8 @@ export function IconGrid({
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
   // Icons start moving after 3 px, not 5: the drag feels instant.
-  const dndSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: ICON_DRAG_THRESHOLD } }),
-  );
+  // Constant options: new ones per render change every icon's listeners.
+  const dndSensors = useSensors(useSensor(PointerSensor, ICON_SENSOR_OPTIONS));
 
   const isDragStarted = Boolean(drag);
   // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
@@ -792,6 +804,18 @@ export function IconGrid({
   }, [appDrag, isDragStarted]);
 
 
+  const latestRef = React.useRef<LatestGridState>(null as never);
+  latestRef.current = {
+    selectedIds,
+    selectedSet,
+    primarySelectedId,
+    orderedIds,
+    onSelectIds,
+    activateItem,
+    onContextMenuItem,
+    onCommitRename,
+    onCancelRename,
+  };
   const marqueeRef = React.useRef(marquee);
   marqueeRef.current = marquee;
   // The rectangle is drawn straight on the element, not through state: no
@@ -1069,7 +1093,7 @@ export function IconGrid({
 
   const firstVisibleId = items[0]?.id ?? null;
 
-  const renderGridItem = (item: IconGridItem) => {
+  const renderGridItemNow = (item: IconGridItem, deps: readonly unknown[]) => {
     const selected = selectedSet.has(item.id);
     const isCut = Boolean(cutPaths?.has(item.path));
     const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
@@ -1101,7 +1125,7 @@ export function IconGrid({
         };
 
     return (
-      <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled}>
+      <GridDraggable key={item.id} id={item.id} disabled={!dragEnabled} deps={deps}>
         {(dnd) => (
           <button
             ref={(node) => {
@@ -1130,24 +1154,24 @@ export function IconGrid({
               let nextSelectedIds: string[];
               if (e.metaKey || e.ctrlKey) {
                 selectionAnchorIdRef.current = item.id;
-                nextSelectedIds = selectedSet.has(item.id)
-                  ? selectedIds.filter((id) => id !== item.id)
-                  : [...selectedIds, item.id];
-                onSelectIds(nextSelectedIds);
+                nextSelectedIds = L.current.selectedSet.has(item.id)
+                  ? L.current.selectedIds.filter((id) => id !== item.id)
+                  : [...L.current.selectedIds, item.id];
+                L.current.onSelectIds(nextSelectedIds);
               } else if (e.shiftKey) {
-                const anchor = selectionAnchorIdRef.current ?? primarySelectedId;
+                const anchor = selectionAnchorIdRef.current ?? L.current.primarySelectedId;
                 if (!selectionAnchorIdRef.current && anchor) {
                   selectionAnchorIdRef.current = anchor;
                 }
-                nextSelectedIds = selectIdRange(orderedIds, anchor, item.id);
-                onSelectIds(nextSelectedIds);
-              } else if (!selectedSet.has(item.id)) {
+                nextSelectedIds = selectIdRange(L.current.orderedIds, anchor, item.id);
+                L.current.onSelectIds(nextSelectedIds);
+              } else if (!L.current.selectedSet.has(item.id)) {
                 selectionAnchorIdRef.current = item.id;
                 nextSelectedIds = [item.id];
-                onSelectIds(nextSelectedIds);
+                L.current.onSelectIds(nextSelectedIds);
               } else {
                 selectionAnchorIdRef.current = item.id;
-                nextSelectedIds = [...selectedIds];
+                nextSelectedIds = [...L.current.selectedIds];
               }
               const activeDraggedIds = nextSelectedIds.includes(item.id)
                 ? nextSelectedIds
@@ -1164,13 +1188,13 @@ export function IconGrid({
               if (e.metaKey || e.ctrlKey || e.shiftKey) {
                 return;
               }
-              if (selectedIds.length !== 1 || !selectedSet.has(item.id)) {
-                onSelectIds([item.id]);
+              if (L.current.selectedIds.length !== 1 || !L.current.selectedSet.has(item.id)) {
+                L.current.onSelectIds([item.id]);
               }
               if (settings.fileActivationMode !== "double" || item.kind === "desktop-entry") {
                 captureLaunchOriginFromElement(e.currentTarget);
                 pulseIcon(e.currentTarget);
-                activateItem(item);
+                L.current.activateItem(item);
               }
             }}
             onDoubleClick={(e) => {
@@ -1178,7 +1202,7 @@ export function IconGrid({
               if (settings.fileActivationMode === "double" && item.kind !== "desktop-entry") {
                 captureLaunchOriginFromElement(e.currentTarget);
                 pulseIcon(e.currentTarget);
-                activateItem(item);
+                L.current.activateItem(item);
               }
             }}
             onDragOver={(e) => {
@@ -1212,11 +1236,11 @@ export function IconGrid({
             }}
             onContextMenu={(e) => {
               captureLaunchOriginFromElement(e.currentTarget, 10000);
-              if (!selectedSet.has(item.id)) {
-                onSelectIds([item.id]);
+              if (!L.current.selectedSet.has(item.id)) {
+                L.current.onSelectIds([item.id]);
               }
-              if (onContextMenuItem) {
-                onContextMenuItem(item, e);
+              if (L.current.onContextMenuItem) {
+                L.current.onContextMenuItem?.(item, e);
               }
             }}
             className={cn(
@@ -1457,15 +1481,15 @@ export function IconGrid({
                   if (e.key === "Enter") {
                     e.preventDefault();
                     refocusAfterRenameRef.current = true;
-                    onCommitRename?.(item, e.currentTarget.value);
+                    L.current.onCommitRename?.(item, e.currentTarget.value);
                   } else if (e.key === "Escape") {
                     e.preventDefault();
                     refocusAfterRenameRef.current = true;
-                    onCancelRename?.();
+                    L.current.onCancelRename?.();
                   }
                 }}
                 onBlur={(e) => {
-                  onCommitRename?.(item, e.currentTarget.value);
+                  L.current.onCommitRename?.(item, e.currentTarget.value);
                 }}
                 className={cn(
                   "w-auto min-w-[3.5rem] max-w-full rounded-ui-control border border-ui-accent bg-ui-window px-1.5 py-0.5 text-ui-body leading-tight font-medium text-ui-label outline-none",
@@ -1496,6 +1520,28 @@ export function IconGrid({
         )}
       </GridDraggable>
     );
+  };
+
+  // Each icon draws again only when something it shows changed, not on every
+  // render of the grid (a lasso changes the selection many times a second).
+  // Handlers read what changes often through `L`, so they are never stale.
+  const L = latestRef;
+  const renderGridItem = (item: IconGridItem) => {
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id);
+    const coord =
+      (!isDragging && preview ? preview[item.id] : undefined) ??
+      resolvedPositions[item.id] ?? { col: 0, row: 0 };
+    const tabStop = item.id === primarySelectedId || (!primarySelectedId && item.id === firstVisibleId);
+    const deps = [
+      item, selectedSet.has(item.id), isDragging, coord.col, coord.row, tabStop,
+      Boolean(cutPaths?.has(item.path)), Boolean(drag),
+      mode, padding, spatialCellWidth, spatialCellHeight, effectiveCellWidth, effectiveCellHeight,
+      dragEnabled, compactHorizontal, iconSize, emblemSize, emblemGlyphSize, emblemStackOverlap,
+      openFilePaths.has(item.path?.replace(/\/+$/, "") || "/"), openFolderPaths.has(item.path),
+      hoveredDropPath === item.path, openingDirPath === (item.path?.replace(/\/+$/, "") || "/"), xdgUserDirs, settings,
+      folderDropNonces, fileAnimNonces, emblemsMap, renamingId === item.id, folderOpenDelayMs,
+    ];
+    return renderGridItemNow(item, deps);
   };
 
   return (
@@ -1633,14 +1679,30 @@ export function IconGrid({
 function GridDraggable({
   id,
   disabled,
+  deps,
   children,
 }: {
   id: string;
   disabled: boolean;
+  /** What `children` draws from: the icon is rebuilt only when one changes. */
+  deps: readonly unknown[];
   children: (dnd: ReturnType<typeof useDraggable>) => React.ReactNode;
 }) {
   countRender("GridDraggable");
   const dnd = useDraggable({ id, disabled });
-  return <>{children(dnd)}</>;
+  // dnd-kit re-renders this on every pointer move of a drag: the icon's
+  // tree is built again only when its own inputs changed.
+  const cache = React.useRef<{ deps: readonly unknown[]; node: React.ReactNode } | null>(null);
+  const key = [dnd.setNodeRef, dnd.listeners, ...deps];
+  if (
+    !cache.current ||
+    cache.current.deps.length !== key.length ||
+    cache.current.deps.some((d, n) => !Object.is(d, key[n]))
+  ) {
+    countRender("GridItemBuilt");
+    cache.current = { deps: key, node: children(dnd) };
+  }
+  return <>{cache.current.node}</>;
 }
+
 
