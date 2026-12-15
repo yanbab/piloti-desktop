@@ -309,7 +309,7 @@
   transition: none;
 }
 
-/* ── Menus (measured on macOS Ventura): 22px rows, 13px text, 5px padding ─ */
+/* ── Menus (macOS proportions): 24px rows, 13px text, 5px padding ─ */
 /* Covers Base UI menus and hand-made ones through their ARIA roles. Item
    corners use the list-row radius. */
 
@@ -323,9 +323,9 @@
 }
 
 :root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
-  min-height: 22px;
-  padding-block: 3px;
-  padding-inline: 9px;
+  min-height: 24px;
+  padding-block: 4px;
+  padding-inline: 11px;
   gap: 6px;
   border-radius: var(--ui-radius-control);
   font-size: var(--ui-font-body);
@@ -335,38 +335,38 @@
 /* Neighbouring highlights stay apart. An open submenu puts its focus guards
    between its row and the next. */
 :root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-base-ui-focus-guard]) + :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 /* A check-mark column on the left only when the menu has check or radio
    items (macOS); otherwise labels start at the item padding. */
 :root[data-interface-theme="piloti"] [role="menu"]:has([role="menuitemcheckbox"]:not(.ui-menu-check-item-end), [role="menuitemradio"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-slot$="-label"]) {
-  /* The mark ends at 19px. */
-  padding-left: 25px;
+  /* The mark ends at 21px. */
+  padding-left: 27px;
 }
 
 /* Beside items with icons, the others' text starts where theirs does (an
    `ml-auto` icon is a submenu arrow, not an item's icon; an animated app
    icon is an icon too). */
 :root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
-  padding-left: 31px;
+  padding-left: 33px;
 }
 
 :root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has([role="menuitemcheckbox"]:not(.ui-menu-check-item-end), [role="menuitemradio"]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
-  padding-left: 47px;
+  padding-left: 49px;
 }
 
 /* Check and radio items line up with the text beside them too. */
 :root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) :is([role="menuitemcheckbox"], [role="menuitemradio"]) {
-  padding-left: 47px;
+  padding-left: 49px;
 }
 
 :root[data-interface-theme="piloti"] [role="menu"] [role="separator"] {
-  margin: 5px 9px;
+  margin: 6px 11px;
 }
 
 :root[data-interface-theme="piloti"] [role="menu"] [data-slot="dropdown-menu-label"] {
-  padding: 4px 9px 2px;
+  padding: 5px 11px 3px;
   font-size: var(--ui-font-small);
 }
 
@@ -377,7 +377,7 @@
 }
 
 :root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-child {
-  left: 5px;
+  left: 7px;
 }
 
 /* ── Accented items: menu highlight = sidebar selection (macOS) ─────────── */
