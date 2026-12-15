@@ -1,4 +1,4 @@
-import type { DesktopSettings } from "@/core/config/desktop-settings";
+import type { DesktopSettings, GtkFontAntialiasing, GtkFontHinting, GtkFontRgbaOrder } from "@/core/config/desktop-settings";
 import { gtkThemeName, type ResolvedScheme } from "@/core/config/color-scheme";
 import { ACCENT_COLORS, resolveUiAccentHex } from "@/core/data/catalog";
 
@@ -20,12 +20,25 @@ export interface ThemeSpec {
   /** GNOME font strings (`Adwaita Sans 11`); empty leaves them alone. */
   uiFont: string;
   monoFont: string;
+  /**
+   * How every toolkit draws glyphs (fontconfig, GTK, GNOME, Qt and Chromium
+   * read it); null leaves the system's.
+   */
+  fontRendering: FontRendering | null;
   /** Text size of other apps (`1.25`); empty leaves it alone. */
   textScale: string;
   /** `false` with Reduce Motion; empty leaves it alone. */
   animations: string;
   /** Whether Piloti's choices flow to GNOME (`sync-gnome-settings`). */
   syncSystem: boolean;
+}
+
+/** Settings > Fonts' rendering, GNOME's spelling (`org.gnome.desktop.interface`). */
+export interface FontRendering {
+  antialiasing: GtkFontAntialiasing;
+  hinting: GtkFontHinting;
+  /** Only used with `rgba` antialiasing: the panel's subpixel order. */
+  rgbaOrder: GtkFontRgbaOrder;
 }
 
 const GNOME_ACCENT: Record<string, string> = { graphite: "slate" };
@@ -57,6 +70,9 @@ export function themeSpecFromSettings(settings: DesktopSettings, scheme: Resolve
     ...accent,
     uiFont: sync ? settings.gtkFontName.trim() : "",
     monoFont: sync ? settings.gtkMonospaceFontName.trim() : "",
+    fontRendering: sync
+      ? { antialiasing: settings.gtkFontAntialiasing, hinting: settings.gtkFontHinting, rgbaOrder: settings.gtkFontRgbaOrder }
+      : null,
     textScale: sync ? String(settings.gtkTextScalingFactor) : "",
     animations: sync ? String(!settings.reduceMotion) : "",
     syncSystem: sync,

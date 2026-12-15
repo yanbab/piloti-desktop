@@ -1882,5 +1882,18 @@
   "Restart Now": "Reiniciar ahora",
   "Update Now": "Actualizar ahora",
   "Update at Restart": "Actualizar al reiniciar",
-  "Installed before the desktop starts: nothing in use is replaced while it runs.": "Se instalan antes de que se inicie el escritorio: nada de lo que está en uso se reemplaza mientras funciona."
+  "Installed before the desktop starts: nothing in use is replaced while it runs.": "Se instalan antes de que se inicie el escritorio: nada de lo que está en uso se reemplaza mientras funciona.",
+  "Text in Apps": "Texto en las apps",
+  "Smoothing": "Suavizado",
+  "Hinting": "Hinting",
+  "Grayscale": "Escala de grises",
+  "Slight": "Ligero",
+  "Full": "Completo",
+  "Subpixel Order": "Orden de subpíxeles",
+  "RGB": "RGB",
+  "BGR": "BGR",
+  "Vertical RGB": "RGB vertical",
+  "Vertical BGR": "BGR vertical",
+  "Subpixel is sharper on most LCD screens at 100%, but GTK 4 apps stay in grayscale.": "El subpíxel es más nítido en la mayoría de las pantallas LCD al 100 %, pero las apps GTK 4 siguen en escala de grises.",
+  "Fits letters to the pixel grid. Slight keeps their shapes.": "Ajusta las letras a la cuadrícula de píxeles. Ligero conserva su forma."
 }
