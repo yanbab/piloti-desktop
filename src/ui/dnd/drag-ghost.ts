@@ -43,7 +43,7 @@ export function buildDragGhost(
       const badge = document.createElement("span");
       badge.textContent = String(ids.length);
       badge.style.cssText =
-        "position:absolute;top:2px;right:6px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ui-accent);color:var(--ui-accent-foreground);font:700 11px/20px system-ui;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.35)";
+        "position:absolute;top:2px;right:6px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ui-accent);color:var(--ui-accent-foreground);font:700 11px/20px system-ui;text-align:center";
       clone.appendChild(badge);
     }
   }

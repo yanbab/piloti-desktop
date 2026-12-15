@@ -57,12 +57,15 @@ export const DRAG_DURATION = {
 /** Pointer travel (px) before a press becomes a drag, for every surface. */
 export const DRAG_THRESHOLD = 5;
 
-/** What an item looks like in hand vs. at rest. */
+/**
+ * What an item looks like in hand: the same as at rest. No scale, no shadow,
+ * no fade: what you drag is what you see, and it stays under the cursor.
+ */
 export const DRAG_LIFT = {
-  scale: 1.1,
-  opacity: 0.9,
-  shadow: "drop-shadow(0 10px 16px rgba(0,0,0,0.4))",
-  restShadow: "drop-shadow(0 1px 2px rgba(0,0,0,0.25))",
+  scale: 1,
+  opacity: 1,
+  shadow: "none",
+  restShadow: "none",
 } as const;
 
 /** dnd-kit `DragOverlay.dropAnimation` for the fly-back. */
