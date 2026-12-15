@@ -66,8 +66,8 @@ export interface FilesHost {
      * `ghost`: where it sits around the pointer); none: the drag ended here.
      */
     report(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
-    /** The icon of the drag in progress, drawn after it started. */
-    reportIcon?(paths: readonly string[], icon: string): void;
+    /** The look of the drag in progress, drawn after it started. */
+    reportLook?(paths: readonly string[], look: { icon?: string; ghost?: DragGhostLayout }): void;
     /** "outside": the shell draws the drag now; "ended": it dropped or let go. */
     watch(listener: (event: AppDragEvent) => void): () => void;
   };

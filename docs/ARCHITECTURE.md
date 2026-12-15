@@ -159,8 +159,11 @@ module only reports its drag; once the pointer leaves the window the shell owns 
 and drops (`ui/dnd/app-drag.ts`), telling the module under the pointer (`over`, `leave`, `drop`).
 The module sends where its ghost sits around the pointer (`ghost`), so the shell's, made hidden at the
 start, shows in the same place on the first move out; the module hides its own on `outside` (an
-overlap of a frame or two is invisible, a gap blinks). An icon too big to send is drawn into a PNG
-and sent again (`iconOnly`). A drag inside the window stays the module's: through the shell, its
+overlap of a frame or two is invisible, a gap blinks). Right after the drag starts the module sends its
+ghost as drawn (`ghostPicture`: a clone with its computed styles in an SVG `foreignObject`, styles
+kept only where they differ from a bare element's in a shadow root), and the shell shows that picture
+(`lookOnly`). Dropped into a folder, the shell's ghost stays until that folder's grid shows the items,
+which start from it, selected (`ui/dnd/arrivals.ts`). A drag inside the window stays the module's: through the shell, its
 targets would hear of it only every 33 ms. The demo runs apps in frames with `?isolate=files` (or
 `?isolate` for all): the frame hands a drag that leaves it to the page as Domicile does
 (`frameDragHandoff`).

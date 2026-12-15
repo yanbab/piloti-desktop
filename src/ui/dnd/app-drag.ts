@@ -17,6 +17,7 @@ import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
 import { broadcastItemDrag, endItemDragBroadcast, pathItems, resolveTopDropTarget, routeItemDrop } from "@/ui/dnd/item-drop";
 import { liftGhost } from "@/ui/fx/drag-feedback";
+import { awaitArrival } from "@/ui/dnd/arrivals";
 
 /** How often a module under the drag hears where it is. */
 const MODULE_OVER_MS = 33;
@@ -25,8 +26,8 @@ interface AppDrag {
   source: string;
   paths: string;
   stop(): void;
-  /** The app sent the same drag again with its icon drawn (see `iconPicture`). */
-  setIcon(icon: string): void;
+  /** The app sent the same drag again, its look drawn (`iconPicture`, `ghostPicture`). */
+  setLook(icon: string | undefined, layout: DragGhostLayout | undefined): void;
 }
 
 let current: AppDrag | null = null;
@@ -54,13 +55,13 @@ export function followAppDrag(
   piloti: Piloti,
   source: string,
   frame: Element,
-  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout; iconOnly?: boolean },
+  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout; lookOnly?: boolean },
   tell: (event: AppDragEvent) => void,
 ): void {
   const { icon, appNames, ghost: layout } = drag;
   const paths = [...drag.paths];
-  if (drag.iconOnly) {
-    if (icon && current?.source === source && current.paths === paths.join("\n")) current.setIcon(icon);
+  if (drag.lookOnly) {
+    if (current?.source === source && current.paths === paths.join("\n")) current.setLook(icon, layout);
     return;
   }
   current?.stop();
@@ -68,7 +69,7 @@ export function followAppDrag(
   const items = pathItems(paths, appNames);
   // Made now, hidden: the pointer may leave the window any moment, and the
   // ghost must be there, its picture decoded, on that very frame.
-  const { ghost, setIcon } = makeGhost(items[0]!.name, items.length, icon, layout);
+  const { ghost, setIcon, setPicture } = makeGhost(items[0]!.name, items.length, icon, layout);
   let layer: HTMLElement | null = null;
   const strips = surround(frame);
   let frameId = 0;
@@ -128,7 +129,10 @@ export function followAppDrag(
     // Released at once, before any move out of the app's window was heard.
     if (!layer && overFrame(e)) return;
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
-    stop();
+    // Shown: kept past `stop` for a drop into a folder (`awaitArrival`).
+    let keptGhost: HTMLElement | null = layer ? ghost : null;
+    if (keptGhost) ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
+    stop(keptGhost !== null);
     // Whether the items leave the app's folder: it then keeps them hidden
     // until they are gone, rather than showing them back for a moment.
     let moved = false;
@@ -144,9 +148,21 @@ export function followAppDrag(
         onDropItems: (list, destPath, options) => {
           moved = !appNames && options?.copy !== true;
           void moveOrCopyFromApp(piloti, list, destPath, moved === false);
+          // The ghost stays where it was let go until the folder shows the
+          // items, which then start from there (`IconGrid`).
+          if (!appNames && layout?.cell && keptGhost) {
+            awaitArrival(
+              destPath,
+              list.map((item) => item.path.slice(item.path.lastIndexOf("/") + 1)),
+              { x: point.x + layout.cell.x, y: point.y + layout.cell.y },
+              keptGhost,
+            );
+            keptGhost = null;
+          }
         },
       });
     }
+    keptGhost?.remove();
     tell({ state: "ended", ...(moved ? { moved } : null) });
   };
   const onKey = (e: KeyboardEvent) => {
@@ -156,7 +172,7 @@ export function followAppDrag(
     stop();
     tell({ state: "ended" });
   };
-  const stop = () => {
+  const stop = (keepGhost = false) => {
     if (current?.source !== source) return;
     current = null;
     if (frameId) cancelAnimationFrame(frameId);
@@ -164,7 +180,7 @@ export function followAppDrag(
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("keydown", onKey, true);
     if (module) toModule(module.instance, { state: "leave" });
-    ghost.remove();
+    if (!keepGhost) ghost.remove();
     layer?.remove();
     strips.remove();
     if (layer) endItemDragBroadcast();
@@ -172,7 +188,11 @@ export function followAppDrag(
   window.addEventListener("pointermove", onMove, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("keydown", onKey, true);
-  current = { source, paths: paths.join("\n"), stop, setIcon };
+  const setLook = (nextIcon: string | undefined, nextLayout: DragGhostLayout | undefined) => {
+    if (nextLayout?.picture) setPicture(nextLayout.picture);
+    else if (nextIcon) setIcon(nextIcon);
+  };
+  current = { source, paths: paths.join("\n"), stop, setLook };
 }
 
 /** Four strips over all of the screen but `frame`: there, the shell hears the pointer. */
@@ -205,7 +225,11 @@ function makeGhost(
   count: number,
   icon: string | undefined,
   layout: DragGhostLayout | undefined,
-): { ghost: HTMLElement; setIcon: (url: string) => void } {
+): {
+  ghost: HTMLElement;
+  setIcon: (url: string) => void;
+  setPicture: (picture: NonNullable<DragGhostLayout["picture"]>) => void;
+} {
   const iconBox = layout?.icon ?? { x: -32, y: -40, size: 64 };
   const labelBox = layout?.label ?? { x: -56, y: iconBox.y + iconBox.size + 4, width: 112 };
   const ghost = document.createElement("div");
@@ -250,5 +274,25 @@ function makeGhost(
   liftGhost(body);
   ghost.appendChild(body);
   document.body.appendChild(ghost);
-  return { ghost, setIcon };
+  // The app's own drawing of its ghost: shown instead of ours once decoded,
+  // so the swap never shows a blank frame.
+  let drawn = false;
+  const setPicture = (picture: NonNullable<DragGhostLayout["picture"]>) => {
+    const next = new Image();
+    next.alt = "";
+    next.style.cssText = `position:absolute;left:${picture.x}px;top:${picture.y}px;width:${picture.width}px;height:${picture.height}px;max-width:none`;
+    next.src = picture.url;
+    void next.decode().then(
+      () => {
+        drawn = true;
+        body.replaceChildren(next);
+      },
+      () => undefined,
+    );
+  };
+  const setIconUnlessDrawn = (url: string) => {
+    if (!drawn) setIcon(url);
+  };
+  if (layout?.picture) setPicture(layout.picture);
+  return { ghost, setIcon: setIconUnlessDrawn, setPicture };
 }

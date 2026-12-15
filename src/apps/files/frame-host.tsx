@@ -53,7 +53,7 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
         handoff.dragging(paths.length > 0);
         request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null), ...(ghost ? { ghost } : null) });
       },
-      dragIcon: (paths, icon) => request({ do: "drag-items", paths: [...paths], icon, iconOnly: true }),
+      dragLook: (paths, look) => request({ do: "drag-items", paths: [...paths], ...look, lookOnly: true }),
       watchDrag: (listener) => {
         const onMessage = (e: MessageEvent) => {
           const msg = e.data as ShellToAppMessage | null;

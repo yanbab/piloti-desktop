@@ -1,6 +1,7 @@
 import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { startPointerDrag, swallowClickAfterDrag } from "@/ui/dnd/pointer-drag";
+import { takeArrival } from "@/ui/dnd/arrivals";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -27,7 +28,7 @@ import {
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
-import { buildDragGhost, ghostLayout, iconPicture, iconSnapshot } from "@/ui/dnd/drag-ghost";
+import { buildDragGhost, ghostLayout, ghostPicture, iconPicture, iconSnapshot } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   dragPayload,
@@ -497,6 +498,32 @@ export function IconGrid({
     };
   }, [spatialCellHeight, spatialCellWidth, mode, resolvedPositions]);
 
+  // Items another window dropped here (`awaitArrival`): they start from where
+  // they were let go, as its ghost showed them, and come in selected; the
+  // ghost goes on this same frame.
+  React.useLayoutEffect(() => {
+    if (!currentDirPath) return;
+    const byName = new Map(items.map((item) => [item.path.slice(item.path.lastIndexOf("/") + 1), item]));
+    const arrival = takeArrival(currentDirPath, (name) => byName.has(name));
+    if (!arrival) return;
+    const arrived = arrival.names.map((name) => byName.get(name)!);
+    const first = itemRefs.current.get(arrived[0]!.id)?.getBoundingClientRect();
+    if (mode === "spatial" && first) {
+      for (const item of arrived) {
+        const btn = itemRefs.current.get(item.id);
+        if (!btn) continue;
+        const r = btn.getBoundingClientRect();
+        // Keeps the group's shape: each one where it sits from the first.
+        const x = arrival.at.x + (r.left - first.left);
+        const y = arrival.at.y + (r.top - first.top);
+        settleFromOffset(btn, x - r.left, y - r.top);
+      }
+    }
+    arrival.ghost?.remove();
+    onSelectIdsRef.current(arrived.map((item) => item.id));
+    // Not cancelled by the next listing: they finish their way in.
+  }, [currentDirPath, items, mode]);
+
   /** Opens an item, with the same feedback everywhere (desktop and Folders). */
   const activateItem = (item: IconGridItem) => {
     const norm = item.path?.replace(/\/+$/, "") || "/";
@@ -741,16 +768,32 @@ export function IconGrid({
     if (host.appDrag) {
       const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
       const node = itemRefs.current.get(id);
-      const { report, reportIcon } = host.appDrag;
+      const { report, reportLook } = host.appDrag;
       const layout = ghostLayout(node, { x: press.clientX, y: press.clientY });
       const icon = iconSnapshot(node);
       report(payload.paths, icon, payload.appNames, layout);
-      // Too big to send as it is (a Lottie folder, a theme's SVG): drawn into
-      // a small PNG, sent again while the drag runs (long before it leaves).
-      if (!icon && reportIcon) {
-        void iconPicture(node).then((picture) => {
-          if (picture && dragRef.current?.itemId === id) reportIcon(payload.paths, picture);
-        });
+      // Then the ghost exactly as drawn here (emblems, badges, the animation's
+      // frame, the other selected items), once this frame is out: the shell
+      // shows that picture instead of its own drawing, long before the
+      // pointer leaves the window.
+      const ghost = ghostRef.current;
+      const still = () => dragRef.current?.itemId === id && ghostRef.current === ghost;
+      if (reportLook && ghost && rect) {
+        requestAnimationFrame(() =>
+          window.setTimeout(() => {
+            if (!still()) return;
+            const drawn = ghostPicture(ghost);
+            if (drawn && layout) {
+              const picture = { ...drawn, x: rect.left - press.clientX + drawn.x, y: rect.top - press.clientY + drawn.y };
+              reportLook(payload.paths, { ghost: { ...layout, picture } });
+            } else if (!icon) {
+              // Too big to send as it is (a Lottie folder, a theme's SVG): its icon alone, drawn into a PNG.
+              void iconPicture(node).then((url) => {
+                if (url && still()) reportLook(payload.paths, { icon: url });
+              });
+            }
+          }, 0),
+        );
       }
     }
     setDrag({

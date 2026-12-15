@@ -60,6 +60,13 @@ export interface ModuleWindowState {
 export interface DragGhostLayout {
   icon: { x: number; y: number; size: number };
   label?: { x: number; y: number; width: number };
+  /** The item's whole cell, top-left from the pointer: where it lands from. */
+  cell?: { x: number; y: number };
+  /**
+   * The app's ghost as drawn (an SVG or PNG `data:` URL), its top-left at
+   * `x`, `y` from the pointer: shown as it is, emblems and badges included.
+   */
+  picture?: { url: string; x: number; y: number; width: number; height: number };
 }
 
 export type ModuleRequest =
@@ -72,7 +79,7 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout; iconOnly?: true }
+  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout; lookOnly?: true }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -106,16 +113,32 @@ export type AppDragEvent =
   | { state: "leave" }
   | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] };
 
+/** Longest drawn ghost an app may send: under Linux's 128 KiB for one argument of `piloti send`. */
+export const MAX_GHOST_PICTURE = 120_000;
+
 /** A ghost layout of plausible numbers, or undefined. */
 function parseGhostLayout(value: unknown): DragGhostLayout | undefined {
   const v = value as { icon?: Record<string, unknown>; label?: Record<string, unknown> } | null;
   const ok = (n: unknown, min = -4096): n is number => typeof n === "number" && Number.isFinite(n) && n >= min && n <= 4096;
   const icon = v?.icon;
   if (!icon || !ok(icon.x) || !ok(icon.y) || !ok(icon.size, 1)) return undefined;
-  const label = v.label;
+  const { label, picture, cell } = v as {
+    label?: Record<string, unknown>;
+    picture?: Record<string, unknown>;
+    cell?: Record<string, unknown>;
+  };
+  const url = picture?.url;
   return {
     icon: { x: icon.x, y: icon.y, size: icon.size },
     ...(label && ok(label.x) && ok(label.y) && ok(label.width, 1) ? { label: { x: label.x, y: label.y, width: label.width } } : null),
+    ...(cell && ok(cell.x) && ok(cell.y) ? { cell: { x: cell.x, y: cell.y } } : null),
+    ...(picture &&
+    typeof url === "string" &&
+    url.length <= MAX_GHOST_PICTURE &&
+    (url.startsWith("data:image/svg+xml") || url.startsWith("data:image/png")) &&
+    ok(picture.x) && ok(picture.y) && ok(picture.width, 1) && ok(picture.height, 1)
+      ? { picture: { url, x: picture.x, y: picture.y, width: picture.width, height: picture.height } }
+      : null),
   };
 }
 
@@ -245,8 +268,8 @@ export function parseRequestWords(
           ...(icon?.startsWith("data:image/") ? { icon } : null),
           ...(appNames ? { appNames } : null),
           ...(ghost ? { ghost } : null),
-          // Only the icon of the drag in progress, drawn late: never starts one.
-          ...(request.iconOnly === true ? { iconOnly: true as const } : null),
+          // Only the look of the drag in progress, drawn late: never starts one.
+          ...(request.lookOnly === true ? { lookOnly: true as const } : null),
         };
       }
       case "call": {
