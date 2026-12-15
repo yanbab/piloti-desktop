@@ -161,7 +161,8 @@ export function followAppDrag(
   const onUp = (e: PointerEvent) => {
     const point = { x: e.clientX, y: e.clientY, copy: e.altKey || e.ctrlKey };
     if (shown) ghost.style.transform = `translate3d(${point.x}px, ${point.y}px, 0)`;
-    stop(true);
+    // Never shown (released before its look came): nothing to leave in place.
+    stop(shown);
     let kept: HTMLElement | null = shown ? ghost : null;
     // Whether the items leave the app's folder: it then keeps them hidden
     // until they are gone, rather than showing them back for a moment.
