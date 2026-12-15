@@ -2,7 +2,8 @@
 import * as React from "react";
 import { ExternalLinkIcon, Loader2Icon } from "lucide-react";
 import { PackageIconBox } from "@/apps/applications/FeaturedBanner";
-import { canOpen, type PackageActions } from "@/apps/applications/PackageRow";
+import { InstallButton } from "@/apps/applications/InstallButton";
+import { canOpen, installedTarget, type PackageActions } from "@/apps/applications/PackageRow";
 import type { PackageDetails, PackageEntry, PackageSource, PackageUpdate } from "@/core/ports/package-source";
 import type { FlatpakPermissionsState } from "@/core/system/flatpak-permissions";
 import {
@@ -40,7 +41,12 @@ export function PackageInfo({
   activity,
   actions,
   openUrl,
+  alternatives = [],
+  sourceName = (other) => other.source,
 }: {
+  /** The same app in other sources. */
+  alternatives?: readonly PackageEntry[];
+  sourceName?: (entry: PackageEntry) => string;
   source: PackageSource;
   entry: PackageEntry;
   iconUrl?: string;
@@ -55,6 +61,7 @@ export function PackageInfo({
   const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
   const [prefs, setPrefs] = React.useState<AppPermissionsMap>(readAppPermissionsMap);
   const { id, installed, version } = entry;
+  const target = installedTarget(entry, alternatives);
 
   const entryRef = React.useRef(entry);
   entryRef.current = entry;
@@ -103,25 +110,29 @@ export function PackageInfo({
           <Button type="button" variant="secondary" disabled>
             {activity}
           </Button>
-        ) : !installed ? (
-          <Button type="button" onClick={() => actions.install(entry)}>
-            {_("Install")}
-          </Button>
+        ) : !target.installed ? (
+          <InstallButton
+            entry={entry}
+            alternatives={alternatives}
+            sourceName={sourceName}
+            onInstall={actions.install}
+            className="w-full"
+          />
         ) : (
           <>
             {update ? (
-              <Button type="button" onClick={() => actions.update(entry)}>
+              <Button type="button" onClick={() => actions.update(target)}>
                 {_("Update")}
               </Button>
             ) : (
-              canOpen(entry) && (
-                <Button type="button" variant="secondary" onClick={() => actions.open(entry)}>
+              canOpen(target) && (
+                <Button type="button" variant="secondary" onClick={() => actions.open(target)}>
                   {_("Open")}
                 </Button>
               )
             )}
-            {entry.protection !== "essential" && (
-              <Button type="button" variant="destructive" onClick={() => actions.remove(entry)}>
+            {target.protection !== "essential" && (
+              <Button type="button" variant="destructive" onClick={() => actions.remove(target)}>
                 {_("Uninstall")}
               </Button>
             )}
@@ -149,10 +160,18 @@ export function PackageInfo({
           value={
             <span className="inline-flex items-center gap-1.5">
               {activity && <Loader2Icon className="size-3 animate-spin" />}
-              {installed ? _("Installed") : _("Available")}
+              {installed ? _("Installed") : target.installed ? _("Installed from %s", sourceName(target)) : _("Available")}
             </span>
           }
         />
+        {alternatives.map((other) => (
+          <InfoPaneRow
+            key={`${other.source}:${other.id}`}
+            label={_("Also in %s", sourceName(other))}
+            value={other.installed ? `${other.id} · ${_("Installed")}` : other.id}
+            title={other.version ? `${other.id} ${other.version}` : other.id}
+          />
+        ))}
         {details?.page && <LinkRow label={details.page.label} url={details.page.url} openUrl={openUrl} />}
         {details?.homepage && <LinkRow label={_("Website")} url={details.homepage} openUrl={openUrl} />}
       </InfoPaneRows>

@@ -5,6 +5,7 @@ import { PackageIconBox } from "@/apps/applications/FeaturedBanner";
 import type { PackageEntry } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";
+import { InstallButton } from "@/apps/applications/InstallButton";
 import { RefreshCwIcon, XIcon } from "@/ui/components/ui/symbols";
 import { packageKey } from "./data";
 
@@ -23,6 +24,16 @@ export type ActivityOf = (entry: PackageEntry) => string | undefined;
 /** Libraries, and packages of several applications, have nothing to open. */
 export const canOpen = (entry: PackageEntry) => entry.installed && Boolean(entry.launchId);
 
+/** The same app in other sources, and how to name a source. */
+export interface PackageAlternatives {
+  alternativesOf: (entry: PackageEntry) => readonly PackageEntry[];
+  sourceName: (entry: PackageEntry) => string;
+}
+
+/** What Open, Update and Uninstall act on: the entry, or its copy installed from another source. */
+export const installedTarget = (entry: PackageEntry, alternatives: readonly PackageEntry[]): PackageEntry =>
+  entry.installed ? entry : (alternatives.find((other) => other.installed) ?? entry);
+
 const PackageRow = React.memo(function PackageRow({
   entry,
   iconUrl,
@@ -31,6 +42,8 @@ const PackageRow = React.memo(function PackageRow({
   hasUpdate,
   style,
   actions,
+  alternatives,
+  sourceName,
 }: {
   entry: PackageEntry;
   iconUrl?: string;
@@ -39,7 +52,10 @@ const PackageRow = React.memo(function PackageRow({
   hasUpdate: boolean;
   style: React.CSSProperties;
   actions: PackageActions;
+  alternatives: readonly PackageEntry[];
+  sourceName: (entry: PackageEntry) => string;
 }) {
+  const target = installedTarget(entry, alternatives);
   return (
     <div
       role="button"
@@ -53,8 +69,8 @@ const PackageRow = React.memo(function PackageRow({
       onDoubleClick={(e) => {
         e.stopPropagation();
         if (activity) return;
-        if (canOpen(entry)) actions.open(entry);
-        else if (!entry.installed) actions.install(entry);
+        if (canOpen(target)) actions.open(target);
+        else if (!target.installed) actions.install(entry);
       }}
       onKeyDown={(e) => {
         // Not the keys of the buttons inside.
@@ -89,33 +105,37 @@ const PackageRow = React.memo(function PackageRow({
                 title={_("Update")}
                 aria-label={_("Update")}
                 data-tone="accent"
-                onClick={() => actions.update(entry)}
+                onClick={() => actions.update(target)}
                 className="piloti-apps-icon-btn"
               >
                 <RefreshCwIcon className="size-3.5" />
               </button>
             )}
-            {entry.installed && entry.protection !== "essential" && (
+            {target.installed && target.protection !== "essential" && (
               <button
                 type="button"
                 title={_("Uninstall")}
                 aria-label={_("Uninstall")}
                 data-tone="danger"
-                onClick={() => actions.remove(entry)}
+                onClick={() => actions.remove(target)}
                 className="piloti-apps-icon-btn"
               >
                 <XIcon className="size-3.5" />
               </button>
             )}
-            {canOpen(entry) && (
-              <Button type="button" size="sm" variant="secondary" onClick={() => actions.open(entry)}>
+            {canOpen(target) && (
+              <Button type="button" size="sm" variant="secondary" onClick={() => actions.open(target)}>
                 {_("Open")}
               </Button>
             )}
-            {!entry.installed && (
-              <Button type="button" size="sm" onClick={() => actions.install(entry)}>
-                {_("Install")}
-              </Button>
+            {!target.installed && (
+              <InstallButton
+                entry={entry}
+                alternatives={alternatives}
+                sourceName={sourceName}
+                onInstall={actions.install}
+                size="sm"
+              />
             )}
           </>
         )}
@@ -123,6 +143,8 @@ const PackageRow = React.memo(function PackageRow({
     </div>
   );
 });
+
+const noAlternatives = (): readonly PackageEntry[] => [];
 
 export function PackageList({
   entries,
@@ -132,7 +154,9 @@ export function PackageList({
   hasUpdate,
   iconOf,
   actions,
-}: {
+  alternativesOf = noAlternatives,
+  sourceName = (entry) => entry.source,
+}: Partial<PackageAlternatives> & {
   entries: readonly PackageEntry[];
   scrollRef: React.RefObject<HTMLElement | null>;
   selectedKey: string | null;
@@ -155,14 +179,18 @@ export function PackageList({
           const entry = entries[row.index];
           if (!entry) return null;
           const key = packageKey(entry.source, entry.id);
+          const alternatives = alternativesOf(entry);
+          const target = installedTarget(entry, alternatives);
           return (
             <PackageRow
               key={key}
               entry={entry}
               iconUrl={iconOf(entry)}
               selected={selectedKey === key}
-              activity={activityOf(entry)}
-              hasUpdate={hasUpdate(entry)}
+              activity={activityOf(entry) ?? alternatives.map(activityOf).find(Boolean)}
+              hasUpdate={hasUpdate(target)}
+              alternatives={alternatives}
+              sourceName={sourceName}
               style={{
                 position: "absolute",
                 top: 0,

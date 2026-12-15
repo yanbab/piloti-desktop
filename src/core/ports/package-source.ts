@@ -68,7 +68,10 @@ export type PackageAction =
   | { kind: "install"; entry: PackageEntry }
   | { kind: "remove"; entry: PackageEntry; deleteData?: boolean }
   | { kind: "update"; id: string }
-  | { kind: "update-all" }
+  /** `offline`: downloads now, installs when the computer next starts (`can.offlineUpdates`). */
+  | { kind: "update-all"; offline?: boolean }
+  /** Gives up the updates prepared for the next start. */
+  | { kind: "cancel-offline" }
   /** Reads the catalog and the updates again. */
   | { kind: "refresh" }
   | { kind: "install-file"; path: string }
@@ -127,6 +130,8 @@ export interface PackageAvailability {
   interrupted?: boolean;
   /** When it is not available: the package of another source that brings it. */
   install?: { source: string; id: string };
+  /** Updates are prepared: they will be installed when the computer next starts. */
+  offlinePending?: boolean;
 }
 
 export interface PackageSourceCapabilities {
@@ -138,6 +143,8 @@ export interface PackageSourceCapabilities {
   libraries?: boolean;
   /** Link schemes that name one of its packages (`apt://gimp`). */
   links?: string[];
+  /** `update-all` can wait for the next start, to be installed before the desktop runs. */
+  offlineUpdates?: boolean;
 }
 
 export interface PackageRuntime {
@@ -188,6 +195,11 @@ export interface PackageSource {
   readonly permissions?: PackagePermissions;
   listRuntimes?(): Promise<PackageRuntime[]>;
   findByMimeType?(mimeType: string): Promise<PackageEntry[]>;
+  /**
+   * The AppStream ids of its applications and the package of each, keys as
+   * `appIdKey` makes them: another source's app can also be installed from here.
+   */
+  appIds?(): Promise<ReadonlyMap<string, string>>;
 }
 
 /** A plan for an action that changes only what it names. */

@@ -12,6 +12,9 @@ pipewire-pulse
 wireplumber
 xwayland
 pkexec
+# Debian's AppStream catalog (apt downloads it once this is installed): App Market
+# offers the Debian package of a Flathub app.
+appstream
 python3-gi
 udisks2
 xdg-utils

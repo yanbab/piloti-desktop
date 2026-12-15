@@ -20,7 +20,10 @@ export interface UpdatesPageProps {
   busy: (state: SourceState) => boolean;
   onSelect: (entry: PackageEntry) => void;
   onCheck: (state: SourceState) => void;
-  onUpdateAll: (state: SourceState) => void;
+  /** `offline`: installed when the computer next starts. */
+  onUpdateAll: (state: SourceState, offline?: boolean) => void;
+  onCancelOffline: (state: SourceState) => void;
+  onRestart: () => void;
   onUpdate: (entry: PackageEntry) => void;
   onRepair: (state: SourceState) => void;
 }
@@ -49,6 +52,8 @@ function SourceUpdates({
   onUpdateAll,
   onUpdate,
   onRepair,
+  onCancelOffline,
+  onRestart,
 }: Omit<UpdatesPageProps, "states"> & { state: SourceState }) {
   const { source, updates, updatesError, availability } = state;
   // Applications by name; a system's packages are a long list that says little.
@@ -57,6 +62,24 @@ function SourceUpdates({
   return (
     <>
       {availability?.interrupted && <RepairNotice onRepair={() => onRepair(state)} />}
+      {availability?.offlinePending && (
+        <div role="status" className="piloti-apps-updates-banner">
+          <div className="min-w-0">
+            <div className="piloti-apps-row-title">{_("Updates will be installed at the next restart")}</div>
+            <p className="piloti-apps-row-subtitle">
+              {_("They are installed before the desktop starts, then the computer restarts again.")}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" size="sm" variant="secondary" disabled={working} onClick={() => onCancelOffline(state)}>
+              {_("Cancel")}
+            </Button>
+            <Button type="button" size="sm" disabled={working} onClick={onRestart}>
+              {_("Restart Now")}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="piloti-apps-updates-banner">
         <div className="flex min-w-0 items-center gap-2">
           {updates.length > 0 && (
@@ -93,7 +116,23 @@ function SourceUpdates({
             <RefreshCwIcon className="mr-1.5 size-3.5" />
             {_("Check")}
           </Button>
-          {updates.length > 0 && (
+          {updates.length > 0 && source.can.offlineUpdates && !availability?.offlinePending && (
+            <>
+              <Button type="button" size="sm" variant="secondary" disabled={working} onClick={() => onUpdateAll(state)}>
+                {_("Update Now")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={working}
+                title={_("Installed before the desktop starts: nothing in use is replaced while it runs.")}
+                onClick={() => onUpdateAll(state, true)}
+              >
+                {_("Update at Restart")}
+              </Button>
+            </>
+          )}
+          {updates.length > 0 && !source.can.offlineUpdates && (
             <Button type="button" size="sm" disabled={working} onClick={() => onUpdateAll(state)}>
               {_("Update All")}
             </Button>

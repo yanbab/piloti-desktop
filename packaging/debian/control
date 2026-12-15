@@ -44,7 +44,8 @@ Recommends:
  python3-gi,
  openssh-client, console-setup, accountsservice,
  x11-xserver-utils,
- systemd-zram-generator
+ systemd-zram-generator,
+ appstream
 Suggests:
  qt5ct,
  qt6ct,

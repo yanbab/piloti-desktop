@@ -1,5 +1,6 @@
 /** Reads what dpkg and apt print (asked with `LC_ALL=C.UTF-8`). */
 import type { PackageChange, PackageEntry, PackageUpdate } from "@/core/ports/package-source";
+import { appIdKey } from "@/core/packages/match";
 
 /** The desktop runs on these: removing one ends the session for good. */
 export const DESKTOP_PACKAGES: ReadonlySet<string> = new Set(["piloti-desktop", "domicile"]);
@@ -276,3 +277,28 @@ export function aptFailure(output: string): AptFailure {
 
 export const aptErrorLine = (output: string): string | undefined =>
   output.split("\n").find((line) => line.startsWith("E: "))?.slice(3).trim();
+
+/**
+ * AppStream ids and the packages that bring them, from the `---`, `ID:` and
+ * `Package:` lines of Debian's DEP-11 catalog. Keys are lower case and without
+ * `.desktop`: Flathub says `org.videolan.VLC`, Debian `org.videolan.vlc`.
+ */
+export function parseDep11Ids(stdout: string): Map<string, string> {
+  const ids = new Map<string, string>();
+  let id: string | undefined;
+  let pkg: string | undefined;
+  const flush = () => {
+    if (id && pkg && PACKAGE_NAME_RE.test(pkg)) {
+      const key = appIdKey(id);
+      if (!ids.has(key)) ids.set(key, pkg);
+    }
+    id = pkg = undefined;
+  };
+  for (const line of stdout.split("\n")) {
+    if (line.startsWith("---")) flush();
+    else if (line.startsWith("ID:")) id = line.slice(3).trim().replace(/^['"]|['"]$/g, "");
+    else if (line.startsWith("Package:")) pkg = line.slice(8).trim();
+  }
+  flush();
+  return ids;
+}

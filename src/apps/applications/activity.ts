@@ -7,9 +7,12 @@ export function activityLabel({ status, action }: Pick<Operation, "status" | "ac
   switch (action.kind) {
     case "remove":
       return _("Removing…");
-    case "update":
     case "update-all":
+      return action.offline ? _("Downloading…") : _("Updating…");
+    case "update":
       return _("Updating…");
+    case "cancel-offline":
+      return _("Canceling…");
     case "refresh":
       return _("Refreshing…");
     case "repair":

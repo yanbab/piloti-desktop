@@ -1,0 +1,7 @@
+// Piloti: apt-daily.timer reads the package lists and downloads the updates in the
+// background, so that App Market's Updates and "Update at Restart" are ready.
+// Nothing is installed here. unattended-upgrades' 20auto-upgrades, if installed,
+// comes after this file and wins.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Download-Upgradeable-Packages "1";
+APT::Periodic::AutocleanInterval "7";

@@ -202,3 +202,11 @@ describe("the Debian source", () => {
     expect(await createDebianSource(dismissed).run({ kind: "update-all" })).toEqual({ ok: false, canceled: true });
   });
 });
+
+describe("offline updates", () => {
+  it("prepares and cancels them through the helper", () => {
+    expect(helperArgs({ kind: "update-all", offline: true })).toEqual(["offline-prepare"]);
+    expect(helperArgs({ kind: "update-all" })).toEqual(["upgrade"]);
+    expect(helperArgs({ kind: "cancel-offline" })).toEqual(["offline-cancel"]);
+  });
+});

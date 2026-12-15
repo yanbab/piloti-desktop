@@ -36,7 +36,7 @@ import {
 import { FeaturedBanner, PackageIconBox } from "@/apps/applications/FeaturedBanner";
 import type { ApplicationsHost, ApplicationsNotification } from "@/apps/applications/host";
 import { PackageInfo } from "@/apps/applications/PackageInfo";
-import { PackageList, type PackageActions } from "@/apps/applications/PackageRow";
+import { installedTarget, PackageList, type PackageActions } from "@/apps/applications/PackageRow";
 import { PlanDialog, type PlanRequest } from "@/apps/applications/PlanDialog";
 import { ProgressFooter } from "@/apps/applications/ProgressFooter";
 import { RuntimesSection } from "@/apps/applications/RuntimesSection";
@@ -45,7 +45,7 @@ import { UpdatesPage } from "@/apps/applications/UpdatesPage";
 import { useSources, type SourceState } from "@/apps/applications/use-sources";
 import { COLLECTION_APPS } from "@/core/data/app-store-collections";
 import { flatpakEntry } from "@/core/packages/flatpak";
-import { matches, rankEntries } from "@/core/packages/match";
+import { appIdKey, matches, rankEntries } from "@/core/packages/match";
 import { createOperations, operationOn, type Operation } from "@/core/packages/operations";
 import type { PackageAction, PackageEntry, PackageResult, PackageSource } from "@/core/ports/package-source";
 import { readVfsStateJson, VFS_STATE_PATHS, writeVfsStateJson } from "@/core/state/vfs-state";
@@ -54,6 +54,7 @@ import { setXdgAppUrgent } from "@/core/xdg/xdg-badge-count";
 import { publishWindowMenuState } from "@/platform/shared/app-bridge";
 import { packageSources } from "@/platform/shared/package-sources";
 import { usePiloti } from "@/platform/shared/piloti";
+import { runPowerAction } from "@/platform/shared/system-commands";
 import { HeaderBar, HeaderHeading, HeaderNote } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { Button } from "@/ui/components/ui/button";
@@ -126,9 +127,13 @@ const sortItems = (items: readonly CatalogItem[], mode: SortMode): CatalogItem[]
     name: () => 0,
   };
   const value = by[mode];
-  return [...items].sort(
-    (a, b) => value(b.entry) - value(a.entry) || a.entry.name.localeCompare(b.entry.name),
-  );
+  // Without figures (the catalog not downloaded yet), the list keeps its own order:
+  // the popular apps it was given are already in order, alphabetical would not be.
+  return [...items].sort((a, b) => {
+    const [x, y] = [value(a.entry), value(b.entry)];
+    if (x !== y) return y - x;
+    return mode !== "name" && x === 0 ? 0 : a.entry.name.localeCompare(b.entry.name);
+  });
 };
 
 interface StoreMeta {
@@ -171,7 +176,11 @@ function notificationFor(
     case "update":
       return { summary: _("Updated %s", name), body: source.name };
     case "update-all":
-      return { summary: _("Updates installed"), body: _(source.title) };
+      return action.offline
+        ? { summary: _("Updates ready"), body: _("They will be installed when the computer restarts.") }
+        : { summary: _("Updates installed"), body: _(source.title) };
+    case "cancel-offline":
+      return null;
     case "repair":
       return { summary: _("Repair finished"), body: _(source.title) };
     case "refresh":
@@ -326,7 +335,8 @@ export function ApplicationsApp({
       (entry: PackageEntry) => {
         const source = sourceOf(entry.source);
         if (!source) return;
-        setSelected(entry);
+        // Installing a Flathub app's Debian package keeps the app selected.
+        setSelected((now) => (now && now.source !== entry.source && now.name === entry.name ? now : entry));
         void ask(source, make(entry), entry.name, entry);
       };
     return {
@@ -349,6 +359,61 @@ export function ApplicationsApp({
   const updateOf = (entry: PackageEntry) =>
     entry.installed ? stateOf(entry.source)?.updates.find((u) => u.id === entry.id) : undefined;
   const iconOf = (entry: PackageEntry) => entry.iconUrl ?? getAppIconUrl(entry.icon) ?? getAppIconUrl(entry.launchId);
+
+  // The same app in other sources: Debian's package of a Flathub app, by AppStream id.
+  const [appIdMaps, setAppIdMaps] = React.useState<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
+  const appIdSources = states
+    .filter((s) => s.source.appIds && s.availability?.available)
+    .map((s) => s.source);
+  const appIdSourcesKey = appIdSources.map((s) => s.id).join(",");
+  React.useEffect(() => {
+    let live = true;
+    for (const source of appIdSources) {
+      source
+        .appIds?.()
+        .then((ids) => live && setAppIdMaps((prev) => new Map(prev).set(source.id, ids)))
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the sources, by id
+  }, [appIdSourcesKey, catalogVersion]);
+  const alternativesOf = React.useMemo(() => {
+    const cache = new Map<string, readonly PackageEntry[]>();
+    const none: readonly PackageEntry[] = [];
+    return (entry: PackageEntry): readonly PackageEntry[] => {
+      if (!sourceOf(entry.source)?.catalog || appIdMaps.size === 0) return none;
+      const key = packageKey(entry.source, entry.id);
+      let found = cache.get(key);
+      if (!found) {
+        const list: PackageEntry[] = [];
+        for (const [sourceId, ids] of appIdMaps) {
+          const id = sourceId !== entry.source && ids.get(appIdKey(entry.id));
+          if (!id) continue;
+          const here = states
+            .find((s) => s.source.id === sourceId)
+            ?.installed.find((e) => e.id === id || e.id.startsWith(`${id}:`));
+          list.push(
+            here ?? {
+              source: sourceId,
+              id,
+              name: entry.name,
+              summary: entry.summary,
+              icon: entry.icon,
+              iconUrl: entry.iconUrl,
+              installed: false,
+              kind: "app",
+            },
+          );
+        }
+        found = list.length ? list : none;
+        cache.set(key, found);
+      }
+      return found;
+    };
+  }, [appIdMaps, sourceOf, states]);
+  const sourceName = React.useCallback((entry: PackageEntry) => sourceOf(entry.source)?.name ?? entry.source, [sourceOf]);
 
   // Every app of the sources with a catalog, and what is installed of them.
   const catalogInstalled = catalogStates.map((s) => s.installed);
@@ -605,12 +670,16 @@ export function ApplicationsApp({
     sidebarRef,
     contentRef: mainRef,
   });
+  const pageState = listedStates.find(({ source }) => category === `source:${source.id}`);
+  const browsing = !pageState && category !== "updates";
   const badgeOf = (id: ApplicationsCategory): number | undefined => {
     if (id === "updates") return updateCount || undefined;
-    if (id === "all" || id === "installed") return counts.get(id);
+    // What the search finds counts only where it is searched: not on a source's page.
+    const searching = Boolean(query.trim());
+    if (id === "all" || id === "installed") return searching && !browsing ? undefined : counts.get(id);
     // A source's own page counts for itself.
     if (id === "discover" || id.startsWith("source:")) return undefined;
-    return highlightedId === id || query.trim() ? (counts.get(id) ?? 0) : undefined;
+    return (highlightedId === id || searching) && browsing ? (counts.get(id) ?? 0) : undefined;
   };
   const sidebarItems: SidebarItem[] = sidebarKeys.map(({ id, label, icon, separatorAfter }) => ({
     id,
@@ -622,9 +691,17 @@ export function ApplicationsApp({
     separatorAfter,
   }));
 
-  const pageState = listedStates.find(({ source }) => category === `source:${source.id}`);
-  const browsing = !pageState && category !== "updates";
-  const listProps = { scrollRef: mainRef, selectedKey, activityOf, iconOf, actions, hasUpdate: (e: PackageEntry) => Boolean(updateOf(e)) };
+  const listProps = {
+    scrollRef: mainRef,
+    selectedKey,
+    activityOf,
+    iconOf,
+    actions,
+    hasUpdate: (e: PackageEntry) => Boolean(updateOf(e)),
+    alternativesOf,
+    sourceName,
+  };
+  const selectedAlternatives = selectedEntry ? alternativesOf(selectedEntry) : [];
   const shownOperation = current && (logOpen || current.status === "running" || current.status === "error") ? current : null;
 
   const openSearch = () => {
@@ -700,8 +777,10 @@ export function ApplicationsApp({
               entry={selectedEntry}
               iconUrl={iconOf(selectedEntry)}
               category={selectedItem?.category}
-              update={updateOf(selectedEntry)}
-              activity={activityOf(selectedEntry)}
+              update={updateOf(installedTarget(selectedEntry, selectedAlternatives))}
+              activity={activityOf(selectedEntry) ?? selectedAlternatives.map(activityOf).find(Boolean)}
+              alternatives={selectedAlternatives}
+              sourceName={sourceName}
               actions={actions}
               openUrl={(url) => launchApp("browser", { payload: url })}
             />
@@ -781,12 +860,16 @@ export function ApplicationsApp({
               }
               busy={({ source }) =>
                 [...(isRunning ? [current] : []), ...queue].some(
-                  (op) => op.source === source && (op.action.kind === "update-all" || op.action.kind === "refresh"),
+                  (op) =>
+                    op.source === source &&
+                    (op.action.kind === "update-all" || op.action.kind === "refresh" || op.action.kind === "cancel-offline"),
                 )
               }
               onSelect={select}
               onCheck={({ source }) => check(source)}
-              onUpdateAll={({ source }) => void ask(source, { kind: "update-all" }, _(source.title))}
+              onUpdateAll={({ source }, offline) => void ask(source, { kind: "update-all", offline }, _(source.title))}
+              onCancelOffline={({ source }) => void ask(source, { kind: "cancel-offline" }, _(source.title))}
+              onRestart={() => void runPowerAction(piloti, "restart")}
               onUpdate={actions.update}
               onRepair={({ source }) => repair(source)}
             />
