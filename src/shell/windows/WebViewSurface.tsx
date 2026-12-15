@@ -631,10 +631,10 @@ export function WebViewSurface({
   );
   React.useEffect(() => {
     if (browserPage) setIsLoading(false);
-    if (browserPage && win.browserWindowId) {
-      setBrowserTitle(win.browserWindowId, _(BROWSER_PAGE_TITLES[browserPage]));
-    }
-  }, [browserPage, win.browserWindowId, setBrowserTitle]);
+    if (!win.browserWindowId || !isBrowserApp) return;
+    // Leaving the page drops its name, so the loaded page's own title shows.
+    setBrowserTitle(win.browserWindowId, browserPage ? _(BROWSER_PAGE_TITLES[browserPage]) : "");
+  }, [browserPage, isBrowserApp, win.browserWindowId, setBrowserTitle]);
 
   // Untouched, the field lists the bookmarks; typed into, matching pages.
   // An address goes there; anything else is a web search.

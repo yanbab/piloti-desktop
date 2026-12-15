@@ -138,11 +138,14 @@ function SortableTab({
   tab,
   active,
   single,
+  grow,
   onSelect,
   onClose,
 }: {
   tab: BrowserTab;
   active: boolean;
+  /** Added after the bar was shown: it grows in. */
+  grow: boolean;
   /** The only tab: it is the window's titlebar, a press on it moves the window. */
   single: boolean;
   onSelect: (id: string) => void;
@@ -152,6 +155,7 @@ function SortableTab({
   const sortable = useSortable({ id: tab.id, transition: dragShuffleTransition });
   const { listeners } = sortable;
   const pageColor = useBrowserTabColor(tab.id);
+  const [growsIn] = React.useState(grow);
   return (
     <div
       ref={sortable.setNodeRef}
@@ -182,6 +186,7 @@ function SortableTab({
         transform: CSS.Translate.toString(sortable.transform),
         transition: sortable.transition,
         opacity: sortable.isDragging ? 0 : undefined,
+        animation: growsIn ? "fx-tab-grow var(--fx-duration-quick) var(--fx-ease-settle)" : undefined,
         ...tabColorStyle(active ? pageColor : null),
       }}
       className={tabClass(active, tab.pinned)}
@@ -230,6 +235,10 @@ export function BrowserTabBar({
   trailing?: React.ReactNode;
 }) {
   const [menuTab, setMenuTab] = React.useState<string | null>(null);
+  const barShown = React.useRef(false);
+  React.useEffect(() => {
+    barShown.current = true;
+  }, []);
   const menuTabInfo = tabs.find((t) => t.id === menuTab);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } })
@@ -336,6 +345,7 @@ export function BrowserTabBar({
                 tab={tab}
                 active={tab.id === activeId}
                 single={tabs.length === 1}
+                grow={barShown.current}
                 onSelect={onSelect}
                 onClose={onClose}
               />

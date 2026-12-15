@@ -22,3 +22,9 @@
   --fx-duration-shake: 420ms;
   --fx-duration-genie: 560ms;
 }
+
+/* A new browser tab grows to its width (Chrome). */
+@keyframes fx-tab-grow {
+  from { flex-grow: 0; opacity: 0; }
+  to { flex-grow: 1; opacity: 1; }
+}
