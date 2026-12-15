@@ -1,3 +1,4 @@
+import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { trackDrag } from "@/ui/dnd/drag-session";
@@ -152,6 +153,8 @@ interface MarqueeState {
   additive: boolean;
 }
 
+const ICON_DRAG_THRESHOLD = 3;
+
 /** A point past this document's edges: the pointer left the window. */
 const outsideWindow = (pt: { x: number; y: number }) =>
   pt.x < 0 || pt.y < 0 || pt.x >= window.innerWidth || pt.y >= window.innerHeight;
@@ -199,6 +202,7 @@ export function IconGrid({
   ariaLabel = "Icon Grid",
   className,
 }: IconGridProps) {
+  countRender("IconGrid");
   const piloti = usePiloti();
   const host = useFilesHost();
   const settings = host.useDesktopSettings(["accentColor", "fileActivationMode", "showFileExtensionBadges"]);
@@ -576,8 +580,9 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
+  // Icons start moving after 3 px, not 5: the drag feels instant.
   const dndSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: ICON_DRAG_THRESHOLD } }),
   );
 
   const isDragStarted = Boolean(drag);
@@ -789,6 +794,17 @@ export function IconGrid({
 
   const marqueeRef = React.useRef(marquee);
   marqueeRef.current = marquee;
+  // The rectangle is drawn straight on the element, not through state: no
+  // render of the whole grid per pointer move.
+  const marqueeElRef = React.useRef<HTMLDivElement | null>(null);
+  const drawMarquee = (r: { left: number; top: number; right: number; bottom: number }) => {
+    const el = marqueeElRef.current;
+    if (!el) return;
+    el.style.display = "block";
+    el.style.transform = `translate3d(${r.left}px, ${r.top}px, 0)`;
+    el.style.width = `${r.right - r.left}px`;
+    el.style.height = `${r.bottom - r.top}px`;
+  };
   const isMarqueeOpen = Boolean(marquee);
 
   React.useEffect(() => {
@@ -896,6 +912,8 @@ export function IconGrid({
         currentX,
         currentY,
       );
+      // Rectangle first, selection after: the rectangle never waits for it.
+      drawMarquee(selectionRect);
       const hitIds = getHitIds(selectionRect);
       let nextIds: string[];
       if (cur.additive) {
@@ -911,22 +929,7 @@ export function IconGrid({
       }
 
       if (commitMove) {
-        marqueeRef.current = {
-          ...cur,
-          currentX,
-          currentY,
-          active: true,
-        };
-        setMarquee((prev) =>
-          prev
-            ? {
-              ...prev,
-              currentX,
-              currentY,
-              active: true,
-            }
-            : null,
-        );
+        marqueeRef.current = { ...cur, currentX, currentY, active: true };
       }
     };
 
@@ -934,6 +937,16 @@ export function IconGrid({
       const cur = marqueeRef.current;
       if (!cur || e.pointerId !== cur.pointerId) return;
       pendingEvent = e;
+      // The rectangle follows this very event; the selection work follows next frame.
+      const container = containerRef.current;
+      if (container) {
+        const rect = container.getBoundingClientRect();
+        const x = Math.max(0, Math.min(container.scrollWidth, e.clientX - rect.left + container.scrollLeft));
+        const y = Math.max(0, Math.min(container.scrollHeight, e.clientY - rect.top + container.scrollTop));
+        if (cur.active || Math.hypot(x - cur.startX, y - cur.startY) >= 4) {
+          drawMarquee(normalizeRect(cur.startX, cur.startY, x, y));
+        }
+      }
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
@@ -1055,14 +1068,6 @@ export function IconGrid({
   };
 
   const firstVisibleId = items[0]?.id ?? null;
-  const marqueeRect = marquee?.active
-    ? normalizeRect(
-      marquee.startX,
-      marquee.startY,
-      marquee.currentX,
-      marquee.currentY,
-    )
-    : null;
 
   const renderGridItem = (item: IconGridItem) => {
     const selected = selectedSet.has(item.id);
@@ -1555,15 +1560,11 @@ export function IconGrid({
           className,
         )}
       >
-        {marqueeRect && (
+        {isMarqueeOpen && (
           <div
+            ref={marqueeElRef}
             aria-hidden="true"
-            style={{
-              left: `${marqueeRect.left}px`,
-              top: `${marqueeRect.top}px`,
-              width: `${marqueeRect.right - marqueeRect.left}px`,
-              height: `${marqueeRect.bottom - marqueeRect.top}px`,
-            }}
+            style={{ display: "none", left: 0, top: 0, willChange: "transform" }}
             className="pointer-events-none absolute z-40 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
           />
         )}
@@ -1638,6 +1639,7 @@ function GridDraggable({
   disabled: boolean;
   children: (dnd: ReturnType<typeof useDraggable>) => React.ReactNode;
 }) {
+  countRender("GridDraggable");
   const dnd = useDraggable({ id, disabled });
   return <>{children(dnd)}</>;
 }

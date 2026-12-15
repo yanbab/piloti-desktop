@@ -45,10 +45,23 @@ function useFolderLayout(dirPath: string, arrangement: FolderArrangement) {
     subscribeLayouts,
     () => sessionLayouts[key] ?? NO_POSITIONS,
   );
-  const positions = persisted ? settings.desktopIconPositions : session;
+  // A drop shows at once; the settings write finishes behind it. The saved
+  // value replaces it when it arrives, and a failed write shows the old layout
+  // back after a moment.
+  const [optimistic, setOptimistic] = React.useState<NamedPositions | null>(null);
+  React.useEffect(() => {
+    setOptimistic(null);
+  }, [settings.desktopIconPositions]);
+  React.useEffect(() => {
+    if (!optimistic) return;
+    const timer = window.setTimeout(() => setOptimistic(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [optimistic]);
+  const positions = persisted ? (optimistic ?? settings.desktopIconPositions) : session;
   const save = React.useCallback(
     (next: NamedPositions) => {
       if (persisted) {
+        setOptimistic(next);
         updateSettings({ desktopIconPositions: next });
         return;
       }
