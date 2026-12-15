@@ -84,7 +84,8 @@ both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windo
 - **Startup notification** (the Dock's bounce): `launchDesktopCommand({ startup })` starts it,
   `use-startup-notifications.ts` ends it. Launches by other GIO programs are heard on D-Bus
   (`core/xdg/gio-launch.ts`); a terminal command, a Qt launcher or D-Bus activation sends nothing.
-- A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, because starting
+- A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, when Folders runs
+  on its own (on trial since 2026-12-15, it runs in the shell: `run-mode.ts`), because starting
   a process and a page takes most of the opening time. It costs 65 to 110 MB: none is kept with less
   than 600 MB available.
 

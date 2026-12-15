@@ -26,7 +26,7 @@ describe("run mode", () => {
     expect(APP_MODULES.find((m) => m.id === "files")?.appId).toBe("nautilus");
   });
 
-  it("runs Folders, the editor, the viewer and the App Store on their own on Linux", () => {
+  it("runs the editor, the viewer and the App Store on their own on Linux, Folders in the shell", () => {
     const before = getEngine();
     try {
       setEngine(nativeEngine);
@@ -35,7 +35,7 @@ describe("run mode", () => {
       expect(getRunIn("calculator")).toBe("shell");
       expect(getRunIn("terminal")).toBe("isolated");
       expect(getRunIn("applications")).toBe("isolated");
-      expect(getRunIn("nautilus")).toBe("isolated");
+      expect(getRunIn("nautilus")).toBe("shell");
       setEngine(webEngine);
       expect(getRunIn("texts")).toBe("shell");
     } finally {
