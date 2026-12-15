@@ -73,8 +73,10 @@
   backdrop-filter: var(--piloti-backdrop-chrome);
 }
 
-/* Dock reordering (dnd-kit): hide tooltips while a tile is being dragged. */
-body:has([data-dnd-kit-overlay]) [data-slot="tooltip-content"] {
+/* No tooltips while anything is dragged (`ui/dnd/drag-session.ts` sets the
+   attribute). Not `body:has(…)`: each ghost or layer added to the body then
+   restyled the whole shell, 60 to 230 ms a time on the VM. */
+:root[data-dragging] [data-slot="tooltip-content"] {
   display: none !important;
 }
 

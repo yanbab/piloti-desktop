@@ -20,6 +20,9 @@ let sawButton = false;
 let installed: (() => void) | null = null;
 
 const notify = () => {
+  // For CSS (tooltips hide): one attribute on the root, cheap to restyle.
+  const root = (globalThis as { document?: Document }).document?.documentElement;
+  if (root) root.toggleAttribute("data-dragging", active.size > 0);
   for (const listener of listeners) listener();
 };
 

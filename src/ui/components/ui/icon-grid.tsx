@@ -535,6 +535,15 @@ export function IconGrid({
       return !shown;
     });
     const waited = performance.now() - arrival.since;
+    console.debug(
+      `[arrival] ${Math.round(waited)} ms`,
+      arrived.map((item) => ({
+        name: item.name,
+        shown: resolveItemIconUrl(item)?.length,
+        candidates: item.iconCandidates?.map((c) => `${c}:${getAppIconUrl(c)?.length ?? "-"}${iconLoading?.(c) ? "(loading)" : ""}`),
+      })),
+      { unresolved, loading: loading.length },
+    );
     if ((unresolved || loading.length > 0 || buttons.includes(undefined)) && waited < ARRIVAL_ICON_WAIT_MS) {
       for (const btn of buttons) if (btn) btn.style.opacity = "0";
       // Looked at again once decoded, or once waited long enough.
