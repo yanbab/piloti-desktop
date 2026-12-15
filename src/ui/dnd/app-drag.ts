@@ -11,7 +11,7 @@
  * In the demo's iframe the browser keeps the pointer in the frame, so nothing
  * arrives here and the app drops itself (`drop-items`).
  */
-import type { AppDragEvent } from "@/core/apps/module-channel";
+import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
 import { sendToModule } from "@/platform/shared/module-ipc";
 import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
@@ -51,15 +51,17 @@ export function followAppDrag(
   piloti: Piloti,
   source: string,
   frame: Element,
-  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[] },
+  drag: { paths: readonly string[]; icon?: string; appNames?: readonly string[]; ghost?: DragGhostLayout },
   tell: (event: AppDragEvent) => void,
 ): void {
-  const { icon, appNames } = drag;
+  const { icon, appNames, ghost: layout } = drag;
   const paths = [...drag.paths];
   current?.stop();
   if (paths.length === 0) return;
   const items = pathItems(paths, appNames);
-  let ghost: HTMLElement | null = null;
+  // Made now, hidden: the pointer may leave the window any moment, and the
+  // ghost must be there, its picture decoded, on that very frame.
+  const ghost = makeGhost(items[0]!.name, items.length, icon, layout);
   let layer: HTMLElement | null = null;
   const strips = surround(frame);
   let frameId = 0;
@@ -77,7 +79,6 @@ export function followAppDrag(
   };
   const place = () => {
     frameId = 0;
-    if (ghost) ghost.style.translate = `${last.x}px ${last.y}px`;
     const under = moduleAt(last.x, last.y, paths);
     if (module && module.instance !== under?.instance) {
       toModule(module.instance, { state: "leave" });
@@ -108,10 +109,12 @@ export function followAppDrag(
       layer.style.cssText = "position:fixed;inset:0;z-index:2147483645;cursor:default";
       document.body.appendChild(layer);
       strips.remove();
-      ghost = makeGhost(items[0]!.name, items.length, icon);
+      ghost.style.visibility = "";
       tell({ state: "outside" });
     }
     last = { x: e.clientX, y: e.clientY };
+    // The ghost follows on this move; finding what is under it waits a frame.
+    ghost.style.transform = `translate3d(${last.x}px, ${last.y}px, 0)`;
     frameId ||= requestAnimationFrame(place);
   };
   const onUp = (e: PointerEvent) => {
@@ -154,7 +157,7 @@ export function followAppDrag(
     window.removeEventListener("pointerup", onUp, true);
     window.removeEventListener("keydown", onKey, true);
     if (module) toModule(module.instance, { state: "leave" });
-    ghost?.remove();
+    ghost.remove();
     layer?.remove();
     strips.remove();
     if (layer) endItemDragBroadcast();
@@ -186,32 +189,45 @@ function surround(frame: Element): HTMLElement {
 
 /**
  * What the shell shows of the items, as the app's grid did: the first one's
- * icon over its name, lifted, with how many there are.
+ * icon over its name, with how many there are. With `layout`, in the very
+ * place the app drew them around the pointer. Hidden until the drag leaves
+ * the app's window.
  */
-function makeGhost(name: string, count: number, icon: string | undefined): HTMLElement {
+function makeGhost(
+  name: string,
+  count: number,
+  icon: string | undefined,
+  layout: DragGhostLayout | undefined,
+): HTMLElement {
+  const iconBox = layout?.icon ?? { x: -32, y: -40, size: 64 };
+  const labelBox = layout?.label ?? { x: -56, y: iconBox.y + iconBox.size + 4, width: 112 };
   const ghost = document.createElement("div");
   ghost.dataset.dragGhost = "";
   ghost.style.cssText =
-    "position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none;width:112px;margin:-40px 0 0 -56px;";
+    "position:fixed;left:0;top:0;z-index:2147483646;pointer-events:none;visibility:hidden;will-change:transform";
   const body = document.createElement("div");
-  body.style.cssText = "position:relative;display:flex;flex-direction:column;align-items:center;gap:4px";
+  body.style.cssText = "position:absolute;left:0;top:0";
   if (icon) {
     const img = document.createElement("img");
     img.src = icon;
     img.alt = "";
-    img.style.cssText = "width:64px;height:64px;object-fit:contain";
+    img.style.cssText = `position:absolute;left:${iconBox.x}px;top:${iconBox.y}px;width:${iconBox.size}px;height:${iconBox.size}px;object-fit:contain`;
+    void img.decode?.().catch(() => undefined);
     body.appendChild(img);
   }
+  // As the grid's selected label (`data-slot="icon-label"`).
   const label = document.createElement("div");
-  label.textContent = name;
-  label.style.cssText =
-    "max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px;border-radius:6px;background:var(--ui-accent);color:var(--ui-accent-foreground);font:500 13px/18px system-ui";
+  label.className = "rounded px-1.5 py-0.5 text-center text-ui-body leading-[1.3] font-medium bg-ui-accent text-white";
+  label.style.cssText = `position:absolute;left:${labelBox.x}px;top:${labelBox.y}px;width:${labelBox.width}px;overflow-wrap:anywhere`;
+  const text = document.createElement("span");
+  text.className = "block line-clamp-2 pb-[1px]";
+  text.textContent = name;
+  label.appendChild(text);
   body.appendChild(label);
   if (count > 1) {
     const badge = document.createElement("span");
     badge.textContent = String(count);
-    badge.style.cssText =
-      "position:absolute;top:-2px;right:14px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ui-accent);color:var(--ui-accent-foreground);font:700 11px/20px system-ui;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.35)";
+    badge.style.cssText = `position:absolute;left:${iconBox.x + iconBox.size - 14}px;top:${iconBox.y - 6}px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--ui-accent);color:var(--ui-accent-foreground);font:700 11px/20px system-ui;text-align:center`;
     body.appendChild(badge);
   }
   liftGhost(body);

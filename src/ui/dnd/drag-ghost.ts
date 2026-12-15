@@ -1,3 +1,4 @@
+import type { DragGhostLayout } from "@/core/apps/module-channel";
 import { liftGhost } from "@/ui/fx/drag-feedback";
 
 /** Ghosts show a handful of items; the badge says how many there are. */
@@ -85,4 +86,23 @@ export function iconSnapshot(node: HTMLElement | null | undefined): string | und
     return undefined;
   }
   return url && url.length <= MAX_ICON_URL ? url : undefined;
+}
+
+/**
+ * Where an item's icon and label sit around the pointer, for the shell to draw
+ * the same ghost once the pointer leaves the window.
+ */
+export function ghostLayout(
+  node: HTMLElement | null | undefined,
+  pointer: { x: number; y: number },
+): DragGhostLayout | undefined {
+  const icon = node?.querySelector("img, svg, canvas")?.getBoundingClientRect();
+  if (!icon || icon.width === 0) return undefined;
+  const label = node?.querySelector('[data-slot="icon-label"]')?.getBoundingClientRect();
+  return {
+    icon: { x: icon.left - pointer.x, y: icon.top - pointer.y, size: Math.max(icon.width, icon.height) },
+    ...(label && label.width > 0
+      ? { label: { x: label.left - pointer.x, y: label.top - pointer.y, width: label.width } }
+      : null),
+  };
 }

@@ -71,8 +71,8 @@ export const start: AppMain = (root, domicile) => {
       notify: app.notify,
       dropOut: (paths, point, appNames) =>
         module.request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
-      dragItems: (paths, icon, appNames) =>
-        module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null) }),
+      dragItems: (paths, icon, appNames, ghost) =>
+        module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null), ...(ghost ? { ghost } : null) }),
       // Home is where a window opens by itself. One started in advance keeps its name until it is given a folder.
       showsFolder: (folder) => {
         if (!waiting) module.nameWindow(folder.startsWith("/") && folder !== WEB_VFS_HOME ? folder : "");

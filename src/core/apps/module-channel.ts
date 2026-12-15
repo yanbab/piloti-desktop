@@ -52,6 +52,16 @@ export interface ModuleWindowState {
   watch?: readonly WatchKey[];
 }
 
+/**
+ * Where the dragged icon and its label sit around the pointer, in px from it,
+ * so the shell's ghost takes over from the app's one in the same place and
+ * with the same look when the pointer leaves the window.
+ */
+export interface DragGhostLayout {
+  icon: { x: number; y: number; size: number };
+  label?: { x: number; y: number; width: number };
+}
+
 export type ModuleRequest =
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
   | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
@@ -62,7 +72,7 @@ export type ModuleRequest =
    * the pointer leaves the window, the shell gets it: it follows the drag and
    * drops (Domicile gives each move to the surface under the pointer).
    */
-  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[] }
+  | { do: "drag-items"; paths: string[]; icon?: string; appNames?: string[]; ghost?: DragGhostLayout }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -95,6 +105,19 @@ export type AppDragEvent =
   | { state: "over"; paths: string[]; x: number; y: number }
   | { state: "leave" }
   | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] };
+
+/** A ghost layout of plausible numbers, or undefined. */
+function parseGhostLayout(value: unknown): DragGhostLayout | undefined {
+  const v = value as { icon?: Record<string, unknown>; label?: Record<string, unknown> } | null;
+  const ok = (n: unknown, min = -4096): n is number => typeof n === "number" && Number.isFinite(n) && n >= min && n <= 4096;
+  const icon = v?.icon;
+  if (!icon || !ok(icon.x) || !ok(icon.y) || !ok(icon.size, 1)) return undefined;
+  const label = v.label;
+  return {
+    icon: { x: icon.x, y: icon.y, size: icon.size },
+    ...(label && ok(label.x) && ok(label.y) && ok(label.width, 1) ? { label: { x: label.x, y: label.y, width: label.width } } : null),
+  };
+}
 
 /** The real paths among what a drag sent, and with them the apps' names, if they are apps. */
 function parseDraggedPaths(paths: unknown, names: unknown): { paths: string[]; appNames?: string[] } {
@@ -215,11 +238,13 @@ export function parseRequestWords(
       case "drag-items": {
         const { paths, appNames } = parseDraggedPaths(request.paths, request.appNames);
         const icon = text("icon");
+        const ghost = parseGhostLayout(request.ghost);
         return {
           do: "drag-items",
           paths,
           ...(icon?.startsWith("data:image/") ? { icon } : null),
           ...(appNames ? { appNames } : null),
+          ...(ghost ? { ghost } : null),
         };
       }
       case "call": {

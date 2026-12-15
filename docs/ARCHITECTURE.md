@@ -157,6 +157,10 @@ window waiting in advance), `sync` (send the state again), `action` (a menu acti
 **Drags across windows.** Domicile sends each pointer move to the surface under the pointer. So a
 module only reports its drag; once the pointer leaves the window the shell owns it, draws the items
 and drops (`ui/dnd/app-drag.ts`), telling the module under the pointer (`over`, `leave`, `drop`).
+The module sends where its ghost sits around the pointer (`ghost`), so the shell's, made hidden at the
+start, shows in the same place on the first move out; the module hides its own when the pointer
+leaves its page, without waiting for `outside`. A drag inside the window stays the module's: through
+the shell, its targets would hear of it only every 33 ms.
 While the shell drags anything, a layer covers each module's view, else it would take the release.
 
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.

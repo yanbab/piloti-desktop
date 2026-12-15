@@ -27,7 +27,7 @@ import {
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
-import { buildDragGhost, iconSnapshot } from "@/ui/dnd/drag-ghost";
+import { buildDragGhost, ghostLayout, iconSnapshot } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   dragPayload,
@@ -602,6 +602,27 @@ export function IconGrid({
   React.useEffect(() => {
     if (ghostRef.current) ghostRef.current.style.opacity = dragAway ? "0" : "";
   }, [dragAway]);
+  // Folders on its own: the moment the pointer leaves the window, the shell's
+  // ghost shows there. Ours goes at once, not when the shell's "outside"
+  // message arrives, so two never show (and ours never freezes at the edge).
+  const hasAppDrag = Boolean(host.appDrag);
+  const isDragActive = Boolean(drag);
+  React.useEffect(() => {
+    if (!isDragActive || !hasAppDrag) return;
+    const show = (visible: boolean) => (e: PointerEvent) => {
+      if (e.relatedTarget) return;
+      const ghost = ghostRef.current;
+      if (ghost) ghost.style.visibility = visible ? "" : "hidden";
+    };
+    const out = show(false);
+    const over = show(true);
+    window.addEventListener("pointerout", out, true);
+    window.addEventListener("pointerover", over, true);
+    return () => {
+      window.removeEventListener("pointerout", out, true);
+      window.removeEventListener("pointerover", over, true);
+    };
+  }, [hasAppDrag, isDragActive]);
 
   const isDragStarted = Boolean(drag);
   // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
@@ -740,7 +761,13 @@ export function IconGrid({
     }
     if (host.appDrag) {
       const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
-      host.appDrag.report(payload.paths, iconSnapshot(itemRefs.current.get(id)), payload.appNames);
+      const node = itemRefs.current.get(id);
+      host.appDrag.report(
+        payload.paths,
+        iconSnapshot(node),
+        payload.appNames,
+        ghostLayout(node, { x: press.clientX, y: press.clientY }),
+      );
     }
     setDrag({
       itemId: id,

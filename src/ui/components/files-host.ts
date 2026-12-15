@@ -5,7 +5,7 @@
  * shell's can read its contexts and a module's its own sources; nothing under
  * it imports the shell.
  */
-import type { AppDragEvent } from "@/core/apps/module-channel";
+import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
 import * as React from "react";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
@@ -61,8 +61,11 @@ export interface FilesHost {
    * Unset in the shell.
    */
   appDrag?: {
-    /** These items are being dragged (`icon`: the first's, a `data:` URL); none: the drag ended here. */
-    report(paths: readonly string[], icon?: string, appNames?: string[]): void;
+    /**
+     * These items are being dragged (`icon`: the first's, a `data:` URL;
+     * `ghost`: where it sits around the pointer); none: the drag ended here.
+     */
+    report(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
     /** "outside": the shell draws the drag now; "ended": it dropped or let go. */
     watch(listener: (event: AppDragEvent) => void): () => void;
   };

@@ -148,6 +148,15 @@ describe("module channel", () => {
     // A drag's paths; none (or none usable) ends it.
     expect(read({ do: "drag-items", paths: ["/a", "b"] })).toEqual({ do: "drag-items", paths: ["/a"] });
     expect(read({ do: "drag-items", paths: "x" })).toEqual({ do: "drag-items", paths: [] });
+    // Where the ghost sits around the pointer: kept when plausible, else dropped.
+    const ghost = { icon: { x: -20, y: -30, size: 64 }, label: { x: -50, y: 40, width: 112 } };
+    expect(read({ do: "drag-items", paths: ["/a"], ghost })).toEqual({ do: "drag-items", paths: ["/a"], ghost });
+    expect(read({ do: "drag-items", paths: ["/a"], ghost: { icon: { x: 0, y: 0, size: 64 }, label: { x: "a" } } })).toEqual({
+      do: "drag-items",
+      paths: ["/a"],
+      ghost: { icon: { x: 0, y: 0, size: 64 } },
+    });
+    expect(read({ do: "drag-items", paths: ["/a"], ghost: { icon: { x: 0, y: 0, size: 1e9 } } })).toEqual({ do: "drag-items", paths: ["/a"] });
   });
 
   test("uses dbus.call when available without spawning piloti send", async () => {
