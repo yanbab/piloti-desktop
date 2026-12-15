@@ -566,27 +566,23 @@ export const Dock = React.memo(function Dock() {
             />
           }
         >
-          {/* Launcher Quick Tile (always uses the built-in 3x3 App Grid, never XDG-themed) */}
+          {/* Launcher Quick Tile (always the built-in 3x3 App Grid on a white tile, tinted with the accent colors, never XDG-themed) */}
           <DockItem
             label={_("Launcher (Super)")}
             data-launcher-toggle=""
             onClick={() => setLauncherOpen((open) => !open)}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-              className="size-full text-ui-label opacity-85"
-            >
-              <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
-              <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
-              <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
-              <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
-              <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
-              <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
-              <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
-              <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
-              <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
+            <svg viewBox="0 0 64 64" aria-hidden="true" className="size-full">
+              <rect x="4" y="4" width="56" height="56" rx="13" fill="#e4e4e4" />
+              <rect x="14.5" y="14.5" width="9" height="9" rx="2.2" fill="#ff383c" />
+              <rect x="27.5" y="14.5" width="9" height="9" rx="2.2" fill="#ff8d28" />
+              <rect x="40.5" y="14.5" width="9" height="9" rx="2.2" fill="#ffcc00" />
+              <rect x="14.5" y="27.5" width="9" height="9" rx="2.2" fill="#34c759" />
+              <rect x="27.5" y="27.5" width="9" height="9" rx="2.2" fill="var(--ui-accent)" />
+              <rect x="40.5" y="27.5" width="9" height="9" rx="2.2" fill="#0088ff" />
+              <rect x="14.5" y="40.5" width="9" height="9" rx="2.2" fill="#cb30e0" />
+              <rect x="27.5" y="40.5" width="9" height="9" rx="2.2" fill="#ff2d55" />
+              <rect x="40.5" y="40.5" width="9" height="9" rx="2.2" fill="#8e8e93" />
             </svg>
           </DockItem>
 

@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" version="1">
- <rect style="opacity:0.2" width="56" height="36" x="4" y="22" rx="2.8" ry="2.8"/>
- <path style="fill:#a8a8a8" d="M 4,10 C 4,8.343 5.343,7 7,7 H 18 C 19.657,7 21,8.343 21,10 V 20 H 4 Z"/>
- <path style="fill:#8e8e8e" d="M 23.5,10 C 23.5,8.343 24.843,7 26.5,7 H 37 C 38.657,7 40,8.343 40,10 V 20 H 23.5 Z"/>
- <path style="fill:#8e8e8e" d="M 43,10 C 43,8.343 44.343,7 46,7 H 57 C 58.657,7 60,8.343 60,10 V 20 H 43 Z"/>
- <rect style="fill:#8e8e8e" width="56" height="32" x="4" y="17" rx="2.8" ry="2.8"/>
- <rect style="opacity:0.2" width="56" height="36" x="4" y="21" rx="2.8" ry="2.8"/>
- <rect style="fill:#e4e4e4" width="56" height="36" x="4" y="20" rx="2.8" ry="2.8"/>
- <circle style="opacity:0.15" cx="32" cy="39.5" r="12.5"/>
- <circle class="accent" style="fill:#5294e2" cx="32" cy="38.5" r="12.5"/>
- <circle style="fill:#e4e4e4" cx="32" cy="38.5" r="9.5"/>
- <path class="accent" style="fill:#5294e2" d="M 39,31.5 L 29.9,36.4 L 34.1,40.6 Z"/>
- <path style="fill:#8e8e8e" d="M 25,45.5 L 29.9,36.4 L 34.1,40.6 Z"/>
- <path style="fill:#ffffff;opacity:0.4" d="M 6.8,20 C 5.25,20 4,21.25 4,22.8 V 23.8 C 4,22.25 5.25,21 6.8,21 H 57.2 C 58.75,21 60,22.25 60,23.8 V 22.8 C 60,21.25 58.75,20 57.2,20 Z"/>
+ <rect style="opacity:0.2" width="56" height="50" x="4" y="8" rx="2.8" ry="2.8"/>
+ <path style="fill:#7a7a7a" d="M 4,10 C 4,8.343 5.343,7 7,7 H 57 C 58.657,7 60,8.343 60,10 V 20 H 4 Z"/>
+ <path style="fill:#a8a8a8" d="M 4,10 C 4,8.343 5.343,7 7,7 H 21.5 V 16 H 4 Z"/>
+ <rect style="fill:#5e5e5e" width="1" height="9" x="21.5" y="7"/>
+ <rect style="fill:#5e5e5e" width="1" height="9" x="41.5" y="7"/>
+ <rect style="opacity:0.2" width="56" height="42" x="4" y="16" rx="2.8" ry="2.8"/>
+ <rect style="fill:#e4e4e4" width="56" height="42" x="4" y="15" rx="2.8" ry="2.8"/>
+ <circle style="opacity:0.15" cx="32" cy="37" r="12.5"/>
+ <circle class="accent" style="fill:#5294e2" cx="32" cy="36" r="12.5"/>
+ <circle style="fill:#e4e4e4" cx="32" cy="36" r="9.5"/>
+ <path class="accent" style="fill:#5294e2" d="M 39,29 L 29.9,33.9 L 34.1,38.1 Z"/>
+ <path style="fill:#8e8e8e" d="M 25,43 L 29.9,33.9 L 34.1,38.1 Z"/>
+ <path style="fill:#ffffff;opacity:0.4" d="M 6.8,15 C 5.25,15 4,16.25 4,17.8 V 18.8 C 4,17.25 5.25,16 6.8,16 H 57.2 C 58.75,16 60,17.25 60,18.8 V 17.8 C 60,16.25 58.75,15 57.2,15 Z"/>
 </svg>

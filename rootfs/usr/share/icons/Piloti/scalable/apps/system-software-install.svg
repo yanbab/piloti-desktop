@@ -1,23 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" version="1.1">
  <rect style="opacity:0.2" width="56" height="56" x="4" y="5" rx="4.2" ry="4.2"/>
  <rect style="fill:#e4e4e4" width="56" height="56" x="4" y="4" rx="4.2" ry="4.2"/>
- <rect style="opacity:0.2" width="11" height="11" x="12.0" y="13.0" rx="2" ry="2"/>
- <rect style="fill:#03a9f4" width="11" height="11" x="12.0" y="12.0" rx="2" ry="2"/>
+ <rect style="opacity:0.2" width="11" height="11" x="12" y="13.0" rx="2" ry="2"/>
+ <rect style="fill:#0f9ad8" width="11" height="11" x="12" y="12.0" rx="2" ry="2"/>
  <rect style="opacity:0.2" width="11" height="11" x="26.5" y="13.0" rx="2" ry="2"/>
- <rect style="fill:#ff9107" width="11" height="11" x="26.5" y="12.0" rx="2" ry="2"/>
- <rect style="opacity:0.2" width="11" height="11" x="41.0" y="13.0" rx="2" ry="2"/>
- <rect style="fill:#f44336" width="11" height="11" x="41.0" y="12.0" rx="2" ry="2"/>
- <rect style="opacity:0.2" width="11" height="11" x="12.0" y="27.5" rx="2" ry="2"/>
- <rect style="fill:#89e058" width="11" height="11" x="12.0" y="26.5" rx="2" ry="2"/>
+ <rect style="fill:#e07a00" width="11" height="11" x="26.5" y="12.0" rx="2" ry="2"/>
+ <rect style="opacity:0.2" width="11" height="11" x="41" y="13.0" rx="2" ry="2"/>
+ <rect style="fill:#d6382d" width="11" height="11" x="41" y="12.0" rx="2" ry="2"/>
+ <rect style="opacity:0.2" width="11" height="11" x="12" y="27.5" rx="2" ry="2"/>
+ <rect style="fill:#4aa83a" width="11" height="11" x="12" y="26.5" rx="2" ry="2"/>
  <rect style="opacity:0.2" width="11" height="11" x="26.5" y="27.5" rx="2" ry="2"/>
  <rect class="accent" style="fill:#5294e2" width="11" height="11" x="26.5" y="26.5" rx="2" ry="2"/>
- <rect style="opacity:0.2" width="11" height="11" x="41.0" y="27.5" rx="2" ry="2"/>
- <rect style="fill:#ab47bc" width="11" height="11" x="41.0" y="26.5" rx="2" ry="2"/>
- <rect style="opacity:0.2" width="11" height="11" x="12.0" y="42.0" rx="2" ry="2"/>
- <rect style="fill:#ffcd54" width="11" height="11" x="12.0" y="41.0" rx="2" ry="2"/>
+ <rect style="opacity:0.2" width="11" height="11" x="41" y="27.5" rx="2" ry="2"/>
+ <rect style="fill:#8e3a9d" width="11" height="11" x="41" y="26.5" rx="2" ry="2"/>
+ <rect style="opacity:0.2" width="11" height="11" x="12" y="42.0" rx="2" ry="2"/>
+ <rect style="fill:#d9a800" width="11" height="11" x="12" y="41.0" rx="2" ry="2"/>
  <rect style="opacity:0.2" width="11" height="11" x="26.5" y="42.0" rx="2" ry="2"/>
- <rect style="fill:#26a69a" width="11" height="11" x="26.5" y="41.0" rx="2" ry="2"/>
- <rect style="opacity:0.2" width="11" height="11" x="41.0" y="42.0" rx="2" ry="2"/>
- <rect style="fill:#e91e63" width="11" height="11" x="41.0" y="41.0" rx="2" ry="2"/>
+ <rect style="fill:#1d8f84" width="11" height="11" x="26.5" y="41.0" rx="2" ry="2"/>
+ <path fill="none" stroke="#5e5e5e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M 46.5,41.5 V 48.5 M 43.2,45.5 L 46.5,48.8 L 49.8,45.5 M 42.5,52 H 50.5"/>
  <path style="fill:#ffffff;opacity:0.2" d="M 8.1992188 4 C 5.8724189 4 4 5.8724186 4 8.1992188 L 4 9.1992188 C 4 6.8724186 5.8724189 5 8.1992188 5 L 55.800781 5 C 58.127581 5 60 6.8724186 60 9.1992188 L 60 8.1992188 C 60 5.8724186 58.127581 4 55.800781 4 L 8.1992188 4 z"/>
 </svg>
