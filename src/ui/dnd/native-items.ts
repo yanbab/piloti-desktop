@@ -140,3 +140,36 @@ export function useNativeItemDrop(piloti: Piloti): void {
     };
   }, [piloti]);
 }
+
+/**
+ * An app that opens files (Texts, Images): items dragged onto its window open
+ * there, the first one, instead of the editor inserting their paths as text.
+ * Runs before the page's own handlers, so a text field never sees the drop.
+ */
+export function useOpenDroppedItems(open: (path: string) => void): void {
+  const openRef = React.useRef(open);
+  openRef.current = open;
+  React.useEffect(() => {
+    const onOver = (e: DragEvent) => {
+      if (!carriesItems(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer!.dropEffect = "copy";
+    };
+    const onDrop = (e: DragEvent) => {
+      const dragged = readDraggedItems(e.dataTransfer);
+      if (!dragged || dragged.appNames) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openRef.current(dragged.paths[0]!);
+    };
+    window.addEventListener("dragenter", onOver, true);
+    window.addEventListener("dragover", onOver, true);
+    window.addEventListener("drop", onDrop, true);
+    return () => {
+      window.removeEventListener("dragenter", onOver, true);
+      window.removeEventListener("dragover", onOver, true);
+      window.removeEventListener("drop", onDrop, true);
+    };
+  }, []);
+}

@@ -1,3 +1,4 @@
+import { useOpenDroppedItems } from "@/ui/dnd/native-items";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
@@ -1039,6 +1040,8 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const requestOpenPath = (path: string) => {
     if (host.normalizePath(path) !== filePathRef.current) requestShow(() => handleOpenFile(path));
   };
+  // Files dragged from Folders open here, not into the text.
+  useOpenDroppedItems(requestOpenPath);
   const openAfterDiscard = () => {
     const next = openNextRef.current;
     openNextRef.current = null;
