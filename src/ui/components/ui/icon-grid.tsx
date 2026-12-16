@@ -20,8 +20,8 @@ import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
 import { pulseIcon } from "@/ui/fx/open-pulse";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
-import { dragShuffleCss, settleFromOffset } from "@/ui/fx/drag-feedback";
-import { buildDragGhost } from "@/ui/dnd/drag-ghost";
+import { DRAG_DURATION, DRAG_EASE_FLY_BACK, dragShuffleCss, settleFromOffset } from "@/ui/fx/drag-feedback";
+import { buildDragImage, flyDragImageBack } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   dragPayload,
@@ -667,6 +667,9 @@ export function IconGrid({
   };
   endDragRef.current = endDrag;
 
+  // Draws the items again where they were picked up, to fly them back if the drag is given up.
+  const cancelImageRef = React.useRef<HTMLElement | null>(null);
+
   /** A native drag of `id` (and the selection with it) starts: the engine paints its image. */
   const nativeDragStart = (id: string, e: React.DragEvent<HTMLElement>) => {
     const pending = pendingDragIdsRef.current;
@@ -678,15 +681,17 @@ export function IconGrid({
       return;
     }
     writeDraggedItems(e.dataTransfer, { ...payload, cell: { x: rect.left - e.clientX, y: rect.top - e.clientY } });
-    if (ids.length > 1) {
-      // The others under it, as a stack: painted once, by the engine.
-      const stack = document.createElement("div");
-      stack.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;transform:translateZ(0);isolation:isolate;pointer-events:none`;
-      buildDragGhost(stack, { ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), origin: rect });
-      document.body.appendChild(stack);
-      e.dataTransfer.setDragImage(stack, e.clientX - rect.left, e.clientY - rect.top);
-      requestAnimationFrame(() => stack.remove());
+    // Over all the dragged items, so the image stays where they are.
+    const image = buildDragImage({ ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), pointer: { x: e.clientX, y: e.clientY } });
+    if (image) {
+      document.body.appendChild(image.element);
+      e.dataTransfer.setDragImage(image.element, image.hotspot.x, image.hotspot.y);
+      requestAnimationFrame(() => image.element.remove());
     }
+    // A second copy, kept to fly back if the drag is given up (the source fades meanwhile).
+    cancelImageRef.current = image
+      ? buildDragImage({ ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), pointer: { x: e.clientX, y: e.clientY } })?.element ?? null
+      : null;
     const started: DragState = {
       itemId: id,
       draggedIds: ids,
@@ -715,6 +720,14 @@ export function IconGrid({
     // Moved out of this folder: hidden until the listing drops them.
     if (e.dataTransfer.dropEffect === "move" && cur.draggedIds.every((i) => !isVirtualAppItem({ id: i }))) {
       setLeaving(new Set(cur.draggedIds));
+    }
+    // Given up (Escape, a refused drop): they fly back from where they were let go.
+    const flying = e.dataTransfer.dropEffect === "none" ? cancelImageRef.current : null;
+    cancelImageRef.current = null;
+    if (flying) {
+      const from = lastPointerRef.current;
+      flyDragImageBack(flying, { dx: from.x - cur.startX, dy: from.y - cur.startY }, DRAG_DURATION.flyBack, DRAG_EASE_FLY_BACK, () => endDrag(false));
+      return;
     }
     endDrag(false);
   };

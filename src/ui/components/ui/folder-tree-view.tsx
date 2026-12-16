@@ -42,10 +42,11 @@ import { parentPath } from "@/core/ports/vfs";
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import {
   DRAG_DURATION,
+  DRAG_EASE_FLY_BACK,
   DRAG_EASE_SETTLE,
 } from "@/ui/fx/drag-feedback";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
-import { buildDragGhost } from "@/ui/dnd/drag-ghost";
+import { buildDragImage, flyDragImageBack } from "@/ui/dnd/drag-ghost";
 import { carriesItems, dropEffectOf, writeDraggedItems } from "@/ui/dnd/native-items";
 import { topmostItems, type FolderTreeNode } from "@/core/files/folder-tree";
 import {
@@ -341,6 +342,9 @@ export function FolderTreeView({
     };
   }, []);
 
+  const cancelImageRef = React.useRef<HTMLElement | null>(null);
+  const startPointRef = React.useRef({ x: 0, y: 0 });
+
   /** A native drag of this row (and the selection with it) starts. */
   const startRowDrag = (id: string, e: React.DragEvent<HTMLElement>) => {
     const items = pendingDragRef.current;
@@ -350,21 +354,23 @@ export function FolderTreeView({
       return;
     }
     writeDraggedItems(e.dataTransfer, payload);
-    const origin = rowNodes.current.get(id)?.getBoundingClientRect();
-    if (origin) {
-      // Their names, as a stack: painted once, by the engine.
-      const stack = document.createElement("div");
-      stack.style.cssText = `position:fixed;left:${origin.left}px;top:${origin.top}px;width:${origin.width}px;height:${origin.height}px;transform:translateZ(0);isolation:isolate;pointer-events:none;color:var(--ui-label)`;
-      buildDragGhost(stack, {
+    const imageOf = () =>
+      buildDragImage({
         ids: items.map((i) => i.id),
         primaryId: id,
         nodeOf: (rowId) => nameCells.current.get(rowId),
-        origin,
+        pointer: { x: e.clientX, y: e.clientY },
+        extra: "color:var(--ui-label)",
       });
-      document.body.appendChild(stack);
-      e.dataTransfer.setDragImage(stack, e.clientX - origin.left, e.clientY - origin.top);
-      requestAnimationFrame(() => stack.remove());
+    const image = imageOf();
+    if (image) {
+      document.body.appendChild(image.element);
+      e.dataTransfer.setDragImage(image.element, image.hotspot.x, image.hotspot.y);
+      requestAnimationFrame(() => image.element.remove());
     }
+    // A second copy, to fly back if the drag is given up.
+    cancelImageRef.current = image ? (imageOf()?.element ?? null) : null;
+    startPointRef.current = { x: e.clientX, y: e.clientY };
     suppressClickRef.current = true;
     const started = { id, items };
     pointerRef.current = { x: e.clientX, y: e.clientY, copy: false };
@@ -906,7 +912,14 @@ export function FolderTreeView({
               <TreeRow
                 key={row.id}
                 onDragStart={(e) => startRowDrag(row.id, e)}
-                onDragEnd={() => endDrag(false)}
+                onDragEnd={(e) => {
+                  // Given up (Escape, a refused drop): the names fly back.
+                  const flying = e.dataTransfer.dropEffect === "none" ? cancelImageRef.current : null;
+                  cancelImageRef.current = null;
+                  if (!flying) return endDrag(false);
+                  const from = pointerRef.current;
+                  flyDragImageBack(flying, { dx: from.x - startPointRef.current.x, dy: from.y - startPointRef.current.y }, DRAG_DURATION.flyBack, DRAG_EASE_FLY_BACK, () => endDrag(false));
+                }}
                 nodeRef={(node) => {
                   if (node) rowNodes.current.set(row.id, node);
                   else rowNodes.current.delete(row.id);
@@ -924,7 +937,9 @@ export function FolderTreeView({
                   top: virtualRow.start - HEADER_PX,
                   height: rowHeight,
                   gridTemplateColumns,
-                  opacity: cutPaths?.has(item.path)
+                  opacity: drag?.items.some((i) => i.id === row.id)
+                    ? 0.35
+                    : cutPaths?.has(item.path)
                     ? 0.45
                     : item.isHidden || item.name.startsWith(".")
                       ? 0.55
