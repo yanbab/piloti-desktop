@@ -60,7 +60,7 @@ import {
 import { Banner } from "@/ui/components/ui/banner";
 import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
 import { ReplaceBar } from "@/ui/components/ui/replace-bar";
-import { FileChangedDialog, UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
+import { UnsavedChangesDialog } from "@/ui/components/ui/unsaved-changes-dialog";
 import { publishWindowMenuState, useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { pathAfterRename, uniqueName } from "@/core/ports/vfs";
 import { mayTakeFocus } from "@/apps/document-focus";
@@ -384,7 +384,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
   const untitledKeyRef = React.useRef<string | null>(null);
   /** The file of this path is being opened: what the window shows is not its text yet. */
   const loadingPathRef = React.useRef<string | null>(resolvedPath);
-  const [conflictOpen, setConflictOpen] = React.useState(false);
   const [viewMode, setViewMode] = React.useState<EditorViewMode>("code");
   viewModeRef.current = viewMode;
   const [findOpen, setFindOpen] = React.useState(false);
@@ -791,7 +790,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
           () => undefined,
         );
       }
-      if (!force && isDirtyRef.current) return;
       const normPath = host.normalizePath(filePath);
       void Promise.all([
         host.vfs.readText(filePath).catch(() => null),
@@ -809,7 +807,14 @@ export const TextsApp: React.FC<TextsAppProps> = ({
         if (onDisk === null && edits) setFileGone(true);
         if (onDisk === null && !edits) return;
         const next = onDisk ?? "";
-        if (!force && (isDirtyRef.current || next === savedContentRef.current)) return;
+        // Outside changes win, even over unsaved edits (last write wins).
+        if (!force && next === savedContentRef.current) return;
+        if (!force && next === contentRef.current) {
+          // Our own save, seen by the watcher before the state caught up.
+          setSavedContent(next);
+          savedContentRef.current = next;
+          return;
+        }
         const restoredText = edits ? edits.text : next;
         staleBaseRef.current = edits?.baseHash;
         staleEditsRef.current =
@@ -864,19 +869,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       let targetPath = current;
       try {
         targetPath ??= await unusedNewFilePath(host, "Untitled.txt");
-        if (current && !options?.overwrite) {
-          // Never silently over what another program wrote since it was read.
-          const onDisk = await host.vfs.readText(current).catch(() => null);
-          if (
-            onDisk !== null &&
-            onDisk !== textToSave &&
-            (staleEditsRef.current || onDisk !== savedContentRef.current)
-          ) {
-            setPendingDiscardAction(null);
-            setConflictOpen(true);
-            return false;
-          }
-        }
         await host.vfs.write(targetPath, textToSave);
       } catch (error) {
         console.warn("Could not save", targetPath, error);
@@ -1067,7 +1059,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
 
   /** Drops the edits for what is on disk; Undo brings them back. */
   const reloadFromDisk = React.useCallback(async () => {
-    setConflictOpen(false);
     const path = filePathRef.current;
     if (!path) return;
     const next = await host.vfs.readText(path).catch(() => null);
@@ -1745,17 +1736,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
             fileDialogMode === "save" ? handleSaveAs(target) : handleOpenFile(target)
           }
         />
-
-        {conflictOpen && (
-          <FileChangedDialog
-            onCancel={() => setConflictOpen(false)}
-            onReload={() => void reloadFromDisk()}
-            onOverwrite={() => {
-              setConflictOpen(false);
-              void handleSave({ overwrite: true });
-            }}
-          />
-        )}
 
         <Dialog
           open={Boolean(pendingRename)}
