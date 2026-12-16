@@ -36,6 +36,7 @@ import { type SettingsContextValue } from "./SettingsContext";
 import { type SystemBackendsContextValue } from "./SystemBackendsContext";
 import { useGlobalAppMenu } from "./windows/useGlobalAppMenu";
 import { useModuleChannel } from "./windows/use-module-channel";
+import { useNativeItemDrop } from "@/ui/dnd/native-items";
 import { useAppMemory } from "./windows/use-app-memory";
 import { useGlobalShortcuts } from "./windows/useGlobalShortcuts";
 import { useDragEscape } from "@/ui/dnd/use-drag-escape";
@@ -1050,6 +1051,8 @@ export function useWindowsValue(
     [combinedWindows, focusedWindowId]
   );
 
+  // Items dragged out of module windows, dropped on the shell.
+  useNativeItemDrop(piloti);
   useModuleChannel(piloti, combinedWindows, {
     resize: updateWindowGeometry,
     close: closeWindow,

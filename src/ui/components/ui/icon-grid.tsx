@@ -2,7 +2,7 @@ import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
 import { startPointerDrag, swallowClickAfterDrag } from "@/ui/dnd/pointer-drag";
 import { findArrival, takeArrival } from "@/ui/dnd/arrivals";
-import { MAX_GHOST_CELLS } from "@/core/apps/module-channel";
+import { carriesItems, dropEffectOf, peekDraggedItems, readDraggedItems, writeDraggedItems } from "@/ui/dnd/native-items";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -29,12 +29,13 @@ import {
   dragShuffleCss,
   settleFromOffset,
 } from "@/ui/fx/drag-feedback";
-import { buildDragGhost, ghostLayout, ghostPicture, iconPicture, iconSnapshot } from "@/ui/dnd/drag-ghost";
+import { buildDragGhost } from "@/ui/dnd/drag-ghost";
 import {
   broadcastItemDrag,
   dragPayload,
   endItemDragBroadcast,
   isVirtualAppItem,
+  pathItems,
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
@@ -160,11 +161,10 @@ interface LatestGridState {
   onContextMenuItem: IconGridProps["onContextMenuItem"];
   onCommitRename: IconGridProps["onCommitRename"];
   onCancelRename: IconGridProps["onCancelRename"];
+  nativeDragStart: (id: string, e: React.DragEvent<HTMLElement>) => void;
+  nativeDragEnd: (e: React.DragEvent<HTMLElement>) => void;
 }
 
-/** A point past this document's edges: the pointer left the window. */
-const outsideWindow = (pt: { x: number; y: number }) =>
-  pt.x < 0 || pt.y < 0 || pt.x >= window.innerWidth || pt.y >= window.innerHeight;
 
 /** Theme names of the emblems drawn on icons. */
 const THEME_EMBLEMS = ["emblem-favorite", "emblem-important", "emblem-symbolic-link", "emblem-unreadable"];
@@ -340,12 +340,6 @@ export function IconGrid({
   const [drag, setDrag] = React.useState<DragState | null>(null);
   const dragRef = React.useRef<DragState | null>(null);
   dragRef.current = drag;
-  // The shell owns this drag (Folders on its own, once the shell spoke): it
-  // alone moves, drops and ends it. On Linux the press's window still gets the
-  // pointer until the release (Wayland's implicit grab), so ours is ignored.
-  const shellOwnsRef = React.useRef(false);
-  /** Sends the shell our drawing of the ghost, when it asks (`look`). */
-  const sendLookRef = React.useRef<(() => void) | null>(null);
   const pendingSettleRef = React.useRef<{
     ids: Set<string>;
     oldCoords: Record<string, GridCoord>;
@@ -671,8 +665,6 @@ export function IconGrid({
   );
   const [preview, setPreview] = React.useState<Record<string, GridCoord> | null>(null);
   const previewKeyRef = React.useRef("");
-  // Folders on its own: the drag left its window, the shell draws it there.
-  const [dragAway, setDragAway] = React.useState(false);
   // Items just dropped elsewhere by the shell, hidden until they are gone.
   const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set());
   React.useEffect(() => {
@@ -682,7 +674,9 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
-  const shellDraws = Boolean(host.appDrag);
+  // Folders on its own: its items drag as the engine drags anything (HTML5),
+  // across every window (`ui/dnd/native-items.ts`).
+  const nativeDrag = host.nativeDrag === true;
   // Items whose ghost is flying back: they show once it lands, not twice meanwhile.
   const [returning, setReturning] = React.useState<ReadonlySet<string>>(new Set());
   React.useEffect(() => {
@@ -690,10 +684,6 @@ export function IconGrid({
     const timer = window.setTimeout(() => setReturning(new Set()), DRAG_DURATION.flyBack);
     return () => window.clearTimeout(timer);
   }, [returning]);
-  React.useEffect(() => {
-    // The shell draws a module's drag: ours only flies back (`endDrag`).
-    if (ghostRef.current) ghostRef.current.style.opacity = dragAway || shellDraws ? "0" : "";
-  }, [dragAway, shellDraws]);
 
   const isDragStarted = Boolean(drag);
   /** Where the drag is, from the pointer here or from the shell once it owns the drag (`over`). */
@@ -763,7 +753,7 @@ export function IconGrid({
       });
     };
     const handlePointerMove = (e: PointerEvent) => {
-      if (!shellOwnsRef.current) follow(e.clientX, e.clientY, e.altKey || e.ctrlKey);
+      follow(e.clientX, e.clientY, e.altKey || e.ctrlKey);
     };
     followPointerRef.current = follow;
     window.addEventListener("pointermove", handlePointerMove);
@@ -781,15 +771,11 @@ export function IconGrid({
     press: { clientX: number; clientY: number; pointerId: number },
   ) => {
     stopPointerRef.current?.();
-    // Folders on its own: the shell takes this window's picture while the
-    // press may still become a drag, to cut the ghost out of it then.
-    host.appDrag?.prepare?.();
     stopPointerRef.current = startPointerDrag(press, {
       // 3 px, not 5: the drag feels instant.
       threshold: ICON_DRAG_THRESHOLD,
       onStart: (ev) => dragApiRef.current.begin(id, press, ev),
       onMove: (ev, d) => {
-        if (shellOwnsRef.current) return;
         lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
         const ghost = ghostRef.current;
         if (ghost) ghost.style.transform = `translate3d(${d.dx}px, ${d.dy}px, 0)`;
@@ -797,14 +783,6 @@ export function IconGrid({
       onEnd: (ev, end) => {
         stopPointerRef.current = null;
         if (!end.moved) return;
-        if (shellOwnsRef.current) {
-          // The shell drops or ends it (`appDrag.watch`); if it never says, it lost it.
-          const cur = dragRef.current;
-          window.setTimeout(() => {
-            if (cur && dragRef.current === cur) dragApiRef.current.end(false);
-          }, 1500);
-          return;
-        }
         lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
         // Escape cancels; a release the shell never saw drops where it last was.
         dragApiRef.current.end(!end.escaped && ev.type !== "pointercancel");
@@ -822,7 +800,6 @@ export function IconGrid({
     const rect = itemRefs.current.get(id)?.getBoundingClientRect();
     lastPointerRef.current = { x: ev.clientX, y: ev.clientY, alt: ev.altKey || ev.ctrlKey };
     previewKeyRef.current = "";
-    setDragAway(false);
     // dnd-kit did this: the release never also clicks (opens) the item.
     swallowClickAfterDrag();
     if (rect) {
@@ -848,48 +825,6 @@ export function IconGrid({
       document.body.appendChild(el);
       ghostRef.current = el;
     }
-    if (host.appDrag) {
-      // The shell draws this drag (Folders on its own). It cuts the items out
-      // of this window's picture as it is on screen, so they stay drawn here,
-      // untouched, until it says it has them (`outside`); ours stays unseen.
-      if (ghostRef.current) ghostRef.current.style.opacity = "0";
-      const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
-      const node = itemRefs.current.get(id);
-      const { report, reportLook } = host.appDrag;
-      const cells = ids.flatMap((i) => {
-        const r = itemRefs.current.get(i)?.getBoundingClientRect();
-        return r && r.width > 0 && r.height > 0 ? [{ x: r.left, y: r.top, width: r.width, height: r.height }] : [];
-      });
-      const base = ghostLayout(node, { x: press.clientX, y: press.clientY });
-      const layout = base && cells.length > 0
-        ? { ...base, cells: cells.slice(0, MAX_GHOST_CELLS), press: { x: press.clientX, y: press.clientY } }
-        : base;
-      const icon = iconSnapshot(node);
-      report(payload.paths, icon, payload.appNames, layout);
-      // Only if the shell cannot take that picture (the demo): the ghost as
-      // drawn here (emblems, badges, the other selected items), rebuilt.
-      const ghost = ghostRef.current;
-      const still = () => dragRef.current?.itemId === id && ghostRef.current === ghost;
-      sendLookRef.current =
-        reportLook && ghost && rect
-          ? () => {
-              sendLookRef.current = null;
-              if (!still()) return;
-              ghost.style.opacity = "";
-              const drawn = ghostPicture(ghost);
-              ghost.style.opacity = "0";
-              if (drawn && layout) {
-                const picture = { ...drawn, x: rect.left - press.clientX + drawn.x, y: rect.top - press.clientY + drawn.y };
-                reportLook(payload.paths, { ghost: { ...layout, picture } });
-              } else if (!icon) {
-                // Too big to send as it is (a Lottie folder, a theme's SVG): its icon alone, drawn into a PNG.
-                void iconPicture(node).then((url) => {
-                  if (url && still()) reportLook(payload.paths, { icon: url });
-                });
-              }
-            }
-          : null;
-    }
     const started: DragState = {
       itemId: id,
       draggedIds: ids,
@@ -910,15 +845,12 @@ export function IconGrid({
   };
 
   const endDrag = (commit: boolean, flyBack = true) => {
-    shellOwnsRef.current = false;
-    sendLookRef.current = null;
     stopPointerRef.current?.();
     stopPointerRef.current = null;
     const cur = dragRef.current;
     previewKeyRef.current = "";
     setPreview(null);
     endItemDragBroadcast();
-    if (cur) host.appDrag?.report([]);
     // The ghost only flies back when nothing moved. Dropped elsewhere, it
     // disappears there; moved in this grid, the items take over from the
     // drop point (see the settle effect).
@@ -930,14 +862,6 @@ export function IconGrid({
     ghostRef.current = null;
     if (ghost) {
       if (fly) {
-        if (cur && ghost.style.opacity === "0") {
-          // The shell drew the drag (Folders on its own): ours takes over
-          // where it was let go, under the shell's, then flies back.
-          ghost.style.transition = "none";
-          ghost.style.transform = `translate3d(${lastPointerRef.current.x - cur.startX}px, ${lastPointerRef.current.y - cur.startY}px, 0)`;
-          ghost.style.opacity = "";
-          void ghost.offsetWidth;
-        }
         ghost.style.transition = `transform ${DRAG_DURATION.flyBack}ms ${DRAG_EASE_FLY_BACK}`;
         ghost.style.transform = "translate3d(0, 0, 0)";
         if (cur) setReturning(new Set(cur.draggedIds));
@@ -950,6 +874,96 @@ export function IconGrid({
     dragRef.current = null;
     setDrag(null);
   };
+
+  /** A native drag of `id` (and the selection with it) starts: the engine paints its image. */
+  const nativeDragStart = (id: string, e: React.DragEvent<HTMLElement>) => {
+    const pending = pendingDragIdsRef.current;
+    const ids = pending?.includes(id) ? pending : [id];
+    const rect = e.currentTarget.getBoundingClientRect();
+    const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
+    if (payload.paths.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    writeDraggedItems(e.dataTransfer, { ...payload, cell: { x: rect.left - e.clientX, y: rect.top - e.clientY } });
+    if (ids.length > 1) {
+      // The others under it, as a stack: painted once, by the engine.
+      const stack = document.createElement("div");
+      stack.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;transform:translateZ(0);isolation:isolate;pointer-events:none`;
+      buildDragGhost(stack, { ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), origin: rect });
+      document.body.appendChild(stack);
+      e.dataTransfer.setDragImage(stack, e.clientX - rect.left, e.clientY - rect.top);
+      requestAnimationFrame(() => stack.remove());
+    }
+    const started: DragState = {
+      itemId: id,
+      draggedIds: ids,
+      pointerId: 0,
+      startX: e.clientX,
+      startY: e.clientY,
+      originLeft: rect.left,
+      originTop: rect.top,
+      currentX: e.clientX,
+      currentY: e.clientY,
+      active: true,
+      targetCell: resolvedPositionsRef.current[id] ?? { col: 0, row: 0 },
+    };
+    dragRef.current = started;
+    setDrag(started);
+  };
+
+  /** The native drag ended: dropped here already, moved away, or given up. */
+  const nativeDragEnd = (e: React.DragEvent<HTMLElement>) => {
+    const cur = dragRef.current;
+    if (!cur) return;
+    // Moved out of this folder: hidden until the listing drops them.
+    if (e.dataTransfer.dropEffect === "move" && cur.draggedIds.every((i) => !isVirtualAppItem({ id: i }))) {
+      setLeaving(new Set(cur.draggedIds));
+    }
+    endDrag(false, false);
+  };
+
+  /** Items dragged over this grid: ours (it previews and drops itself) or another window's. */
+  const nativeDragHandlers = nativeDrag
+    ? {
+        onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+          if (!carriesItems(e.dataTransfer)) return;
+          e.preventDefault();
+          const effect = dropEffectOf(e);
+          e.dataTransfer.dropEffect = effect;
+          if (dragRef.current) {
+            followPointerRef.current?.(e.clientX, e.clientY, effect === "copy");
+            return;
+          }
+          const dragged = peekDraggedItems(e.dataTransfer);
+          if (!dragged) return;
+          const list = pathItems(dragged.paths, dragged.appNames);
+          broadcastItemDrag(list[0]!, list, e.clientX, e.clientY);
+        },
+        onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+          if (dragRef.current) followPointerRef.current?.(-1e5, -1e5, false);
+          else endItemDragBroadcast();
+        },
+        onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+          const dragged = readDraggedItems(e.dataTransfer);
+          if (!dragged) return;
+          e.preventDefault();
+          const copy = dropEffectOf(e) === "copy";
+          if (dragRef.current) {
+            // Ours: as a pointer drag ends here (a folder, or a new place).
+            lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: copy };
+            endDrag(true, true);
+            return;
+          }
+          endItemDragBroadcast();
+          const list = pathItems(dragged.paths, dragged.appNames);
+          const outcome = routeItemDrop(list[0]!, list, { x: e.clientX, y: e.clientY, copy }, { onDropItems, onDropItem });
+          // On the grid itself, no folder under it: into the folder it shows.
+          if (outcome === "none" && currentDirPath) onDropItems?.(list, currentDirPath, { copy });
+        },
+      }
+    : null;
 
   /** Routes a drop to the right place. */
   const commitDrop = (
@@ -977,12 +991,6 @@ export function IconGrid({
       else onMoveItem?.(cur.itemId, dropCell, metrics);
       return "moved";
     };
-    // On its own, Folders can't see past its window: the shell takes the drop.
-    const payload = dragPayload(draggedItems);
-    if (host.dropOutside && payload.paths.length > 0 && outsideWindow(pt)) {
-      host.dropOutside(payload.paths, { x: pt.x, y: pt.y, copy: pt.alt }, payload.appNames);
-      return "external";
-    }
     const outcome = routeItemDrop(draggedItem, draggedItems, { x: pt.x, y: pt.y, copy: pt.alt }, {
       currentDirPath,
       onDropItems: onDropItems
@@ -1002,48 +1010,10 @@ export function IconGrid({
   };
 
 
-  // The shell took the drag over (Folders on its own): it hides ours while it
-  // draws it, and once it dropped, ours ends where it is.
   const dragApiRef = React.useRef({ begin: beginDrag, end: endDrag });
   dragApiRef.current = { begin: beginDrag, end: endDrag };
   const startItemDragRef = React.useRef(startItemDrag);
   startItemDragRef.current = startItemDrag;
-  const appDrag = host.appDrag;
-  React.useEffect(() => {
-    if (!isDragStarted || !appDrag) return;
-    return appDrag.watch((event) => {
-      const { state } = event;
-      // The shell sees the pointer: from here the release is its own. Not on
-      // `look`, sent before it does: released by then, this drag ends here.
-      if (dragRef.current && state !== "look") shellOwnsRef.current = true;
-      if (state === "outside") {
-        setDragAway(true);
-        return;
-      }
-      if (state === "look") {
-        sendLookRef.current?.();
-        return;
-      }
-      // Our own drag over our window, as the shell sees it now that it owns
-      // the pointer: neighbours move aside, folders light, and a drop here is ours.
-      if ((state === "over" || state === "leave" || state === "drop") && event.self) {
-        if (state === "over") followPointerRef.current?.(event.x, event.y, event.copy === true);
-        else if (state === "leave") followPointerRef.current?.(-1e5, -1e5, false);
-        else {
-          lastPointerRef.current = { x: event.x, y: event.y, alt: event.copy };
-          // Nothing taken here: it flies back, as in any window.
-          dragApiRef.current.end(true);
-        }
-        return;
-      }
-      if (state !== "ended") return;
-      // Moved out of this folder: keep them hidden until the list drops them,
-      // instead of showing them back in place for a moment.
-      const dragged = dragRef.current?.draggedIds;
-      if (event.moved && dragged) setLeaving(new Set(dragged));
-      dragApiRef.current.end(false, false);
-    });
-  }, [appDrag, isDragStarted]);
 
 
   const latestRef = React.useRef<LatestGridState>(null as never);
@@ -1057,6 +1027,8 @@ export function IconGrid({
     onContextMenuItem,
     onCommitRename,
     onCancelRename,
+    nativeDragStart,
+    nativeDragEnd,
   };
   const marqueeRef = React.useRef(marquee);
   marqueeRef.current = marquee;
@@ -1339,7 +1311,7 @@ export function IconGrid({
     const selected = selectedSet.has(item.id);
     const isCut = Boolean(cutPaths?.has(item.path));
     const isHiddenFile = Boolean(item.isHidden || item.name.startsWith("."));
-    const isDragging = (Boolean(draggedIdSet?.has(item.id)) && (dragAway || !host.appDrag)) || leaving.has(item.id) || returning.has(item.id);
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };
@@ -1380,6 +1352,9 @@ export function IconGrid({
             type="button"
             role="gridcell"
             aria-selected={selected}
+            draggable={dragEnabled && nativeDrag ? true : undefined}
+            onDragStart={dragEnabled && nativeDrag ? (e) => L.current.nativeDragStart(item.id, e) : undefined}
+            onDragEnd={dragEnabled && nativeDrag ? (e) => L.current.nativeDragEnd(e) : undefined}
             data-vfs-drop-path={
               item.kind === "directory" ? item.path : undefined
             }
@@ -1418,7 +1393,19 @@ export function IconGrid({
                 ? nextSelectedIds
                 : [item.id];
               pendingDragIdsRef.current = activeDraggedIds;
-              if (dragEnabled) startItemDragRef.current(item.id, e);
+              if (dragEnabled && nativeDrag) {
+                // Its own layer, so the engine paints the drag image with a
+                // clear background (not the window's).
+                const btn = e.currentTarget;
+                btn.style.transform = "translateZ(0)";
+                btn.style.isolation = "isolate";
+                const clear = () => {
+                  btn.style.transform = "";
+                  btn.style.isolation = "";
+                };
+                window.addEventListener("pointerup", clear, { once: true });
+                btn.addEventListener("dragend", clear, { once: true });
+              } else if (dragEnabled) startItemDragRef.current(item.id, e);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -1764,7 +1751,7 @@ export function IconGrid({
   // Handlers read what changes often through `L`, so they are never stale.
   const L = latestRef;
   const renderGridItem = (item: IconGridItem) => {
-    const isDragging = (Boolean(draggedIdSet?.has(item.id)) && (dragAway || !host.appDrag)) || leaving.has(item.id) || returning.has(item.id);
+    const isDragging = Boolean(draggedIdSet?.has(item.id)) || leaving.has(item.id) || returning.has(item.id);
     const coord =
       (!isDragging && preview ? preview[item.id] : undefined) ??
       resolvedPositions[item.id] ?? { col: 0, row: 0 };
@@ -1787,6 +1774,7 @@ export function IconGrid({
         ref={containerRef}
         role="grid"
         aria-label={ariaLabel}
+        {...nativeDragHandlers}
         tabIndex={items.length > 0 && selectedIds.length === 0 ? 0 : -1}
         onKeyDown={handleKeyDown}
         onPointerDown={(e) => {

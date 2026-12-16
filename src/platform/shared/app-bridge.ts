@@ -44,7 +44,7 @@ export type ShellToAppMessage =
     }
   /** The answer to a `call` request of the frame. */
   | { type: "piloti:shell-reply"; reply: ShellReply }
-  /** What the shell did with the frame's drag (`drag-items`). */
+  /** Items the shell drags over the frame (`AppDragEvent`). */
   | ({ type: "piloti:drag" } & AppDragEvent)
 ;
 
@@ -84,17 +84,6 @@ export type AppToShellMessage =
       type: "piloti:shell-request";
       windowId: string;
       request: FrameRequest;
-    }
-  | {
-      /** A pointer event of a drag that left the frame (`frameDragHandoff`), in the frame's coordinates. */
-      type: "piloti:frame-pointer";
-      windowId: string;
-      kind: "move" | "up";
-      x: number;
-      y: number;
-      buttons: number;
-      altKey: boolean;
-      ctrlKey: boolean;
     }
 
 
@@ -323,40 +312,4 @@ export function onAppAction(windowId: string, listener: (actionId: string) => vo
     if (actionId && (!to || to === windowId)) listener(actionId);
   };
   return onShellEvent("piloti:app-action", onEvent);
-}
-
-/**
- * Makes a frame's drags behave as a Linux app module's: there, the shell owns
- * a drag as soon as the app reports it (a layer over the screen takes the
- * pointer). A browser instead keeps the pointer in the frame while the button
- * is held. So once a drag started (`dragging(true)`), its moves and release
- * are no longer the frame's: they go to the page, which hears them as its own.
- */
-export function frameDragHandoff(windowId: string): { dragging(on: boolean): void } {
-  let active = false;
-  const forward = (e: Event) => {
-    if (!active) return;
-    const ev = e as PointerEvent;
-    e.stopImmediatePropagation();
-    if (ev.type === "pointerup") active = false;
-    postToShell({
-      type: "piloti:frame-pointer",
-      windowId,
-      kind: ev.type === "pointermove" ? "move" : "up",
-      x: ev.clientX,
-      y: ev.clientY,
-      buttons: ev.buttons,
-      altKey: ev.altKey,
-      ctrlKey: ev.ctrlKey,
-    });
-  };
-  if (typeof window !== "undefined") {
-    window.addEventListener("pointermove", forward, true);
-    window.addEventListener("pointerup", forward, true);
-  }
-  return {
-    dragging(on) {
-      active = on;
-    },
-  };
 }

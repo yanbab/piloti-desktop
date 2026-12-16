@@ -5,7 +5,6 @@ import { parseAppDragEvent } from "@/core/apps/module-channel";
 import { hostFiles } from "@/core/files/host-files";
 import {
   type FrameRequest,
-  frameDragHandoff,
   postToShell,
   type ShellToAppMessage,
   useIsolatedAppBridge,
@@ -37,7 +36,6 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
   const [host] = React.useState(() => {
     const shellCalls = createFrameShellCalls(windowId);
     const request = (request: FrameRequest) => postToShell({ type: "piloti:shell-request", windowId, request });
-    const handoff = frameDragHandoff(windowId);
     return createStandaloneFilesHost({
       windowId,
       desktop: frameDesktop(windowId),
@@ -47,13 +45,6 @@ export function FrameFilesApp({ windowId, initialPath }: { windowId: string; ini
       launch: (appId, payload) => void shellCalls.apps.launch(appId, payload ? { payload } : undefined),
       open: (path, options) => request({ do: "open", path, ...options }),
       notify: ({ summary, body }) => postToShell({ type: "piloti:notify", windowId, summary, body }),
-      dropOut: (paths, point, appNames) =>
-        request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
-      dragItems: (paths, icon, appNames, ghost) => {
-        handoff.dragging(paths.length > 0);
-        request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null), ...(ghost ? { ghost } : null) });
-      },
-      dragLook: (paths, look) => request({ do: "drag-items", paths: [...paths], ...look, lookOnly: true }),
       watchDrag: (listener) => {
         const onMessage = (e: MessageEvent) => {
           const msg = e.data as ShellToAppMessage | null;

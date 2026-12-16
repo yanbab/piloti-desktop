@@ -137,42 +137,9 @@ describe("module channel", () => {
     // Only absolute paths, and only the kinds there are.
     expect(read({ do: "open", path: "a.txt" })).toBeNull();
     expect(read({ do: "open", path: "/a", kind: "socket" })).toEqual({ do: "open", path: "/a" });
-    expect(read({ do: "drop-items", paths: ["/a", "b", 3], x: -12.5, y: 40, copy: true })).toEqual({
-      do: "drop-items",
-      paths: ["/a"],
-      x: -12.5,
-      y: 40,
-      copy: true,
-    });
-    expect(read({ do: "drop-items", paths: ["/a"], x: "1", y: 2 })).toBeNull();
-    // A drag's paths; none (or none usable) ends it.
-    expect(read({ do: "drag-items", paths: ["/a", "b"] })).toEqual({ do: "drag-items", paths: ["/a"] });
-    expect(read({ do: "drag-items", paths: "x" })).toEqual({ do: "drag-items", paths: [] });
-    // Where the ghost sits around the pointer: kept when plausible, else dropped.
-    const ghost = { icon: { x: -20, y: -30, size: 64 }, label: { x: -50, y: 40, width: 112 } };
-    expect(read({ do: "drag-items", paths: ["/a"], ghost })).toEqual({ do: "drag-items", paths: ["/a"], ghost });
-    expect(read({ do: "drag-items", paths: ["/a"], ghost: { icon: { x: 0, y: 0, size: 64 }, label: { x: "a" } } })).toEqual({
-      do: "drag-items",
-      paths: ["/a"],
-      ghost: { icon: { x: 0, y: 0, size: 64 } },
-    });
-    expect(read({ do: "drag-items", paths: ["/a"], ghost: { icon: { x: 0, y: 0, size: 1e9 } } })).toEqual({ do: "drag-items", paths: ["/a"] });
-    // Which drag it is, so a late start after its end is not followed.
-    expect(read({ do: "drag-items", paths: ["/a"], seq: 4 })).toEqual({ do: "drag-items", paths: ["/a"], seq: 4 });
-    expect(read({ do: "drag-items", paths: ["/a"], seq: -1 })).toEqual({ do: "drag-items", paths: ["/a"] });
-    // The items' cells and the press, for the shell to cut them out of the window's picture.
-    const cells = [{ x: 10, y: 20, width: 100, height: 90 }];
-    expect(read({ do: "drag-items", paths: ["/a"], ghost: { ...ghost, cells, press: { x: 40, y: 50 } } })).toEqual({
-      do: "drag-items",
-      paths: ["/a"],
-      ghost: { ...ghost, cells, press: { x: 40, y: 50 } },
-    });
-    expect(read({ do: "drag-items", paths: ["/a"], ghost: { ...ghost, cells } })).toEqual({ do: "drag-items", paths: ["/a"], ghost });
-    expect(read({ do: "drag-items", paths: ["/a"], ghost: { ...ghost, cells: [{ x: 0, y: 0, width: 0, height: 9 }], press: { x: 0, y: 0 } } })).toEqual({
-      do: "drag-items",
-      paths: ["/a"],
-      ghost,
-    });
+    // Drags out of a window are native now: the old drag requests are refused.
+    expect(read({ do: "drop-items", paths: ["/a"], x: 1, y: 2, copy: true })).toBeNull();
+    expect(read({ do: "drag-items", paths: ["/a"] })).toBeNull();
   });
 
   test("uses dbus.call when available without spawning piloti send", async () => {
@@ -240,13 +207,10 @@ describe("module channel", () => {
   });
 });
 
-describe("a drag the shell owns", () => {
+describe("items the shell drags over a module", () => {
   test("reads each event back, and nothing else", () => {
-    expect(parseAppDragEvent({ state: "outside" })).toEqual({ state: "outside" });
-    expect(parseAppDragEvent({ state: "look", x: 1 })).toEqual({ state: "look" });
     expect(parseAppDragEvent({ state: "leave", x: 1 })).toEqual({ state: "leave" });
-    expect(parseAppDragEvent({ state: "ended", moved: true })).toEqual({ state: "ended", moved: true });
-    expect(parseAppDragEvent({ state: "ended", moved: "yes" })).toEqual({ state: "ended" });
+    expect(parseAppDragEvent({ state: "outside" })).toBeNull();
     expect(parseAppDragEvent({ to: "m", type: "drag", state: "over", paths: ["/a", "b"], x: 3, y: 4 })).toEqual({
       state: "over",
       paths: ["/a"],

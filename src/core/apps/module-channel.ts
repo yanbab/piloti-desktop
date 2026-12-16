@@ -52,57 +52,9 @@ export interface ModuleWindowState {
   watch?: readonly WatchKey[];
 }
 
-/**
- * Where the dragged icon and its label sit around the pointer, in px from it,
- * so the shell's ghost takes over from the app's one in the same place and
- * with the same look when the pointer leaves the window.
- */
-export interface DragGhostLayout {
-  icon: { x: number; y: number; size: number };
-  label?: { x: number; y: number; width: number };
-  /** The item's whole cell, top-left from the pointer: where it lands from. */
-  cell?: { x: number; y: number };
-  /**
-   * The app's ghost as drawn (an SVG or PNG `data:` URL), its top-left at
-   * `x`, `y` from the pointer: shown as it is, emblems and badges included.
-   */
-  picture?: { url: string; x: number; y: number; width: number; height: number };
-  /**
-   * Where the dragged items are drawn in the app's page, and the press, in
-   * its coordinates: the shell cuts them out of the window's own picture
-   * (Domicile's `previewWindow`), pixel for pixel.
-   */
-  cells?: Array<{ x: number; y: number; width: number; height: number }>;
-  press?: { x: number; y: number };
-}
-
-/** Most dragged items the shell cuts out of the window's picture. */
-export const MAX_GHOST_CELLS = 32;
-
 export type ModuleRequest =
   /** Opens a file or folder with its default app, or the one chosen ("Open With"). */
   | { do: "open"; path: string; kind?: "file" | "directory"; preferApp?: MimeAppOption }
-  /** Items dragged out of the window, released at `x`, `y` (the window's coordinates). */
-  | { do: "drop-items"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] }
-  /**
-   * A drag of these items started in the window (none: it ended there). Once
-   * the pointer leaves the window, the shell gets it: it follows the drag and
-   * drops (Domicile gives each move to the surface under the pointer).
-   */
-  | {
-      do: "drag-items";
-      paths: string[];
-      icon?: string;
-      appNames?: string[];
-      ghost?: DragGhostLayout;
-      lookOnly?: true;
-      /**
-       * Which drag of the window this is (counted from 1); its end (no paths)
-       * carries the same. Requests can arrive out of order: a drag the shell
-       * hears of after its end is not followed.
-       */
-      seq?: number;
-    }
   /** A call on the app contract (`ports/shell-calls.ts`); answered by a `reply` message. */
   | ({ do: "call" } & ShellCall)
   /**
@@ -112,11 +64,6 @@ export type ModuleRequest =
    * no press in the page, so the module tells it.
    */
   | { do: "drag-window"; on: boolean; x?: number; y?: number }
-  /**
-   * A press on an item that may become a drag: the shell takes the window's
-   * picture now, so the drag's ghost (cut out of it) is ready when it starts.
-   */
-  | { do: "drag-prepare" }
   /**
    * A shortcut of a multi-window app (its File ▸ New Window, New Tab, Reopen
    * Closed Tab, Close Tab, Quit, Force Quit), or a double click on its title
@@ -128,62 +75,15 @@ export const WINDOW_ACTIONS = ["new-window", "new-tab", "reopen-tab", "close-tab
 export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /**
- * What the shell tells an app of a drag it owns (`drag-items`): to the app it
- * came from, that it draws it now (`outside`: the app hides the items and its
- * own ghost), that it could not take the window's picture and wants the
- * app's drawing of it (`look`), and that it is over (`ended`);
- * to a module window under the pointer, where it is (`over`, in the window's
- * coordinates), that it left (`leave`), and where it was dropped (`drop`).
- * The app the drag came from hears those over its own window too, `self`:
- * it drops in its own grid then.
+ * Items the shell drags over a module window (from the Desktop, the Dock…):
+ * where they are (`over`, in the window's coordinates), that they left
+ * (`leave`), and where they were dropped (`drop`). Items dragged out of a
+ * module window are a native drag instead (`ui/dnd/native-items.ts`).
  */
 export type AppDragEvent =
-  | { state: "outside" }
-  | { state: "look" }
-  /** `moved`: the items left the app's folder (it hides them until they are gone). */
-  | { state: "ended"; moved?: boolean }
-  | { state: "over"; paths: string[]; x: number; y: number; copy?: boolean; self?: true }
-  | { state: "leave"; self?: true }
-  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[]; self?: true };
-
-/** Longest drawn ghost an app may send: under Linux's 128 KiB for one argument of `piloti send`. */
-export const MAX_GHOST_PICTURE = 120_000;
-
-/** A ghost layout of plausible numbers, or undefined. */
-function parseGhostLayout(value: unknown): DragGhostLayout | undefined {
-  const v = value as { icon?: Record<string, unknown>; label?: Record<string, unknown> } | null;
-  const ok = (n: unknown, min = -4096): n is number => typeof n === "number" && Number.isFinite(n) && n >= min && n <= 4096;
-  const icon = v?.icon;
-  if (!icon || !ok(icon.x) || !ok(icon.y) || !ok(icon.size, 1)) return undefined;
-  const { label, picture, cell } = v as {
-    label?: Record<string, unknown>;
-    picture?: Record<string, unknown>;
-    cell?: Record<string, unknown>;
-  };
-  const url = picture?.url;
-  const { cells, press } = v as { cells?: unknown; press?: Record<string, unknown> };
-  const rects =
-    Array.isArray(cells) && cells.length > 0 && cells.length <= MAX_GHOST_CELLS
-      ? cells.flatMap((c: Record<string, unknown> | null) =>
-          c && ok(c.x) && ok(c.y) && ok(c.width, 1) && ok(c.height, 1)
-            ? [{ x: c.x, y: c.y, width: c.width, height: c.height }]
-            : [],
-        )
-      : [];
-  return {
-    icon: { x: icon.x, y: icon.y, size: icon.size },
-    ...(label && ok(label.x) && ok(label.y) && ok(label.width, 1) ? { label: { x: label.x, y: label.y, width: label.width } } : null),
-    ...(cell && ok(cell.x) && ok(cell.y) ? { cell: { x: cell.x, y: cell.y } } : null),
-    ...(picture &&
-    typeof url === "string" &&
-    url.length <= MAX_GHOST_PICTURE &&
-    (url.startsWith("data:image/svg+xml") || url.startsWith("data:image/png")) &&
-    ok(picture.x) && ok(picture.y) && ok(picture.width, 1) && ok(picture.height, 1)
-      ? { picture: { url, x: picture.x, y: picture.y, width: picture.width, height: picture.height } }
-      : null),
-    ...(rects.length > 0 && press && ok(press.x) && ok(press.y) ? { cells: rects, press: { x: press.x, y: press.y } } : null),
-  };
-}
+  | { state: "over"; paths: string[]; x: number; y: number }
+  | { state: "leave" }
+  | { state: "drop"; paths: string[]; x: number; y: number; copy: boolean; appNames?: string[] };
 
 /** The real paths among what a drag sent, and with them the apps' names, if they are apps. */
 function parseDraggedPaths(paths: unknown, names: unknown): { paths: string[]; appNames?: string[] } {
@@ -199,36 +99,13 @@ export function parseAppDragEvent(value: unknown): AppDragEvent | null {
   const { paths, appNames } = parseDraggedPaths(v?.paths, v?.appNames);
   const at = typeof v?.x === "number" && typeof v?.y === "number" && Number.isFinite(v.x) && Number.isFinite(v.y);
   switch (v?.state) {
-    case "ended":
-      return v.moved === true ? { state: "ended", moved: true } : { state: "ended" };
-    case "outside":
-      return { state: "outside" };
-    case "look":
-      return { state: "look" };
     case "leave":
-      return v.self === true ? { state: "leave", self: true } : { state: "leave" };
+      return { state: "leave" };
     case "over":
-      return at && paths.length > 0
-        ? {
-            state: "over",
-            paths,
-            x: v.x as number,
-            y: v.y as number,
-            ...(v.copy === true ? { copy: true } : null),
-            ...(v.self === true ? { self: true as const } : null),
-          }
-        : null;
+      return at && paths.length > 0 ? { state: "over", paths, x: v.x as number, y: v.y as number } : null;
     case "drop":
       return at && paths.length > 0
-        ? {
-            state: "drop",
-            paths,
-            x: v.x as number,
-            y: v.y as number,
-            copy: v.copy === true,
-            ...(appNames ? { appNames } : null),
-            ...(v.self === true ? { self: true as const } : null),
-          }
+        ? { state: "drop", paths, x: v.x as number, y: v.y as number, copy: v.copy === true, ...(appNames ? { appNames } : null) }
         : null;
     default:
       return null;
@@ -247,7 +124,7 @@ export type ShellMessage =
   | { to: string; type: "windows"; windows: ShellWindow[] }
   /** The answer to a `call` request. */
   | ({ to: string; type: "reply" } & ShellReply)
-  /** A drag the shell owns (`AppDragEvent`). */
+  /** Items the shell drags over the window (`AppDragEvent`). */
   | ({ to: string; type: "drag" } & AppDragEvent);
 
 export const newModuleId = (): string =>
@@ -314,28 +191,6 @@ export function parseRequestWords(
           ...(preferApp ? { preferApp } : null),
         };
       }
-      case "drop-items": {
-        const { paths, appNames } = parseDraggedPaths(request.paths, request.appNames);
-        const { x, y } = request;
-        if (paths.length === 0 || typeof x !== "number" || typeof y !== "number") return null;
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-        return { do: "drop-items", paths, x, y, copy: request.copy === true, ...(appNames ? { appNames } : null) };
-      }
-      case "drag-items": {
-        const { paths, appNames } = parseDraggedPaths(request.paths, request.appNames);
-        const icon = text("icon");
-        const ghost = parseGhostLayout(request.ghost);
-        return {
-          do: "drag-items",
-          paths,
-          ...(icon?.startsWith("data:image/") ? { icon } : null),
-          ...(appNames ? { appNames } : null),
-          ...(ghost ? { ghost } : null),
-          // Only the look of the drag in progress, drawn late: never starts one.
-          ...(request.lookOnly === true ? { lookOnly: true as const } : null),
-          ...(typeof request.seq === "number" && Number.isSafeInteger(request.seq) && request.seq > 0 ? { seq: request.seq } : null),
-        };
-      }
       case "call": {
         const callId = text("callId");
         const path = request.path;
@@ -347,8 +202,6 @@ export function parseRequestWords(
         const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
-      case "drag-prepare":
-        return { do: "drag-prepare" };
       case "window-action":
         return WINDOW_ACTIONS.find((a) => a === request.action)
           ? { do: "window-action", action: request.action as WindowAction }

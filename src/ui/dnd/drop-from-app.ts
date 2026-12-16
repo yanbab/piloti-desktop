@@ -1,28 +1,13 @@
 /**
  * Items an app on its own (a module, the demo's iframe) dragged out of its
- * window: the shell drops them where they were released, as if dragged from
- * one of its own views (the Desktop, a folder icon, the Dock, a window).
+ * window (a native drag, `native-items.ts`): the shell moves, copies or links
+ * them into the folder they were dropped on.
  */
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import { parentPath } from "@/core/ports/vfs";
 import { copyFsEntry } from "@/platform/shared/fs-bridge";
 import { linkAppsWithUndo, moveWithUndo, recordCreated } from "@/platform/shared/fs-undo";
 import type { Piloti } from "@/platform/shared/piloti";
-import { pathItems, routeItemDrop } from "@/ui/dnd/item-drop";
-
-export function dropFromApp(
-  piloti: Piloti,
-  frame: Element,
-  drop: { paths: readonly string[]; x: number; y: number; copy: boolean; appNames?: readonly string[] },
-): void {
-  const rect = frame.getBoundingClientRect();
-  const items = pathItems(drop.paths, drop.appNames);
-  const point = { x: rect.left + drop.x, y: rect.top + drop.y, copy: drop.copy };
-  routeItemDrop(items[0]!, items, point, {
-    onDropItems: (list, destPath, options) =>
-      void moveOrCopyFromApp(piloti, list, destPath, options?.copy === true),
-  });
-}
 
 export async function moveOrCopyFromApp(piloti: Piloti, items: readonly IconGridItem[], destPath: string, copy: boolean) {
   const ctx = { piloti };

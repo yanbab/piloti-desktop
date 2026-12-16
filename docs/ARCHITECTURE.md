@@ -144,7 +144,7 @@ slower, until it is ready:
 | state (sent whole) | menu, wanted size, `ready`, `waiting`, drag regions, titlebar height, what it watches |
 | `call` | a call of the [app contract](./API.md#app-contract), answered by `reply` |
 | `open` | open a file or folder, with the default app or a chosen one |
-| `drag-items`, `drop-items`, `drag-window` | a drag that started in the window; items dropped outside an iframe; its titlebar moves the window |
+| `drag-window` | its titlebar moves the window |
 | `window-action` | `new-window`, `new-tab`, `zoom` |
 
 The demo's iframe adds `watch-windows`, `watch-settings` and `update-settings`.
@@ -154,24 +154,22 @@ window waiting in advance), `sync` (send the state again), `action` (a menu acti
 (whether the shell draws its controls over the titlebar), `windows` (at most every 250 ms), `reply`,
 `drag`.
 
-**Drags across windows.** Domicile sends each pointer move to the surface under the pointer, so the
-shell owns a module's drag as a compositor does (or as it moves a window): as soon as the module reports
-it (`drag-items`), a layer over the screen takes the pointer and the shell moves the ghost, lights its
-targets and tells the window under the pointer where the drag is (`over`, `leave`, `drop`) at every
-frame (`ui/dnd/app-drag.ts`). The module the drag came from hears the same over its own window, marked
-`self`: its grid moves neighbours aside and drops in itself from them; on Linux it also still gets the
-pointer until the release (Wayland's implicit grab) and ignores it, so only the shell ends the drag. The
-ghost is the items as already drawn: the shell takes the window's picture from the compositor
-(`previewWindow`) and cuts out the cells the module sent (`ghost.cells`, `ghost.press`). The module
-leaves the items drawn, untouched, until the shell has them and shows its ghost (`outside`), then hides
-them. Without that picture within 300 ms (the demo), the shell asks for the module's drawing (`look`):
-`ghostPicture`, a clone with its computed styles in an SVG `foreignObject`. Dropped into a folder, the
-shell's ghost stays until that folder's grid shows the items with their icons decoded (not the blank
-sheet), which then start from it, selected (`ui/dnd/arrivals.ts`); dropped in the module it came from,
-until that module ended its drag. Folders stays a module: in the shell (tried 2026-12-15), scrolling a
-big folder made the whole desktop stutter. The demo runs apps in frames with `?isolate=files` (or
-`?isolate` for all): the frame sends its drag's moves to the page as Domicile would (`frameDragHandoff`).
-While the shell drags anything, a layer covers each module's view, else it would take the release.
+**Drags across windows.** Items dragged out of a module are a native HTML5 drag: Chromium (the
+compositor) paints the drag image from the item's real pixels and moves it over every page, so the
+shell draws nothing and keeps no drag state (`ui/dnd/native-items.ts`). Tried 2026-12-16, after a
+shell-owned drag (window picture cut out, background removed, a layer over the screen) proved slow and
+fragile. The item is pressed with `translateZ(0)` and `isolation: isolate`, else the image has the
+page's background. `text/uri-list` is blocked (`about:blank#blocked`), so the items go as JSON in
+`application/x-piloti-items` (and `text/plain`). Data is only readable at the drop, but types are
+readable during `dragover`, so the paths are also hex-encoded in a type name
+(`application/x-piloti-peek.<hex>`, up to 16000 characters) for targets to light up on the way. The
+shell's drop (`useNativeItemDrop`) and a grid's own (`icon-grid.tsx`) route it like any item drop. Dropped
+into a folder, the items wait hidden until its grid shows them with their icons decoded (not the blank
+sheet), at most 1.5 s, then settle from the drop point, selected (`ui/dnd/arrivals.ts`). Folders stays a
+module: in the shell (tried 2026-12-15), scrolling a big folder made the whole desktop stutter. The
+demo runs apps in frames with `?isolate=files` (or `?isolate` for all). Items the shell drags over a
+module (from the Desktop, the Dock) still go as `drag` messages (`over`, `leave`, `drop`); while the
+shell drags anything, a layer covers each module's view, else it would take the release.
 
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.
 `debug` lines are only built while the viewer asks for Verbose.

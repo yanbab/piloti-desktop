@@ -51,7 +51,6 @@ export const start: AppMain = (root, domicile) => {
     const path = await module.takeOpenFile();
     const { host: app, files, desktop, shell, instance } = module;
     let waiting = Boolean(module.given);
-    let dragSeq = 0;
     void module.given?.then(() => {
       waiting = false;
     });
@@ -70,14 +69,6 @@ export const start: AppMain = (root, domicile) => {
       launch: (appId, payload) => app.apps.launch(appId, payload ? { payload } : undefined),
       open: (target, options) => module.request({ do: "open", path: target, ...options }),
       notify: app.notify,
-      dropOut: (paths, point, appNames) =>
-        module.request({ do: "drop-items", paths: [...paths], ...point, ...(appNames ? { appNames } : null) }),
-      dragItems: (paths, icon, appNames, ghost) => {
-        if (paths.length > 0) dragSeq += 1;
-        module.request({ do: "drag-items", paths: [...paths], ...(icon ? { icon } : null), ...(appNames ? { appNames } : null), ...(ghost ? { ghost } : null), seq: dragSeq });
-      },
-      dragLook: (paths, look) => module.request({ do: "drag-items", paths: [...paths], ...look, lookOnly: true, seq: dragSeq }),
-      dragPrepare: () => module.request({ do: "drag-prepare" }),
       // Home is where a window opens by itself. One started in advance keeps its name until it is given a folder.
       showsFolder: (folder) => {
         if (!waiting) module.nameWindow(folder.startsWith("/") && folder !== WEB_VFS_HOME ? folder : "");

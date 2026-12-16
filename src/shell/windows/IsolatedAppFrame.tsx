@@ -3,8 +3,6 @@ import { runShellCall } from "@/core/ports/shell-calls";
 import { createShellContract } from "@/platform/shared/shell-contract";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
-import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
-import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import { recordAppReady } from "@/core/util/perf-log";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
@@ -200,21 +198,6 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
           summary: data.summary,
           body: data.body ?? "",
         });
-      } else if (data.type === "piloti:frame-pointer") {
-        // A drag that left the frame (`frameDragHandoff`): heard here, as Domicile would give it.
-        const rect = iframeRef.current?.getBoundingClientRect();
-        if (rect) {
-          window.dispatchEvent(
-            new PointerEvent(data.kind === "move" ? "pointermove" : "pointerup", {
-              clientX: rect.left + data.x,
-              clientY: rect.top + data.y,
-              buttons: data.buttons,
-              altKey: data.altKey,
-              ctrlKey: data.ctrlKey,
-              bubbles: true,
-            }),
-          );
-        }
       } else if (data.type === "piloti:shell-request") {
         const { request } = data;
         if (request.do === "watch-windows") setWatchingWindows(request.on);
@@ -222,17 +205,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
         else if (request.do === "update-settings") live.current.updateSettings(request.patch);
         else if (request.do === "open")
           void live.current.openPath(request.path, { kind: request.kind, preferApp: request.preferApp });
-        else if (request.do === "drop-items") {
-          if (iframeRef.current) dropFromApp(live.current.piloti, iframeRef.current, request);
-        } else if (request.do === "drag-items") {
-          const frame = iframeRef.current;
-          if (request.paths.length === 0 || !frame) endAppDrag(windowId);
-          else
-            followAppDrag(live.current.piloti, windowId, frame, request, (event) => {
-              const msg: ShellToAppMessage = { type: "piloti:drag", ...event };
-              frame.contentWindow?.postMessage(msg, "*");
-            });
-        } else if (request.do === "call") {
+        else if (request.do === "call") {
           const { do: _do, ...call } = request;
           void runShellCall(createShellContract(live.current.piloti), call).then((reply) => {
             const msg: ShellToAppMessage = { type: "piloti:shell-reply", reply };

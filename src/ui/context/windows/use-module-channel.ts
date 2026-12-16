@@ -1,8 +1,5 @@
 /** The shell's side of its app module windows: menus, size, and what they watch. */
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
-import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
-import { PreviewedWindow } from "@domicile-desktop/sdk/previewed-window";
-import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import * as React from "react";
 import type { DesktopWindowInstance } from "@/ui/context/windows/types";
@@ -137,35 +134,6 @@ export function useModuleChannel(
   React.useEffect(
     () =>
       onModuleRequest((id, request) => {
-        if (request.do === "drag-prepare") {
-          const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
-          if (win?.browserWindowId) prepareWindowPicture(pilotiRef.current, id, win.browserWindowId);
-          return;
-        }
-        if (request.do === "drop-items" || request.do === "drag-items") {
-          const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
-          const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
-          if (request.do === "drop-items") {
-            if (view) dropFromApp(pilotiRef.current, view, request);
-          } else if (request.paths.length === 0 || !view) {
-            if (request.seq) endedDrags.set(id, Math.max(request.seq, endedDrags.get(id) ?? 0));
-            endAppDrag(id);
-          } else if (!request.lookOnly && request.seq && request.seq <= (endedDrags.get(id) ?? 0)) {
-            // Already ended: its end came first.
-          } else {
-            const piloti = pilotiRef.current;
-            const browserWindow = win.browserWindowId;
-            followAppDrag(
-              piloti,
-              id,
-              view,
-              request,
-              (event) => sendToModule(piloti, { to: id, type: "drag", ...event }),
-              browserWindow ? () => takeWindowPicture(piloti, id, browserWindow) : undefined,
-            );
-          }
-          return;
-        }
         if (request.do === "drag-window") {
           // The window manager moves the window; the shield keeps the pointer in the shell.
           emitShellEvent("piloti:module-drag-window", { instance: id, ...request });
@@ -224,34 +192,4 @@ export function useModuleChannel(
     },
     [],
   );
-}
-
-/** A browser window's page as the compositor last drew it (a PNG `data:` URL), or null. */
-/** Longest a picture taken at a press serves a drag that starts after it. */
-const PREPARED_PICTURE_MS = 1500;
-/** Each module window's picture taken at the last press on an item (`drag-prepare`). */
-const prepared = new Map<string, { at: number; picture: Promise<string | null> }>();
-
-function prepareWindowPicture(piloti: Piloti, instance: string, browserWindowId: string): void {
-  const last = prepared.get(instance);
-  // A double click presses twice: one picture serves both.
-  if (last && performance.now() - last.at < 300) return;
-  const picture = windowPicture(piloti, browserWindowId).catch(() => null);
-  prepared.set(instance, { at: performance.now(), picture });
-}
-
-/** The picture taken at the press, if recent, else a new one. */
-function takeWindowPicture(piloti: Piloti, instance: string, browserWindowId: string): Promise<string | null> {
-  const last = prepared.get(instance);
-  prepared.delete(instance);
-  if (last && performance.now() - last.at < PREPARED_PICTURE_MS) return last.picture;
-  return windowPicture(piloti, browserWindowId);
-}
-
-/** The last drag each module window ended (`seq`). */
-const endedDrags = new Map<string, number>();
-
-async function windowPicture(piloti: Piloti, browserWindowId: string): Promise<string | null> {
-  const result = await piloti.capture.preview(PreviewedWindow.Browser(browserWindowId));
-  return result.match({ Ok: (url) => url, Err: () => null });
 }
