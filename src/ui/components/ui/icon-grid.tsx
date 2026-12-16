@@ -671,7 +671,7 @@ export function IconGrid({
     if (leaving.size === 0) return;
     const gone = [...leaving].every((id) => !items.some((i) => i.id === id));
     // Else (the move failed, or the folder did not change): show them back.
-    const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 4000);
+    const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 2000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
   // Folders on its own: its items drag as the engine drags anything (HTML5),
@@ -926,6 +926,12 @@ export function IconGrid({
   /** Items dragged over this grid: ours (it previews and drops itself) or another window's. */
   const nativeDragHandlers = nativeDrag
     ? {
+        // Accepted from the first event: a quick release may come before any dragover.
+        onDragEnter: (e: React.DragEvent<HTMLDivElement>) => {
+          if (!carriesItems(e.dataTransfer)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = dropEffectOf(e);
+        },
         onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
           if (!carriesItems(e.dataTransfer)) return;
           e.preventDefault();

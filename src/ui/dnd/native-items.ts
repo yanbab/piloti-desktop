@@ -14,7 +14,7 @@ import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
 import { awaitArrival } from "@/ui/dnd/arrivals";
-import { broadcastItemDrag, endItemDragBroadcast, pathItems, routeItemDrop } from "@/ui/dnd/item-drop";
+import { broadcastItemDrag, endItemDragBroadcast, pathItems, resolveTopDropTarget, routeItemDrop } from "@/ui/dnd/item-drop";
 
 export const ITEMS_TYPE = "application/x-piloti-items";
 /**
@@ -90,10 +90,15 @@ export function useNativeItemDrop(piloti: Piloti): void {
     let last = { x: 0, y: 0 };
     const onOver = (e: DragEvent) => {
       if (!carriesItems(e.dataTransfer)) return;
-      e.preventDefault();
-      e.dataTransfer!.dropEffect = dropEffectOf(e);
       last = { x: e.clientX, y: e.clientY };
       const dragged = peekDraggedItems(e.dataTransfer);
+      // Only where something takes them: elsewhere the drag ends as refused,
+      // so the window it came from shows the items again at once.
+      const target = dragged ? resolveTopDropTarget(e.clientX, e.clientY, dragged.paths) : null;
+      if (target && target.kind !== "blocked") {
+        e.preventDefault();
+        e.dataTransfer!.dropEffect = dropEffectOf(e);
+      }
       if (!dragged) return;
       frame ||= requestAnimationFrame(() => {
         frame = 0;
@@ -130,11 +135,13 @@ export function useNativeItemDrop(piloti: Piloti): void {
         },
       });
     };
+    window.addEventListener("dragenter", onOver, true);
     window.addEventListener("dragover", onOver, true);
     window.addEventListener("dragleave", onLeave, true);
     window.addEventListener("drop", onDrop, true);
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("dragenter", onOver, true);
       window.removeEventListener("dragover", onOver, true);
       window.removeEventListener("dragleave", onLeave, true);
       window.removeEventListener("drop", onDrop, true);

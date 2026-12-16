@@ -256,6 +256,7 @@ export function FilesApp({
     currentPath,
     !isTrashView && !isVirtualView,
     reloadDir,
+    (paths, copy, dest, appNames) => latestActionsRef.current.dropPaths(paths, copy, dest, appNames),
   );
 
   const handleRestoreItems = React.useCallback(
