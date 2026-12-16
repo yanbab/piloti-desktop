@@ -189,7 +189,9 @@ export function followAppDrag(
           // The ghost stays where it was let go until the folder shows the
           // items, which then start from there (`IconGrid`).
           console.debug(`[app-drag] into ${destPath}: ${!appNames && layout?.cell && kept ? "awaiting the items" : `no arrival (cell ${Boolean(layout?.cell)}, shown ${Boolean(kept)})`}`);
-          if (!appNames && layout?.cell && kept) {
+          // Also with no ghost shown (released fast): the items then show once
+          // drawn as they will stay, not with a stand-in icon first.
+          if (!appNames && layout?.cell) {
             awaitArrival(
               destPath,
               list.map((item) => item.path.slice(item.path.lastIndexOf("/") + 1)),
@@ -449,15 +451,23 @@ export function clearPlainBackground(px: Uint8ClampedArray, w: number, h: number
     if (p >= w) visit(p - w);
     if (p < (h - 1) * w) visit(p + w);
   }
+  // Along the background, two pixels deep: the edge's antialiasing, blended
+  // into it (one left a light rim).
+  const band = new Uint8Array(w * h);
+  for (let pass = 1; pass <= 2; pass++) {
+    const prev = pass === 1 ? gone : band.map((v) => (v ? 1 : 0)).map((v, p) => v | gone[p]!);
+    for (let p = 0; p < w * h; p++) {
+      if (gone[p] || band[p]) continue;
+      const x = p % w;
+      if ((x > 0 && prev[p - 1]) || (x < w - 1 && prev[p + 1]) || (p >= w && prev[p - w]) || (p < (h - 1) * w && prev[p + w])) band[p] = pass;
+    }
+  }
   for (let p = 0; p < w * h; p++) {
     if (gone[p]) {
       px[p * 4 + 3] = 0;
       continue;
     }
-    // Along the background: the edge's antialiasing, blended into it.
-    const x = p % w;
-    const edge = (x > 0 && gone[p - 1]) || (x < w - 1 && gone[p + 1]) || (p >= w && gone[p - w]) || (p < (h - 1) * w && gone[p + w]);
-    if (!edge) continue;
+    if (!band[p]) continue;
     let alpha = 0;
     for (let k = 0; k < 3; k++) {
       const v = px[p * 4 + k]!;
