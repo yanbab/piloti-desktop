@@ -909,7 +909,11 @@ export function IconGrid({
       targetCell: resolvedPositionsRef.current[id] ?? { col: 0, row: 0 },
     };
     dragRef.current = started;
-    setDrag(started);
+    // Hidden only after the engine painted the drag image from the item:
+    // React would apply it before the event returns, and the image be empty.
+    requestAnimationFrame(() => {
+      if (dragRef.current === started) setDrag(started);
+    });
   };
 
   /** The native drag ended: dropped here already, moved away, or given up. */
