@@ -293,7 +293,6 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
         [installedXdgApps, xdgUserDirs, version],
       );
     },
-    nativeDrag: true,
     showsFolder: (path) => port.showsFolder?.(path),
     useActions: () => actions,
     useOpenPath: () => openPath,

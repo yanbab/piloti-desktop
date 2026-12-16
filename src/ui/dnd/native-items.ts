@@ -13,7 +13,6 @@
 import * as React from "react";
 import type { Piloti } from "@/platform/shared/piloti";
 import { moveOrCopyFromApp } from "@/ui/dnd/drop-from-app";
-import { awaitArrival } from "@/ui/dnd/arrivals";
 import { broadcastItemDrag, endItemDragBroadcast, pathItems, resolveTopDropTarget, routeItemDrop } from "@/ui/dnd/item-drop";
 
 export const ITEMS_TYPE = "application/x-piloti-items";
@@ -111,6 +110,8 @@ export function useNativeItemDrop(piloti: Piloti): void {
       if (e.relatedTarget === null && carriesItems(e.dataTransfer)) endItemDragBroadcast();
     };
     const onDrop = (e: DragEvent) => {
+      // A grid or a folder view took it already.
+      if (e.defaultPrevented) return;
       const dragged = readDraggedItems(e.dataTransfer);
       if (!dragged) return;
       e.preventDefault();
@@ -123,28 +124,19 @@ export function useNativeItemDrop(piloti: Piloti): void {
         onDropItems: (list, destPath, options) => {
           const copy = options?.copy === true || Boolean(dragged.appNames);
           void moveOrCopyFromApp(piloti, list, destPath, copy);
-          // The folder shows them from where they were let go, with their icons.
-          if (!dragged.appNames && dragged.cell) {
-            awaitArrival(
-              destPath,
-              list.map((item) => item.path.slice(item.path.lastIndexOf("/") + 1)),
-              { x: point.x + dragged.cell.x, y: point.y + dragged.cell.y },
-              null,
-            );
-          }
         },
       });
     };
-    window.addEventListener("dragenter", onOver, true);
-    window.addEventListener("dragover", onOver, true);
-    window.addEventListener("dragleave", onLeave, true);
-    window.addEventListener("drop", onDrop, true);
+    window.addEventListener("dragenter", onOver);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
     return () => {
       if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("dragenter", onOver, true);
-      window.removeEventListener("dragover", onOver, true);
-      window.removeEventListener("dragleave", onLeave, true);
-      window.removeEventListener("drop", onDrop, true);
+      window.removeEventListener("dragenter", onOver);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
     };
   }, [piloti]);
 }

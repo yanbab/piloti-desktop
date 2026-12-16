@@ -50,13 +50,7 @@ export interface FilesHost {
   showsFolder?(path: string): void;
   /** The desktop's windows (to mark open folders and files), and the focused one. */
   useWindows(): { windows: readonly { appId: string; payload?: string }[]; focusedWindowId: string | null };
-  /**
-   * Folders on its own (a module, the demo's frame): its items drag natively
-   * (HTML5), across every window of the engine (`ui/dnd/native-items.ts`).
-   * Unset in the shell.
-   */
-  nativeDrag?: true;
-}
+  }
 
 const FilesHostContext = React.createContext<FilesHost | null>(null);
 export const FilesHostProvider = FilesHostContext.Provider;

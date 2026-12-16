@@ -154,22 +154,25 @@ window waiting in advance), `sync` (send the state again), `action` (a menu acti
 (whether the shell draws its controls over the titlebar), `windows` (at most every 250 ms), `reply`,
 `drag`.
 
-**Drags across windows.** Items dragged out of a module are a native HTML5 drag: Chromium (the
+**Drags.** Every icon drag (Desktop, Folders, folder views) is a native HTML5 drag: Chromium (the
 compositor) paints the drag image from the item's real pixels and moves it over every page, so the
-shell draws nothing and keeps no drag state (`ui/dnd/native-items.ts`). Tried 2026-12-16, after a
-shell-owned drag (window picture cut out, background removed, a layer over the screen) proved slow and
-fragile. The item is pressed with `translateZ(0)` and `isolation: isolate`, else the image has the
-page's background. `text/uri-list` is blocked (`about:blank#blocked`), so the items go as JSON in
+shell draws no ghost and runs no drag layer (`ui/dnd/native-items.ts`, `icon-grid.tsx`). The source
+only fades until the move shows in its listing. Tried 2026-12-16, after a shell-owned drag (window
+picture cut out, background removed, a layer over the screen, arrivals waiting for icons) proved slow
+and fragile. The item is pressed with `translateZ(0)` and `isolation: isolate`, else the image has the
+page's background, and is faded only after `dragstart` returned, else the image is empty.
+`text/uri-list` is blocked (`about:blank#blocked`), so the items go as JSON in
 `application/x-piloti-items` (and `text/plain`). Data is only readable at the drop, but types are
 readable during `dragover`, so the paths are also hex-encoded in a type name
-(`application/x-piloti-peek.<hex>`, up to 16000 characters) for targets to light up on the way. The
-shell's drop (`useNativeItemDrop`) and a grid's own (`icon-grid.tsx`) route it like any item drop. Dropped
-into a folder, the items wait hidden until its grid shows them with their icons decoded (not the blank
-sheet), at most 1.5 s, then settle from the drop point, selected (`ui/dnd/arrivals.ts`). Folders stays a
-module: in the shell (tried 2026-12-15), scrolling a big folder made the whole desktop stutter. The
-demo runs apps in frames with `?isolate=files` (or `?isolate` for all). Items the shell drags over a
-module (from the Desktop, the Dock) still go as `drag` messages (`over`, `leave`, `drop`); while the
-shell drags anything, a layer covers each module's view, else it would take the release.
+(`application/x-piloti-peek.<hex>`, up to 16000 characters) for targets to light up on the way.
+Targets accept from `dragenter` (a quick release may come before any `dragover`). A grid drops its own
+drag wherever it ends in its page (window listeners, routed by `routeItemDrop`); another window's
+items drop in the shell (`useNativeItemDrop`), a grid, or a folder view (`useExternalFileDrop`: empty
+folders, list view). Folders stays a module: in the shell (tried 2026-12-15), scrolling a big folder
+made the whole desktop stutter. The demo runs apps in frames with `?isolate=files` (or `?isolate`
+for all). Items the shell drags over a module (from the Dock) still go as `drag` messages (`over`,
+`leave`, `drop`); while the shell drags anything, a layer covers each module's view, else it would
+take the release.
 
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.
 `debug` lines are only built while the viewer asks for Verbose.
