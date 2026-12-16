@@ -1,4 +1,3 @@
-import { DndKitDragSession } from "@/ui/dnd/dnd-kit-session";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -8,15 +7,6 @@ import {
   type TypeAheadState,
 } from "@/core/files/type-ahead";
 import * as React from "react";
-import { createPortal } from "react-dom";
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  useDraggable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
 import {
   createExpandedRowModel,
   rowExpandingFeature,
@@ -53,14 +43,14 @@ import type { IconGridItem } from "@/core/files/desktop-icons";
 import {
   DRAG_DURATION,
   DRAG_EASE_SETTLE,
-  DRAG_THRESHOLD,
-  dragFlyBackAnimation,
 } from "@/ui/fx/drag-feedback";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
 import { buildDragGhost } from "@/ui/dnd/drag-ghost";
+import { carriesItems, dropEffectOf, writeDraggedItems } from "@/ui/dnd/native-items";
 import { topmostItems, type FolderTreeNode } from "@/core/files/folder-tree";
 import {
   broadcastItemDrag,
+  dragPayload,
   endItemDragBroadcast,
   resolveTopDropTarget,
   routeItemDrop,
@@ -304,11 +294,8 @@ export function FolderTreeView({
   }, [revealPending, revealing]);
 
   // ── Drag and drop ──
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
-  );
+  // Rows drag as the engine drags anything (HTML5): it paints the image.
   const [drag, setDrag] = React.useState<{ id: string; items: IconGridItem[] } | null>(null);
-  const [dropped, setDropped] = React.useState(false);
   const [dropPath, setDropPath] = React.useState<string | null>(null);
   const pendingDragRef = React.useRef<IconGridItem[]>([]);
   const pointerRef = React.useRef({ x: 0, y: 0, copy: false });
@@ -316,31 +303,77 @@ export function FolderTreeView({
   const nameCells = React.useRef(new Map<string, HTMLElement>());
   const rowNodes = React.useRef(new Map<string, HTMLElement>());
 
-  // While dragging: tell the Dock and other views where the pointer is.
+  // While dragging a row, anywhere in this page: tell the Dock and other
+  // views where the pointer is, and drop where it is released.
+  const dragRef = React.useRef(drag);
+  dragRef.current = drag;
+  const endDragRef = React.useRef<(commit: boolean) => void>(() => {});
   React.useEffect(() => {
-    if (!drag) return;
-    const primary = drag.items.find((i) => i.id === drag.id) ?? drag.items[0];
-    if (!primary) return;
     let frame = 0;
-    const track = (e: PointerEvent | KeyboardEvent) => {
-      pointerRef.current.copy = e.ctrlKey || e.altKey;
-      document.body.style.cursor = pointerRef.current.copy ? "copy" : "";
-      if (!("clientX" in e)) return;
-      pointerRef.current.x = e.clientX;
-      pointerRef.current.y = e.clientY;
+    const own = (e: DragEvent) => Boolean(dragRef.current) && carriesItems(e.dataTransfer);
+    const onOver = (e: DragEvent) => {
+      if (!own(e)) return;
+      e.preventDefault();
+      pointerRef.current = { x: e.clientX, y: e.clientY, copy: dropEffectOf(e) === "copy" };
+      e.dataTransfer!.dropEffect = pointerRef.current.copy ? "copy" : "move";
       frame ||= requestAnimationFrame(() => {
         frame = 0;
-        broadcastItemDrag(primary, drag.items, pointerRef.current.x, pointerRef.current.y);
+        const cur = dragRef.current;
+        const primary = cur?.items.find((i) => i.id === cur.id) ?? cur?.items[0];
+        if (cur && primary) broadcastItemDrag(primary, cur.items, pointerRef.current.x, pointerRef.current.y);
       });
     };
-    const events = ["pointermove", "pointerup", "keydown", "keyup"] as const;
-    events.forEach((type) => window.addEventListener(type, track, true));
+    const onDrop = (e: DragEvent) => {
+      if (!own(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pointerRef.current = { x: e.clientX, y: e.clientY, copy: dropEffectOf(e) === "copy" };
+      endDragRef.current(true);
+    };
+    window.addEventListener("dragenter", onOver, true);
+    window.addEventListener("dragover", onOver, true);
+    window.addEventListener("drop", onDrop, true);
     return () => {
       cancelAnimationFrame(frame);
-      document.body.style.cursor = "";
-      events.forEach((type) => window.removeEventListener(type, track, true));
+      window.removeEventListener("dragenter", onOver, true);
+      window.removeEventListener("dragover", onOver, true);
+      window.removeEventListener("drop", onDrop, true);
     };
-  }, [drag]);
+  }, []);
+
+  /** A native drag of this row (and the selection with it) starts. */
+  const startRowDrag = (id: string, e: React.DragEvent<HTMLElement>) => {
+    const items = pendingDragRef.current;
+    const payload = dragPayload(items);
+    if (payload.paths.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    writeDraggedItems(e.dataTransfer, payload);
+    const origin = rowNodes.current.get(id)?.getBoundingClientRect();
+    if (origin) {
+      // Their names, as a stack: painted once, by the engine.
+      const stack = document.createElement("div");
+      stack.style.cssText = `position:fixed;left:${origin.left}px;top:${origin.top}px;width:${origin.width}px;height:${origin.height}px;transform:translateZ(0);isolation:isolate;pointer-events:none;color:var(--ui-label)`;
+      buildDragGhost(stack, {
+        ids: items.map((i) => i.id),
+        primaryId: id,
+        nodeOf: (rowId) => nameCells.current.get(rowId),
+        origin,
+      });
+      document.body.appendChild(stack);
+      e.dataTransfer.setDragImage(stack, e.clientX - origin.left, e.clientY - origin.top);
+      requestAnimationFrame(() => stack.remove());
+    }
+    suppressClickRef.current = true;
+    const started = { id, items };
+    pointerRef.current = { x: e.clientX, y: e.clientY, copy: false };
+    dragRef.current = started;
+    // Faded only after the engine took the image.
+    requestAnimationFrame(() => {
+      if (dragRef.current === started) setDrag(started);
+    });
+  };
 
   // The folder under any dragged item (from here or elsewhere) lights up.
   React.useEffect(() => {
@@ -392,16 +425,16 @@ export function FolderTreeView({
   }, []);
 
   const endDrag = (commit: boolean) => {
-    const current = drag;
+    const current = dragRef.current;
+    dragRef.current = null;
     setDrag(null);
     endItemDragBroadcast();
     window.setTimeout(() => (suppressClickRef.current = false), 0);
     const primary = current?.items.find((i) => i.id === current.id) ?? current?.items[0];
     if (!commit || !current || !primary) return;
-    const outcome = routeItemDrop(primary, current.items, pointerRef.current, { onDropItems });
-    // Taken somewhere: the ghost disappears there instead of flying back.
-    setDropped(outcome === "external");
+    routeItemDrop(primary, current.items, pointerRef.current, { onDropItems });
   };
+  endDragRef.current = endDrag;
 
   // ── Rendering only what is on screen ──
   const rowHeight = Math.max(28, iconSize + 10);
@@ -758,17 +791,7 @@ export function FolderTreeView({
   const virtualRows = virtualizer.getVirtualItems();
 
   return (
-    <DndContext
-      sensors={sensors}
-      onDragStart={(e) => {
-        suppressClickRef.current = true;
-        setDropped(false);
-        setDrag({ id: String(e.active.id), items: pendingDragRef.current });
-      }}
-      onDragEnd={() => endDrag(true)}
-      onDragCancel={() => endDrag(false)}
-    >
-      <DndKitDragSession />
+    <>
       <div
         ref={scrollRef}
         role="treegrid"
@@ -882,7 +905,8 @@ export function FolderTreeView({
             return (
               <TreeRow
                 key={row.id}
-                id={row.id}
+                onDragStart={(e) => startRowDrag(row.id, e)}
+                onDragEnd={() => endDrag(false)}
                 nodeRef={(node) => {
                   if (node) rowNodes.current.set(row.id, node);
                   else rowNodes.current.delete(row.id);
@@ -957,53 +981,30 @@ export function FolderTreeView({
           })}
         </div>
       </div>
-      {createPortal(
-        <DragOverlay zIndex={9999} dropAnimation={dropped ? null : dragFlyBackAnimation}>
-          {drag ? (
-            <div
-              data-drag-ghost
-              ref={(el) => {
-                const origin = rowNodes.current.get(drag.id)?.getBoundingClientRect();
-                if (!el || !origin) return;
-                buildDragGhost(el, {
-                  ids: drag.items.map((i) => i.id),
-                  primaryId: drag.id,
-                  nodeOf: (id) => nameCells.current.get(id),
-                  origin,
-                });
-              }}
-              className="pointer-events-none size-full text-ui-body text-ui-label select-none"
-            />
-          ) : null}
-        </DragOverlay>,
-        document.body,
-      )}
-    </DndContext>
+    </>
   );
 }
 
 function TreeRow({
-  id,
   nodeRef,
   onPress,
+  onDragStart,
+  onDragEnd,
   ...props
 }: Omit<React.ComponentProps<"div">, "id"> & {
-  id: string;
   nodeRef: (node: HTMLElement | null) => void;
   onPress: (e: React.PointerEvent) => void;
 }) {
-  const { setNodeRef, listeners } = useDraggable({ id });
   return (
     <div
       {...props}
-      ref={(node) => {
-        setNodeRef(node);
-        nodeRef(node);
-      }}
+      draggable
+      ref={nodeRef}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         onPress(e);
-        listeners?.onPointerDown?.(e);
       }}
     />
   );
