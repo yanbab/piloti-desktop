@@ -407,10 +407,10 @@ async function cutOut(
 
 /**
  * The window's own background taken out of a cell cut from its picture, so
- * the icon floats over what it is dragged across: the colour its corners
- * share becomes transparent, and the edges blended into it keep their
- * shape ("colour to alpha"). Left as is when the corners differ (no plain
- * background there).
+ * the icon floats over what it is dragged across. Only the background seen
+ * from the cell's edge goes (a white sheet inside an icon stays); the
+ * pixels along it blended into it keep their shape ("colour to alpha").
+ * Left as is when the corners share no colour (no plain background there).
  */
 export function clearBackground(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   const image = ctx.getImageData(x, y, w, h);
@@ -419,28 +419,55 @@ export function clearBackground(ctx: CanvasRenderingContext2D, x: number, y: num
 
 /** `clearBackground` on RGBA pixels; false when the corners share no colour. */
 export function clearPlainBackground(px: Uint8ClampedArray, w: number, h: number): boolean {
-  const at = (i: number) => [px[i]!, px[i + 1]!, px[i + 2]!] as const;
-  const corners = [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4].map(at);
+  const at = (p: number) => [px[p * 4]!, px[p * 4 + 1]!, px[p * 4 + 2]!] as const;
   const near = (a: readonly number[], b: readonly number[]) => a.every((v, k) => Math.abs(v - b[k]!) <= 3);
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(at);
   // The colour most corners have: one may sit under a neighbour's highlight.
   const bg = corners.find((c) => corners.filter((o) => near(c, o)).length >= 3);
   if (!bg) return false;
-  for (let i = 0; i < px.length; i += 4) {
-    let alpha = 0;
-    for (let k = 0; k < 3; k++) {
-      const p = px[i + k]!;
-      const b = bg[k]!;
-      const a = p > b ? (p - b) / (255 - b || 1) : p < b ? (b - p) / (b || 1) : 0;
-      if (a > alpha) alpha = a;
-    }
-    if (alpha < 1 / 255) {
-      px[i + 3] = 0;
+  // The background reached from the edge, pixel to neighbouring pixel.
+  const gone = new Uint8Array(w * h);
+  const queue: number[] = [];
+  const visit = (p: number) => {
+    if (gone[p] || !near(at(p), bg)) return;
+    gone[p] = 1;
+    queue.push(p);
+  };
+  for (let x = 0; x < w; x++) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  while (queue.length > 0) {
+    const p = queue.pop()!;
+    const x = p % w;
+    if (x > 0) visit(p - 1);
+    if (x < w - 1) visit(p + 1);
+    if (p >= w) visit(p - w);
+    if (p < (h - 1) * w) visit(p + w);
+  }
+  for (let p = 0; p < w * h; p++) {
+    if (gone[p]) {
+      px[p * 4 + 3] = 0;
       continue;
     }
+    // Along the background: the edge's antialiasing, blended into it.
+    const x = p % w;
+    const edge = (x > 0 && gone[p - 1]) || (x < w - 1 && gone[p + 1]) || (p >= w && gone[p - w]) || (p < (h - 1) * w && gone[p + w]);
+    if (!edge) continue;
+    let alpha = 0;
     for (let k = 0; k < 3; k++) {
-      px[i + k] = (px[i + k]! - bg[k]!) / alpha + bg[k]!;
+      const v = px[p * 4 + k]!;
+      const b = bg[k]!;
+      const a = v > b ? (v - b) / (255 - b || 1) : v < b ? (b - v) / (b || 1) : 0;
+      if (a > alpha) alpha = a;
     }
-    px[i + 3] = Math.round(alpha * px[i + 3]!);
+    if (alpha <= 0) continue;
+    for (let k = 0; k < 3; k++) px[p * 4 + k] = (px[p * 4 + k]! - bg[k]!) / alpha + bg[k]!;
+    px[p * 4 + 3] = Math.round(alpha * px[p * 4 + 3]!);
   }
   return true;
 }

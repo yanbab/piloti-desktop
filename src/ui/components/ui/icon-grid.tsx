@@ -147,7 +147,7 @@ interface MarqueeState {
 }
 
 /** Longest an arriving item waits for its icon before it shows anyway. */
-const ARRIVAL_ICON_WAIT_MS = 800;
+const ARRIVAL_ICON_WAIT_MS = 1500;
 const ICON_DRAG_THRESHOLD = 3;
 
 interface LatestGridState {
@@ -518,8 +518,10 @@ export function IconGrid({
     const byName = new Map(items.map((item) => [item.path.slice(item.path.lastIndexOf("/") + 1), item]));
     const arrival = findArrival(currentDirPath, (name) => byName.has(name));
     if (!arrival) return;
-    const arrived = arrival.names.map((name) => byName.get(name)!);
+    const arrived = arrival.names.flatMap((name) => byName.get(name) ?? []);
     const buttons = arrived.map((item) => itemRefs.current.get(item.id));
+    // Some still on their way: those here wait hidden with them.
+    const missing = arrived.length < arrival.names.length;
     const loading = buttons.flatMap((btn) =>
       btn ? [...btn.querySelectorAll("img")].filter((img) => !img.complete) : [],
     );
@@ -546,7 +548,7 @@ export function IconGrid({
       })),
       { unresolved, loading: loading.length },
     );
-    if ((unresolved || loading.length > 0 || buttons.includes(undefined)) && waited < ARRIVAL_ICON_WAIT_MS) {
+    if ((missing || unresolved || loading.length > 0 || buttons.includes(undefined)) && waited < ARRIVAL_ICON_WAIT_MS) {
       for (const btn of buttons) if (btn) btn.style.opacity = "0";
       // Looked at again once decoded, or once waited long enough.
       let live = true;

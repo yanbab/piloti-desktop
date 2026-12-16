@@ -34,11 +34,11 @@ export function awaitArrival(dir: string, names: readonly string[], at: { x: num
   );
 }
 
-/** The arrival in `dir` whose items are all there now, still waiting. */
+/** The arrival in `dir` with items there now (some may still be on their way), still waiting. */
 export function findArrival(dir: string, has: (name: string) => boolean): Arrival | null {
   const want = norm(dir);
   for (const arrival of waiting.keys()) {
-    if (arrival.dir === want && arrival.names.every(has)) return arrival;
+    if (arrival.dir === want && arrival.names.some(has)) return arrival;
   }
   return null;
 }

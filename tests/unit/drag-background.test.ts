@@ -33,3 +33,16 @@ describe("a drag ghost cut out of its window", () => {
     expect(clearPlainBackground(px, 2, 2)).toBe(false);
   });
 });
+
+describe("a white sheet inside an icon", () => {
+  test("stays opaque: only the background reached from the edge goes", () => {
+    // 5×5 white, a grey ring around the white centre pixel.
+    const w = 5;
+    const px = new Uint8ClampedArray(w * w * 4);
+    for (let i = 0; i < w * w; i++) px.set([255, 255, 255, 255], i * 4);
+    for (const [x, y] of [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [1, 3], [2, 3], [3, 3]]) px.set([100, 100, 100, 255], (y! * w + x!) * 4);
+    clearPlainBackground(px, w, w);
+    expect(px[3]).toBe(0);
+    expect([...px.slice(12 * 4, 12 * 4 + 4)]).toEqual([255, 255, 255, 255]);
+  });
+});
