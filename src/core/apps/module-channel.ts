@@ -69,7 +69,12 @@ export type ModuleRequest =
    * Closed Tab, Close Tab, Quit, Force Quit), or a double click on its title
    * bar (`zoom`).
    */
-  | { do: "window-action"; action: WindowAction };
+  | { do: "window-action"; action: WindowAction }
+  /**
+   * A menu or popup opened in the module: the shell closes its own and every
+   * other module's, so only one is ever on screen (`ui/hooks/popup-layer.ts`).
+   */
+  | { do: "popup-opened" };
 
 export const WINDOW_ACTIONS = ["new-window", "new-tab", "reopen-tab", "close-tab", "quit", "force-quit", "zoom"] as const;
 export type WindowAction = (typeof WINDOW_ACTIONS)[number];
@@ -125,7 +130,9 @@ export type ShellMessage =
   /** The answer to a `call` request. */
   | ({ to: string; type: "reply" } & ShellReply)
   /** Items the shell drags over the window (`AppDragEvent`). */
-  | ({ to: string; type: "drag" } & AppDragEvent);
+  | ({ to: string; type: "drag" } & AppDragEvent)
+  /** A menu or popup opened elsewhere: close the module's own. */
+  | { to: string; type: "close-popups" };
 
 export const newModuleId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -202,6 +209,8 @@ export function parseRequestWords(
         const at = typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y);
         return { do: "drag-window", on: request.on === true, ...(at ? { x, y } : null) };
       }
+      case "popup-opened":
+        return { do: "popup-opened" };
       case "window-action":
         return WINDOW_ACTIONS.find((a) => a === request.action)
           ? { do: "window-action", action: request.action as WindowAction }
@@ -226,6 +235,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const overlayListeners = new Set<(visible: boolean) => void>();
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
   const dragListeners = new Set<(event: AppDragEvent) => void>();
+  const closePopupListeners = new Set<() => void>();
   const watching = new Set<WatchKey>();
   let opened: ((path: string | null) => void) | null = null;
 
@@ -282,6 +292,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     else if (message.type === "open") opened?.(message.path || null);
     else if (message.type === "action") listeners.forEach((l) => l(message.actionId));
     else if (message.type === "overlay") overlayListeners.forEach((l) => l(message.visible !== false));
+    else if (message.type === "close-popups") closePopupListeners.forEach((l) => l());
     else if (message.type === "drag") {
       const event = parseAppDragEvent(message);
       if (event) dragListeners.forEach((l) => l(event));
@@ -353,6 +364,11 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onDrag(listener: (event: AppDragEvent) => void) {
       dragListeners.add(listener);
       return () => void dragListeners.delete(listener);
+    },
+    /** The shell asks the module to close its open menu or popup. */
+    onClosePopups(listener: () => void) {
+      closePopupListeners.add(listener);
+      return () => void closePopupListeners.delete(listener);
     },
     /** Asks the shell for something; after the states already sent. */
     request,

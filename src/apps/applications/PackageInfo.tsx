@@ -5,31 +5,13 @@ import { PackageIconBox } from "@/apps/applications/FeaturedBanner";
 import { InstallButton } from "@/apps/applications/InstallButton";
 import { canOpen, installedTarget, type PackageActions } from "@/apps/applications/PackageRow";
 import type { PackageDetails, PackageEntry, PackageSource, PackageUpdate } from "@/core/ports/package-source";
-import type { FlatpakPermissionsState } from "@/core/system/flatpak-permissions";
-import {
-  getAppSecurityPrefs,
-  readAppPermissionsMap,
-  writeAppPermissionsMap,
-  type AppPermissionsMap,
-} from "@/core/system/app-permissions";
 import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";
 import {
   InfoPaneHeader,
   InfoPaneRow,
   InfoPaneRows,
-  InfoPaneSection,
-  InfoPaneSwitchRow,
 } from "@/ui/components/ui/info-pane";
-
-const PERMISSION_LABELS: ReadonlyArray<{ key: keyof FlatpakPermissionsState; label: string }> = [
-  { key: "network", label: "Network Access" },
-  { key: "homeFiles", label: "Home Folder" },
-  { key: "hostFiles", label: "Host Filesystem" },
-  { key: "wayland", label: "Wayland Display" },
-  { key: "audio", label: "Audio & Microphone" },
-  { key: "devices", label: "Devices & USB" },
-];
 
 /** Mounted once per package (`key`): nothing of the previous one ever shows. */
 export function PackageInfo({
@@ -58,8 +40,6 @@ export function PackageInfo({
   openUrl: (url: string) => void;
 }) {
   const [details, setDetails] = React.useState<PackageDetails | null>(null);
-  const [permissions, setPermissions] = React.useState<FlatpakPermissionsState | null>(null);
-  const [prefs, setPrefs] = React.useState<AppPermissionsMap>(readAppPermissionsMap);
   const { id, installed, version } = entry;
   const target = installedTarget(entry, alternatives);
 
@@ -71,30 +51,15 @@ export function PackageInfo({
       .details(entryRef.current)
       .then((next) => live && setDetails(next))
       .catch(() => undefined);
-    setPermissions(null);
-    if (installed) void source.permissions?.read(id).then((next) => live && setPermissions(next)).catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [source, id, installed, version]);
-
-  const prefsId = entry.launchId ?? id;
-  const setPref = (key: "notifications" | "search", checked: boolean) => {
-    const next = { ...prefs, [prefsId]: { ...getAppSecurityPrefs(prefsId, prefs), [key]: checked } };
-    setPrefs(next);
-    writeAppPermissionsMap(next);
-  };
-  const setPermission = async (key: keyof FlatpakPermissionsState, checked: boolean) => {
-    const show = (value: boolean) => setPermissions((prev) => prev && { ...prev, [key]: value });
-    show(checked);
-    const result = await source.permissions?.set(id, key, checked);
-    if (!result?.ok) show(!checked);
-  };
+  }, [source, id, version]);
 
   return (
     <div className="flex flex-col gap-4">
       <InfoPaneHeader
-        icon={<PackageIconBox url={iconUrl} title={entry.name} className="size-16" />}
+        icon={<PackageIconBox url={iconUrl} title={entry.name} className="size-14" />}
         title={entry.name}
         subtitle={entry.summary || entry.id}
         detail={
@@ -176,29 +141,6 @@ export function PackageInfo({
         {details?.homepage && <LinkRow label={_("Website")} url={details.homepage} openUrl={openUrl} />}
       </InfoPaneRows>
 
-      {installed && entry.kind === "app" && (
-        <InfoPaneSection title={_("Permissions")} defaultOpen={false}>
-          <InfoPaneSwitchRow
-            label={_("Notifications")}
-            checked={getAppSecurityPrefs(prefsId, prefs).notifications}
-            onChange={(checked) => setPref("notifications", checked)}
-          />
-          <InfoPaneSwitchRow
-            label={_("Show in Search")}
-            checked={getAppSecurityPrefs(prefsId, prefs).search}
-            onChange={(checked) => setPref("search", checked)}
-          />
-          {permissions &&
-            PERMISSION_LABELS.map(({ key, label }) => (
-              <InfoPaneSwitchRow
-                key={key}
-                label={_(label)}
-                checked={permissions[key]}
-                onChange={(checked) => void setPermission(key, checked)}
-              />
-            ))}
-        </InfoPaneSection>
-      )}
     </div>
   );
 }

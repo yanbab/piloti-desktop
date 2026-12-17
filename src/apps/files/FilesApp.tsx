@@ -871,7 +871,6 @@ export function FilesApp({
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           searchInputRef={searchInputRef}
-          onRestoreAll={() => handleRestoreItems(items)}
           onEmptyTrash={() => setConfirmAction({ kind: "empty-trash" })}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -1072,9 +1071,6 @@ export function FilesApp({
         bookmarkedPaths={bookmarkedPaths}
         onToggleBookmark={(target) => toggleBookmark(target.path)}
         onMakeLink={ops.makeLinks}
-        onOpenInNewWindow={(target) =>
-          launchApp("nautilus", { payload: target.path, forceNew: true })
-        }
         onOpenContainingFolder={handleOpenContainingFolder}
         onShowOriginal={(target) => {
           const dest = target.symlinkTarget;
@@ -1082,9 +1078,6 @@ export function FilesApp({
           launchApp("nautilus", { payload: `reveal:${dest}`, forceNew: true });
         }}
         onRestoreItems={handleRestoreItems}
-        onOpenInTerminal={(target) =>
-          launchApp("terminal", { payload: target.path, forceNew: true })
-        }
         onRun={(target) =>
           launchApp("terminal", { payload: `run:${target.path}`, forceNew: true })
         }

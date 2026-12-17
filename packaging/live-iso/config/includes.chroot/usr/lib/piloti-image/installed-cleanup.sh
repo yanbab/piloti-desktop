@@ -10,8 +10,10 @@ systemctl disable piloti-live-autologin.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/piloti-live-autologin.service \
       /etc/systemd/system/multi-user.target.wants/piloti-live-autologin.service \
       /usr/share/applications/piloti-install.desktop \
+      /etc/xdg/autostart/piloti-install.desktop \
       /usr/lib/piloti-image/live-autologin.sh \
       /usr/lib/piloti-image/launch-installer \
+      /usr/lib/piloti-image/follow-input-sources \
       /etc/systemd/system/installer.slice \
       /usr/share/glib-2.0/schemas/90_piloti-live.gschema.override
 glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || true

@@ -25,6 +25,24 @@ export function parseStoreLink(link: string | undefined): string | null {
   return decode(link.slice(STORE_SCHEME.length).replace(/\/+$/, "").trim()) || null;
 }
 
+/**
+ * The app a `.flatpakref` file installs (its `Name=` in `[Flatpak Ref]`), as
+ * flathub.org's Install button downloads; `null` if it names none.
+ */
+export function flatpakRefAppId(text: string): string | null {
+  let inRef = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("[")) {
+      inRef = line === "[Flatpak Ref]";
+      continue;
+    }
+    const match = inRef ? /^Name\s*=\s*([A-Za-z0-9_.-]+)$/.exec(line) : null;
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
 const UNINSTALL_SCHEME = "uninstall://";
 
 /** Asks the Applications app to uninstall a flatpak (it shows its own confirmation). */

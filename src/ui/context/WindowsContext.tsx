@@ -135,11 +135,13 @@ export function useWindowsValue(
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
   const [aboutOpen, setAboutOpen] = React.useState(false);
   const [overviewOpen, setOverviewOpen] = React.useState(false);
+  const overviewOpenRef = React.useRef(overviewOpen);
+  overviewOpenRef.current = overviewOpen;
   const resetAltTabRef = React.useRef(() => {});
 
-  const clearLaunchOverlays = React.useCallback(() => {
+  const clearLaunchOverlays = React.useCallback((keepOverview = false) => {
     resetAltTabRef.current();
-    setOverviewOpen(false);
+    if (!keepOverview) setOverviewOpen(false);
     setLauncherOpen(false);
     setControlPanelOpen(false);
   }, []);
@@ -505,18 +507,21 @@ export function useWindowsValue(
   const focusInputsRef = React.useRef({ settings, screenWidth, screenHeight });
   focusInputsRef.current = { settings, screenWidth, screenHeight };
 
-  /** Focuses a window; `below` come up right under it (the app's other windows), oldest first. */
+  /**
+   * Focuses a window; `below` come up right under it (the app's other windows), oldest first.
+   * `keepOverview`: the Overview stays open (a workspace switch made in it).
+   */
   const focusWindow = React.useCallback(
-    (windowId: string, below: readonly string[] = []) => {
+    (windowId: string, below: readonly string[] = [], keepOverview = false) => {
       const { settings, screenWidth, screenHeight } = focusInputsRef.current;
       const windows = combinedWindowsRef.current;
       // Ask the compositor first: it is another process, and runs meanwhile.
-      if (windowId.startsWith("wayland:")) {
-        piloti.windows.focus(windowId.slice("wayland:".length));
-      } else {
-        piloti.windows.focusShell();
+      // In the Overview the shell keeps the keyboard (its arrows, Escape).
+      if (!keepOverview) {
+        if (windowId.startsWith("wayland:")) piloti.windows.focus(windowId.slice("wayland:".length));
+        else piloti.windows.focusShell();
       }
-      clearLaunchOverlays();
+      clearLaunchOverlays(keepOverview);
       setFocusedWindowId(windowId);
       const raised = [...below, windowId];
       setMruIds((prev) => mruRaise(prev, ...[...raised].reverse()));
@@ -969,7 +974,8 @@ export function useWindowsValue(
     if (focusWorkspaceRef.current === settings.activeWorkspace) return;
     focusWorkspaceRef.current = settings.activeWorkspace;
     const next = focusOnWorkspace(focusedWindowId, combinedWindows, settings.activeWorkspace);
-    if (next.kind === "focus") focusWindow(next.id);
+    // In the Overview, moving left or right keeps it open on the new workspace.
+    if (next.kind === "focus") focusWindow(next.id, [], overviewOpenRef.current);
     else if (next.kind === "clear") clearFocusedWindow();
   }, [
     clearFocusedWindow,

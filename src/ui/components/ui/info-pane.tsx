@@ -142,7 +142,7 @@ export function InfoPaneHeader({
 }) {
   return (
     <header data-slot="info-pane-header" className="flex flex-col items-center gap-1 text-center">
-      <div className="mb-2 size-24 shrink-0 [&>*]:size-full">{icon}</div>
+      <div className="mb-1 size-16 shrink-0 [&>*]:size-full">{icon}</div>
       <h2 className="w-full text-ui-title font-bold break-words text-ui-label select-text">
         {title}
       </h2>
@@ -186,7 +186,7 @@ export function InfoPaneSection({
         </button>
       </h3>
       {open && (
-        <div id={bodyId} data-slot="info-pane-card" className="ui-form-group py-2">
+        <div id={bodyId} data-slot="info-pane-card" className="ui-form-group">
           {children}
         </div>
       )}
@@ -216,10 +216,10 @@ export function InfoPaneRow({
 }) {
   return (
     <div data-slot="info-pane-row" className="ui-form-row min-w-0">
-      <dt className="shrink-0 text-ui-body text-ui-label-secondary">{label}</dt>
+      <dt className="shrink-0 text-ui-small text-ui-label-secondary">{label}</dt>
       <dd
         title={title}
-        className="min-w-0 truncate text-right text-ui-body text-ui-label select-text"
+        className="min-w-0 truncate text-right text-ui-small text-ui-label select-text"
       >
         {value}
       </dd>
@@ -237,7 +237,7 @@ export function InfoPaneControlRow({
 }) {
   return (
     <div data-slot="info-pane-row" className="ui-form-row min-w-0">
-      <span className="min-w-0 shrink text-ui-body text-ui-label">{label}</span>
+      <span className="min-w-0 shrink text-ui-small text-ui-label">{label}</span>
       <div className="flex shrink-0 items-center gap-1">{children}</div>
     </div>
   )

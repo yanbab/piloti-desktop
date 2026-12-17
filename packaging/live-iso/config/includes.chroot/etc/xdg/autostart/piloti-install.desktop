@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Live system only: the installer opens as soon as the live desktop starts.
+# Closing it leaves the live desktop; the "Install Piloti" icon opens it again.
+# installed-cleanup.sh removes this file from the installed system.
+Type=Application
+Name=Install Piloti
+Icon=calamares
+Exec=/usr/lib/piloti-image/launch-installer
+TryExec=/usr/bin/calamares
+OnlyShowIn=Piloti;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -52,14 +52,12 @@ export function FileItemContextMenu({
   onUninstallApp,
   onOpenWithApp,
   onMakeLink,
-  onOpenInNewWindow,
   onOpenContainingFolder,
   onShowOriginal,
   onToggleBookmark,
   bookmarkedPaths,
   onRestore,
   onRestoreItems,
-  onOpenInTerminal,
   onRun,
   onCut,
   onCutItems,
@@ -88,7 +86,6 @@ export function FileItemContextMenu({
   onOpenWithApp?: (item: IconGridItem, app: MimeAppOption) => void;
   /** Create a link file (`.desktop`, Type=Link) pointing at the items. */
   onMakeLink?: (items: IconGridItem[]) => void;
-  onOpenInNewWindow?: (item: IconGridItem) => void;
   onOpenContainingFolder?: (item: IconGridItem) => void;
   /** Symbolic links: reveal the target in Folders. */
   onShowOriginal?: (item: IconGridItem) => void;
@@ -97,7 +94,6 @@ export function FileItemContextMenu({
   bookmarkedPaths?: ReadonlySet<string>;
   onRestore?: (item: IconGridItem) => void;
   onRestoreItems?: (items: IconGridItem[]) => void;
-  onOpenInTerminal?: (item: IconGridItem) => void;
   /** Runs a file that has its execute bit (offered only then). */
   onRun?: (item: IconGridItem) => void;
   onEditText?: (item: IconGridItem) => void;
@@ -374,20 +370,6 @@ export function FileItemContextMenu({
               {_("Open")}
             </button>
 
-            {isSingle && menu.item.kind === "directory" && onOpenInNewWindow && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = menu.item;
-                  onClose();
-                  onOpenInNewWindow(target);
-                }}
-                className={itemBtnClass}
-              >
-                {_("Open in New Window")}
-              </button>
-            )}
             {isSingle && onRun && runnablePath !== null && runnablePath === menu.item.path && (
               <button
                 type="button"
@@ -446,21 +428,6 @@ export function FileItemContextMenu({
                   : _("Add to Bookmarks")}
               </button>
             )}
-            {isSingle && onOpenInTerminal && menu.item.kind === "directory" && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const target = menu.item;
-                  onClose();
-                  onOpenInTerminal(target);
-                }}
-                className={itemBtnClass}
-              >
-                {_("Open in Terminal")}
-              </button>
-            )}
-
             {isSingle && onOpenWithApp && (openWithApps.length > 0 || menu.item.kind !== "directory") && (
               <PointSubmenu label={_("Open With")}>
                 {openWithApps.map((appOpt, index) => {
@@ -603,9 +570,9 @@ export function FileItemContextMenu({
               {_("Rename…")}
             </button>
 
+            {/* With Rename, no separator between them. */}
             {(showCompress || showExtract || showDownload) && (
               <>
-                <div className={MENU_SEPARATOR_CLASS} />
                 {showCompress && onCompress && (
                   <button
                     type="button"

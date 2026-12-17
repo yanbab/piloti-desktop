@@ -12,7 +12,8 @@ import { onShellEvent } from "@/core/windows/shell-events";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { usePiloti } from "@/platform/shared/piloti";
 import { Menubar } from "@/ui/components/ui/menubar";
-import { useDesktopSettings, useWindowActions, useWindowManagerSelector } from "@/ui/context/DesktopStateContext";
+import { useDesktopSettings, useUpdateSettings, useWindowActions, useWindowManagerSelector } from "@/ui/context/DesktopStateContext";
+import { workspaceAt } from "@/core/windows/workspaces";
 import { selectKeymap } from "@/ui/hooks/keyboard";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { AppAboutWindow } from "./AppAboutWindow";
@@ -53,6 +54,15 @@ export const MenuBar = React.memo(function MenuBar() {
     menuBarStateEqual,
   );
   const { setLauncherOpen, setControlPanelOpen, toggleOverview } = useWindowActions();
+  const updateSettings = useUpdateSettings();
+  const { activeWorkspace, workspaceCount } = settings;
+  const switchWorkspace = React.useCallback(
+    (delta: -1 | 1) => {
+      const next = workspaceAt(activeWorkspace + delta, workspaceCount);
+      if (next !== activeWorkspace) updateSettings({ activeWorkspace: next });
+    },
+    [activeWorkspace, workspaceCount, updateSettings],
+  );
   useKeyboardLoan(focusedWindowId);
 
   const menuState = useWindowMenuState(focusedWindowId);
@@ -231,6 +241,7 @@ export const MenuBar = React.memo(function MenuBar() {
         windows={windows}
         overviewOpen={overviewOpen}
         onToggle={toggleOverview}
+        onSwitch={switchWorkspace}
       />
 
       {/* Flush to the top-right screen corner. */}

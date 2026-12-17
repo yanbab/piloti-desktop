@@ -57,7 +57,7 @@ debian/iso/
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
 │   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, Calamares (installed-system defaults go in data/files)
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
-│   └── hooks/live/0095-piloti-adwaita-colors.hook.chroot  installs the Adwaita-colors icon variants
+│   └── hooks/live/0095-piloti-icon-themes.hook.chroot  installs MoreWaita, Adwaita-colors and MoreWaita-colors
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0105-piloti-flatpak.hook.chroot   adds Flathub (--system and --user in /etc/skel)
 ├── custom/                   YOURS: what you add
@@ -239,7 +239,7 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
   installer shows Piloti's login screen (greetd).
 - The Calamares installer has not been run yet.
 
-## xwayland-satellite and Adwaita-colors
+## xwayland-satellite and icon themes
 
 Debian packages neither.
 - **xwayland-satellite** (X11 apps): `.github/workflows/build-image.yml` builds a
@@ -247,9 +247,11 @@ Debian packages neither.
   (version pinned in the workflow), feeds it to the image through `custom/debs`
   and attaches it to the release. To build it by hand: run the script in a
   `rust:1-trixie` container, then copy the `.deb` into `debian/iso/custom/debs/`.
-- **Adwaita-colors** (accent icon variants): `hooks/live/0095-...` downloads a
-  pinned upstream tag and runs its `setup -i -g` on the Adwaita theme of the
-  image. It never fails the build. Neither was built yet: check the first run.
+- **MoreWaita, Adwaita-colors, MoreWaita-colors** (icon themes):
+  `hooks/live/0095-piloti-icon-themes.hook.chroot` downloads pinned upstream
+  tags, installs MoreWaita, runs Adwaita-colors' `setup -i -g` on the Adwaita
+  theme of the image, then its `morewaita.sh`. It never fails the build.
+  Yaru comes from Debian (`yaru-theme-icon` in the package list).
 
 ### Installer branding
 
