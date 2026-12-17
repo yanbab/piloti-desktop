@@ -159,7 +159,6 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
       <button
         type="button"
         aria-label={item.title}
-        title={item.title}
         onClick={() => piloti.tray.activate(item.id, "primary")}
         onAuxClick={(e) => {
           if (e.button === 1) {
@@ -186,7 +185,6 @@ export function SystemTrayItem({ item }: { item: TrayItem }) {
     >
       <DropdownMenuTrigger
         aria-label={item.title}
-        title={item.title}
         onMouseDown={(e) => {
           if (!clickOpensMenu && e.button === 0) e.preventBaseUIHandler();
         }}

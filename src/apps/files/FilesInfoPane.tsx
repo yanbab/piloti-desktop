@@ -11,6 +11,7 @@ import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, useInfoPane } from
 import { InfoPaneFilePreview } from "@/apps/files/info-previews";
 import { tildePath } from "@/core/address/input";
 import { WEB_VFS_HOME } from "@/core/files/vfs-paths";
+import { inferMimeType } from "@/core/xdg/xdg-mimeapps";
 import { hasPermission } from "@/core/files/permissions";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
@@ -101,6 +102,11 @@ export function FilesInfoPane({
       : currentPath;
   const inspectedStat = useVfsStat(statPath).data;
   const inspectedInfo = useVfsFileInfo(statPath).data;
+  const mediaMeta = useFileMediaMeta(
+    inspectedItem?.kind === "file" ? inspectedItem.path : undefined,
+    inspectedItem?.name ?? "",
+    piloti,
+  );
   const inspectedThumbnail =
     useThumbnail(
       inspectedItem?.path ?? "",
@@ -260,6 +266,13 @@ export function FilesInfoPane({
           </>
         )}
       </InfoPaneRows>
+      {mediaMeta.length > 0 && (
+        <InfoPaneRows>
+          {mediaMeta.map((row) => (
+            <InfoPaneRow key={row.label} label={_(row.label)} value={row.value} />
+          ))}
+        </InfoPaneRows>
+      )}
       {inspectedPath &&
         !isTrashView &&
         !isVirtualView &&
@@ -335,6 +348,79 @@ function CopyablePath({ path }: { path: string }) {
       {copied ? _("Copied") : display}
     </span>
   );
+}
+
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+function useFileMediaMeta(
+  path: string | undefined,
+  name: string,
+  piloti: ReturnType<typeof usePiloti>,
+): { label: string; value: string }[] {
+  const [meta, setMeta] = React.useState<{ label: string; value: string }[]>([]);
+  React.useEffect(() => {
+    setMeta([]);
+    if (!path || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
+    const mime = inferMimeType(name, "file");
+    if (!mime.startsWith("image/") && !mime.startsWith("audio/") && !mime.startsWith("video/")) return;
+    let alive = true;
+    let objectUrl: string | undefined;
+    void piloti.vfs
+      .read(path)
+      .then((bytes) => {
+        if (!alive || !bytes) return;
+        const copy = new Uint8Array(bytes.byteLength);
+        copy.set(bytes);
+        objectUrl = URL.createObjectURL(new Blob([copy], { type: mime }));
+        if (mime.startsWith("image/")) {
+          const img = new Image();
+          img.onload = () => {
+            if (alive && img.naturalWidth > 0 && img.naturalHeight > 0) {
+              setMeta([{ label: "Dimensions", value: `${img.naturalWidth} × ${img.naturalHeight}` }]);
+            }
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+          };
+          img.onerror = () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+          };
+          img.src = objectUrl;
+        } else {
+          const el = document.createElement(mime.startsWith("video/") ? "video" : "audio");
+          el.preload = "metadata";
+          el.onloadedmetadata = () => {
+            if (alive) {
+              const rows: { label: string; value: string }[] = [];
+              if (el instanceof HTMLVideoElement && el.videoWidth > 0 && el.videoHeight > 0) {
+                rows.push({ label: "Dimensions", value: `${el.videoWidth} × ${el.videoHeight}` });
+              }
+              if (Number.isFinite(el.duration) && el.duration > 0) {
+                rows.push({ label: "Duration", value: formatDuration(el.duration) });
+              }
+              setMeta(rows);
+            }
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+          };
+          el.onerror = () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+          };
+          el.src = objectUrl;
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path, name, piloti]);
+  return meta;
 }
 
 /** "Read & Write", "Read Only" or "No Access", for the signed-in user. */

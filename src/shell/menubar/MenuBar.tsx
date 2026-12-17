@@ -20,7 +20,6 @@ import { AppAboutWindow } from "./AppAboutWindow";
 import { AppNameMenu } from "./AppNameMenu";
 import { CatalogMenus, RemoteMenus } from "./AppSectionMenus";
 import { CaptureIndicators } from "./CaptureIndicators";
-import { ClockMenu } from "./ClockMenu";
 import { ControlPanelButton } from "./ControlPanelButton";
 import { EditMenu } from "./EditMenu";
 import { ForceQuitConfirm } from "./ForceQuitConfirm";
@@ -107,7 +106,6 @@ export const MenuBar = React.memo(function MenuBar() {
   );
 
   const rightClusterRef = React.useRef<HTMLDivElement | null>(null);
-  const clockRef = React.useRef<HTMLButtonElement | null>(null);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -254,8 +252,7 @@ export const MenuBar = React.memo(function MenuBar() {
         <TrayItems />
         <KeyboardMenu />
         <LauncherButton clusterRef={rightClusterRef} />
-        <ControlPanelButton anchorRef={clockRef} />
-        <ClockMenu ref={clockRef} />
+        <ControlPanelButton />
       </div>
 
       {aboutApps.map((app, index) => (

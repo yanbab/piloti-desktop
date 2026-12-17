@@ -17,7 +17,6 @@ export function CaptureIndicators() {
         <span
           role="img"
           aria-label={captureActivity === "camera" ? _("Camera in use") : _("Microphone in use")}
-          title={captureActivity === "camera" ? _("Camera in use") : _("Microphone in use")}
           className={cn(
             "mr-1 flex h-full shrink-0 items-center px-1",
           )}

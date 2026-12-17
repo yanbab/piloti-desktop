@@ -58,15 +58,7 @@ export function CalendarMonth({
 
   return (
     <div className="px-3 pt-3 pb-1">
-      <div className="px-1.5" aria-live="polite">
-        <div className="text-ui-body text-ui-label-secondary">
-          {sentence(formatDay(selected, locale, { weekday: "long" }))}
-        </div>
-        <div className="text-ui-title font-semibold">
-          {formatDay(selected, locale, { day: "numeric", month: "long", year: "numeric" })}
-        </div>
-      </div>
-      <div className="mt-3 flex items-center gap-0.5 pl-1.5">
+      <div className="flex items-center gap-0.5 pl-1.5">
         <span id={titleId} className="min-w-0 flex-1 truncate text-ui-body font-semibold">
           {sentence(formatDay(selected, locale, { month: "long", year: "numeric" }))}
         </span>
