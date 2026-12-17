@@ -19,10 +19,10 @@ import { useOpenPath } from "@/ui/hooks/use-open-path";
 const SHELL_FILES_HOST: FilesHost = {
   useDesktopSettings,
   useApps: () => {
-    const { installedXdgApps, getAppIconUrl, ensureWaylandIcons, xdgUserDirs } = useApps();
+    const { installedXdgApps, getAppIconUrl, ensureWaylandIcons, iconLoading, xdgUserDirs } = useApps();
     return React.useMemo(
-      () => ({ installedXdgApps, getAppIconUrl, ensureWaylandIcons, xdgUserDirs }),
-      [installedXdgApps, getAppIconUrl, ensureWaylandIcons, xdgUserDirs],
+      () => ({ installedXdgApps, getAppIconUrl, ensureWaylandIcons, iconLoading, xdgUserDirs }),
+      [installedXdgApps, getAppIconUrl, ensureWaylandIcons, iconLoading, xdgUserDirs],
     );
   },
   useActions: () => {

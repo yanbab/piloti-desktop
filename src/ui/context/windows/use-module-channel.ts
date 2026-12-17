@@ -1,7 +1,5 @@
 /** The shell's side of its app module windows: menus, size, and what they watch. */
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
-import { endAppDrag, followAppDrag } from "@/ui/dnd/app-drag";
-import { dropFromApp } from "@/ui/dnd/drop-from-app";
 import { droppedActions, type FileDropWindowDetail } from "@/core/files/dropped-paths";
 import * as React from "react";
 import type { DesktopWindowInstance } from "@/ui/context/windows/types";
@@ -136,21 +134,6 @@ export function useModuleChannel(
   React.useEffect(
     () =>
       onModuleRequest((id, request) => {
-        if (request.do === "drop-items" || request.do === "drag-items") {
-          const win = windowsRef.current.find((w) => moduleInstance(w.browserUrl) === id);
-          const view = win && document.querySelector(`[data-module-view="${CSS.escape(win.id)}"]`);
-          if (request.do === "drop-items") {
-            if (view) dropFromApp(pilotiRef.current, view, request);
-          } else if (request.paths.length === 0 || !view) {
-            endAppDrag(id);
-          } else {
-            const piloti = pilotiRef.current;
-            followAppDrag(piloti, id, view, request, (event) =>
-              sendToModule(piloti, { to: id, type: "drag", ...event }),
-            );
-          }
-          return;
-        }
         if (request.do === "drag-window") {
           // The window manager moves the window; the shield keeps the pointer in the shell.
           emitShellEvent("piloti:module-drag-window", { instance: id, ...request });

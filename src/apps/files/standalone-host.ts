@@ -5,7 +5,7 @@
  */
 import { emitShellEvent } from "@/core/windows/shell-events";
 import * as React from "react";
-import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
+import type { AppDragEvent } from "@/core/apps/module-channel";
 import { resolveTheme } from "@/core/config/appearance";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import { resolveUiAccentHex } from "@/core/data/catalog";
@@ -87,15 +87,9 @@ export interface StandaloneFilesPort {
   launch(appId: string, payload?: string): void;
   open(path: string, options: { kind?: "file" | "directory"; preferApp?: MimeAppOption }): void;
   notify(notification: { summary: string; body?: string }): void;
-  /** Items released outside the window, at `point` in its coordinates. */
-  dropOut(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
-  /** Tells the shell about a drag in this window (none: it ended here). */
-  dragItems(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
-  /** The look of that drag, drawn after it started. */
-  dragLook?(paths: readonly string[], look: { icon?: string; ghost?: DragGhostLayout }): void;
   /** The folder this window shows, for the shell (a frame has none to tell). */
   showsFolder?(path: string): void;
-  /** What the shell did with that drag. Returns stop. */
+  /** Items the shell drags over this window (from the Desktop, the Dock…). Returns stop. */
   watchDrag(listener: (event: AppDragEvent) => void): () => void;
   /** Whether this window has the focus, at once and on each change. Returns stop. */
   watchFocus(listener: (focused: boolean) => void): () => void;
@@ -243,11 +237,9 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
   };
   const ensureWaylandIcons = (ids: readonly string[]) => ids.forEach(loadIcon);
 
-  // A drag the shell owns, over this window: light the folder under it, and
+  // Items the shell drags over this window: light the folder under it, and
   // take a drop as the shell's own drops on this window (`dropped-paths.ts`).
   port.watchDrag((event) => {
-    // This window's own drag: its grid follows it (`IconGrid`).
-    if ("self" in event && event.self) return;
     if (event.state === "over") {
       const items = pathItems(event.paths);
       broadcastItemDrag(items[0]!, items, event.x, event.y);
@@ -301,8 +293,6 @@ export function createStandaloneFilesHost(port: StandaloneFilesPort): FilesHost 
         [installedXdgApps, xdgUserDirs, version],
       );
     },
-    dropOutside: (paths, point, appNames) => port.dropOut(paths, point, appNames),
-    appDrag: { report: (paths, icon, appNames, ghost) => port.dragItems(paths, icon, appNames, ghost), reportLook: (paths, look) => port.dragLook?.(paths, look), watch: (listener) => port.watchDrag(listener) },
     showsFolder: (path) => port.showsFolder?.(path),
     useActions: () => actions,
     useOpenPath: () => openPath,

@@ -183,6 +183,8 @@ export interface AppsContextValue {
   dockIconsReady: boolean;
   getAppIconUrl: (appIdOrName: string | undefined) => string | undefined;
   ensureWaylandIcons: (ids: readonly string[]) => void;
+  /** Whether the icon named `id` may still come: not asked for yet (`ensureWaylandIcons`), or being loaded. */
+  iconLoading: (id: string) => boolean;
   /** The app's `<icon>-symbolic` icon from the icon theme, if there is one. */
   loadSymbolicAppIcon: (appId: string) => Promise<string | undefined>;
   /** Runs the entry's command, with `files` as arguments. `onFailed` is called if it does not start or ends with an error. */
@@ -816,6 +818,13 @@ export function useAppsValue(
   const appIconsMapRef = React.useRef(appIconsMap);
   appIconsMapRef.current = appIconsMap;
 
+  const loadingIconIdsRef = React.useRef<Set<string>>(new Set());
+  const iconLoading = React.useCallback((id: string) => {
+    const baseId = id.replace(/\.desktop$/i, "");
+    if (appIconsMapRef.current[baseId] || appIconsMapRef.current[id]) return false;
+    return loadingIconIdsRef.current.has(baseId) || !attemptedIconIdsRef.current.has(baseId);
+  }, []);
+
   const ensureWaylandIcons = React.useCallback(
     (ids: readonly string[]) => {
       const iconIndex = iconThemeIndexRef.current;
@@ -834,6 +843,7 @@ export function useAppsValue(
           continue;
         }
         attemptedIconIdsRef.current.add(baseId);
+        loadingIconIdsRef.current.add(baseId);
         pending.push({ baseId, raw });
       }
       if (pending.length === 0) return;
@@ -852,6 +862,7 @@ export function useAppsValue(
           }
         })
       ).then((results) => {
+        for (const { baseId } of pending) loadingIconIdsRef.current.delete(baseId);
         const updates: Record<string, string> = {};
         for (const res of results) {
           if (!res) continue;
@@ -984,6 +995,7 @@ export function useAppsValue(
       dockIconsReady,
       getAppIconUrl,
       ensureWaylandIcons,
+      iconLoading,
       loadSymbolicAppIcon,
       launchXdgEntry,
       openXdgFolder,
@@ -996,6 +1008,7 @@ export function useAppsValue(
       ensureWaylandIcons,
       fallbackAppIconUrl,
       getAppIconUrl,
+      iconLoading,
       loadSymbolicAppIcon,
       tintedInstalledXdgApps,
       launchXdgEntry,

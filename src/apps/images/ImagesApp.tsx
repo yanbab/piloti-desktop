@@ -1,3 +1,4 @@
+import { useOpenDroppedItems } from "@/ui/dnd/native-items";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { retainVfsWatch } from "@/platform/shared/vfs-query";
@@ -508,6 +509,8 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     },
     [host, persistViewStateNow],
   );
+  // Files dragged from Folders open here.
+  useOpenDroppedItems(windowId, navigateToPath);
 
   menuHandlersRef.current = {
     save: () => {

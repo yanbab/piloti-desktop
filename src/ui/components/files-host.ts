@@ -5,7 +5,6 @@
  * shell's can read its contexts and a module's its own sources; nothing under
  * it imports the shell.
  */
-import type { AppDragEvent, DragGhostLayout } from "@/core/apps/module-channel";
 import * as React from "react";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { XdgDesktopEntry } from "@/core/xdg/xdg-desktop-entry";
@@ -22,6 +21,8 @@ export interface FilesApps {
   getAppIconUrl: (appIdOrName: string | undefined) => string | undefined;
   /** Loads the icons of these apps, if not yet. */
   ensureWaylandIcons: (ids: readonly string[]) => void;
+  /** Whether the icon named `id` may still come (not asked for, or loading). */
+  iconLoading?: (id: string) => boolean;
   xdgUserDirs: XdgUserDir[];
 }
 
@@ -49,29 +50,7 @@ export interface FilesHost {
   showsFolder?(path: string): void;
   /** The desktop's windows (to mark open folders and files), and the focused one. */
   useWindows(): { windows: readonly { appId: string; payload?: string }[]; focusedWindowId: string | null };
-  /**
-   * Items released outside this window (Folders on its own): the shell drops
-   * them where the pointer is, on the Desktop, the Dock or another window.
-   * `point` is in this window's coordinates. Unset in the shell.
-   */
-  dropOutside?(paths: readonly string[], point: { x: number; y: number; copy: boolean }, appNames?: string[]): void;
-  /**
-   * A drag in this window (Folders on its own): the shell takes it over once
-   * the pointer leaves the window, since the window then hears nothing more.
-   * Unset in the shell.
-   */
-  appDrag?: {
-    /**
-     * These items are being dragged (`icon`: the first's, a `data:` URL;
-     * `ghost`: where it sits around the pointer); none: the drag ended here.
-     */
-    report(paths: readonly string[], icon?: string, appNames?: string[], ghost?: DragGhostLayout): void;
-    /** The look of the drag in progress, drawn after it started. */
-    reportLook?(paths: readonly string[], look: { icon?: string; ghost?: DragGhostLayout }): void;
-    /** "outside": the shell draws the drag now; "ended": it dropped or let go. */
-    watch(listener: (event: AppDragEvent) => void): () => void;
-  };
-}
+  }
 
 const FilesHostContext = React.createContext<FilesHost | null>(null);
 export const FilesHostProvider = FilesHostContext.Provider;
