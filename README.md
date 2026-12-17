@@ -58,7 +58,7 @@ domicile ./desktop.tsx
 - Shared Chromium renderer for Wayland compositing, desktop shell, browser & web apps
 - One GPU pipeline instead of per-app Electron runtimes; native web APIs & extensions
 
-### Open citizen
+### Open, modern linux standards
 
 - Open and scriptable: JS/CSS plugins, `piloti` CLI, documented shell API
 - Modern Linux & FreeDesktop standards: Wayland, D-Bus, GSettings, XDG, `xwayland-satellite`
@@ -68,5 +68,3 @@ domicile ./desktop.tsx
 - [Architecture](./docs/ARCHITECTURE.md) — engines, windows, modules, code map
 - [API](./docs/API.md) — shell API, plugins, CLI
 - [UI elements](./docs/ui.html) — colours, controls, icons
-
-Checks: `npm test`, `npm run typecheck`, `npm run build`.
