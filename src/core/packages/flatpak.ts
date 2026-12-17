@@ -4,6 +4,7 @@
  * what App Market sees.
  */
 import { Signal } from "@domicile-desktop/sdk/system";
+import { formatBytes } from "@/core/packages/apt-parse";
 import {
   fetchFlathubHomepage,
   fetchFlathubJson,
@@ -491,6 +492,38 @@ export interface FlatpakInstallPreview {
   totalDownloadSize?: string;
 }
 
+const SIZE_UNITS: Record<string, number> = {
+  b: 1,
+  kb: 1e3,
+  kib: 1024,
+  mb: 1e6,
+  mib: 1024 ** 2,
+  gb: 1e9,
+  gib: 1024 ** 3,
+  tb: 1e12,
+  tib: 1024 ** 4,
+};
+
+function sumFlatpakDownloadSizes(items: readonly FlatpakInstallRequirement[]): string | undefined {
+  let total = 0;
+  let any = false;
+  let approx = false;
+  for (const item of items) {
+    if (!item.downloadSize) continue;
+    const m = item.downloadSize.match(/^(<\s*)?([\d.,]+)\s*([a-zA-Z]+)$/);
+    if (!m) continue;
+    const value = Number(m[2]!.replace(",", "."));
+    const mult = SIZE_UNITS[m[3]!.toLowerCase()];
+    if (!Number.isFinite(value) || !mult) continue;
+    if (m[1]) approx = true;
+    total += value * mult;
+    any = true;
+  }
+  if (!any || total <= 0) return undefined;
+  const formatted = formatBytes(total);
+  return approx ? `< ${formatted}` : formatted;
+}
+
 export async function probeFlatpakInstallRequirements(
   piloti: PackageHost,
   appId: string,
@@ -578,7 +611,8 @@ export async function probeFlatpakInstallRequirements(
     const requiresRuntime =
       items.some((i) => i.isRuntime) || /Required runtime for/i.test(stdout);
     if (items.length === 0 && !requiresRuntime) return null;
-    return { requiresRuntime, items };
+    const totalDownloadSize = sumFlatpakDownloadSizes(items);
+    return { requiresRuntime, items, ...(totalDownloadSize ? { totalDownloadSize } : {}) };
   } catch {
     return null;
   }
@@ -1075,7 +1109,8 @@ export function createFlatpakSource(host: PackageHost): PackageSource {
       if (!preview) return SIMPLE_PLAN;
       return {
         ...SIMPLE_PLAN,
-        confirm: preview.requiresRuntime,
+        confirm: preview.items.length > 0 || preview.requiresRuntime,
+        ...(preview.totalDownloadSize ? { downloadSize: preview.totalDownloadSize } : {}),
         changes: preview.items.map((item) => ({
           name: item.ref,
           change: "install",

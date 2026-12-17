@@ -316,13 +316,13 @@
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
-    background-color: color-mix(in srgb, var(--ui-red) 16%, transparent);
+    background-color: var(--ui-control);
     color: var(--ui-red);
     outline: none;
   }
   .piloti-apps-progress-stop:hover,
   .piloti-apps-progress-stop:focus-visible {
-    background-color: color-mix(in srgb, var(--ui-red) 28%, transparent);
+    background-color: var(--ui-control-pressed);
   }
 
   .piloti-apps-progress-stop:disabled {

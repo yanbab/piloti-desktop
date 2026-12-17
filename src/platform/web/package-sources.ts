@@ -136,7 +136,20 @@ export function createDemoFlatpak(host: PackageHost): PackageSource {
       { ref: "org.freedesktop.Platform.GL.default/x86_64/24.08", name: "Mesa", description: "Mesa OpenGL drivers", version: "24.08", size: "448 MB", apps: 0 },
     ],
     findByMimeType: async (mimeType) => guessAppsByMimeType(mimeType).map(flatpakEntry),
-    plan: async (action) => ({ ...SIMPLE_PLAN, confirm: action.kind === "install-file" }),
+    plan: async (action) => {
+      if (action.kind === "install") {
+        return {
+          ...SIMPLE_PLAN,
+          confirm: true,
+          downloadSize: "648 MB",
+          changes: [
+            { name: action.entry.id, change: "install" as const, to: "stable", size: "36.2 MB" },
+            { name: "org.gnome.Platform", change: "install" as const, to: "47", size: "612 MB" },
+          ],
+        };
+      }
+      return { ...SIMPLE_PLAN, confirm: action.kind === "install-file" };
+    },
     describe: describeFlatpakAction,
     async run(action, options) {
       const result = await play(flatpakSteps(action), options);

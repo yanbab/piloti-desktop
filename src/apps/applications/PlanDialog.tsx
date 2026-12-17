@@ -53,10 +53,8 @@ function description({ action, plan, source }: PlanRequest): string {
   }
   // A catalog install whose plan lists nothing is not "nothing to change": the plan is a
   // preview, and the install itself fetches whatever is missing.
-  if (source.catalog && action.kind === "install") {
-    return plan.changes.length > 0
-      ? _("This application requires additional platform runtimes to be downloaded.")
-      : _("This application will be installed.");
+  if (source.catalog && action.kind === "install" && plan.changes.length === 0) {
+    return _("This application will be installed.");
   }
   if (plan.changes.length === 0) return action.kind === "install-file" ? _("This file will be installed.") : _("Nothing to change.");
   if (action.kind === "update-all" && action.offline) {
@@ -112,11 +110,9 @@ export function PlanDialog({
             if (changes.length === 0) return null;
             return (
               <React.Fragment key={change}>
-                {!source.catalog && (
-                  <div className="piloti-apps-plan-group" data-change={change}>
-                    {_(label)} ({changes.length})
-                  </div>
-                )}
+                <div className="piloti-apps-plan-group" data-change={change}>
+                  {_(label)} ({changes.length})
+                </div>
                 {changes.map((c) => (
                   <div key={c.name} className="piloti-apps-plan-row">
                     <span className="piloti-apps-runtime-ref">{c.name}</span>
