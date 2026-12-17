@@ -901,7 +901,7 @@ export function ApplicationsApp({
                       ? _("Finding apps for %s…", mimeFilter.mimeType)
                       : _("Apps supporting %s", mimeFilter.mimeType)}
                   </span>
-                  <Button type="button" size="sm" variant="secondary" onClick={() => setMimeFilter(null)}>
+                  <Button type="button" variant="secondary" onClick={() => setMimeFilter(null)}>
                     {_("Show All")}
                   </Button>
                 </div>
@@ -940,7 +940,6 @@ export function ApplicationsApp({
                             <h2 className="piloti-apps-section-title">{_(section.title)}</h2>
                             <Button
                               type="button"
-                              size="sm"
                               variant="ghost"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1019,7 +1018,7 @@ function MissingNotice({
         <p className="piloti-apps-row-subtitle">{_("The applications listed here need it.")}</p>
       </div>
       {entry && (
-        <Button type="button" size="sm" disabled={Boolean(activity)} onClick={() => onInstall(entry)}>
+        <Button type="button" disabled={Boolean(activity)} onClick={() => onInstall(entry)}>
           {activity ?? _("Install")}
         </Button>
       )}

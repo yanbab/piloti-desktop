@@ -37,7 +37,7 @@
     "generate:gschemas": "bun scripts/generate-gschemas.ts",
     "generate:icons": "node scripts/generate-piloti-icons.mjs",
     "preview": "vite preview --config config/vite.config.ts",
-    "test": "bun test tests/unit tests/functional",
+    "test": "bun test --preload ./tests/helpers/setup.ts tests/unit tests/functional",
     "test:e2e": "playwright test -c config/playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src"

@@ -239,6 +239,7 @@ function webMetaProxyPlugin(): Plugin {
 }
 
 export default defineConfig({
+  root: path.resolve(ROOT, "src"),
   define: {
     __PILOTI_VERSION__: JSON.stringify(buildVersion()),
     __PILOTI_BUILD__: JSON.stringify(buildInfo()),
@@ -272,7 +273,7 @@ export default defineConfig({
     host: true,
   },
   build: {
-    outDir: "docs/demo",
+    outDir: path.resolve(ROOT, "docs/demo"),
     emptyOutDir: true,
     rolldownOptions: {
       output: {

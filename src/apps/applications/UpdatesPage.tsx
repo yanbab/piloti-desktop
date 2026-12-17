@@ -71,10 +71,10 @@ function SourceUpdates({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" disabled={working} onClick={() => onCancelOffline(state)}>
+            <Button type="button" variant="secondary" disabled={working} onClick={() => onCancelOffline(state)}>
               {_("Cancel")}
             </Button>
-            <Button type="button" size="sm" disabled={working} onClick={onRestart}>
+            <Button type="button" disabled={working} onClick={onRestart}>
               {_("Restart Now")}
             </Button>
           </div>
@@ -112,18 +112,17 @@ function SourceUpdates({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" size="sm" variant="secondary" disabled={working} onClick={() => onCheck(state)}>
+          <Button type="button" variant="secondary" disabled={working} onClick={() => onCheck(state)}>
             <RefreshCwIcon className="mr-1.5 size-3.5" />
             {_("Check")}
           </Button>
           {updates.length > 0 && source.can.offlineUpdates && !availability?.offlinePending && (
             <>
-              <Button type="button" size="sm" variant="secondary" disabled={working} onClick={() => onUpdateAll(state)}>
+              <Button type="button" variant="secondary" disabled={working} onClick={() => onUpdateAll(state)}>
                 {_("Update Now")}
               </Button>
               <Button
                 type="button"
-                size="sm"
                 disabled={working}
                 title={_("Installed before the desktop starts: nothing in use is replaced while it runs.")}
                 onClick={() => onUpdateAll(state, true)}
@@ -133,7 +132,7 @@ function SourceUpdates({
             </>
           )}
           {updates.length > 0 && !source.can.offlineUpdates && (
-            <Button type="button" size="sm" disabled={working} onClick={() => onUpdateAll(state)}>
+            <Button type="button" disabled={working} onClick={() => onUpdateAll(state)}>
               {_("Update All")}
             </Button>
           )}
@@ -179,7 +178,6 @@ function SourceUpdates({
                 </div>
                 <Button
                   type="button"
-                  size="sm"
                   variant="secondary"
                   disabled={working || Boolean(activity)}
                   onClick={(e) => {

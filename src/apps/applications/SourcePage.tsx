@@ -120,7 +120,7 @@ export function RepairNotice({ onRepair }: { onRepair: () => void }) {
         <div className="piloti-apps-row-title">{_("An installation was interrupted")}</div>
         <p className="piloti-apps-row-subtitle">{_("Nothing can be installed until it is finished.")}</p>
       </div>
-      <Button type="button" size="sm" onClick={onRepair}>
+      <Button type="button" onClick={onRepair}>
         {_("Repair")}
       </Button>
     </div>

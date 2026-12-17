@@ -53,10 +53,19 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
 
 /**
- * The wired connection, on a computer with an Ethernet port. Opens its
- * settings. Read again each time the panel opens, and while it is shown.
+ * The wired connection, on a computer with an Ethernet port. Expands to show
+ * each interface's name and IP address, with a link to Network Settings.
+ * Read again each time the panel opens, and while it is shown.
  */
-function WiredPill({ open }: { open: boolean }) {
+function WiredPill({
+  open,
+  expanded,
+  onToggle,
+}: {
+  open: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
   const piloti = usePiloti();
   const { systemServices } = useCapabilities();
   const { setControlPanelOpen, launchApp } = useWindowActions();
@@ -75,24 +84,83 @@ function WiredPill({ open }: { open: boolean }) {
   }, [open, piloti, systemServices]);
   if (!network?.wired.length) return null;
   const connected = network.wired.some((d) => d.connected);
+  const openNetworkSettings = () => {
+    setControlPanelOpen(false);
+    launchApp("settings", { payload: "network" });
+  };
   return (
-    <button
-      type="button"
-      data-slot="control-pill"
-      title={connected ? _("Connected") : _("Not connected")}
-      onClick={() => {
-        setControlPanelOpen(false);
-        launchApp("settings", { payload: "network" });
-      }}
-      className={cn(
-        "col-span-2 flex min-w-0 items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
-        connected ? "bg-ui-accent text-white" : "bg-black/6 text-ui-label dark:bg-white/8",
+    <>
+      <button
+        type="button"
+        data-slot="control-pill"
+        aria-expanded={expanded}
+        title={connected ? _("Connected") : _("Not connected")}
+        onClick={onToggle}
+        className={cn(
+          "col-span-2 flex min-w-0 items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+          connected
+            ? "bg-ui-accent text-white active:bg-white/20"
+            : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18",
+        )}
+      >
+        <CableIcon aria-hidden className="size-[18px] shrink-0" />
+        <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-ui-small opacity-80">
+          <span className="truncate">{connected ? _("Connected") : _("Not connected")}</span>
+          <SymbolicIcon
+            name="pan-end"
+            fallback={ChevronRightIcon}
+            className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
+          />
+        </span>
+      </button>
+      {expanded && (
+        <div
+          data-slot="control-card"
+          className="col-span-2 flex flex-col gap-1 rounded-[14px] bg-black/6 p-2.5 dark:bg-white/8"
+        >
+          <div className="mb-1 flex items-center justify-between px-1">
+            <span className="text-ui-small font-medium text-ui-label-secondary">
+              {_("Wired")}
+            </span>
+            <button
+              type="button"
+              onClick={openNetworkSettings}
+              className="text-ui-caption font-medium text-ui-accent active:opacity-70"
+            >
+              {_("Network Settings…")}
+            </button>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {network.wired.map((device) => (
+              <button
+                key={device.name}
+                type="button"
+                onClick={openNetworkSettings}
+                data-slot="control-row"
+                className={cn(
+                  "flex items-center justify-between gap-2 rounded-ui-control px-2.5 py-1.5 text-left text-ui-small",
+                  device.connected
+                    ? "bg-ui-accent/18 font-medium text-ui-label"
+                    : "active:bg-black/10 dark:active:bg-white/12",
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <CableIcon aria-hidden className="size-3.5 shrink-0 opacity-80" />
+                  <span className="truncate">{device.name}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 text-ui-caption text-ui-label-secondary tabular-nums">
+                  <span>{device.connected ? (device.address ?? _("Connected")) : _("Not connected")}</span>
+                  {device.connected && (
+                    <SymbolicIcon name="object-select" fallback={CheckIcon} className="size-3.5 text-ui-accent" />
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-    >
-      <CableIcon aria-hidden className="size-[18px] shrink-0" />
-      <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
-      <span className="ml-auto truncate text-ui-small opacity-80">{connected ? _("Connected") : _("Not connected")}</span>
-    </button>
+    </>
   );
 }
 
@@ -150,7 +218,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     } else setWifiPrompt(null);
   };
   const [expandedPicker, setExpandedPicker] = React.useState<
-    "wifi" | "bluetooth" | "audio" | null
+    "wired" | "wifi" | "bluetooth" | "audio" | null
   >(null);
 
   // Opening the panel reads the notifications; pickers start folded.
@@ -163,10 +231,10 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     if (!open) setExpandedPicker(null);
   }, [open]);
 
-  const togglePicker = (picker: "wifi" | "bluetooth" | "audio") => {
+  const togglePicker = (picker: "wired" | "wifi" | "bluetooth" | "audio") => {
     setExpandedPicker((prev) => {
       const next = prev === picker ? null : picker;
-      if (next !== null) {
+      if (next === "wifi" || next === "bluetooth" || next === "audio") {
         void refreshSystemBackends({ scanWifi: next === "wifi" });
       }
       return next;
@@ -398,7 +466,11 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 
       {/* Quick Settings Grid */}
       <div className="grid grid-cols-2 gap-2">
-        <WiredPill open={open} />
+        <WiredPill
+          open={open}
+          expanded={expandedPicker === "wired"}
+          onToggle={() => togglePicker("wired")}
+        />
         {/* Wi-Fi Split Pill (Toggle + Inline Network Picker) */}
         <div
           data-slot="control-pill" className={cn(

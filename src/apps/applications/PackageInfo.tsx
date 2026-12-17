@@ -137,8 +137,8 @@ export function PackageInfo({
             title={other.version ? `${other.id} ${other.version}` : other.id}
           />
         ))}
-        {details?.page && <LinkRow label={details.page.label} url={details.page.url} openUrl={openUrl} />}
         {details?.homepage && <LinkRow label={_("Website")} url={details.homepage} openUrl={openUrl} />}
+        {details?.page && <LinkRow label={details.page.label} url={details.page.url} openUrl={openUrl} />}
       </InfoPaneRows>
 
     </div>
@@ -152,14 +152,13 @@ function LinkRow({ label, url, openUrl }: { label: string; url: string; openUrl:
       value={
         <Button
           type="button"
-          size="sm"
+          size="icon"
           variant="ghost"
-          className="h-auto px-1.5 py-0.5 text-xs"
+          aria-label={label}
           title={url}
           onClick={() => openUrl(url)}
         >
-          {_("Open")}
-          <ExternalLinkIcon className="ml-1 size-3" />
+          <ExternalLinkIcon className="size-3.5" />
         </Button>
       }
     />

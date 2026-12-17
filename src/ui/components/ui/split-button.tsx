@@ -47,9 +47,9 @@ export function SplitButton({
               size={size}
               keepIcon
               aria-label={menuLabel}
-              className="rounded-l-none border-l border-white/30 px-1.5!"
+              className="w-5 rounded-l-none border-l border-white/30 px-0!"
             >
-              <ChevronDownIcon className="size-3.5" />
+              <ChevronDownIcon className="size-3" />
             </Button>
           }
         />

@@ -94,7 +94,7 @@ const PackageRow = React.memo(function PackageRow({
         onDoubleClick={(e) => e.stopPropagation()}
       >
         {activity ? (
-          <Button type="button" size="sm" variant="secondary" disabled>
+          <Button type="button" variant="secondary" disabled>
             {activity}
           </Button>
         ) : (
@@ -124,7 +124,7 @@ const PackageRow = React.memo(function PackageRow({
               </button>
             )}
             {canOpen(target) && (
-              <Button type="button" size="sm" variant="secondary" onClick={() => actions.open(target)}>
+              <Button type="button" variant="secondary" onClick={() => actions.open(target)}>
                 {_("Open")}
               </Button>
             )}
@@ -134,7 +134,6 @@ const PackageRow = React.memo(function PackageRow({
                 alternatives={alternatives}
                 sourceName={sourceName}
                 onInstall={actions.install}
-                size="sm"
               />
             )}
           </>
