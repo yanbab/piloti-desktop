@@ -239,8 +239,8 @@ the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autost
 
 ## Themes
 
-Three interface themes, set by `data-interface-theme`: Piloti (`piloti-macos.css`: compact, solid, no
-hover effects), Adwaita (`adwaita.css`: faithful to GNOME), Cupertino (`cupertino.css`). Style per
+Three interface themes, set by `data-interface-theme`: Piloti (`piloti.css`: compact, solid, no
+hover effects; translucent materials in `vibrancy.css`), Adwaita (`adwaita.css`: faithful to GNOME), Cupertino (`cupertino.css`). Style per
 theme through `data-slot`, never by editing shared classes.
 
 - **Tokens, not values.** Text `text-ui-{title,body,small,caption}` (they follow the font settings;

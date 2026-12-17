@@ -1,8 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./adwaita.css";
+@import "./vibrancy.css";
 @import "./piloti.css";
-@import "./piloti-macos.css";
 @import "./cupertino.css";
 @import "../fx/fx.css";
 @import "./components/button.css";
