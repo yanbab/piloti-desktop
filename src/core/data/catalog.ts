@@ -15,7 +15,7 @@ export interface AccentColorOption {
   label: string;
   cssVar: string;
   /** The Piloti (Cupertino UI / macOS) light value of `cssVar`, from
-   *  piloti-macos.css. Sent to apps and dynamic wallpapers. */
+   *  piloti.css. Sent to apps and dynamic wallpapers. */
   hex: string;
   /** The Adwaita (GNOME) value of `cssVar`, from adwaita.css. */
   adwaitaHex: string;

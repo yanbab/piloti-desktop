@@ -1,97 +1,492 @@
 /*
- * Piloti & Adwaita Vibrant Materials
+ * Piloti Interface Theme — macOS Ventura look, on top of Adwaita.
  *
- * Inherits all base tokens, typography, accent colors, and high-contrast
- * rules from `adwaita.css`, adding two distinct Adwaita-derived translucent
- * materials when Reduce Transparency is off (`[data-more-transparency="true"]`)
- * and High Contrast is off:
- *   1. Menus, popovers & sidebars (`--piloti-surface-menu`): subtle, high-legibility
- *      surface for reading and controls.
- *   2. Shell chrome (`--piloti-surface-chrome`): airier, more vibrant surface for
- *      the MenuBar, Dock, and Workspace Switcher.
+ * Plain and compact; no hover fills; Cupertino UI tokens and macOS system
+ * colors. Translucent menus, panels, dock and sidebars come from vibrancy.css.
  *
- * When `[data-more-transparency="false"]` or `[data-high-contrast="true"]`
- * is active, surfaces remain pure opaque Adwaita from `adwaita.css`.
+ * Every rule is scoped to `[data-interface-theme="piloti"]`, so the Adwaita
+ * interface theme keeps the GNOME look from adwaita.css untouched.
  */
 
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) {
-  /* Material 1: Menus, popovers & sidebars (subtle, high-contrast) */
-  --piloti-surface-menu: rgb(245 245 248 / 0.84);
-  --piloti-backdrop-menu: blur(18px) saturate(135%);
+/* ── Tokens from Cupertino UI (cupertino-ui.com/themes, macos.css) ───────── */
+/* Piloti's components come from Cupertino UI; these are its `--mac-*` values
+   mapped onto the `--ui-*` tokens. Redefining the named palette makes the
+   accent (`--ui-active-accent: var(--ui-green)` …), selections and status
+   colors follow macOS. Materials (menus, popovers, dock, sidebar) keep
+   Piloti's vibrant translucency from vibrancy.css. */
 
-  /* Material 2: MenuBar, Dock & Workspace Switcher (airier shell chrome) */
-  --piloti-surface-chrome: rgb(235 235 240 / 0.68);
-  --piloti-backdrop-chrome: blur(20px) saturate(160%);
+:root[data-interface-theme="piloti"] {
+  /* System colors */
+  --ui-blue: #0088ff;
+  --ui-indigo: #6155f5;
+  --ui-purple: #cb30e0;
+  --ui-pink: #ff2d55;
+  --ui-red: #ff383c;
+  --ui-destructive: var(--ui-red);
+  --ui-orange: #ff8d28;
+  --ui-yellow: #ffcc00;
+  --ui-green: #34c759;
+  --ui-mint: #00c8b3;
+  --ui-teal: #00c3d0;
+  --ui-cyan: #00c0e8;
+  --ui-gray: #8e8e93;
+  --ui-brown: #ac7f5e;
+  --ui-link: #0068da;
 
-  --ui-sidebar: var(--piloti-surface-menu);
-  --ui-overlay: var(--piloti-surface-menu);
-  --ui-material-dock: var(--piloti-surface-chrome);
-  --ui-material-dock-saturation: 160%;
-  --ui-material-blur: 18px;
+  /* Labels and fills */
+  --ui-label: rgb(0 0 0 / 0.85);
+  --ui-label-secondary: rgb(0 0 0 / 0.5);
+  --ui-label-tertiary: rgb(0 0 0 / 0.26);
+  --ui-label-quaternary: rgb(0 0 0 / 0.1);
+  --ui-label-quinary: rgb(0 0 0 / 0.05);
+  --ui-fill-primary: rgb(0 0 0 / 0.1);
+  --ui-fill-secondary: rgb(0 0 0 / 0.08);
+  --ui-fill-tertiary: rgb(0 0 0 / 0.05);
+  --ui-fill-quaternary: rgb(0 0 0 / 0.03);
+  --ui-fill-quinary: rgb(0 0 0 / 0.008);
+  --ui-control: rgb(0 0 0 / 0.08);
+  --ui-control-pressed: rgb(0 0 0 / 0.16);
+  --ui-control-disabled: rgb(0 0 0 / 0.04);
+  --ui-field: #ffffff;
+  --ui-field-border: rgb(0 0 0 / 0.08);
+  --ui-separator: rgb(0 0 0 / 0.05);
+  --ui-grid: rgb(0 0 0 / 0.1);
+  --ui-border: rgb(0 0 0 / 0.1);
+  --ui-material-border: rgb(0 0 0 / 0.1);
+
+  /* Surfaces (solid) */
+  --ui-window: #ffffff;
+  --ui-content-alternate: rgb(0 0 0 / 0.05);
+  --ui-group: #f8f8f8;
+
+  /* Control heights: nothing taller than 28px */
+  --ui-control-small: 20px;
+  --ui-control-medium: 24px;
+  --ui-control-large: 28px;
+
+  /* Radii */
+  --ui-radius-control: 5px;
+  /* Menu corners follow their items: item radius + the 5px menu padding. */
+  --ui-radius-box: calc(var(--ui-radius-control) + 5px);
+  --ui-radius-window: 16px;
+
+  /* A lighter, greyer accent for large accented areas: selected sidebar rows,
+     menu highlights, selected icons, Control Center pills and colored icons
+     (`resolveUiAccentHex` mixes the same). */
+  --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 70%, rgb(170 170 178));
 }
 
-:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) {
-  --piloti-surface-menu: rgb(42 42 46 / 0.82);
-  --piloti-backdrop-menu: blur(18px) saturate(135%);
+:root[data-interface-theme="piloti"].dark {
+  --ui-blue: #0091ff;
+  --ui-indigo: #6d7cff;
+  --ui-purple: #db34f2;
+  --ui-pink: #ff375f;
+  --ui-red: #ff4245;
+  --ui-destructive: var(--ui-red);
+  --ui-orange: #ff9230;
+  --ui-yellow: #ffd600;
+  --ui-green: #30d158;
+  --ui-mint: #00dac3;
+  --ui-teal: #00d2e0;
+  --ui-cyan: #3cd3fe;
+  --ui-gray: #98989d;
+  --ui-brown: #b78a66;
+  --ui-link: #419cff;
 
-  --piloti-surface-chrome: rgb(28 28 32 / 0.68);
-  --piloti-backdrop-chrome: blur(20px) saturate(160%);
+  --ui-label: rgb(255 255 255 / 0.85);
+  --ui-label-secondary: rgb(255 255 255 / 0.55);
+  --ui-label-tertiary: rgb(255 255 255 / 0.25);
+  --ui-label-quaternary: rgb(255 255 255 / 0.1);
+  --ui-label-quinary: rgb(255 255 255 / 0.05);
+  --ui-fill-primary: rgb(255 255 255 / 0.1);
+  --ui-fill-secondary: rgb(255 255 255 / 0.08);
+  --ui-fill-tertiary: rgb(255 255 255 / 0.05);
+  --ui-fill-quaternary: rgb(255 255 255 / 0.03);
+  --ui-fill-quinary: rgb(255 255 255 / 0.008);
+  --ui-control: rgb(255 255 255 / 0.08);
+  --ui-control-pressed: rgb(255 255 255 / 0.16);
+  --ui-control-disabled: rgb(255 255 255 / 0.04);
+  --ui-field: #1e1e1e;
+  --ui-field-border: rgb(255 255 255 / 0.04);
+  --ui-separator: rgb(255 255 255 / 0.05);
+  --ui-grid: rgb(255 255 255 / 0.1);
+  --ui-border: rgb(255 255 255 / 0.1);
+  --ui-material-border: rgb(255 255 255 / 0.15);
 
-  --ui-sidebar: var(--piloti-surface-menu);
-  --ui-overlay: var(--piloti-surface-menu);
-  --ui-material-dock: var(--piloti-surface-chrome);
-  --ui-material-dock-saturation: 160%;
-  --ui-material-blur: 18px;
-  --ui-sidebar-selection: rgb(255 255 255 / 0.14);
-  --ui-menu-highlight: rgb(255 255 255 / 0.1);
-  --ui-glass-selected: rgb(255 255 255 / 0.16);
+  --ui-window: #1e1f20;
+  --ui-content-alternate: rgb(255 255 255 / 0.05);
+  --ui-group: #252627;
 }
 
-/* A window forced dark on a light desktop (per-app Dark Mode): same dark
-   materials as above, scoped to that window. */
-:root:not([data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark {
-  --piloti-surface-menu: rgb(42 42 46 / 0.82);
-  --ui-sidebar: var(--piloti-surface-menu);
-  --ui-overlay: var(--piloti-surface-menu);
-  --ui-sidebar-selection: rgb(255 255 255 / 0.14);
-  --ui-menu-highlight: rgb(255 255 255 / 0.1);
+/* ── Settings grouped form (measured on macOS Ventura System Settings) ─── */
+/* 20px page inset, 8px group radius, 10px row inset, 36px rows; the page
+   title, section titles and row labels start 10px inside the group edge. */
+
+:root[data-interface-theme="piloti"] [data-slot="grouped-form"] {
+  --grouped-form-inset: 20px;
+  --grouped-form-radius: var(--ui-radius-control);
+  --grouped-form-row-inset: 10px;
+  /* 680px of rows (Settings opens at sidebar + 680px); wider windows
+     center the view, the headerbar title stays put. */
+  max-width: 680px;
+  margin-inline: auto;
+  padding: 12px var(--grouped-form-inset) 24px;
+  gap: 0;
 }
 
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-menu,
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-popover,
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-sidebar,
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .bg-ui-sidebar {
-  background-color: var(--piloti-surface-menu);
-  -webkit-backdrop-filter: var(--piloti-backdrop-menu);
-  backdrop-filter: var(--piloti-backdrop-menu);
+:root[data-interface-theme="piloti"].dark [data-slot="grouped-form"] {
 }
 
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-hud,
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .ui-material-dock {
-  background-color: var(--piloti-surface-chrome);
-  -webkit-backdrop-filter: var(--piloti-backdrop-chrome);
-  backdrop-filter: var(--piloti-backdrop-chrome);
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-section"] {
+  gap: 8px;
 }
 
-/* Dock reordering (dnd-kit): hide tooltips while a tile is being dragged. */
-body:has([data-dnd-kit-overlay]) [data-slot="tooltip-content"] {
-  display: none !important;
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-section"]:not(:first-child) {
+  margin-top: 24px;
 }
 
-/* Monitor: vibrant cards over the accent-tinted window. Reduced transparency
-   keeps the solid group colour. */
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"] {
-  background-color: rgb(255 255 255 / 0.55);
-  -webkit-backdrop-filter: var(--piloti-backdrop-menu);
-  backdrop-filter: var(--piloti-backdrop-menu);
+/* The page title already names the first section. */
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-section"]:first-child > [data-slot="grouped-form-section-title"] {
+  display: none;
 }
 
-:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"],
-:root:not([data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark [data-slot="monitor-widget"] {
-  background-color: rgb(255 255 255 / 0.08);
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-section-title"] {
+  padding-inline: var(--grouped-form-row-inset);
+  font-size: var(--ui-font-body);
+  font-weight: var(--piloti-font-weight-bold, 700);
 }
 
-/* Settings › Appearance › Advanced: shade every other list row. */
-:root[data-alternate-rows="true"] [data-slot="list-view"] tbody > [data-slot="list-view-row"]:nth-child(even):not([data-selected]) {
-  background-color: var(--ui-content-alternate);
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-group"] {
+  border-radius: var(--grouped-form-radius);
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-row"] {
+  position: relative;
+  padding-inline: var(--grouped-form-row-inset);
+  /* 28px controls (the max) + 4px + 4px. */
+  min-height: 36px;
+  padding-block: 4px;
+  gap: 12px;
+  border-top-width: 0;
+}
+
+/* No lines between rows, no outline around the list. Accordion rows too. */
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div,
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div > * {
+  border-width: 0;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-row"]:has([data-slot="grouped-form-row-description"]) {
+  padding-block: 6px;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-row-title"] {
+  font-size: var(--ui-font-body);
+}
+
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-row-description"] {
+  font-size: var(--ui-font-small);
+}
+
+/* Page title in the headerbar (Settings, Piloti demo…): macOS type. Its
+   left inset is measured to match the rows below (AdwSplitView). */
+:root[data-interface-theme="piloti"] [data-slot="page-title"] {
+  font-size: var(--ui-font-body);
+  font-weight: var(--piloti-font-weight-bold, 700);
+}
+
+/* Settings › Security app list rows. */
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] {
+  padding: 6px 10px;
+}
+
+/* ── Controls: nothing taller than 28px ─────────────────────────────────── */
+
+/* Switch: 36x20 track, 16px knob. */
+:root[data-interface-theme="piloti"] [data-slot="switch"] {
+  width: 36px;
+  height: 20px;
+  padding-inline: 2px;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="switch-thumb"] {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="switch-thumb"][data-checked] {
+  translate: 16px 0;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="switch-thumb"][data-checked]:dir(rtl) {
+  translate: -16px 0;
+}
+
+/* Popup button: plain text + chevrons, like the font pickers. */
+:root[data-interface-theme="piloti"] [data-slot="select-trigger"] {
+  height: 28px !important;
+  padding-inline: 10px !important;
+  border-radius: 8px !important;
+  font-size: var(--ui-font-body) !important;
+  background-color: transparent !important;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="select-trigger"][data-popup-open] {
+  background-color: rgb(0 0 0 / 0.08) !important;
+}
+
+:root[data-interface-theme="piloti"].dark [data-slot="select-trigger"][data-popup-open] {
+  background-color: rgb(255 255 255 / 0.12) !important;
+}
+
+/* Segmented control: 28px total (2px + 24px items + 2px). */
+:root[data-interface-theme="piloti"] [data-slot="segmented"] {
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="segmented-item"] {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding-block: 0;
+}
+
+/* ── Sidebar (28px items, item radius, 8px icon gap, 10px inset) ────────── */
+
+:root[data-interface-theme="piloti"] [data-slot="sidebar-nav"] {
+  gap: 4px;
+  padding-inline: 10px;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"] {
+  height: 28px;
+  padding-block: 0;
+  /* Icon centre at 23px (10px inset + 5px + 8px): under the header's ⋮. */
+  padding-inline: 5px 8px;
+  gap: 8px;
+  border-radius: var(--ui-radius-control);
+  font-size: var(--ui-font-body);
+}
+
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"]:not([data-selected]):not([data-slot="sidebar-item-group"][data-selected] *) > .ui-sidebar-icon {
+  color: var(--ui-accent);
+  opacity: 1;
+}
+
+/* Collapsed: centred in the 26px item, so icons stay where they were. */
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-compact] {
+  padding-inline: 0;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"] {
+  border-radius: var(--ui-radius-control);
+}
+
+/* ── No hover fills (macOS highlights only on press and selection) ──────── */
+
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"]:not([data-selected]):hover,
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"]:not([data-selected]):hover,
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"] [data-slot="sidebar-item"]:hover,
+:root[data-interface-theme="piloti"] button[data-slot="grouped-form-row"]:not([aria-expanded="true"]):hover,
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"]:not([aria-expanded="true"]):hover {
+  background-color: transparent;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="select-trigger"]:not([data-popup-open]):hover {
+  background-color: transparent !important;
+}
+
+/* ── Buttons: no hover effect, no colour transitions (macOS) ────────────────
+   Hover effects use the Adwaita-only `hover-fill:` variant; here buttons also
+   change state instantly instead of fading between colours. Layout and
+   transform transitions (dock, grid, switches) are left alone. */
+:root[data-interface-theme="piloti"] :is(button, [role="button"]):is(.transition-colors, .transition),
+:root[data-interface-theme="piloti"] :is(button.ui-form-row, button.ui-sidebar-item, div.ui-sidebar-item-group, button.ui-segmented-item) {
+  transition: none;
+}
+
+/* ── Menus (macOS proportions): 24px rows, 13px text, 5px padding ─ */
+/* Covers Base UI menus and hand-made ones through their ARIA roles. Item
+   corners use the list-row radius. */
+
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu="launcher"], [data-menu="control-panel"]) {
+  padding: 5px;
+}
+
+/* Menus are as wide as their widest item (no 10–12rem floor), like macOS. */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]) {
+  min-width: 0;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+  min-height: 24px;
+  padding-block: 4px;
+  padding-inline: 11px;
+  gap: 6px;
+  border-radius: var(--ui-radius-control);
+  font-size: var(--ui-font-body);
+  line-height: calc(16px * var(--piloti-font-scale, 1));
+}
+
+/* Neighbouring highlights stay apart. An open submenu puts its focus guards
+   between its row and the next. */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-base-ui-focus-guard]) + :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+  margin-top: 1px;
+}
+
+/* A check-mark column on the left only when the menu has check or radio
+   items (macOS); otherwise labels start at the item padding. */
+:root[data-interface-theme="piloti"] [role="menu"]:has([role="menuitemcheckbox"]:not(.ui-menu-check-item-end), [role="menuitemradio"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-slot$="-label"]) {
+  /* The mark ends at 21px. */
+  padding-left: 27px;
+}
+
+/* Beside items with icons, the others' text starts where theirs does (an
+   `ml-auto` icon is a submenu arrow, not an item's icon; an animated app
+   icon is an icon too). */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
+  padding-left: 33px;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has([role="menuitemcheckbox"]:not(.ui-menu-check-item-end), [role="menuitemradio"]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) [role="menuitem"]:not(:has(> :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto))) {
+  padding-left: 49px;
+}
+
+/* Check and radio items line up with the text beside them too. */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]):has(> * > :is(svg, img, [data-slot="lottie-icon"]):first-child:not(.ml-auto)) :is([role="menuitemcheckbox"], [role="menuitemradio"]) {
+  padding-left: 49px;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] [role="separator"] {
+  margin: 6px 11px;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] [data-slot="dropdown-menu-label"] {
+  padding: 5px 11px 3px;
+  font-size: var(--ui-font-small);
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] [data-slot="dropdown-menu-shortcut"] {
+  padding-left: 16px;
+  font-size: var(--ui-font-body);
+  letter-spacing: 0.08em;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-child {
+  left: 7px;
+}
+
+/* ── Accented items: menu highlight = sidebar selection (macOS) ─────────── */
+
+:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is([data-highlighted], [data-popup-open], :hover):not([data-disabled], [aria-disabled="true"], :disabled),
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-selected],
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"][data-selected],
+:root[data-interface-theme="piloti"] [data-slot="icon-label"][data-selected] {
+  background-color: var(--ui-accent-soft);
+  color: #fff;
+}
+
+:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is([data-highlighted], [data-popup-open], :hover) :is([data-slot$="-shortcut"], [data-slot$="-badge"]),
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"][data-selected] *,
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item-group"][data-selected] * {
+  color: inherit;
+}
+
+/* 16px icons in menus (the Launcher and dock stacks keep their own sizes). */
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu="launcher"], [data-menu="stack"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) > :is(svg, img) {
+  width: 16px;
+  height: 16px;
+}
+
+/* Switched-on pills are large accented areas too. */
+:root[data-interface-theme="piloti"] [data-slot="control-pill"].bg-ui-accent {
+  background-color: var(--ui-accent-soft);
+}
+
+/* ── Control panel: a menu with modules (same item rules, concentric radii) ─ */
+
+/* Modules and pills: item radius + the 5px menu inset, like menus. */
+:root[data-interface-theme="piloti"] :is([data-slot="control-card"], [data-slot="control-pill"]) {
+  border-radius: var(--ui-radius-box);
+}
+
+/* The panel wraps modules with its 12px padding. */
+:root[data-interface-theme="piloti"] [data-slot="control-panel"] {
+  border-radius: calc(var(--ui-radius-box) + 12px);
+}
+
+/* List rows (outputs, networks…) are menu items. */
+:root[data-interface-theme="piloti"] [data-slot="control-row"] {
+  min-height: 22px;
+  padding: 3px 9px;
+  border-radius: var(--ui-radius-control);
+  font-size: var(--ui-font-body);
+  line-height: calc(16px * var(--piloti-font-scale, 1));
+}
+
+:root[data-interface-theme="piloti"] [data-slot="control-row"]:is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--ui-accent-soft);
+  color: #fff;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="control-row"]:is(:hover, :focus-visible):not(:disabled) * {
+  color: inherit;
+}
+
+/* ── Dock: frames its first square icon evenly ──────────────────────────── */
+/* Square app icons fill 56/64 of their tile (4/64 margin, 4.2/64 corners).
+   Same 7px padding on every side, so the gap around the first icon is equal;
+   the dock corner = icon corner + that gap (concentric). */
+
+:root[data-interface-theme="piloti"] [data-slot="dock"] {
+  --dock-gap: calc(7px + var(--dock-size) * 0.0625);
+  --dock-radius: calc(var(--dock-size) * 0.0656 + var(--dock-gap));
+  padding: 7px !important;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="dock"][data-position="bottom"] {
+  border-radius: var(--dock-radius) var(--dock-radius) 0 0 !important;
+  /* The 1px side border counts in the gap: 6 + 1 = 7, same as the top. */
+  padding-inline: 6px !important;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="dock"][data-position="left"] {
+  border-radius: 0 var(--dock-radius) var(--dock-radius) 0 !important;
+}
+
+:root[data-interface-theme="piloti"] [data-slot="dock"][data-position="right"] {
+  border-radius: var(--dock-radius) 0 0 var(--dock-radius) !important;
+}
+
+/* ── Buttons: regular weight, like body text (macOS) ─────────────────── */
+:root[data-interface-theme="piloti"] [data-slot="button"] {
+  font-weight: var(--piloti-font-weight, 400);
+}
+
+/* ── Buttons: text only when they have a label (macOS) ─────────────────── */
+/* `data-label` is set by <Button> when it has text; `keepIcon` (Add buttons)
+   sets `data-keep-icon`. */
+:root[data-interface-theme="piloti"] [data-slot="button"][data-label]:not([data-keep-icon]) > svg {
+  display: none;
+}
+
+/* ── Dark: black hairlines around opaque headerbars, sidebars, side panes ── */
+/* `.dark` is on the root, or on one window (per-app Dark Mode). */
+
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):is(
+    [data-slot="window-titlebar"]:not(.bg-transparent)
+  ) {
+  border-bottom: 1px solid #000;
+}
+
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):is(aside.bg-ui-sidebar) {
+  border-right: 1px solid #000;
+}
+
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):is([data-slot="info-pane"] > aside) {
+  border-left: 1px solid #000;
 }
