@@ -44,7 +44,6 @@ export interface FilesHeaderProps {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
-  onRestoreAll: () => void;
   onEmptyTrash: () => void;
   viewMode: FolderView["view"];
   onViewModeChange: (view: FolderView["view"]) => void;
@@ -68,7 +67,6 @@ export function FilesHeader({
   searchQuery,
   onSearchQueryChange,
   searchInputRef,
-  onRestoreAll,
   onEmptyTrash,
   viewMode,
   onViewModeChange,
@@ -161,19 +159,9 @@ export function FilesHeader({
         />
 
         {isTrashView && (
-          <>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={isEmpty}
-              onClick={onRestoreAll}
-            >
-              {_("Restore All")}
-            </Button>
-            <Button size="sm" variant="secondary" disabled={isEmpty} onClick={onEmptyTrash}>
-              {_("Empty Trash")}
-            </Button>
-          </>
+          <Button size="sm" variant="secondary" disabled={isEmpty} onClick={onEmptyTrash}>
+            {_("Empty Trash")}
+          </Button>
         )}
         {/* Split button, as in Nautilus: the first half switches between the
             list and the grid (its icon is the view it switches to), the

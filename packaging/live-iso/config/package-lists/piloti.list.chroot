@@ -84,8 +84,10 @@ fonts-noto-color-emoji
 fonts-noto-core
 fonts-wqy-microhei
 
-# gtk-update-icon-cache, used by the Adwaita-colors hook (hooks/live/0095).
+# gtk-update-icon-cache, used by the icon themes hook (hooks/live/0095: MoreWaita, Adwaita-colors).
 libgtk-3-bin
+# Yaru icon theme (Ubuntu's), from Debian.
+yaru-theme-icon
 cups
 
 # Qt (the list is installed without recommends, so every Qt piece is named):

@@ -16,6 +16,7 @@ import {
 import type { Piloti } from "@/platform/shared/piloti";
 import { shellWindowsKey } from "@/core/ports/shell-host";
 import { toShellWindows } from "@/core/windows/shell-windows";
+import { closePopupSurface, watchPopupLayer } from "@/ui/hooks/popup-layer";
 
 type Resize = (windowId: string, patch: { size: { width: number; height: number } }) => void;
 
@@ -52,6 +53,8 @@ export function useModuleChannel(
   const resizeRef = React.useRef(resize);
   resizeRef.current = resize;
   const known = React.useRef(new Set<string>());
+  /** Module instances with a window now. */
+  const instancesRef = React.useRef<readonly string[]>([]);
   /** The size last applied, so a window the user resized stays so. */
   const sizes = React.useRef(new Map<string, string>());
   const drawn = React.useRef(new Set<string>());
@@ -69,6 +72,7 @@ export function useModuleChannel(
       if (!known.current.has(id) && !moduleState(id)) sendToModule(piloti, { to: id, type: "sync" });
     }
     known.current = new Set(modules.keys());
+    instancesRef.current = [...modules.keys()];
     if (modules.size === 0) return;
     const alone = new Set(aloneKey ? aloneKey.split(" ") : []);
 
@@ -131,6 +135,29 @@ export function useModuleChannel(
   actionsRef.current = actions;
   const pilotiRef = React.useRef(piloti);
   pilotiRef.current = piloti;
+  // One menu or popup on screen, whichever document draws it: a module's
+  // closes when the shell opens one, the shell's and the other modules' when a
+  // module does.
+  React.useEffect(() => {
+    const closeIn = (except?: string) => {
+      for (const id of instancesRef.current) {
+        if (id !== except) sendToModule(pilotiRef.current, { to: id, type: "close-popups" });
+      }
+    };
+    const stopWatching = watchPopupLayer((open) => {
+      if (open) closeIn();
+    });
+    const stopHearing = onModuleRequest((id, request) => {
+      if (request.do !== "popup-opened") return;
+      closePopupSurface();
+      closeIn(id);
+    });
+    return () => {
+      stopWatching();
+      stopHearing();
+    };
+  }, []);
+
   React.useEffect(
     () =>
       onModuleRequest((id, request) => {

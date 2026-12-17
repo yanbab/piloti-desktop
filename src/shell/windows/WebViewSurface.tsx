@@ -154,6 +154,7 @@ import {
   startDownloadsBridge,
 } from "@/shell/windows/browser-downloads";
 import { DownloadState } from "@domicile-desktop/sdk/desktop/downloads";
+import { flatpakRefAppId, storeLink } from "@/core/apps/app-link";
 
 const toolbarButton = headerButtonClass;
 
@@ -398,15 +399,25 @@ export function WebViewSurface({
   React.useEffect(() => {
     if (!compositor) return;
     startDownloadsBridge(piloti, {
-      onFinished: (d) =>
+      onFinished: (d) => {
+        // flathub.org's Install button downloads a `.flatpakref`: App Market
+        // opens on that app, ready to install.
+        if (d.state === DownloadState.Complete && /\.flatpakref$/i.test(d.path)) {
+          void piloti.vfs.readText(d.path).then((text) => {
+            const id = text ? flatpakRefAppId(text) : null;
+            launchApp("applications", { payload: id ? storeLink(id) : `install:flatpak:${d.path}` });
+          });
+          return;
+        }
         pushNotification({
           appName: _("Browser"),
           summary: d.state === DownloadState.Complete ? _("Download Complete") : _("Download Failed"),
           body: downloadFileName(d.path),
           ...(d.state === DownloadState.Failed ? { urgency: "critical" as const } : {}),
-        }),
+        });
+      },
     });
-  }, [compositor, piloti, pushNotification]);
+  }, [compositor, launchApp, piloti, pushNotification]);
 
   // The engine draws no file dialog: a download saves straight to the
   // download folder under a free name; an upload gets the shell's chooser.

@@ -51,6 +51,18 @@ export function watchPopupLayer(listener: (open: boolean) => void): () => void {
   return () => void layerListeners.delete(listener);
 }
 
+/**
+ * Closes the surface on the layer, if any: a menu opened in another document
+ * (an app module, the shell) takes the screen's one place.
+ */
+export function closePopupSurface(): void {
+  const previous = current;
+  if (!previous) return;
+  current = null;
+  previous.close();
+  notifyLayer();
+}
+
 /** Whether a surface currently holds the popup layer (for tests/diagnostics). */
 export function hasOpenPopupSurface(): boolean {
   return current !== null;

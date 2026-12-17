@@ -146,13 +146,14 @@ slower, until it is ready:
 | `open` | open a file or folder, with the default app or a chosen one |
 | `drag-window` | its titlebar moves the window |
 | `window-action` | `new-window`, `new-tab`, `zoom` |
+| `popup-opened` | a menu opened in the module: the shell closes its own and the other modules' |
 
 The demo's iframe adds `watch-windows`, `watch-settings` and `update-settings`.
 
 Shell → module is the signal `org.piloti.Shell.Message` (JSON, `to` names the module): `open` (to the
 window waiting in advance), `sync` (send the state again), `action` (a menu action), `overlay`
 (whether the shell draws its controls over the titlebar), `windows` (at most every 250 ms), `reply`,
-`drag`.
+`drag`, `close-popups` (a menu opened elsewhere: one popup on screen across all documents).
 
 **Drags.** Every icon drag (Desktop, Folders, folder views) is a native HTML5 drag: Chromium (the
 compositor) paints the drag image from the item's real pixels and moves it over every page, so the

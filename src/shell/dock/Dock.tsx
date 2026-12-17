@@ -74,6 +74,7 @@ export const Dock = React.memo(function Dock() {
         browserWindowId: w.browserWindowId,
         iconName: w.iconName,
         iconUrl: w.iconUrl,
+        payload: w.payload,
       })),
       focusedWindowId: wm.focusedWindowId,
       launchingApps: wm.launchingApps,
@@ -130,6 +131,15 @@ export const Dock = React.memo(function Dock() {
   const [contextTarget, setContextTarget] = React.useState<
     { kind: "dock" } | { kind: "trash" } | { kind: "drive"; id: string } | { kind: "app"; appId: string } | { kind: "folder"; path: string }
   >({ kind: "dock" });
+  const [contextMenuOpen, setContextMenuOpen] = React.useState(false);
+  // Folders and the trash stay closed on hover: they open while their menu or a
+  // window on them is open (the folder a Folders window was opened on).
+  const windowOpenOn = (path: string) =>
+    windows.some((w) => w.appId === "nautilus" && !w.minimized && w.payload === path);
+  const menuOpenOn = (kind: "trash" | "folder", path?: string) =>
+    contextMenuOpen &&
+    contextTarget.kind === kind &&
+    (kind === "trash" || (contextTarget.kind === "folder" && contextTarget.path === path));
   const { drives, mount: mountDrive, eject: ejectDrive } = useDrives(pushNotification);
   const xdgBadgeCounts = useXdgAppBadgeCounts();
   const xdgProgress = useXdgAppProgress();
@@ -537,7 +547,7 @@ export const Dock = React.memo(function Dock() {
       strategy={isVerticalDock ? verticalListSortingStrategy : horizontalListSortingStrategy}
     >
     <div className={dockWrapperClass}>
-      <ContextMenu>
+      <ContextMenu onOpenChange={setContextMenuOpen}>
         <ContextMenuTrigger
           onContextMenuCapture={handleDockContextCapture}
           render={
@@ -784,7 +794,8 @@ export const Dock = React.memo(function Dock() {
                     <AppSquircleIcon
                       iconUrl={getAppIconUrl("folder")}
                       iconName="folder"
-                      open={stackOpen}
+                      open={stackOpen || menuOpenOn("folder", folderPath) || windowOpenOn(folderPath)}
+                      animateOnHover={false}
                       className="size-full"
                     />
                   </DockItem>
@@ -818,7 +829,8 @@ export const Dock = React.memo(function Dock() {
               iconUrl={getAppIconUrl(
                 trashEmpty ? "__user_trash__" : "__user_trash_full__"
               )}
-              open={false}
+              open={menuOpenOn("trash") || windowOpenOn(WEB_VFS_TRASH)}
+              animateOnHover={false}
               overflowing
               className="size-full"
             />

@@ -51,7 +51,7 @@ function OverviewWorkspacesBar({
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        transition: slideTransition("transform", "opacity"),
+        transition: slideTransition("translate", "opacity"),
       }}
       className={cn(
         "relative flex w-full shrink-0 items-center justify-center px-6 pt-[42px] pb-3 ui-material-hud",
@@ -313,8 +313,9 @@ function WorkspaceOverview() {
       tabIndex={-1}
       onClick={() => setOverviewOpen(false)}
       className={cn(
-        "fixed inset-0 z-[90] flex flex-col overflow-hidden outline-none transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)] animate-in fade-in motion-reduce:animate-none",
-        !overviewOpen && "pointer-events-none opacity-0",
+        // Only the cards fade (below): the workspaces strip slides in and out on its own, as the Dock does.
+        "fixed inset-0 z-[90] flex flex-col overflow-hidden outline-none",
+        !overviewOpen && "pointer-events-none",
       )}
     >
       <OverviewWorkspacesBar
@@ -325,7 +326,12 @@ function WorkspaceOverview() {
       />
 
       {/* Transparent interactive hit overlays aligned with scaled real windows */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div
+        className={cn(
+          "relative min-h-0 flex-1 overflow-hidden transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)] animate-in fade-in motion-reduce:animate-none",
+          !overviewOpen && "opacity-0",
+        )}
+      >
         {activeWindows.map((win, cardIdx) => {
           const layout = layouts.get(win.id);
           if (!layout) return null;

@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+"""Live system only, run by launch-installer as the live user while Calamares is open.
+
+Calamares' keyboard step sets the live user's GNOME input sources
+(keyboard.conf: configure.gnome), but the compositor reads its keymaps from
+~/.config/piloti/domicile.json. Follow the input sources there, so the layout
+picked in the installer is the one typed in the installer (user name, password).
+The compositor watches the file and applies an edit at once.
+"""
+import ast
+import json
+import os
+import signal
+import subprocess
+import sys
+
+CONFIG = os.path.expanduser("~/.config/piloti/domicile.json")
+SCHEMA = "org.gnome.desktop.input-sources"
+
+
+def gsettings_value(raw: str):
+    raw = raw.strip()
+    if raw.startswith("@"):  # typed empty value: "@a(ss) []"
+        raw = raw.split(" ", 1)[1] if " " in raw else "[]"
+    try:
+        return ast.literal_eval(raw)
+    except (ValueError, SyntaxError):
+        return None
+
+
+def read_options() -> list:
+    try:
+        out = subprocess.run(["gsettings", "get", SCHEMA, "xkb-options"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    value = gsettings_value(out)
+    return [o for o in value if isinstance(o, str)] if isinstance(value, list) else []
+
+
+def apply(sources) -> None:
+    keymaps = []
+    names = set()
+    options = read_options()
+    for item in sources if isinstance(sources, list) else []:
+        if not (isinstance(item, tuple) and len(item) == 2 and item[0] == "xkb"):
+            continue
+        layout, _, variant = str(item[1]).partition("+")
+        if not layout:
+            continue
+        name = f"{layout}-{variant}" if variant else layout
+        if name in names:
+            continue
+        names.add(name)
+        km = {"name": name, "xkb_layout": layout}
+        if variant:
+            km["xkb_variant"] = variant
+        if options:
+            km["xkb_options"] = options
+        keymaps.append(km)
+    if not keymaps:
+        return
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            root = json.load(f)
+        if not isinstance(root, dict):
+            root = {}
+    except FileNotFoundError:
+        root = {}
+    except (OSError, ValueError) as error:
+        print(f"follow-input-sources: {CONFIG} not read: {error}", file=sys.stderr)
+        return
+    inp = root.get("input") if isinstance(root.get("input"), dict) else {}
+    keyboard = inp.get("keyboard") if isinstance(inp.get("keyboard"), dict) else {}
+    keyboard = {k: v for k, v in keyboard.items() if not k.startswith("xkb_")}
+    if keyboard.get("keymaps") == keymaps:
+        return
+    keyboard["keymaps"] = keymaps
+    root["input"] = {**inp, "keyboard": keyboard}
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    tmp = CONFIG + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(root, indent=2) + "\n")
+    os.replace(tmp, CONFIG)
+    print(f"follow-input-sources: keymaps {[k['name'] for k in keymaps]}", file=sys.stderr)
+
+
+def main() -> None:
+    proc = subprocess.Popen(["gsettings", "monitor", SCHEMA, "sources"], stdout=subprocess.PIPE, text=True)
+    assert proc.stdout
+    signal.signal(signal.SIGTERM, lambda *_: (proc.terminate(), sys.exit(0)))
+    for line in proc.stdout:
+        _, _, value = line.partition(":")
+        apply(gsettings_value(value))
+
+
+if __name__ == "__main__":
+    main()

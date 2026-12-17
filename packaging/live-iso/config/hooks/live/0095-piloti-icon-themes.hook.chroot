@@ -1,0 +1,54 @@
+#!/bin/sh
+# Runs inside the image while it is built: installs icon themes Debian does not
+# package, system-wide, so the live system and the installed one have them:
+#   - MoreWaita (https://github.com/somepaulo/MoreWaita, GPL-3.0): Adwaita-style
+#     icons for many more apps;
+#   - Adwaita-colors (https://github.com/dpejoh/Adwaita-colors, GPL-3.0): the
+#     Adwaita accent variants (Adwaita-blue, -teal, -brown...), recolored from
+#     the adwaita-icon-theme installed here, so no icon copy is committed;
+#   - MoreWaita-colors: Adwaita-colors' morewaita.sh makes those variants
+#     inherit MoreWaita.
+# Yaru is a Debian package (yaru-theme-icon, in package-lists/piloti.list.chroot).
+# Same pinned tags as scripts/build-icon-debs.mjs.
+# Never fails the image: a theme that cannot be fetched is left out.
+set -u
+# The upstream scripts read $HOME (set -u): a hook may run without it.
+export HOME="${HOME:-/root}"
+MOREWAITA_REF=v50.1
+ADWAITA_COLORS_REF=v2.6
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fetch() { # repo ref dir
+  mkdir -p "$3" &&
+    curl -fsSL "https://github.com/$1/archive/refs/tags/$2.tar.gz" | tar -xz -C "$3" --strip-components=1
+}
+
+morewaita=no
+# install.sh ends with xdg-desktop-menu, which the image may not have: judge by the files.
+if fetch somepaulo/MoreWaita "$MOREWAITA_REF" "$work/morewaita" &&
+   { ( cd "$work/morewaita" && THEMEDIR=/usr/share/icons/MoreWaita/ bash ./install.sh >/dev/null 2>&1 ); \
+     [ -f /usr/share/icons/MoreWaita/index.theme ]; }; then
+  morewaita=yes
+  echo "icon themes: MoreWaita $MOREWAITA_REF"
+else
+  echo "WARNING: MoreWaita $MOREWAITA_REF could not be installed" >&2
+fi
+
+if fetch dpejoh/Adwaita-colors "$ADWAITA_COLORS_REF" "$work/adwaita-colors" &&
+   [ -d /usr/share/icons/Adwaita ] &&
+   ( cd "$work/adwaita-colors" && bash ./setup -i -g ); then
+  ls -d /usr/share/icons/Adwaita-* | sed 's/^/adwaita-colors: /'
+  if [ "$morewaita" = yes ] && ( cd "$work/adwaita-colors" && bash ./morewaita.sh ); then
+    echo "icon themes: MoreWaita-colors"
+  else
+    echo "WARNING: MoreWaita-colors not made" >&2
+  fi
+else
+  echo "WARNING: Adwaita-colors $ADWAITA_COLORS_REF could not be installed; keeping plain Adwaita" >&2
+fi
+
+for theme in /usr/share/icons/MoreWaita /usr/share/icons/Adwaita-*; do
+  [ -f "$theme/index.theme" ] && gtk-update-icon-cache -q -f -t "$theme" 2>/dev/null || true
+done
+exit 0

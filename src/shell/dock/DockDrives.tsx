@@ -72,7 +72,7 @@ export function DockDrives({
       }}
       onClick={(e) => onOpen(drive, e.currentTarget as HTMLElement)}
     >
-      <AppSquircleIcon iconUrl={iconUrl(drive)} animateOnHover playNonce={plays} className="size-full" />
+      <AppSquircleIcon iconUrl={iconUrl(drive)} animateOnHover={false} playNonce={plays} className="size-full" />
     </DockItem>
   ));
 }

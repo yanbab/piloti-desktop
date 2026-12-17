@@ -376,12 +376,6 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
           if (!dest) return;
           launchApp("nautilus", { payload: `reveal:${dest}`, forceNew: true });
         }}
-        onOpenInNewWindow={(target) =>
-          launchApp("nautilus", { payload: target.path, forceNew: true })
-        }
-        onOpenInTerminal={(target) =>
-          launchApp("terminal", { payload: target.path, forceNew: true })
-        }
         onRun={(target) =>
           launchApp("terminal", { payload: `run:${target.path}`, forceNew: true })
         }

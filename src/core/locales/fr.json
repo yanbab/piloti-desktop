@@ -1902,5 +1902,11 @@
   "Force Quit": "Forcer à quitter",
   "Force Quit…": "Forcer à quitter…",
   "Quit": "Quitter",
-  "Reopen Window": "Rouvrir la fenêtre"
+  "Reopen Window": "Rouvrir la fenêtre",
+  "Access": "Accès",
+  "Owner": "Propriétaire",
+  "Read & Write": "Lecture et écriture",
+  "Read Only": "Lecture seule",
+  "Write Only": "Écriture seule",
+  "No Access": "Aucun accès"
 }

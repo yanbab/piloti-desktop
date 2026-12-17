@@ -111,7 +111,7 @@ function GlobalTitleTooltip() {
     };
 
     const onPointerOver = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType === "touch") return;
       const target = e.target as Element | null;
       const el = target?.closest?.("[title], [data-piloti-title]") as HTMLElement | null;
       if (!el) {

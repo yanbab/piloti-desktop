@@ -1900,5 +1900,11 @@
   "Unsaved changes in its windows will be lost.": "Se perderán los cambios sin guardar de sus ventanas.",
   "Force Quit": "Forzar cierre",
   "Force Quit…": "Forzar cierre…",
-  "Quit": "Salir"
+  "Quit": "Salir",
+  "Access": "Acceso",
+  "Owner": "Propietario",
+  "Read & Write": "Lectura y escritura",
+  "Read Only": "Solo lectura",
+  "Write Only": "Solo escritura",
+  "No Access": "Sin acceso"
 }

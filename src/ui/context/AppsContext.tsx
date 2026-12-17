@@ -43,6 +43,7 @@ import {
 import {
   buildXdgIconThemeIndex,
   iconThemeChain,
+  lookupOwnAppIconPath,
   loadCachedXdgIconThemeIndex,
   loadXdgIconDataUrl,
   lookupXdgIconPath,
@@ -223,7 +224,7 @@ async function resolveThemedIconUrl(
 
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
-const ICON_CACHE_VERSION = 6;
+const ICON_CACHE_VERSION = 8;
 
 interface DockIconsCachePayload {
   v?: number;
@@ -583,11 +584,12 @@ export function useAppsValue(
 
           await Promise.all([
             ...prioritizedCatalog.map(async (app) => {
-              const url = await resolveThemedIconUrl(
-                hostFiles(piloti),
-                iconIndex,
-                app.xdgIcons ?? [app.id]
-              );
+              const candidates = app.xdgIcons ?? [app.id];
+              // The built-in apps' own drawings, in any icon theme.
+              const own = app.builtinComponent ? lookupOwnAppIconPath(iconIndex, candidates) : undefined;
+              const url = own
+                ? await loadThemedIconUrl(hostFiles(piloti), iconIndex, own)
+                : await resolveThemedIconUrl(hostFiles(piloti), iconIndex, candidates);
               if (url) essentialIcons[app.id] = url;
             }),
             ...customPinnedIds.map(async (pinnedId) => {

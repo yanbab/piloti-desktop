@@ -1,4 +1,5 @@
-/** One dot per workspace, in the middle of the bar; opens the Overview. */
+/** One dot per workspace, in the middle of the bar; opens the Overview, scrolls between workspaces. */
+import * as React from "react";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 
@@ -8,11 +9,51 @@ interface WorkspaceDotsProps {
   windows: readonly { workspace: number }[];
   overviewOpen: boolean;
   onToggle: () => void;
+  /** The previous (-1) or next (1) workspace. */
+  onSwitch: (delta: -1 | 1) => void;
 }
 
-export function WorkspaceDots({ workspaceCount, activeWorkspace, windows, overviewOpen, onToggle }: WorkspaceDotsProps) {
+/** Wheel distance that counts as one step; a touchpad sends many small ones. */
+const WHEEL_STEP = 40;
+/** After a step, the rest of the same flick is ignored for this long. */
+const WHEEL_PAUSE_MS = 250;
+
+export function WorkspaceDots({ workspaceCount, activeWorkspace, windows, overviewOpen, onToggle, onSwitch }: WorkspaceDotsProps) {
+  const ref = React.useRef<HTMLButtonElement | null>(null);
+  const onSwitchRef = React.useRef(onSwitch);
+  onSwitchRef.current = onSwitch;
+
+  // Down or right: the next workspace; up or left: the previous one. Not
+  // passive, so the page under the bar does not scroll too.
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let sum = 0;
+    let pausedUntil = 0;
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? delta * 400 : delta;
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => (sum = 0), WHEEL_PAUSE_MS);
+      if (performance.now() < pausedUntil) return;
+      sum += px;
+      if (Math.abs(sum) < WHEEL_STEP) return;
+      onSwitchRef.current(sum > 0 ? 1 : -1);
+      sum = 0;
+      pausedUntil = performance.now() + WHEEL_PAUSE_MS;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      clearTimeout(resetTimer);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+
   return (
     <button
+        ref={ref}
         type="button"
         data-menubar-nav="workspace"
         aria-label={_("Toggle Overview")}

@@ -36,6 +36,7 @@ import type { Vfs } from "@/core/ports/vfs";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
 import { windowShortcutAction } from "@/core/windows/window-shortcuts";
+import { closePopupSurface, watchPopupLayer } from "@/ui/hooks/popup-layer";
 
 export type ModuleRuntime = Awaited<ReturnType<typeof createAppModuleHost>> & {
   files: ModuleFiles;
@@ -185,6 +186,11 @@ export function mountModuleApp(
           });
         }
         setOverlay({ visible, layout: settings.windowButtonLayout, menu: Boolean(settings.showWindowMenu) });
+        // One menu on screen: the shell's, or one module's (`popup-layer.ts`).
+        watchPopupLayer((open) => {
+          if (open) module.request({ do: "popup-opened" });
+        });
+        module.onClosePopups(closePopupSurface);
         module.desktop.watch((next) => {
           applyLook((settings = next), files);
           setAppScopes(next.appScopes);

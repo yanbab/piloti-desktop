@@ -9,7 +9,7 @@ import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { NicePathLabel } from "@/ui/components/elements/NicePathLabel";
 import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, InfoPaneSection, useInfoPane } from "@/ui/components/ui/info-pane";
 import { InfoPaneFilePreview } from "@/apps/files/info-previews";
-import { InfoPanePermissions } from "@/ui/components/ui/info-pane-permissions";
+import { hasPermission } from "@/core/files/permissions";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
 import { type IconGridItem } from "@/core/files/desktop-icons";
@@ -249,6 +249,19 @@ export function FilesInfoPane({
           Boolean(inspectedItem.accessCount) && (
             <InfoPaneRow label={_("Opens")} value={inspectedItem.accessCount} />
           )}
+        {/* What the user may do with it, read only: changing it here could
+            lock the user out of a folder (Permissions was editable). */}
+        {inspectedInfo && !isTrashView && !isVirtualView && (
+          <>
+            <InfoPaneRow label={_("Access")} value={accessLabel(inspectedInfo)} />
+            {!inspectedInfo.ownedByUser && (
+              <InfoPaneRow
+                label={_("Owner")}
+                value={inspectedInfo.owner === "root" ? _("System") : inspectedInfo.owner}
+              />
+            )}
+          </>
+        )}
       </InfoPaneRows>
       {inspectedPath &&
         !isTrashView &&
@@ -264,7 +277,7 @@ export function FilesInfoPane({
         )}
       {inspectedPath && !isTrashView && (
         <InfoPaneSection title={_("Tags")}>
-          <div className="flex flex-wrap gap-1 px-2.5">
+          <div className="ui-info-tags">
             {emblemOrder.map((emblem) => {
               const meta = EMBLEM_META[emblem];
               const active = inspectedEmblems.includes(emblem);
@@ -285,20 +298,9 @@ export function FilesInfoPane({
                     toggleEmblem(inspectedPath, emblem);
                     reloadDir();
                   }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-ui-small font-medium transition-colors active:bg-[color-mix(in_srgb,currentColor_22%,transparent)]",
-                    meta.colorClass,
-                    active
-                      ? "border-current/45 bg-[color-mix(in_srgb,currentColor_14%,transparent)] hover-fill:bg-[color-mix(in_srgb,currentColor_22%,transparent)]"
-                      : "border-ui-separator opacity-75 hover:opacity-100 hover-fill:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-                  )}
+                  className={cn("ui-info-tag", meta.colorClass)}
                 >
-                  <Icon
-                    className={cn(
-                      "size-3.5",
-                      emblem === "favorite" && active && "fill-current"
-                    )}
-                  />
+                  <Icon className={cn(emblem === "favorite" && active && "fill-current")} />
                   {_(meta.label)}
                 </button>
               );
@@ -306,12 +308,14 @@ export function FilesInfoPane({
           </div>
         </InfoPaneSection>
       )}
-      {inspectedPath && !isTrashView && !isVirtualView && (
-        <InfoPanePermissions
-          path={inspectedPath}
-          isFolder={!inspectedItem || inspectedItem.kind === "directory"}
-        />
-      )}
     </InfoPane>
   );
+}
+
+/** "Read & Write", "Read Only" or "No Access", for the signed-in user. */
+function accessLabel(info: { mode: number; ownedByUser: boolean }): string {
+  const who = info.ownedByUser ? "owner" : "others";
+  const read = hasPermission(info.mode, who, "read");
+  const write = hasPermission(info.mode, who, "write");
+  return read && write ? _("Read & Write") : read ? _("Read Only") : write ? _("Write Only") : _("No Access");
 }

@@ -59,6 +59,14 @@ SCOPE=""
 if command -v systemd-run >/dev/null 2>&1 && [ -f /etc/systemd/system/installer.slice ]; then
   SCOPE="systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer"
 fi
+# Keyboard: Calamares' keyboard step sets this user's GNOME input sources
+# (keyboard.conf: configure.gnome); follow them into the compositor's keymaps
+# while it runs, so the layout picked applies in the installer at once.
+FOLLOW=""
+if [ -x /usr/lib/piloti-image/follow-input-sources ]; then
+  /usr/lib/piloti-image/follow-input-sources >>"$LOG" 2>&1 &
+  FOLLOW=$!
+fi
 sudo $SCOPE env \
   XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
   WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
@@ -72,3 +80,5 @@ sudo $SCOPE env \
   GDK_DEBUG=no-portals \
   QT_LOGGING_RULES="*.debug=false;*.info=false;*.warning=false;qt.qpa.*=false" \
   calamares 2>&1 | grep --line-buffered -vE '^(qt\.|Qt: |QStandardPaths|QPainter|QFont|QObject::|QSocketNotifier|Gtk-|libEGL|QML |.*QStyleSheetStyle)' >>"$LOG"
+[ -n "$FOLLOW" ] && kill "$FOLLOW" 2>/dev/null
+exit 0
