@@ -36,7 +36,6 @@ import {
   DRAG_THRESHOLD,
   dragFlyBackAnimation,
   dragShuffleTransition,
-  liftGhost,
 } from "@/ui/fx/drag-feedback";
 import { cn } from "@/core/util/utils";
 import { onShellEvent } from "@/core/windows/shell-events";
@@ -310,9 +309,6 @@ export function AdwSplitView({
       activationConstraint: { distance: DRAG_THRESHOLD },
     }),
   );
-  const liftOverlayRef = React.useCallback((el: HTMLDivElement | null) => {
-    if (el) liftGhost(el);
-  }, []);
 
   const onCompactChangeRef = React.useRef(onCompactChange);
   onCompactChangeRef.current = onCompactChange;
@@ -670,7 +666,6 @@ export function AdwSplitView({
                         {overlayItem && dragOverlay ? (
                           <div
                             data-dnd-kit-overlay=""
-                            ref={liftOverlayRef}
                             style={{
                               width: dragOverlay.width,
                               height: dragOverlay.height,

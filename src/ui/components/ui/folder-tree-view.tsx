@@ -42,17 +42,12 @@ import { parentPath } from "@/core/ports/vfs";
 import type { IconGridItem } from "@/core/files/desktop-icons";
 import {
   DRAG_DURATION,
-  DRAG_EASE_FLY_BACK,
   DRAG_EASE_SETTLE,
 } from "@/ui/fx/drag-feedback";
 import { startPointerDrag } from "@/ui/dnd/pointer-drag";
-import { buildDragImage, flyDragImageBack } from "@/ui/dnd/drag-ghost";
-import { carriesItems, dropEffectOf, writeDraggedItems } from "@/ui/dnd/native-items";
+import { useItemDragSource } from "@/ui/dnd/item-drag-source";
 import { topmostItems, type FolderTreeNode } from "@/core/files/folder-tree";
 import {
-  broadcastItemDrag,
-  dragPayload,
-  endItemDragBroadcast,
   resolveTopDropTarget,
   routeItemDrop,
 } from "@/ui/dnd/item-drop";
@@ -152,8 +147,8 @@ export interface FolderTreeViewProps {
 
 /**
  * Folders' list view: a tree. TanStack Table holds the rows and their depth,
- * TanStack Virtual renders the visible ones, dnd-kit drags them with the same
- * feedback and drop targets as the icon grids.
+ * TanStack Virtual renders the visible ones, and they drag as the icon grids' do
+ * (`item-drag-source.ts`).
  */
 export function FolderTreeView({
   tree,
@@ -295,91 +290,16 @@ export function FolderTreeView({
   }, [revealPending, revealing]);
 
   // ── Drag and drop ──
-  // Rows drag as the engine drags anything (HTML5): it paints the image.
-  const [drag, setDrag] = React.useState<{ id: string; items: IconGridItem[] } | null>(null);
   const [dropPath, setDropPath] = React.useState<string | null>(null);
   const pendingDragRef = React.useRef<IconGridItem[]>([]);
-  const pointerRef = React.useRef({ x: 0, y: 0, copy: false });
-  const suppressClickRef = React.useRef(false);
   const nameCells = React.useRef(new Map<string, HTMLElement>());
   const rowNodes = React.useRef(new Map<string, HTMLElement>());
 
-  // While dragging a row, anywhere in this page: tell the Dock and other
-  // views where the pointer is, and drop where it is released.
-  const dragRef = React.useRef(drag);
-  dragRef.current = drag;
-  const endDragRef = React.useRef<(commit: boolean) => void>(() => {});
-  React.useEffect(() => {
-    let frame = 0;
-    const own = (e: DragEvent) => Boolean(dragRef.current) && carriesItems(e.dataTransfer);
-    const onOver = (e: DragEvent) => {
-      if (!own(e)) return;
-      e.preventDefault();
-      pointerRef.current = { x: e.clientX, y: e.clientY, copy: dropEffectOf(e) === "copy" };
-      e.dataTransfer!.dropEffect = pointerRef.current.copy ? "copy" : "move";
-      frame ||= requestAnimationFrame(() => {
-        frame = 0;
-        const cur = dragRef.current;
-        const primary = cur?.items.find((i) => i.id === cur.id) ?? cur?.items[0];
-        if (cur && primary) broadcastItemDrag(primary, cur.items, pointerRef.current.x, pointerRef.current.y);
-      });
-    };
-    const onDrop = (e: DragEvent) => {
-      if (!own(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      pointerRef.current = { x: e.clientX, y: e.clientY, copy: dropEffectOf(e) === "copy" };
-      endDragRef.current(true);
-    };
-    window.addEventListener("dragenter", onOver, true);
-    window.addEventListener("dragover", onOver, true);
-    window.addEventListener("drop", onDrop, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("dragenter", onOver, true);
-      window.removeEventListener("dragover", onOver, true);
-      window.removeEventListener("drop", onDrop, true);
-    };
-  }, []);
-
-  const cancelImageRef = React.useRef<HTMLElement | null>(null);
-  const startPointRef = React.useRef({ x: 0, y: 0 });
-
-  /** A native drag of this row (and the selection with it) starts. */
-  const startRowDrag = (id: string, e: React.DragEvent<HTMLElement>) => {
-    const items = pendingDragRef.current;
-    const payload = dragPayload(items);
-    if (payload.paths.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    writeDraggedItems(e.dataTransfer, payload);
-    const imageOf = () =>
-      buildDragImage({
-        ids: items.map((i) => i.id),
-        primaryId: id,
-        nodeOf: (rowId) => nameCells.current.get(rowId),
-        pointer: { x: e.clientX, y: e.clientY },
-        extra: "color:var(--ui-label)",
-      });
-    const image = imageOf();
-    if (image) {
-      document.body.appendChild(image.element);
-      e.dataTransfer.setDragImage(image.element, image.hotspot.x, image.hotspot.y);
-      requestAnimationFrame(() => image.element.remove());
-    }
-    // A second copy, to fly back if the drag is given up.
-    cancelImageRef.current = image ? (imageOf()?.element ?? null) : null;
-    startPointRef.current = { x: e.clientX, y: e.clientY };
-    suppressClickRef.current = true;
-    const started = { id, items };
-    pointerRef.current = { x: e.clientX, y: e.clientY, copy: false };
-    dragRef.current = started;
-    // Faded only after the engine took the image.
-    requestAnimationFrame(() => {
-      if (dragRef.current === started) setDrag(started);
-    });
-  };
+  const { drag, onDragStart } = useItemDragSource({
+    nodeOf: (id) => nameCells.current.get(id),
+    imageStyle: "color:var(--ui-label)",
+    onDrop: ({ primary, items }, point) => void routeItemDrop(primary, items, point, { onDropItems }),
+  });
 
   // The folder under any dragged item (from here or elsewhere) lights up.
   React.useEffect(() => {
@@ -430,23 +350,11 @@ export function FolderTreeView({
     return onShellEvent("piloti:folder-drop-anim", onFolderDrop);
   }, []);
 
-  const endDrag = (commit: boolean) => {
-    const current = dragRef.current;
-    dragRef.current = null;
-    setDrag(null);
-    endItemDragBroadcast();
-    window.setTimeout(() => (suppressClickRef.current = false), 0);
-    const primary = current?.items.find((i) => i.id === current.id) ?? current?.items[0];
-    if (!commit || !current || !primary) return;
-    routeItemDrop(primary, current.items, pointerRef.current, { onDropItems });
-  };
-  endDragRef.current = endDrag;
-
   // ── Rendering only what is on screen ──
   const rowHeight = Math.max(28, iconSize + 10);
   // These rows stay mounted when scrolled away: focus, a half-typed name, the
   // row in hand.
-  const pinned = [cursorId, renamingId, drag?.id ?? null]
+  const pinned = [cursorId, renamingId, drag?.primary.id ?? null]
     .map((id) => (id === null ? undefined : indexById.get(id)))
     .filter((i): i is number => i !== undefined);
   const virtualizer = useVirtualizer({
@@ -911,15 +819,7 @@ export function FolderTreeView({
             return (
               <TreeRow
                 key={row.id}
-                onDragStart={(e) => startRowDrag(row.id, e)}
-                onDragEnd={(e) => {
-                  // Given up (Escape, a refused drop): the names fly back.
-                  const flying = e.dataTransfer.dropEffect === "none" ? cancelImageRef.current : null;
-                  cancelImageRef.current = null;
-                  if (!flying) return endDrag(false);
-                  const from = pointerRef.current;
-                  flyDragImageBack(flying, { dx: from.x - startPointRef.current.x, dy: from.y - startPointRef.current.y }, DRAG_DURATION.flyBack, DRAG_EASE_FLY_BACK, () => endDrag(false));
-                }}
+                onDragStart={(e) => onDragStart(item, pendingDragRef.current, e)}
                 nodeRef={(node) => {
                   if (node) rowNodes.current.set(row.id, node);
                   else rowNodes.current.delete(row.id);
@@ -970,7 +870,7 @@ export function FolderTreeView({
                     : [item];
                 }}
                 onClick={(e) => {
-                  if (suppressClickRef.current || e.shiftKey || e.metaKey || e.ctrlKey) return;
+                  if (e.shiftKey || e.metaKey || e.ctrlKey) return;
                   select(virtualRow.index, "one");
                   if (activateOnClick || item.kind === "desktop-entry") {
                     onActivateItem(item, e.currentTarget);
@@ -1003,8 +903,6 @@ export function FolderTreeView({
 function TreeRow({
   nodeRef,
   onPress,
-  onDragStart,
-  onDragEnd,
   ...props
 }: Omit<React.ComponentProps<"div">, "id"> & {
   nodeRef: (node: HTMLElement | null) => void;
@@ -1015,8 +913,6 @@ function TreeRow({
       {...props}
       draggable
       ref={nodeRef}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         onPress(e);

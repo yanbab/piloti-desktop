@@ -1,6 +1,7 @@
 import { countRender } from "@/core/util/render-stats";
 import { emitShellEvent, onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
-import { carriesItems, dropEffectOf, peekDraggedItems, readDraggedItems, writeDraggedItems } from "@/ui/dnd/native-items";
+import { type DragPoint, type ItemDrag, useItemDragSource } from "@/ui/dnd/item-drag-source";
+import { carriesItems, dropEffectOf, ownDrag, peekDraggedItems, readDraggedItems } from "@/ui/dnd/native-items";
 import { trackDrag } from "@/ui/dnd/drag-session";
 import {
   appendTypeAhead,
@@ -20,11 +21,9 @@ import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { isLottieIconUrl, LottieIcon } from "@/ui/components/ui/lottie-icon";
 import { pulseIcon } from "@/ui/fx/open-pulse";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
-import { DRAG_DURATION, DRAG_EASE_FLY_BACK, dragShuffleCss, settleFromOffset } from "@/ui/fx/drag-feedback";
-import { buildDragImage, flyDragImageBack } from "@/ui/dnd/drag-ghost";
+import { dragShuffleCss, settleFromOffset } from "@/ui/fx/drag-feedback";
 import {
   broadcastItemDrag,
-  dragPayload,
   endItemDragBroadcast,
   isVirtualAppItem,
   pathItems,
@@ -113,21 +112,6 @@ export interface IconGridProps {
   className?: string;
 }
 
-interface DragState {
-  itemId: string;
-  draggedIds: string[];
-  pointerId: number;
-  startX: number;
-  startY: number;
-  originLeft: number;
-  originTop: number;
-  currentX: number;
-  currentY: number;
-  active: boolean;
-  canceling?: boolean;
-  targetCell: GridCoord | null;
-}
-
 interface MarqueeState {
   pointerId: number;
   startX: number;
@@ -151,7 +135,6 @@ interface LatestGridState {
   onCommitRename: IconGridProps["onCommitRename"];
   onCancelRename: IconGridProps["onCancelRename"];
   nativeDragStart: (id: string, e: React.DragEvent<HTMLElement>) => void;
-  nativeDragEnd: (e: React.DragEvent<HTMLElement>) => void;
 }
 
 
@@ -325,8 +308,6 @@ export function IconGrid({
     width: 1200,
     height: 760,
   });
-  const [drag, setDrag] = React.useState<DragState | null>(null);
-  const dragRef = React.useRef<DragState | null>(null);
   const pendingSettleRef = React.useRef<{
     ids: Set<string>;
     oldCoords: Record<string, GridCoord>;
@@ -338,10 +319,6 @@ export function IconGrid({
   const selectionAnchorIdRef = React.useRef<string | null>(null);
 
   const selectedSet = React.useMemo(() => new Set(selectedIds), [selectedIds]);
-  const draggedIdSet = React.useMemo(
-    () => (drag?.active ? new Set(drag.draggedIds) : null),
-    [drag],
-  );
   const primarySelectedId = selectedIds[selectedIds.length - 1] ?? null;
 
   React.useEffect(() => {
@@ -565,8 +542,6 @@ export function IconGrid({
     (mode === "spatial" && Boolean(onMoveItem || onMoveItems)) ||
     Boolean(onDropItem || onDropItems);
   const pendingDragIdsRef = React.useRef<string[] | null>(null);
-  const lastPointerRef = React.useRef({ x: 0, y: 0, alt: false });
-  const stopPointerRef = React.useRef<(() => void) | null>(null);
   const [preview, setPreview] = React.useState<Record<string, GridCoord> | null>(null);
   const previewKeyRef = React.useRef("");
   // Items just dropped elsewhere by the shell, hidden until they are gone.
@@ -578,161 +553,88 @@ export function IconGrid({
     const timer = window.setTimeout(() => setLeaving(new Set()), gone ? 0 : 2000);
     return () => window.clearTimeout(timer);
   }, [leaving, items]);
-  // Items drag as the engine drags anything (HTML5), across every window
-  // (`ui/dnd/native-items.ts`): it paints the image, the source only fades.
-  const isDragStarted = Boolean(drag);
-  /** Where the drag is, from the drag events over this grid. */
-  const followPointerRef = React.useRef<((x: number, y: number, copy: boolean) => void) | null>(null);
-  // While dragging: broadcast the pointer (so Dock / windows can highlight drop targets) and,
-  // on the spatial grid, preview where everything lands so neighbours slide out of the way.
-  React.useEffect(() => {
-    if (!isDragStarted) return;
-    let rafId = 0;
-    const follow = (x: number, y: number, copy: boolean) => {
-      const cur = dragRef.current;
-      if (!cur) return;
-      lastPointerRef.current = { x, y, alt: copy };
-      cur.currentX = x;
-      cur.currentY = y;
-      // Ctrl / Alt while dragging means "copy": show it with the cursor.
-      document.body.style.cursor = copy ? "copy" : "";
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        const latest = dragRef.current;
-        if (!latest) return;
-        const draggedSet = new Set(latest.draggedIds);
-        const draggedItems = items.filter((i) => draggedSet.has(i.id));
-        const draggedItem = items.find((i) => i.id === latest.itemId) ?? draggedItems[0];
-        if (!draggedItem) return;
-        broadcastItemDrag(draggedItem, draggedItems, latest.currentX, latest.currentY);
-        if (mode !== "spatial") return;
-        const rect = containerRef.current?.getBoundingClientRect();
-        const top = resolveTopDropTarget(
-          latest.currentX,
-          latest.currentY,
-          draggedItems.map((d) => d.path),
-        );
-        const overOwnGrid =
-          Boolean(rect) &&
-          latest.currentX >= rect!.left &&
-          latest.currentX <= rect!.right &&
-          latest.currentY >= rect!.top &&
-          latest.currentY <= rect!.bottom &&
-          (!top || (top.kind === "vfs" && top.destPath === currentDirPath));
-        if (!overOwnGrid || !rect) {
-          if (previewKeyRef.current) {
-            previewKeyRef.current = "";
-            setPreview(null);
-          }
-          return;
-        }
-        const cell = clientPointToGridCell(
-          latest.currentX - rect.left,
-          latest.currentY - rect.top,
-          metrics,
-        );
-        const key = `${cell.col},${cell.row}`;
-        if (key === previewKeyRef.current) return;
-        previewKeyRef.current = key;
-        setPreview(
-          pushItemsToCells(
-            resolvedPositionsRef.current,
-            latest.draggedIds,
-            latest.itemId,
-            cell,
-            metrics.cols,
-            metrics.rows,
-          ),
-        );
-      });
-    };
-    followPointerRef.current = follow;
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      followPointerRef.current = null;
-      document.body.style.cursor = "";
-    };
-  }, [currentDirPath, isDragStarted, items, metrics, mode]);
-
-  const endDragRef = React.useRef<(commit: boolean) => void>(() => {});
-  const endDrag = (commit: boolean) => {
-    const cur = dragRef.current;
-    previewKeyRef.current = "";
-    setPreview(null);
-    endItemDragBroadcast();
-    if (cur && commit) commitDrop(cur, lastPointerRef.current);
-    dragRef.current = null;
-    setDrag(null);
+  // Items drag as the engine drags anything (HTML5), across every window.
+  /** On the spatial grid, previews where everything lands so neighbours slide out of the way. */
+  const previewDrop = ({ primary, items: dragged }: ItemDrag, point: DragPoint | null) => {
+    if (mode !== "spatial") return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const inside = point && rect &&
+      point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+    const top = inside ? resolveTopDropTarget(point.x, point.y, dragged.map((d) => d.path)) : null;
+    if (!inside || (top && !(top.kind === "vfs" && top.destPath === currentDirPath))) {
+      if (previewKeyRef.current) {
+        previewKeyRef.current = "";
+        setPreview(null);
+      }
+      return;
+    }
+    const cell = clientPointToGridCell(point.x - rect.left, point.y - rect.top, metrics);
+    const key = `${cell.col},${cell.row}`;
+    if (key === previewKeyRef.current) return;
+    previewKeyRef.current = key;
+    setPreview(
+      pushItemsToCells(
+        resolvedPositionsRef.current,
+        dragged.map((d) => d.id),
+        primary.id,
+        cell,
+        metrics.cols,
+        metrics.rows,
+      ),
+    );
   };
-  endDragRef.current = endDrag;
 
-  // Draws the items again where they were picked up, to fly them back if the drag is given up.
-  const cancelImageRef = React.useRef<HTMLElement | null>(null);
+  /** Moved out of this folder: hidden until the listing drops them, never shown back for a moment. */
+  const hideLeaving = (list: readonly IconGridItem[]) => {
+    if (list.every((i) => !isVirtualAppItem(i))) setLeaving(new Set(list.map((i) => i.id)));
+  };
 
-  /** A native drag of `id` (and the selection with it) starts: the engine paints its image. */
+  /** Routes a drop of our own items: to what is under it, else within the grid. */
+  const commitDrop = ({ primary, items: dragged, start }: ItemDrag, point: DragPoint) => {
+    const outcome = routeItemDrop(primary, dragged, point, {
+      currentDirPath,
+      onDropItems: onDropItems
+        ? (list, destPath, opts) => {
+            if (opts?.copy !== true) hideLeaving(list);
+            onDropItems(list, destPath, opts);
+          }
+        : undefined,
+      onDropItem,
+    });
+    if (outcome === "external" || outcome === "blocked" || mode !== "spatial") return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cell = clientPointToGridCell(point.x - rect.left, point.y - rect.top, metrics);
+    const ids = dragged.map((d) => d.id);
+    // Items start from where they were dropped, then settle into their cells.
+    pendingSettleRef.current = {
+      ids: new Set(ids),
+      oldCoords: { ...resolvedPositionsRef.current },
+      dropDx: point.x - start.x,
+      dropDy: point.y - start.y,
+    };
+    if (onMoveItems) onMoveItems(ids, primary.id, cell, metrics);
+    else onMoveItem?.(primary.id, cell, metrics);
+  };
+
+  const { drag, onDragStart } = useItemDragSource({
+    nodeOf: (id) => itemRefs.current.get(id),
+    onMove: previewDrop,
+    onDrop: commitDrop,
+    onMovedAway: (moved) => hideLeaving(moved.items),
+  });
+  const draggedIdSet = React.useMemo(() => (drag ? new Set(drag.items.map((i) => i.id)) : null), [drag]);
+
+  /** A drag of `id`, and the selection with it, starts. */
   const nativeDragStart = (id: string, e: React.DragEvent<HTMLElement>) => {
+    const primary = items.find((i) => i.id === id);
+    if (!primary) return;
     const pending = pendingDragIdsRef.current;
     const ids = pending?.includes(id) ? pending : [id];
-    const rect = e.currentTarget.getBoundingClientRect();
-    const payload = dragPayload(items.filter((i) => ids.includes(i.id)));
-    if (payload.paths.length === 0) {
-      e.preventDefault();
-      return;
-    }
-    writeDraggedItems(e.dataTransfer, { ...payload, cell: { x: rect.left - e.clientX, y: rect.top - e.clientY } });
-    // Over all the dragged items, so the image stays where they are.
-    const image = buildDragImage({ ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), pointer: { x: e.clientX, y: e.clientY } });
-    if (image) {
-      document.body.appendChild(image.element);
-      e.dataTransfer.setDragImage(image.element, image.hotspot.x, image.hotspot.y);
-      requestAnimationFrame(() => image.element.remove());
-    }
-    // A second copy, kept to fly back if the drag is given up (the source fades meanwhile).
-    cancelImageRef.current = image
-      ? buildDragImage({ ids, primaryId: id, nodeOf: (i) => itemRefs.current.get(i), pointer: { x: e.clientX, y: e.clientY } })?.element ?? null
-      : null;
-    const started: DragState = {
-      itemId: id,
-      draggedIds: ids,
-      pointerId: 0,
-      startX: e.clientX,
-      startY: e.clientY,
-      originLeft: rect.left,
-      originTop: rect.top,
-      currentX: e.clientX,
-      currentY: e.clientY,
-      active: true,
-      targetCell: resolvedPositionsRef.current[id] ?? { col: 0, row: 0 },
-    };
-    dragRef.current = started;
-    // Hidden only after the engine painted the drag image from the item:
-    // React would apply it before the event returns, and the image be empty.
-    requestAnimationFrame(() => {
-      if (dragRef.current === started) setDrag(started);
-    });
+    onDragStart(primary, items.filter((i) => ids.includes(i.id)), e);
   };
 
-  /** The native drag ended: dropped here already, moved away, or given up. */
-  const nativeDragEnd = (e: React.DragEvent<HTMLElement>) => {
-    const cur = dragRef.current;
-    if (!cur) return;
-    // Moved out of this folder: hidden until the listing drops them.
-    if (e.dataTransfer.dropEffect === "move" && cur.draggedIds.every((i) => !isVirtualAppItem({ id: i }))) {
-      setLeaving(new Set(cur.draggedIds));
-    }
-    // Given up (Escape, a refused drop): they fly back from where they were let go.
-    const flying = e.dataTransfer.dropEffect === "none" ? cancelImageRef.current : null;
-    cancelImageRef.current = null;
-    if (flying) {
-      const from = lastPointerRef.current;
-      flyDragImageBack(flying, { dx: from.x - cur.startX, dy: from.y - cur.startY }, DRAG_DURATION.flyBack, DRAG_EASE_FLY_BACK, () => endDrag(false));
-      return;
-    }
-    endDrag(false);
-  };
-
-  /** Items dragged over this grid: ours (it previews and drops itself) or another window's. */
+  /** Items dragged over this grid from another window (those of this page drop by themselves). */
   const nativeDragHandlers = dragEnabled
     ? {
         // Accepted from the first event: a quick release may come before any dragover.
@@ -746,7 +648,7 @@ export function IconGrid({
           e.preventDefault();
           const effect = dropEffectOf(e);
           e.dataTransfer.dropEffect = effect;
-          if (dragRef.current) return;
+          if (ownDrag.active) return;
           const dragged = peekDraggedItems(e.dataTransfer);
           if (!dragged) return;
           const list = pathItems(dragged.paths, dragged.appNames);
@@ -754,14 +656,13 @@ export function IconGrid({
         },
         onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
           if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-          if (!dragRef.current) endItemDragBroadcast();
+          if (!ownDrag.active) endItemDragBroadcast();
         },
         onDrop: (e: React.DragEvent<HTMLDivElement>) => {
           const dragged = readDraggedItems(e.dataTransfer);
           if (!dragged) return;
           e.preventDefault();
           const copy = dropEffectOf(e) === "copy";
-          if (dragRef.current) return;
           endItemDragBroadcast();
           const list = pathItems(dragged.paths, dragged.appNames);
           const outcome = routeItemDrop(list[0]!, list, { x: e.clientX, y: e.clientY, copy }, { onDropItems, onDropItem });
@@ -770,87 +671,6 @@ export function IconGrid({
         },
       }
     : null;
-
-  // Our own drag, wherever it goes in this page (the grid, a folder, the
-  // Dock, bare desktop): it moves and drops here, routed by what is under it.
-  React.useEffect(() => {
-    if (!dragEnabled) return;
-    const own = (e: DragEvent) => Boolean(dragRef.current) && carriesItems(e.dataTransfer);
-    const onOver = (e: DragEvent) => {
-      if (!own(e)) return;
-      e.preventDefault();
-      const copy = dropEffectOf(e) === "copy";
-      e.dataTransfer!.dropEffect = copy ? "copy" : "move";
-      followPointerRef.current?.(e.clientX, e.clientY, copy);
-    };
-    const onLeave = (e: DragEvent) => {
-      if (own(e) && e.relatedTarget === null) followPointerRef.current?.(-1e5, -1e5, false);
-    };
-    const onDrop = (e: DragEvent) => {
-      if (!own(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      lastPointerRef.current = { x: e.clientX, y: e.clientY, alt: dropEffectOf(e) === "copy" };
-      endDragRef.current(true);
-    };
-    window.addEventListener("dragenter", onOver, true);
-    window.addEventListener("dragover", onOver, true);
-    window.addEventListener("dragleave", onLeave, true);
-    window.addEventListener("drop", onDrop, true);
-    return () => {
-      window.removeEventListener("dragenter", onOver, true);
-      window.removeEventListener("dragover", onOver, true);
-      window.removeEventListener("dragleave", onLeave, true);
-      window.removeEventListener("drop", onDrop, true);
-    };
-  }, [dragEnabled]);
-
-  /** Routes a drop to the right place. */
-  const commitDrop = (
-    cur: DragState,
-    pt: { x: number; y: number; alt: boolean },
-  ): "external" | "moved" | "none" => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    const dropCell = rect
-      ? clientPointToGridCell(pt.x - rect.left, pt.y - rect.top, metrics)
-      : cur.targetCell;
-    const draggedSet = new Set(cur.draggedIds);
-    const draggedItems = items.filter((i) => draggedSet.has(i.id));
-    const draggedItem = items.find((i) => i.id === cur.itemId) ?? draggedItems[0];
-    if (!draggedItem) return "none";
-    const moveWithinGrid = (): "moved" | "none" => {
-      if (mode !== "spatial" || !dropCell) return "none";
-      // Items start from where they were dropped, then settle into their cells.
-      pendingSettleRef.current = {
-        ids: new Set(cur.draggedIds),
-        oldCoords: { ...resolvedPositionsRef.current },
-        dropDx: pt.x - cur.startX,
-        dropDy: pt.y - cur.startY,
-      };
-      if (onMoveItems) onMoveItems(cur.draggedIds, cur.itemId, dropCell, metrics);
-      else onMoveItem?.(cur.itemId, dropCell, metrics);
-      return "moved";
-    };
-    const outcome = routeItemDrop(draggedItem, draggedItems, { x: pt.x, y: pt.y, copy: pt.alt }, {
-      currentDirPath,
-      onDropItems: onDropItems
-        ? (list, destPath, opts) => {
-            // Moved into a folder: hidden until the listing drops them, never
-            // shown back in place for a moment.
-            if (opts?.copy !== true && list.every((i) => !isVirtualAppItem(i))) {
-              setLeaving(new Set(list.map((i) => i.id)));
-            }
-            onDropItems(list, destPath, opts);
-          }
-        : undefined,
-      onDropItem,
-    });
-    if (outcome === "external") return "external";
-    return outcome === "blocked" ? "none" : moveWithinGrid();
-  };
-
-
-
 
   const latestRef = React.useRef<LatestGridState>(null as never);
   latestRef.current = {
@@ -864,7 +684,6 @@ export function IconGrid({
     onCommitRename,
     onCancelRename,
     nativeDragStart,
-    nativeDragEnd,
   };
   const marqueeRef = React.useRef(marquee);
   marqueeRef.current = marquee;
@@ -1190,7 +1009,6 @@ export function IconGrid({
             aria-selected={selected}
             draggable={dragEnabled ? true : undefined}
             onDragStart={dragEnabled ? (e) => L.current.nativeDragStart(item.id, e) : undefined}
-            onDragEnd={dragEnabled ? (e) => L.current.nativeDragEnd(e) : undefined}
             data-vfs-drop-path={
               item.kind === "directory" ? item.path : undefined
             }

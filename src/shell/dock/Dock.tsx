@@ -8,7 +8,7 @@ import { vfsKeys } from "@/platform/shared/vfs-query";
 import { closestCenter, DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { DRAG_THRESHOLD, dragFlyBackAnimation, liftGhost } from "@/ui/fx/drag-feedback";
+import { DRAG_THRESHOLD, dragFlyBackAnimation } from "@/ui/fx/drag-feedback";
 import { createPortal } from "react-dom";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { countRender } from "@/core/util/render-stats";
@@ -354,10 +354,6 @@ export const Dock = React.memo(function Dock() {
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
   );
   const [dragOverlay, setDragOverlay] = React.useState<{ id: string; size: number } | null>(null);
-  // Same lift as icon-grid ghosts (stable ref: runs once per overlay).
-  const liftOverlayRef = React.useCallback((el: HTMLDivElement | null) => {
-    if (el) liftGhost(el);
-  }, []);
   const onDockDragStart = React.useCallback((e: DragStartEvent) => {
     didReorderRef.current = true;
     const rect = e.active.rect.current.initial;
@@ -1066,7 +1062,6 @@ export const Dock = React.memo(function Dock() {
           {overlayApp && dragOverlay ? (
             <div
               data-dnd-kit-overlay=""
-              ref={liftOverlayRef}
               style={{ width: dragOverlay.size, height: dragOverlay.size }}
               className="cursor-grabbing"
             >
@@ -1082,7 +1077,6 @@ export const Dock = React.memo(function Dock() {
           ) : dragOverlay?.id.startsWith(DOCK_FOLDER_SORT_PREFIX) ? (
             <div
               data-dnd-kit-overlay=""
-              ref={liftOverlayRef}
               style={{ width: dragOverlay.size, height: dragOverlay.size }}
               className="cursor-grabbing"
             >

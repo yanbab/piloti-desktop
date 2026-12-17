@@ -156,7 +156,8 @@ window waiting in advance), `sync` (send the state again), `action` (a menu acti
 
 **Drags.** Every icon drag (Desktop, Folders, folder views) is a native HTML5 drag: Chromium (the
 compositor) paints the drag image from the item's real pixels and moves it over every page, so the
-shell draws no ghost and runs no drag layer (`ui/dnd/native-items.ts`, `icon-grid.tsx`). The source
+shell draws no ghost and runs no drag layer (`ui/dnd/native-items.ts`; the source side, shared by
+the grids and the list view, is `ui/dnd/item-drag-source.ts`). The source
 only fades until the move shows in its listing. Tried 2026-12-16, after a shell-owned drag (window
 picture cut out, background removed, a layer over the screen, arrivals waiting for icons) proved slow
 and fragile. The item is pressed with `translateZ(0)` and `isolation: isolate`, else the image has the
@@ -165,13 +166,13 @@ page's background, and is faded only after `dragstart` returned, else the image 
 `application/x-piloti-items` (and `text/plain`). Data is only readable at the drop, but types are
 readable during `dragover`, so the paths are also hex-encoded in a type name
 (`application/x-piloti-peek.<hex>`, up to 16000 characters) for targets to light up on the way.
-Targets accept from `dragenter` (a quick release may come before any `dragover`). A grid drops its own
+Targets accept from `dragenter` (a quick release may come before any `dragover`). A view drops its own
 drag wherever it ends in its page (window listeners, routed by `routeItemDrop`); another window's
 items drop in the shell (`useNativeItemDrop`), a grid, or a folder view (`useExternalFileDrop`: empty
 folders, list view). Folders stays a module: in the shell (tried 2026-12-15), scrolling a big folder
 made the whole desktop stutter. The demo runs apps in frames with `?isolate=files` (or `?isolate`
-for all). Items the shell drags over a module (from the Dock) still go as `drag` messages (`over`,
-`leave`, `drop`); while the shell drags anything, a layer covers each module's view, else it would
+for all). Over the titlebar strip the shell draws on a module, the shell gets the drag and passes it on as
+`drag` messages (`over`, `leave`, `drop`); while the shell drags anything, a layer covers each module's view, else it would
 take the release.
 
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.

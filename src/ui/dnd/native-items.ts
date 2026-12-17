@@ -32,9 +32,13 @@ const fromHex = (hex: string) =>
 export interface DraggedItems {
   paths: string[];
   appNames?: string[];
-  /** The first item's cell, top-left from the pointer: where it lands from. */
-  cell?: { x: number; y: number };
 }
+
+/**
+ * Whether the drag under way started in this page: its source
+ * (`item-drag-source.ts`) then says where it is and routes its drop.
+ */
+export const ownDrag = { active: false };
 
 /** Puts `items` on a drag's data. */
 export function writeDraggedItems(data: DataTransfer, items: DraggedItems): void {
@@ -67,8 +71,7 @@ function parseItems(raw: string): DraggedItems | null {
     const paths = Array.isArray(v.paths) ? v.paths.filter((p): p is string => typeof p === "string" && p.startsWith("/")) : [];
     if (paths.length === 0) return null;
     const appNames = Array.isArray(v.appNames) && v.appNames.length === paths.length ? v.appNames.map(String) : undefined;
-    const cell = v.cell && Number.isFinite(v.cell.x) && Number.isFinite(v.cell.y) ? { x: v.cell.x, y: v.cell.y } : undefined;
-    return { paths, ...(appNames ? { appNames } : null), ...(cell ? { cell } : null) };
+    return { paths, ...(appNames ? { appNames } : null) };
   } catch {
     return null;
   }
@@ -88,7 +91,7 @@ export function useNativeItemDrop(piloti: Piloti): void {
     let frame = 0;
     let last = { x: 0, y: 0 };
     const onOver = (e: DragEvent) => {
-      if (!carriesItems(e.dataTransfer)) return;
+      if (ownDrag.active || !carriesItems(e.dataTransfer)) return;
       last = { x: e.clientX, y: e.clientY };
       const dragged = peekDraggedItems(e.dataTransfer);
       // Only where something takes them: elsewhere the drag ends as refused,
@@ -107,7 +110,7 @@ export function useNativeItemDrop(piloti: Piloti): void {
     };
     const onLeave = (e: DragEvent) => {
       // Left the shell's page (into a module window, or the drag ended).
-      if (e.relatedTarget === null && carriesItems(e.dataTransfer)) endItemDragBroadcast();
+      if (!ownDrag.active && e.relatedTarget === null && carriesItems(e.dataTransfer)) endItemDragBroadcast();
     };
     const onDrop = (e: DragEvent) => {
       // A grid or a folder view took it already.
