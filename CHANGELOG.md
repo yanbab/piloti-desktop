@@ -2,6 +2,64 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.35.0 — 2026-12-17
+
+Changes since v0.34.0.
+
+- **Drag and drop**: icons on the Desktop and in Folders (grid and list) now use the engine's native drag, between windows too. Files dropped on Texts and Images open there.
+- **Windows and toolbars**: Ctrl+N, T, W and Q; roomier menus; toolbars without hover effects.
+- **Icons**: new Browser, App Market, Logs and DevTools icons.
+- **Folders**: the icon view redraws far less with many files.
+- **Editor**: reloads a file changed by another program.
+- **Installer**: the live desktop stays usable during the install.
+
+Known issue: a drop on an app's window is sometimes ignored on Linux; the file stays where it was. Try again.
+
+- `43fed20e` Item drags: one source for the icon grids and the list view
+- `ffc31434` fix: rename css
+- `081bc88c` doc: update scripts
+- `ec0cc64b` Rename piloti-macos.css to piloti.css and piloti.css to vibrancy.css
+- `ab7f3201` Texts and Images only take drops on their own window when they run in the shell's page
+- `e519e906` Texts and Images open files dragged onto them
+- `ef8a565c` Native drags: group image over all items, fly-back on cancel, dim list rows
+- `7834d6a7` Folder list view drags natively too
+- `6e35e27f` One native drag for every icon grid
+- `65feefb3` Native item drag: hide the source after the engine took its image
+- `5a055fa0` Native item drags: empty folders, quick releases, refused drops
+- `b7ba1edf` Folders drags items natively across windows
+- `da8d6341` Editor: reload on outside change (last write wins), drop the Editor module entry
+- `0ec10540` Drag ghost edges unblended two pixels deep (no light rim); a fast drop with no ghost shown still waits for the items' icons
+- `7892dd1c` Drag ghost: only the background reached from the cell's edge goes, a white sheet stays; items arriving one by one wait hidden together
+- `6a425217` Drag ghost cut from the window without its background; a fast drag released before the next render still ends; arrivals wait for a file seen empty
+- `b2d6e8e3` Folders asks for its window's picture at the press on an item, so the drag's ghost is cut out of real pixels when it starts
+- `0fb26cd2` Tooltips hide during drags from one root attribute, not body:has(): adding a ghost to the body restyled the whole shell
+- `6fff050d` A module drag released before its ghost showed leaves no hidden ghost behind
+- `0b0c8e39` Module drags: no stuck layer when released early, arrivals wait for the theme's own icon, a moved selection leaves the count
+- `8d05a624` A module's drag ghost is its items as already drawn: cut out of the window's picture from the compositor
+- `3b407114` Icon drops without flicker: the shell alone ends a module's drag, arrivals wait for their icon, a drop on nothing flies back
+- `38d12ec3` Logs and DevTools icons: Piloti logo with the tool as an accent badge; square icons share the launcher radius and highlight
+- `29dde6aa` Folders back to a module; its drags are owned by the shell from the start, as a compositor does
+- `57ad5320` Folders runs in the shell on Linux (trial): its drags are plain drags of one page
+- `791f951a` Drag out of Folders: the shell shows Folders' ghost as drawn, and a drop lands from where it was let go
+- `f4e91868` Menus: roomier macOS proportions (24px rows, 11px side padding, 6px separator margin)
+- `b6140d9e` Drag out of Folders: the icon keeps its picture, no blink at the edge; the demo can run Folders as a module
+- `dc0d62ee` Drag out of Folders: one ghost, no jump at the window's edge
+- `2f1ab78f` Icon grid: measured by layout size, so a window opening with a scale animation no longer leaves one column; the virtualizer stays off for small folders and never renders inside the scroll event
+- `13f8e8bf` Icon grid drag: no click after any drag (Escape included), no stray swallowed click later, unmount mid-drag ends it
+- `3f2eaaa4` Icon grid: drag with startPointerDrag instead of dnd-kit; the ghost moves by transform with no React state
+- `bc358a0b` Drags: the ghost is the item itself, no scale, no shadow, no fade
+- `a01ae277` Icons: Browser tab strip aligned with the folder tab, App Market download cell and deeper colors, Dock launcher as an accent-colored 3x3 on a white tile
+- `3447b95b` Icon view: icons rebuilt only when their own inputs change (10764 → 1266 builds on 250 icons)
+- `5e65abf3` Folders New… menu: template subfolder submenus are no longer clipped by their parent menu
+- `26cbcb8a` Icon view: lasso drawn without renders, 3 px drag threshold, optimistic desktop drop, render counters
+- `26fce47a` Logs and DevTools icons: the Piloti symbolic logo on the Settings tile
+- `870145b2` Browser: tab title follows the page, new tabs grow in; new Browser, App Market, Logs and DevTools icons
+- `2bb0eed0` Toolbars without hover, window shortcuts (Ctrl+N/T/W/Q), no + without tab bar
+- `01c7a084` Installer: Calamares runs in installer.slice so the live desktop stays usable during the install
+- `5c17dbec` AGENTS.md: agents commit and push every change straight to main
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.34.0 — 2026-12-15
 
 Changes since v0.33.0.
