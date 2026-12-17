@@ -343,6 +343,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Zoom In", shortcut: "Ctrl++", actionId: "files:zoom-in" },
         { label: "Zoom Out", shortcut: "Ctrl+-", actionId: "files:zoom-out", separatorAfter: true },
         { label: "Show Hidden Files", shortcut: "Ctrl+H", actionId: "files:toggle-hidden", checked: false },
+        { label: "Status Bar", actionId: "files:toggle-statusbar", checked: true },
         { label: "Info Panel", shortcut: "Ctrl+I", actionId: "files:toggle-info", checked: false },
       ],
     },

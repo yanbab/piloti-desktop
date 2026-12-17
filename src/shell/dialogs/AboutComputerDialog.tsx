@@ -127,7 +127,16 @@ export function AboutComputerDialog() {
   const piloti = usePiloti();
   const { simulatedHardware } = useCapabilities();
   const closeOnLeft = isCloseOnLeft(useDesktopSetting("windowButtonLayout"));
+  const activeWorkspace = useDesktopSetting("activeWorkspace");
   const aboutOpen = useWindowManagerSelector((wm) => wm.aboutOpen);
+  const [workspace, setWorkspace] = React.useState(activeWorkspace);
+  const prevOpen = React.useRef(false);
+  React.useEffect(() => {
+    if (aboutOpen && !prevOpen.current) {
+      setWorkspace(activeWorkspace);
+    }
+    prevOpen.current = aboutOpen;
+  }, [aboutOpen, activeWorkspace]);
   const { setAboutOpen, launchApp } = useWindowActions();
   // The last probe, or blank: never a made-up name that changes under the eyes.
   const [info, setInfo] = React.useState<ComputerInfo>(() => lastInfo ?? PENDING_INFO);
@@ -227,7 +236,13 @@ export function AboutComputerDialog() {
       buttonLayout={closeOnLeft ? "close:" : ":close"}
       onClose={() => setAboutOpen(false)}
       onPointerDownCapture={raise}
-      style={{ position: stage ? "absolute" : "fixed", top: 0, left: 0, zIndex }}
+      style={{
+        position: stage ? "absolute" : "fixed",
+        top: 0,
+        left: 0,
+        zIndex,
+        display: activeWorkspace === workspace ? undefined : "none",
+      }}
     >
       <WindowMain className="relative">
         {/* Measured: the window is exactly as tall as its content. */}

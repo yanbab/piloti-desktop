@@ -713,7 +713,7 @@ export function AdwSplitView({
         )}
       >
         {typeof header === "function" ? header(renderCtx) : header}
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           {typeof children === "function" ? children(renderCtx) : children}
           {rightPane}
         </div>

@@ -45,6 +45,8 @@ export interface FilesShortcuts {
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
   setShowHidden: (value: React.SetStateAction<FolderView["showHidden"]>) => void;
+  setShowStatusBar: React.Dispatch<React.SetStateAction<boolean>>;
+  showStatusBar: boolean;
   setViewMode: (value: React.SetStateAction<FolderView["view"]>) => void;
   focusedWindowId: string | null;
   editingLocation: boolean;
@@ -69,6 +71,7 @@ export function useFilesShortcuts(files: FilesShortcuts) {
     setSearchOpen,
     setSearchQuery,
     setShowHidden,
+    setShowStatusBar,
     setViewMode,
     focusedWindowId,
     editingLocation,
@@ -266,6 +269,7 @@ export function useFilesShortcuts(files: FilesShortcuts) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [
     setShowHidden,
+    setShowStatusBar,
     setViewMode,
     clipboard,
     currentPath,
@@ -294,6 +298,8 @@ export interface FilesMenuBar {
   setSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setSearchQuery: React.Dispatch<React.SetStateAction<string>>;
   setShowHidden: (value: React.SetStateAction<FolderView["showHidden"]>) => void;
+  setShowStatusBar: React.Dispatch<React.SetStateAction<boolean>>;
+  showStatusBar: boolean;
   setViewMode: (value: React.SetStateAction<FolderView["view"]>) => void;
   viewMode: FolderView["view"];
   sortBy: FolderView["sortBy"];
@@ -333,11 +339,13 @@ export function useFilesMenuBar(files: FilesMenuBar) {
     setSearchOpen,
     setSearchQuery,
     setShowHidden,
+    setShowStatusBar,
     setViewMode,
     viewMode,
     sortBy,
     sortDir,
     showHidden,
+    showStatusBar,
     setSortBy,
     setSortDir,
     selectedItems,
@@ -399,6 +407,7 @@ export function useFilesMenuBar(files: FilesMenuBar) {
       "files:zoom-in": { disabled: isDesktopView || activeZoomIndex >= maxZoomIndex },
       "files:zoom-out": { disabled: isDesktopView || activeZoomIndex <= 0 },
       "files:toggle-hidden": { checked: showHidden },
+      "files:toggle-statusbar": { checked: showStatusBar },
       "files:toggle-info": { checked: infoPaneOpen },
     });
   }, [
@@ -413,6 +422,7 @@ export function useFilesMenuBar(files: FilesMenuBar) {
     maxZoomIndex,
     selectedItems.length,
     showHidden,
+    showStatusBar,
     undoLabel,
     redoLabel,
     sortBy,
@@ -537,6 +547,9 @@ export function useFilesMenuBar(files: FilesMenuBar) {
         case "files:toggle-hidden":
           setShowHidden((v) => !v);
           break;
+        case "files:toggle-statusbar":
+          setShowStatusBar((v) => !v);
+          break;
         case "files:toggle-info":
           setInfoPaneOpen((v) => !v);
           break;
@@ -546,6 +559,8 @@ export function useFilesMenuBar(files: FilesMenuBar) {
   }, [
     setEditingLocation,
     setShowHidden,
+    setShowStatusBar,
+    showStatusBar,
     setSortBy,
     setSortDir,
     setViewMode,
@@ -556,5 +571,5 @@ export function useFilesMenuBar(files: FilesMenuBar) {
     items.length,
     reloadDir,
     windowId,
-    setInfoPaneOpen, latestActionsRef, setConfirmAction, setSearchOpen, setSearchQuery]);
+    setInfoPaneOpen, latestActionsRef, setConfirmAction, setSearchOpen, setSearchQuery, setShowStatusBar]);
 }

@@ -65,35 +65,64 @@ export function InfoPane({
   className?: string
   children: React.ReactNode
 }) {
-  if (!pane.open) return null
   const { panel } = pane
+  const hostRef = React.useRef<HTMLDivElement | null>(null)
+  const [overlay, setOverlay] = React.useState(false)
+
+  React.useLayoutEffect(() => {
+    const parent = hostRef.current?.parentElement
+    if (!parent) return
+    const update = () => setOverlay(parent.clientWidth < 580)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(parent)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <div
-      data-slot="info-pane"
-      className={cn(
-        "relative flex shrink-0",
-        // TODO: use the shared motion library once it lands.
-        !panel.dragging && "transition-[width] duration-200 ease-[var(--fx-ease-settle)]"
+    <div ref={hostRef} className="contents">
+      {overlay && pane.open && (
+        <div
+          aria-hidden="true"
+          onClick={() => pane.setOpen(false)}
+          className="absolute inset-0 z-20 bg-black/25 transition-opacity duration-200 dark:bg-black/45"
+        />
       )}
-      style={{ width: panel.width }}
-    >
-      <PanelResizeHandle
-        side="left"
-        dragging={panel.dragging}
-        handleProps={panel.handleProps}
-        label={_("Resize info pane")}
-        style={{ left: -4 }}
-      />
-      <aside
-        aria-label={label ?? _("Info Pane")}
-        // The main pane's background, a separator, no header bar.
+      <div
+        data-slot="info-pane"
+        aria-hidden={!pane.open}
+        inert={!pane.open || undefined}
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto border-l border-ui-separator px-3 pt-5 pb-3 text-ui-label",
-          className
+          "flex shrink-0 overflow-hidden",
+          overlay
+            ? "absolute inset-y-0 right-0 z-30 bg-ui-window shadow-xl transition-transform duration-200 ease-[var(--fx-ease-settle)]"
+            : "relative",
+          overlay && (pane.open ? "translate-x-0" : "pointer-events-none translate-x-full"),
+          !overlay && !panel.dragging && "transition-[width] duration-200 ease-[var(--fx-ease-settle)]",
+          !overlay && !pane.open && "pointer-events-none",
         )}
+        style={{ width: overlay ? panel.width : pane.open ? panel.width : 0 }}
       >
-        {children}
-      </aside>
+        {pane.open && (
+          <PanelResizeHandle
+            side="left"
+            dragging={panel.dragging}
+            handleProps={panel.handleProps}
+            label={_("Resize info pane")}
+            style={{ left: -4 }}
+          />
+        )}
+        <aside
+          aria-label={label ?? _("Info Pane")}
+          style={{ width: panel.width }}
+          className={cn(
+            "flex min-w-0 shrink-0 flex-col gap-4 overflow-y-auto border-l border-ui-separator px-3 pt-5 pb-3 text-ui-label",
+            className
+          )}
+        >
+          {children}
+        </aside>
+      </div>
     </div>
   )
 }
@@ -147,7 +176,7 @@ export function InfoPaneHeader({
         {title}
       </h2>
       {subtitle && <p className="w-full text-ui-body text-ui-label-secondary">{subtitle}</p>}
-      {detail && <p className="w-full text-ui-small text-ui-label-secondary">{detail}</p>}
+      {detail && <p className="w-full text-ui-body text-ui-label-secondary">{detail}</p>}
       {children && <div className="mt-2 flex w-full gap-2 [&>*]:flex-1">{children}</div>}
     </header>
   )
@@ -171,13 +200,13 @@ export function InfoPaneSection({
   const bodyId = React.useId()
   return (
     <section data-slot="info-pane-section" className="flex flex-col gap-1.5">
-      <h3 className="text-ui-small font-semibold text-ui-label-secondary">
+      <h3 className="text-ui-body font-semibold text-ui-label-secondary">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center justify-between rounded-ui-control px-1 py-0.5 text-left hover-fill:bg-black/5 dark:hover-fill:bg-white/8"
+          className="flex w-full cursor-default items-center justify-between px-1 py-0.5 text-left"
         >
           {title}
           <ChevronDownIcon
@@ -216,10 +245,10 @@ export function InfoPaneRow({
 }) {
   return (
     <div data-slot="info-pane-row" className="ui-form-row min-w-0">
-      <dt className="shrink-0 text-ui-small text-ui-label-secondary">{label}</dt>
+      <dt className="shrink-0 text-ui-body text-ui-label-secondary">{label}</dt>
       <dd
         title={title}
-        className="min-w-0 truncate text-right text-ui-small text-ui-label select-text"
+        className="min-w-0 truncate text-right text-ui-body text-ui-label select-text"
       >
         {value}
       </dd>
@@ -237,7 +266,7 @@ export function InfoPaneControlRow({
 }) {
   return (
     <div data-slot="info-pane-row" className="ui-form-row min-w-0">
-      <span className="min-w-0 shrink text-ui-small text-ui-label">{label}</span>
+      <span className="min-w-0 shrink text-ui-body text-ui-label">{label}</span>
       <div className="flex shrink-0 items-center gap-1">{children}</div>
     </div>
   )

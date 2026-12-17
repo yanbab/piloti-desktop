@@ -39,6 +39,9 @@ import {
   useSettingsSelector,
 } from "@/ui/context/DesktopStateContext";
 import { _, getLocale } from "@/core/util/i18n";
+import { dateLocale } from "@/core/system/date-locale";
+import { useNow } from "@/ui/hooks/use-now";
+import { CalendarMonth } from "./CalendarMonth";
 import { formatRelativeNotificationTime } from "@/core/system/notifications";
 import { NotificationBodyText } from "@/ui/components/elements/NicePathLabel";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
@@ -52,9 +55,71 @@ import { useCapabilities } from "@/ui/hooks/use-capabilities";
 // One array while there is nothing, so memos and effects keep still.
 const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
 
+/** Split pill shared by Wired, Wi-Fi, and Bluetooth: main action left, expand chevron right. */
+function ControlSplitPill({
+  active,
+  expanded,
+  expandLabel,
+  onPrimaryClick,
+  onToggleExpand,
+  primaryTitle,
+  className,
+  children,
+}: {
+  active: boolean;
+  expanded: boolean;
+  expandLabel: string;
+  onPrimaryClick: () => void;
+  onToggleExpand: () => void;
+  primaryTitle?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      data-slot="control-pill"
+      className={cn(
+        "flex items-stretch overflow-hidden rounded-[12px]",
+        active ? "bg-ui-accent text-white" : "bg-black/6 text-ui-label dark:bg-white/8",
+        className,
+      )}
+    >
+      <button
+        type="button"
+        title={primaryTitle}
+        onClick={onPrimaryClick}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left",
+          active ? "active:bg-white/20" : "active:bg-black/14 dark:active:bg-white/18",
+        )}
+      >
+        {children}
+      </button>
+      <button
+        type="button"
+        aria-label={expandLabel}
+        aria-expanded={expanded}
+        onClick={onToggleExpand}
+        className={cn(
+          "flex w-7 shrink-0 items-center justify-center border-l",
+          active
+            ? "border-white/20 active:bg-white/20"
+            : "border-black/10 active:bg-black/14 dark:border-white/10 dark:active:bg-white/18",
+        )}
+      >
+        <SymbolicIcon
+          name="pan-end"
+          fallback={ChevronRightIcon}
+          className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
+        />
+      </button>
+    </div>
+  );
+}
+
 /**
  * The wired connection, on a computer with an Ethernet port. Expands to show
- * each interface's name and IP address, with a link to Network Settings.
+ * each interface's name, speed, and IP address, with a link to Network Settings.
  * Read again each time the panel opens, and while it is shown.
  */
 function WiredPill({
@@ -84,36 +149,27 @@ function WiredPill({
   }, [open, piloti, systemServices]);
   if (!network?.wired.length) return null;
   const connected = network.wired.some((d) => d.connected);
+  const activeDevice = network.wired.find((d) => d.connected);
+  const statusLabel = activeDevice?.speed ?? (connected ? _("Connected") : _("Not connected"));
   const openNetworkSettings = () => {
     setControlPanelOpen(false);
     launchApp("settings", { payload: "network" });
   };
   return (
     <>
-      <button
-        type="button"
-        data-slot="control-pill"
-        aria-expanded={expanded}
-        title={connected ? _("Connected") : _("Not connected")}
-        onClick={onToggle}
-        className={cn(
-          "col-span-2 flex min-w-0 items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
-          connected
-            ? "bg-ui-accent text-white active:bg-white/20"
-            : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18",
-        )}
+      <ControlSplitPill
+        active={connected}
+        expanded={expanded}
+        expandLabel={_("Wired")}
+        primaryTitle={connected ? _("Connected") : _("Not connected")}
+        onPrimaryClick={openNetworkSettings}
+        onToggleExpand={onToggle}
+        className="col-span-2"
       >
         <CableIcon aria-hidden className="size-[18px] shrink-0" />
         <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-ui-small opacity-80">
-          <span className="truncate">{connected ? _("Connected") : _("Not connected")}</span>
-          <SymbolicIcon
-            name="pan-end"
-            fallback={ChevronRightIcon}
-            className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
-          />
-        </span>
-      </button>
+        <span className="ml-auto truncate text-ui-small opacity-80">{statusLabel}</span>
+      </ControlSplitPill>
       {expanded && (
         <div
           data-slot="control-card"
@@ -148,6 +204,9 @@ function WiredPill({
                 <span className="flex min-w-0 items-center gap-2">
                   <CableIcon aria-hidden className="size-3.5 shrink-0 opacity-80" />
                   <span className="truncate">{device.name}</span>
+                  {device.connected && device.speed && (
+                    <span className="shrink-0 text-ui-caption text-ui-label-secondary">{device.speed}</span>
+                  )}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-ui-caption text-ui-label-secondary tabular-nums">
                   <span>{device.connected ? (device.address ?? _("Connected")) : _("Not connected")}</span>
@@ -220,6 +279,10 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
   const [expandedPicker, setExpandedPicker] = React.useState<
     "wired" | "wifi" | "bluetooth" | "audio" | null
   >(null);
+  const [calendarOpen, setCalendarOpen] = React.useState(false);
+  const calendarFocusRef = React.useRef<HTMLButtonElement | null>(null);
+  const { now, timeZone } = useNow(false);
+  const locale = dateLocale();
 
   // Opening the panel reads the notifications; pickers start folded.
   React.useEffect(() => {
@@ -228,7 +291,10 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     }
   }, [open, markAllNotificationsRead, unreadNotificationCount]);
   React.useEffect(() => {
-    if (!open) setExpandedPicker(null);
+    if (!open) {
+      setExpandedPicker(null);
+      setCalendarOpen(false);
+    }
   }, [open]);
 
   const togglePicker = (picker: "wired" | "wifi" | "bluetooth" | "audio") => {
@@ -297,16 +363,29 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           >
             <SymbolicIcon name="emblem-system" fallback={SlidersHorizontalIcon} className="size-3.5" />
           </button>
-          <span className="text-ui-body font-medium text-ui-label-secondary">
-            {new Date().toLocaleDateString(
-              getLocale() === "fr" ? "fr-FR" : "en-US",
-              {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-              }
-            )}
-          </span>
+          <button
+            type="button"
+            aria-expanded={calendarOpen}
+            title={_("Calendar")}
+            onClick={() => setCalendarOpen((prev) => !prev)}
+            className="flex min-w-0 items-center gap-1 rounded-ui-control px-1.5 py-0.5 text-ui-body font-medium text-ui-label-secondary active:bg-black/8 dark:active:bg-white/10"
+          >
+            <span className="truncate">
+              {now.toLocaleDateString(
+                getLocale() === "fr" ? "fr-FR" : "en-US",
+                {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                }
+              )}
+            </span>
+            <SymbolicIcon
+              name="pan-end"
+              fallback={ChevronRightIcon}
+              className={cn("size-3.5 shrink-0 transition-transform duration-150", calendarOpen && "rotate-90")}
+            />
+          </button>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -333,6 +412,28 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           </button>
         </div>
       </div>
+
+      {calendarOpen && (
+        <div
+          data-slot="control-card"
+          aria-label={_("Calendar")}
+          className="flex flex-col rounded-[16px] bg-black/6 pb-2 dark:bg-white/8"
+        >
+          <CalendarMonth now={now} timeZone={timeZone} locale={locale} initialFocusRef={calendarFocusRef} />
+          <div className="mt-1 flex justify-end border-t border-ui-separator px-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setControlPanelOpen(false);
+                launchApp("settings", { payload: "datetime" });
+              }}
+              className="text-ui-caption font-medium text-ui-accent active:opacity-70"
+            >
+              {_("Date & Time Settings…")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Sound Volume & Display Brightness Sliders */}
       <div data-slot="control-card" className="flex flex-col gap-2.5 rounded-[16px] bg-black/6 p-3 dark:bg-white/8">
@@ -472,113 +573,40 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           onToggle={() => togglePicker("wired")}
         />
         {/* Wi-Fi Split Pill (Toggle + Inline Network Picker) */}
-        <div
-          data-slot="control-pill" className={cn(
-            "flex items-stretch overflow-hidden rounded-[12px]",
-            !wifiPresent && "opacity-50",
-            settings.wifiEnabled
-              ? "bg-ui-accent text-white"
-              : "bg-black/6 text-ui-label dark:bg-white/8"
-          )}
-        >
-          <button
-            type="button"
-            disabled={!wifiPresent}
-            title={wifiPresent ? undefined : _("No Wi-Fi adapter")}
-            onClick={() => {
+        {wifiPresent && (
+          <ControlSplitPill
+            active={settings.wifiEnabled}
+            expanded={expandedPicker === "wifi"}
+            expandLabel={_("Choose Wi-Fi network")}
+            onPrimaryClick={() => {
               const next = !settings.wifiEnabled;
               console.info("[Piloti] control-panel: wifi", next ? "on" : "off");
               updateSettings({ wifiEnabled: next });
             }}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left",
-              settings.wifiEnabled
-                ? "active:bg-white/20"
-                : "active:bg-black/14 dark:active:bg-white/18"
-            )}
+            onToggleExpand={() => togglePicker("wifi")}
           >
             <WifiSignalIcon signal={connectedSignal} className="size-[18px] shrink-0" />
             <span className="truncate text-ui-body font-medium">Wi-Fi</span>
-          </button>
-          <button
-            type="button"
-            disabled={!wifiPresent}
-            title={wifiPresent ? undefined : _("No Wi-Fi adapter")}
-            aria-label={_("Choose Wi-Fi network")}
-            aria-expanded={expandedPicker === "wifi"}
-            onClick={() => togglePicker("wifi")}
-            className={cn(
-              "flex w-7 shrink-0 items-center justify-center border-l",
-              settings.wifiEnabled
-                ? "border-white/20 active:bg-white/20"
-                : "border-black/10 active:bg-black/14 dark:border-white/10 dark:active:bg-white/18"
-            )}
-          >
-            <SymbolicIcon name="pan-end" fallback={ChevronRightIcon}
-              className={cn(
-                "size-3.5 transition-transform duration-150",
-                expandedPicker === "wifi" && "rotate-90"
-              )}
-            />
-          </button>
-        </div>
+          </ControlSplitPill>
+        )}
 
         {/* Bluetooth Split Pill (Toggle + Inline Device Picker) */}
-        <div
-          data-slot="control-pill" className={cn(
-            "flex items-stretch overflow-hidden rounded-[12px]",
-            !bluetoothPresent && "opacity-50",
-            settings.bluetoothEnabled
-              ? "bg-ui-accent text-white"
-              : "bg-black/6 text-ui-label dark:bg-white/8"
-          )}
-        >
-          <button
-            type="button"
-            disabled={!bluetoothPresent}
-            title={bluetoothPresent ? undefined : _("No Bluetooth adapter")}
-            onClick={() => {
+        {bluetoothPresent && (
+          <ControlSplitPill
+            active={settings.bluetoothEnabled}
+            expanded={expandedPicker === "bluetooth"}
+            expandLabel={_("Choose Bluetooth device")}
+            onPrimaryClick={() => {
               const next = !settings.bluetoothEnabled;
-              console.info(
-                "[Piloti] control-panel: bluetooth",
-                next ? "on" : "off"
-              );
+              console.info("[Piloti] control-panel: bluetooth", next ? "on" : "off");
               updateSettings({ bluetoothEnabled: next });
             }}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left",
-              settings.bluetoothEnabled
-                ? "active:bg-white/20"
-                : "active:bg-black/14 dark:active:bg-white/18"
-            )}
+            onToggleExpand={() => togglePicker("bluetooth")}
           >
             <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-[18px] shrink-0" />
-            <span className="truncate text-ui-body font-medium">
-              Bluetooth
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={!bluetoothPresent}
-            title={bluetoothPresent ? undefined : _("No Bluetooth adapter")}
-            aria-label={_("Choose Bluetooth device")}
-            aria-expanded={expandedPicker === "bluetooth"}
-            onClick={() => togglePicker("bluetooth")}
-            className={cn(
-              "flex w-7 shrink-0 items-center justify-center border-l",
-              settings.bluetoothEnabled
-                ? "border-white/20 active:bg-white/20"
-                : "border-black/10 active:bg-black/14 dark:border-white/10 dark:active:bg-white/18"
-            )}
-          >
-            <SymbolicIcon name="pan-end" fallback={ChevronRightIcon}
-              className={cn(
-                "size-3.5 transition-transform duration-150",
-                expandedPicker === "bluetooth" && "rotate-90"
-              )}
-            />
-          </button>
-        </div>
+            <span className="truncate text-ui-body font-medium">Bluetooth</span>
+          </ControlSplitPill>
+        )}
 
         {/* Inline Wi-Fi Network Picker (expands directly under Wi-Fi / Bluetooth) */}
         {expandedPicker === "wifi" && (

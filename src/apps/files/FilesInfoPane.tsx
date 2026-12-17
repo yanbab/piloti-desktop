@@ -7,8 +7,10 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { BriefcaseIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react";
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { NicePathLabel } from "@/ui/components/elements/NicePathLabel";
-import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, InfoPaneSection, useInfoPane } from "@/ui/components/ui/info-pane";
+import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, useInfoPane } from "@/ui/components/ui/info-pane";
 import { InfoPaneFilePreview } from "@/apps/files/info-previews";
+import { tildePath } from "@/core/address/input";
+import { WEB_VFS_HOME } from "@/core/files/vfs-paths";
 import { hasPermission } from "@/core/files/permissions";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
@@ -146,13 +148,10 @@ export function FilesInfoPane({
             />
           }
           title={_("%d items selected", selectedItems.length)}
-          subtitle={
-            <NicePathLabel path={currentPath} className="justify-center" />
-          }
-          detail={multiSize !== "—" ? `${multiKind} · ${multiSize}` : multiKind}
+          subtitle={multiSize !== "—" ? `${multiKind} · ${multiSize}` : multiKind}
         />
         <InfoPaneRows>
-          <InfoPaneRow label={_("Size")} value={multiSize} />
+          <InfoPaneRow label={_("Path")} value={<CopyablePath path={currentPath} />} title={currentPath} />
         </InfoPaneRows>
       </InfoPane>
     );
@@ -231,16 +230,14 @@ export function FilesInfoPane({
           </div>
         }
         title={displayName}
-        subtitle={
-          <NicePathLabel
-            path={inspectedItem?.path ?? currentPath}
-            className="justify-center"
-          />
-        }
-        detail={`${displayKind} · ${displaySize}`}
+        subtitle={displaySize}
       />
       <InfoPaneRows>
-        <InfoPaneRow label={_("Size")} value={displaySize} />
+        <InfoPaneRow
+          label={_("Path")}
+          value={<CopyablePath path={inspectedItem?.path ?? currentPath} />}
+          title={inspectedItem?.path ?? currentPath}
+        />
         <InfoPaneRow label={_("Opened")} value={openedLabel} />
         <InfoPaneRow label={_("Modified")} value={modifiedLabel} />
         <InfoPaneRow label={_("Created")} value={createdLabel} />
@@ -251,10 +248,10 @@ export function FilesInfoPane({
           )}
         {/* What the user may do with it, read only: changing it here could
             lock the user out of a folder (Permissions was editable). */}
-        {inspectedInfo && !isTrashView && !isVirtualView && (
+        {!isTrashView && !isVirtualView && (
           <>
-            <InfoPaneRow label={_("Access")} value={accessLabel(inspectedInfo)} />
-            {!inspectedInfo.ownedByUser && (
+            <InfoPaneRow label={_("Access")} value={inspectedInfo ? accessLabel(inspectedInfo) : "—"} />
+            {inspectedInfo && !inspectedInfo.ownedByUser && (
               <InfoPaneRow
                 label={_("Owner")}
                 value={inspectedInfo.owner === "root" ? _("System") : inspectedInfo.owner}
@@ -276,7 +273,8 @@ export function FilesInfoPane({
           />
         )}
       {inspectedPath && !isTrashView && (
-        <InfoPaneSection title={_("Tags")}>
+        <section className="flex flex-col gap-1.5">
+          <h3 className="px-1 text-ui-body font-semibold text-ui-label-secondary">{_("Tags")}</h3>
           <div className="ui-info-tags">
             {emblemOrder.map((emblem) => {
               const meta = EMBLEM_META[emblem];
@@ -306,9 +304,36 @@ export function FilesInfoPane({
               );
             })}
           </div>
-        </InfoPaneSection>
+        </section>
       )}
     </InfoPane>
+  );
+}
+
+function CopyablePath({ path }: { path: string }) {
+  const [copied, setCopied] = React.useState(false);
+  const display = tildePath(path, WEB_VFS_HOME);
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      title={copied ? _("Copied") : _("Click to copy")}
+      onClick={() => {
+        void navigator.clipboard?.writeText(path).then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1200);
+        });
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.currentTarget.click();
+        }
+      }}
+      className="cursor-pointer select-text hover:underline"
+    >
+      {copied ? _("Copied") : display}
+    </span>
   );
 }
 

@@ -40,7 +40,7 @@ function TextPreview({ path, piloti }: { path: string; piloti: Piloti }) {
       .readText(path)
       .then((raw) => {
         if (!alive) return;
-        setText(raw ? raw.split("\n").slice(0, 14).join("\n").slice(0, 1024) : null);
+        setText(raw ? raw.split("\n").slice(0, 14).join("\n").slice(0, 1024) : "");
       })
       .catch(() => {
         if (alive) setText(null);
@@ -50,7 +50,14 @@ function TextPreview({ path, piloti }: { path: string; piloti: Piloti }) {
     };
   }, [path, piloti]);
 
-  if (!text) return null;
+  if (text === null) return null;
+  if (text.length === 0) {
+    return (
+      <p className="ui-info-preview-empty">
+        {_("Empty file")}
+      </p>
+    );
+  }
   return (
     <pre className="max-h-40 overflow-hidden whitespace-pre-wrap break-words px-2.5 text-xs">
       {text}

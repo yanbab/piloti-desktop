@@ -412,7 +412,11 @@ export function FileItemContextMenu({
                 {_("Show Original")}
               </button>
             )}
-            {isSingle && onToggleBookmark && menu.item.kind === "directory" && !isTrash && (
+            {isSingle &&
+              onToggleBookmark &&
+              menu.item.kind === "directory" &&
+              !isTrash &&
+              !bookmarkedPaths?.has(menu.item.path ?? menu.item.id) && (
               <button
                 type="button"
                 role="menuitem"
@@ -423,9 +427,7 @@ export function FileItemContextMenu({
                 }}
                 className={itemBtnClass}
               >
-                {bookmarkedPaths?.has(menu.item.path ?? menu.item.id)
-                  ? _("Remove from Bookmarks")
-                  : _("Add to Bookmarks")}
+                {_("Add to Bookmarks")}
               </button>
             )}
             {isSingle && onOpenWithApp && (openWithApps.length > 0 || menu.item.kind !== "directory") && (

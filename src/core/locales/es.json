@@ -1906,5 +1906,10 @@
   "Read & Write": "Lectura y escritura",
   "Read Only": "Solo lectura",
   "Write Only": "Solo escritura",
-  "No Access": "Sin acceso"
+  "No Access": "Sin acceso",
+  "Click to capture, Esc to cancel": "Haz clic para capturar, Esc para cancelar",
+  "Take Screenshot": "Tomar captura de pantalla",
+  "Empty file": "Archivo vacío",
+  "Path": "Ruta",
+  "Click to copy": "Haz clic para copiar"
 }

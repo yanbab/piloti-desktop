@@ -428,7 +428,9 @@ export function FolderTreeView({
   const typeAheadRef = React.useRef<TypeAheadState | null>(null);
   const [band, setBand] = React.useState<{
     pointerId: number;
+    startX: number;
     startY: number;
+    currentX: number;
     currentY: number;
     active: boolean;
     base: readonly string[];
@@ -461,13 +463,17 @@ export function FolderTreeView({
     let rafId = 0;
     let pendingEvent: PointerEvent | null = null;
 
+    const xOf = (e: PointerEvent) => e.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
     const yOf = (e: PointerEvent) => e.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const apply = (e: PointerEvent, finish: boolean) => {
       const cur = bandRef.current;
       if (!cur) return;
       const curRows = rowsRef.current;
+      const currentX = Math.max(0, Math.min(scroller.scrollWidth, xOf(e)));
       const currentY = Math.max(0, Math.min(scroller.scrollHeight, yOf(e)));
-      const active = cur.active || Math.abs(currentY - cur.startY) >= 4;
+      const active =
+        cur.active ||
+        Math.hypot(currentX - cur.startX, currentY - cur.startY) >= 4;
       if (active) {
         const hit = rowsInBand(cur.startY, currentY, HEADER_PX, rowHeightRef.current, curRows.length);
         const ids = hit ? curRows.slice(hit.from, hit.to + 1).map((r) => r.id) : [];
@@ -484,8 +490,8 @@ export function FolderTreeView({
         bandRef.current = null;
         setBand(null);
       } else {
-        bandRef.current = { ...cur, currentY, active };
-        setBand((prev) => (prev ? { ...prev, currentY, active } : prev));
+        bandRef.current = { ...cur, currentX, currentY, active };
+        setBand((prev) => (prev ? { ...prev, currentX, currentY, active } : prev));
       }
     };
     const onMove = (e: PointerEvent) => {
@@ -722,11 +728,14 @@ export function FolderTreeView({
           const rect = scroller.getBoundingClientRect();
           // Not on the scroll bar.
           if (e.clientX - rect.left >= scroller.clientWidth) return;
+          const startX = e.clientX - rect.left + scroller.scrollLeft;
           const startY = e.clientY - rect.top + scroller.scrollTop;
           const additive = e.shiftKey || e.metaKey || e.ctrlKey;
           setBand({
             pointerId: e.pointerId,
+            startX,
             startY,
+            currentX: startX,
             currentY: startY,
             active: false,
             base: additive ? selectedIds : [],
@@ -748,10 +757,12 @@ export function FolderTreeView({
           <div
             aria-hidden="true"
             style={{
+              left: Math.min(band.startX, band.currentX),
+              width: Math.abs(band.currentX - band.startX),
               top: Math.min(band.startY, band.currentY),
               height: Math.abs(band.currentY - band.startY),
             }}
-            className="pointer-events-none absolute inset-x-2 z-20 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
+            className="pointer-events-none absolute z-20 rounded-[3px] border border-ui-accent/85 bg-ui-accent/20"
           />
         )}
         <div

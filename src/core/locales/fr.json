@@ -1644,7 +1644,7 @@
   "Images": "Images",
   "PDF": "PDF",
   "None installed": "Aucune installée",
-  "Wired": "Filaire",
+  "Wired": "Ethernet",
   "Gateway": "Passerelle",
   "Not connected": "Non connecté",
   "Connected": "Connecté",
@@ -1908,5 +1908,10 @@
   "Read & Write": "Lecture et écriture",
   "Read Only": "Lecture seule",
   "Write Only": "Écriture seule",
-  "No Access": "Aucun accès"
+  "No Access": "Aucun accès",
+  "Click to capture, Esc to cancel": "Cliquer pour capturer, Échap pour annuler",
+  "Take Screenshot": "Prendre une capture d'écran",
+  "Empty file": "Fichier vide",
+  "Path": "Chemin",
+  "Click to copy": "Cliquer pour copier"
 }

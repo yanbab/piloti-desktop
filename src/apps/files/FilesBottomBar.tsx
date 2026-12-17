@@ -24,7 +24,7 @@ export function FilesBottomBar({
       <span data-testid="files-status-pill" className="min-w-0 truncate text-ui-small text-ui-label-secondary">
         {text}
       </span>
-      <div className="w-[96px] shrink-0">
+      <div className="w-[68px] shrink-0">
         <Slider
           aria-label={_("Zoom")}
           disabled={zoomDisabled}

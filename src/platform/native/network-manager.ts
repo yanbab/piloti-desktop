@@ -10,6 +10,7 @@ export interface WiredDevice {
   connection: string;
   address?: string;
   gateway?: string;
+  speed?: string;
   dns: string[];
 }
 
@@ -63,11 +64,22 @@ export async function readNetworkState(host: Host): Promise<NetworkState | null>
         const connected = state.startsWith("connected");
         const device: WiredDevice = { name, connected, connection, dns: [] };
         if (!connected) return device;
-        const shown = await nmcli(host, "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show", name);
+        const shown = await nmcli(
+          host,
+          "-t",
+          "-f",
+          "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,CAPABILITIES.SPEED",
+          "device",
+          "show",
+          name,
+        );
         for (const [key = "", value = ""] of lines(shown.out)) {
           if (key.startsWith("IP4.ADDRESS")) device.address ??= value.split("/")[0];
           else if (key.startsWith("IP4.GATEWAY") && value) device.gateway = value;
           else if (key.startsWith("IP4.DNS")) device.dns.push(value);
+          else if (key.startsWith("CAPABILITIES.SPEED") && value && value !== "unknown") {
+            device.speed = value;
+          }
         }
         return device;
       }),

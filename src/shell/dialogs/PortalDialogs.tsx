@@ -20,6 +20,7 @@ import {
   PortalAnswer,
   PortalKind,
   WallpaperTarget,
+  type FrozenDesk,
   type PortalRequest,
 } from "@domicile-desktop/sdk/portal";
 import { SparklesIcon } from "lucide-react";
@@ -44,6 +45,127 @@ import {
 } from "@/ui/components/ui/select";
 import { cn } from "@/core/util/utils";
 
+const CAMERA_CURSOR =
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='%23ffffff' stroke='%23000000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z'/%3E%3Ccircle cx='12' cy='13' r='3' fill='%23000000'/%3E%3C/svg%3E") 12 12, crosshair`;
+
+function DesktopCapturePicker({
+  desk,
+  modeLabel,
+  onPickWindow,
+  onPickDesktop,
+  onCancel,
+}: {
+  desk: FrozenDesk;
+  modeLabel: string;
+  onPickWindow: (win: {
+    id: string;
+    title: string;
+    waylandAppId?: string;
+    browserWindowId?: string;
+    position: { x: number; y: number };
+    size: { width: number; height: number };
+  }) => void;
+  onPickDesktop: () => void;
+  onCancel: () => void;
+}) {
+  const windows = useWindowManagerSelector((wm) => wm.windows);
+  const { activeWorkspace } = useDesktopSettings(["activeWorkspace"]);
+  const visibleWindows = React.useMemo(
+    () =>
+      windows
+        .filter((w) => !w.minimized && w.workspace === activeWorkspace)
+        .sort((a, b) => b.zIndex - a.zIndex),
+    [windows, activeWorkspace],
+  );
+  const [hoveredId, setHoveredId] = React.useState<string | null>(null);
+  const hovered = visibleWindows.find((w) => w.id === hoveredId) ?? null;
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onCancel]);
+
+  const hitTest = (clientX: number, clientY: number) => {
+    const hit = visibleWindows.find(
+      (w) =>
+        clientX >= w.position.x &&
+        clientX <= w.position.x + w.size.width &&
+        clientY >= w.position.y &&
+        clientY <= w.position.y + w.size.height,
+    );
+    setHoveredId(hit?.id ?? null);
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-label={modeLabel}
+      style={{ cursor: CAMERA_CURSOR }}
+      onPointerMove={(e) => hitTest(e.clientX, e.clientY)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+      onClick={(e) => {
+        const hit = visibleWindows.find(
+          (w) =>
+            e.clientX >= w.position.x &&
+            e.clientX <= w.position.x + w.size.width &&
+            e.clientY >= w.position.y &&
+            e.clientY <= w.position.y + w.size.height,
+        );
+        if (hit) onPickWindow(hit);
+        else onPickDesktop();
+      }}
+      className="fixed inset-0 z-[800] overflow-hidden select-none"
+    >
+      <img
+        src={desk.frame}
+        alt=""
+        draggable={false}
+        style={{
+          left: desk.desk.position[0],
+          top: desk.desk.position[1],
+          width: desk.desk.size[0],
+          height: desk.desk.size[1],
+        }}
+        className="pointer-events-none fixed max-w-none"
+      />
+      {hovered ? (
+        <div
+          style={{
+            left: hovered.position.x,
+            top: hovered.position.y,
+            width: hovered.size.width,
+            height: hovered.size.height,
+          }}
+          className="pointer-events-none fixed rounded-ui-window border-2 border-ui-accent bg-ui-accent/15 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)] transition-[left,top,width,height] duration-75"
+        />
+      ) : (
+        <div className="pointer-events-none fixed inset-0 border-2 border-ui-accent/70 bg-ui-accent/5" />
+      )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center">
+        <div className="flex items-center gap-2 rounded-full bg-ui-hud-dark px-4 py-2 text-ui-body text-ui-hud-dark-label shadow-xl ring-1 ring-ui-hud-dark-border">
+          <CameraIcon className="size-4 text-ui-accent" />
+          <span className="font-medium">
+            {hovered ? hovered.title : _("Desktop")}
+          </span>
+          <span className="text-ui-small opacity-70">
+            · {_("Click to capture, Esc to cancel")}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ScreenshotPortalOverlay({
   request,
   onAnswer,
@@ -51,135 +173,25 @@ function ScreenshotPortalOverlay({
   request: Extract<PortalRequest, { kind: PortalKind.Screenshot }>;
   onAnswer: (ans: PortalAnswer) => void;
 }) {
-  const { frame, width, height, windows } = request.body;
-  const imgRef = React.useRef<HTMLImageElement | null>(null);
-  const [dragStart, setDragStart] = React.useState<{ x: number; y: number } | null>(
-    null
-  );
-  const [dragEnd, setDragEnd] = React.useState<{ x: number; y: number } | null>(
-    null
-  );
-  const [copyToClipboard, setCopyToClipboard] = React.useState(false);
-
-  const selectionRect = React.useMemo(() => {
-    if (!dragStart || !dragEnd) return null;
-    const x = Math.min(dragStart.x, dragEnd.x);
-    const y = Math.min(dragStart.y, dragEnd.y);
-    const w = Math.abs(dragEnd.x - dragStart.x);
-    const h = Math.abs(dragEnd.y - dragStart.y);
-    return w > 8 && h > 8 ? { x, y, w, h } : null;
-  }, [dragStart, dragEnd]);
-
-  const mapToFrameCoords = (rect: { x: number; y: number; w: number; h: number }) => {
-    const img = imgRef.current;
-    if (!img) return { x: 0, y: 0, width, height };
-    const bounds = img.getBoundingClientRect();
-    const scaleX = width / (bounds.width || 1);
-    const scaleY = height / (bounds.height || 1);
-    return {
-      x: Math.max(0, Math.round((rect.x - bounds.left) * scaleX)),
-      y: Math.max(0, Math.round((rect.y - bounds.top) * scaleY)),
-      width: Math.max(1, Math.min(width, Math.round(rect.w * scaleX))),
-      height: Math.max(1, Math.min(height, Math.round(rect.h * scaleY))),
-    };
-  };
-
+  const { width, height, desk } = request.body;
   return (
-    <div className="fixed inset-0 z-[800] flex flex-col items-center justify-center bg-black/85 select-none">
-      <div className="relative flex max-h-[82vh] max-w-[90vw] items-center justify-center overflow-hidden rounded-ui-box border border-white/20 shadow-2xl">
-        <img
-          ref={imgRef}
-          src={frame}
-          alt="Desktop Screenshot Preview"
-          draggable={false}
-          onPointerDown={(e) => {
-            setDragStart({ x: e.clientX, y: e.clientY });
-            setDragEnd({ x: e.clientX, y: e.clientY });
-          }}
-          onPointerMove={(e) => {
-            if (dragStart) setDragEnd({ x: e.clientX, y: e.clientY });
-          }}
-          onPointerUp={() => {
-            // Keep selection visible until confirmed
-          }}
-          className="max-h-[80vh] max-w-[88vw] cursor-crosshair object-contain"
-        />
-        {selectionRect && (
-          <div
-            style={{
-              left: `${selectionRect.x}px`,
-              top: `${selectionRect.y}px`,
-              width: `${selectionRect.w}px`,
-              height: `${selectionRect.h}px`,
-            }}
-            className="pointer-events-none fixed border-2 border-sky-400 bg-sky-400/15 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
-          />
-        )}
-      </div>
-
-      {/* Floating Capture Toolbar */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-full bg-ui-hud-dark px-4 py-2 text-ui-body text-ui-hud-dark-label shadow-xl ring-1 ring-ui-hud-dark-border">
-        <CameraIcon className="size-4 text-sky-400" />
-        <span className="font-medium">{_("Drag to select area")}</span>
-
-        <label className="ml-2 flex cursor-default items-center gap-1.5 text-white/80">
-          <input
-            type="checkbox"
-            checked={copyToClipboard}
-            onChange={(e) => setCopyToClipboard(e.target.checked)}
-          />
-          {_("Copy to Clipboard")}
-        </label>
-
-        {selectionRect && (
-          <Button
-            onClick={() =>
-              onAnswer(
-                PortalAnswer.Screenshot(
-                  mapToFrameCoords(selectionRect),
-                  copyToClipboard
-                )
-              )
-            }
-          >
-            {_("Capture Selection")}
-          </Button>
-        )}
-
-        <Button
-          variant="secondary"
-          onClick={() =>
-            onAnswer(
-              PortalAnswer.Screenshot(
-                { x: 0, y: 0, width, height },
-                copyToClipboard
-              )
-            )
-          }
-        >
-          {_("Entire Screen")}
-        </Button>
-
-        {windows.slice(0, 3).map((w) => (
-          <Button
-            key={w.id}
-            variant="secondary"
-            onClick={() =>
-              onAnswer(PortalAnswer.ScreenshotWindow(w.id, copyToClipboard))
-            }
-          >
-            {w.title || w.appId || "Window"}
-          </Button>
-        ))}
-
-        <Button
-          variant="ghost"
-          onClick={() => onAnswer(PortalAnswer.Canceled())}
-        >
-          Cancel
-        </Button>
-      </div>
-    </div>
+    <DesktopCapturePicker
+      desk={request.body}
+      modeLabel={_("Take Screenshot")}
+      onCancel={() => onAnswer(PortalAnswer.Canceled())}
+      onPickDesktop={() =>
+        onAnswer(PortalAnswer.Screenshot({ x: 0, y: 0, width, height }, false))
+      }
+      onPickWindow={(win) => {
+        const scaleX = width / (desk.size[0] || 1);
+        const scaleY = height / (desk.size[1] || 1);
+        const x = Math.max(0, Math.round((win.position.x - desk.position[0]) * scaleX));
+        const y = Math.max(0, Math.round((win.position.y - desk.position[1]) * scaleY));
+        const w = Math.max(1, Math.min(width - x, Math.round(win.size.width * scaleX)));
+        const h = Math.max(1, Math.min(height - y, Math.round(win.size.height * scaleY)));
+        onAnswer(PortalAnswer.Screenshot({ x, y, width: w, height: h }, false));
+      }}
+    />
   );
 }
 
@@ -193,6 +205,61 @@ function ScreenCastPortalDialog({
   const [selected, setSelected] = React.useState<Set<number>>(
     () => new Set(request.body.sources.length > 0 ? [0] : [])
   );
+  if (request.body.desk) {
+    const desk = request.body.desk;
+    return (
+      <DesktopCapturePicker
+        desk={desk}
+        modeLabel={_("Record Screen")}
+        onCancel={() => onAnswer(PortalAnswer.Canceled())}
+        onPickDesktop={() => {
+          const monitor =
+            request.body.sources.find((s) => s.kind === CastSourceKind.Monitor) ??
+            request.body.sources[0];
+          if (monitor) onAnswer(PortalAnswer.ScreenCast([monitor]));
+          else onAnswer(PortalAnswer.Canceled());
+        }}
+        onPickWindow={(win) => {
+          if (win.browserWindowId && request.body.browserWindows) {
+            onAnswer(
+              PortalAnswer.ScreenCast([
+                CastSource.BrowserWindow({ id: win.browserWindowId, title: win.title }),
+              ]),
+            );
+            return;
+          }
+          const matched = request.body.sources.find(
+            (s) =>
+              s.kind === CastSourceKind.Window &&
+              ((win.waylandAppId && s.appId === win.waylandAppId) || s.title === win.title),
+          );
+          if (matched) {
+            onAnswer(PortalAnswer.ScreenCast([matched]));
+            return;
+          }
+          if (request.body.region) {
+            onAnswer(
+              PortalAnswer.ScreenCast([
+                CastSource.Region({
+                  position: [
+                    Math.max(0, Math.round(win.position.x - desk.desk.position[0])),
+                    Math.max(0, Math.round(win.position.y - desk.desk.position[1])),
+                  ],
+                  size: [Math.round(win.size.width), Math.round(win.size.height)],
+                }),
+              ]),
+            );
+            return;
+          }
+          const fallback =
+            request.body.sources.find((s) => s.kind === CastSourceKind.Monitor) ??
+            request.body.sources[0];
+          if (fallback) onAnswer(PortalAnswer.ScreenCast([fallback]));
+          else onAnswer(PortalAnswer.Canceled());
+        }}
+      />
+    );
+  }
 
   const toggleIndex = (idx: number) => {
     setSelected((prev) => {
@@ -221,17 +288,6 @@ function ScreenCastPortalDialog({
             </p>
           </div>
         </div>
-
-        {request.body.desk && (
-          <div className="mb-3 overflow-hidden rounded-ui-control border border-ui-separator/70 bg-black/30">
-            <img
-              src={request.body.desk.frame}
-              alt={_("Desktop preview")}
-              className="max-h-32 w-full object-contain"
-              draggable={false}
-            />
-          </div>
-        )}
 
         <div className="max-h-64 space-y-1.5 overflow-y-auto py-1">
           {request.body.sources.map((src, idx) => {

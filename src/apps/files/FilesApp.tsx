@@ -132,6 +132,7 @@ export function FilesApp({
 
   const infoPane = useInfoPane("files-info", infoPaneMemory);
   const { open: infoPaneOpen, setOpen: setInfoPaneOpen } = infoPane;
+  const [showStatusBar, setShowStatusBar] = React.useState(true);
   const kind = locationKind(currentPath);
   // Built from everywhere; the others are folders of the disk.
   const isVirtualView = isVirtualLocation(kind);
@@ -301,6 +302,8 @@ export function FilesApp({
     setSearchOpen,
     setSearchQuery,
     setShowHidden,
+    setShowStatusBar,
+    showStatusBar,
     setViewMode,
     focusedWindowId,
     editingLocation,
@@ -736,6 +739,8 @@ export function FilesApp({
     setSearchOpen,
     setSearchQuery,
     setShowHidden,
+    setShowStatusBar,
+    showStatusBar,
     setViewMode,
     viewMode,
     sortBy,
@@ -1035,20 +1040,22 @@ export function FilesApp({
           />
         )}
         </div>
-        <FilesBottomBar
-          text={
-            isReading
-              ? null
-              : selectedItems.length > 0
-                ? // Those still here: items moved away leave the selection.
-                  _("%d selected", selectedItems.length)
-                : itemCount(shownItems.length)
-          }
-          zoom={activeZoomIndex}
-          maxZoom={maxZoomIndex}
-          zoomDisabled={isDesktopView}
-          onZoom={viewMode === "list" ? setListZoomIndex : setGridZoomIndex}
-        />
+        {showStatusBar && (
+          <FilesBottomBar
+            text={
+              isReading
+                ? null
+                : selectedItems.length > 0
+                  ? // Those still here: items moved away leave the selection.
+                    _("%d selected", selectedItems.length)
+                  : itemCount(shownItems.length)
+            }
+            zoom={activeZoomIndex}
+            maxZoom={maxZoomIndex}
+            zoomDisabled={isDesktopView}
+            onZoom={viewMode === "list" ? setListZoomIndex : setGridZoomIndex}
+          />
+        )}
       </div>
 
       {/* Shared Icon Right-Click Menu */}
