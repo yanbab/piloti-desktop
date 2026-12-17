@@ -990,7 +990,26 @@ export type {
  * when the theme is Adwaita; a theme that is not installed is skipped.
  */
 export function iconThemeChain(active: string): string[] {
-  return [...new Set([active, "Adwaita", "Papirus", "hicolor"])];
+  // Piloti comes last for another theme: it is indexed for `lookupOwnAppIconPath`
+  // only, so its folders and files never replace the chosen theme's.
+  return [...new Set([active, "Adwaita", "Papirus", "hicolor", "Piloti"])];
+}
+
+/**
+ * The app icons Piloti draws itself (Browser, App Market, Terminal…:
+ * `Piloti/scalable/apps`), whatever icon theme is chosen. The built-in apps
+ * use these first, so they look the same in every theme.
+ */
+export function lookupOwnAppIconPath(
+  index: XdgIconThemeIndex,
+  candidates: readonly string[],
+  size = 64
+): string | undefined {
+  for (const name of candidates) {
+    const hit = lookupSingleIconInTheme(index, "Piloti", name, size, 1);
+    if (hit?.includes("/scalable/apps/")) return hit;
+  }
+  return undefined;
 }
 
 /** The shell's index of the current theme, from the home folder. */
