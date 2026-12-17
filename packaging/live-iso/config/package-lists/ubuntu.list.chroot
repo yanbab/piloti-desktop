@@ -1,5 +1,5 @@
 
-# # Ubuntu default packages not in debian
+# Ubuntu default packages not in debian
 
 ftp
 
@@ -23,7 +23,7 @@ ftp
 # bc # arbitrary precision calculator
 # 
 # # Networking & Diagnostics
-# curl # HTTP/HTTPS/API data transfer
+# curl # HTTP/HTTaPS/API data transfer
 # bind9-dnsutils # dig, nslookup, host
 # net-tools # ifconfig, netstat, route, arp
 # iputils-ping # ping

@@ -12,27 +12,27 @@ pipewire-pulse
 wireplumber
 xwayland
 pkexec
+
 # Debian's AppStream catalog (apt downloads it once this is installed): App Market
 # offers the Debian package of a Flathub app.
 appstream
 python3-gi
+
 udisks2
 xdg-utils
 x11-xserver-utils
 python3
+
 libgl1-mesa-dri
 mesa-vulkan-drivers
+
 locales
 keyboard-configuration
-# Applies /etc/default/keyboard to the text consoles, at boot and from Settings.
 console-setup
+
 # The accounts and their pictures, for Settings and the login screen.
 accountsservice
 kbd
-open-vm-tools
-# Mounts VMware shared folders (mnt-hgfs.mount); only a recommends of open-vm-tools.
-fuse3
-rtkit
 
 # initramfs-tools compresses with zstd when it is there (it is only a Recommends, and
 # the image is built without recommends: "zstd not found" warning, bigger initrd).
@@ -47,9 +47,9 @@ live-boot
 live-config
 live-config-systemd
 
-# The installer, started by the "Install Piloti" icon of the live desktop. Its
-# configuration is in config/includes.chroot/etc/calamares.
+# The installer, configuration is in config/includes.chroot/etc/calamares.
 calamares
+
 # What it needs to partition, copy and make the installed system boot (both BIOS and UEFI).
 grub-efi-amd64-bin
 grub-efi-amd64-signed
@@ -61,7 +61,9 @@ efibootmgr
 dosfstools
 e2fsprogs
 rsync
+
 # Ejects the live medium at the end of the install (finished.conf).
+# FIXME : Crash on eject after install
 eject
 squashfs-tools
 os-prober
@@ -166,20 +168,23 @@ ntfs-3g
 unzip
 
 # VM guest integration
+open-vm-tools
+fuse3
+rtkit
 
-# Piloti system
-# gdebconf GTK 3 frontend for debconf (dpkg-reconfigure, see hooks/live/0098).
+# Debconf GTK frontend
 libgtk3-perl
 openssh-server
 gvfs-backends
 
-# Cli
+# Command line tools
 curl
-wget
 vim
 command-not-found
 bash-completion
+git
+wget
+man-db
 
-# Piloti browser
-# firefox
+# Main Browser
 chromium
