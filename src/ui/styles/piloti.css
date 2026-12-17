@@ -134,7 +134,8 @@
   gap: 0;
 }
 
-:root[data-interface-theme="piloti"].dark [data-slot="grouped-form"] {}
+:root[data-interface-theme="piloti"].dark [data-slot="grouped-form"] {
+}
 
 :root[data-interface-theme="piloti"] [data-slot="grouped-form-section"] {
   gap: 8px;
@@ -145,7 +146,7 @@
 }
 
 /* The page title already names the first section. */
-:root[data-interface-theme="piloti"] [data-slot="grouped-form-section"]:first-child>[data-slot="grouped-form-section-title"] {
+:root[data-interface-theme="piloti"] [data-slot="grouped-form-section"]:first-child > [data-slot="grouped-form-section-title"] {
   display: none;
 }
 
@@ -172,8 +173,8 @@
 }
 
 /* No lines between rows, no outline around the list. Accordion rows too. */
-:root[data-interface-theme="piloti"] [data-slot="settings-list-row"]~div,
-:root[data-interface-theme="piloti"] [data-slot="settings-list-row"]~div>* {
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div,
+:root[data-interface-theme="piloti"] [data-slot="settings-list-row"] ~ div > * {
   border-width: 0;
 }
 
@@ -271,7 +272,7 @@
   font-size: var(--ui-font-body);
 }
 
-:root[data-interface-theme="piloti"] [data-slot="sidebar-item"]:not([data-selected]):not([data-slot="sidebar-item-group"][data-selected] *)>.ui-sidebar-icon {
+:root[data-interface-theme="piloti"] [data-slot="sidebar-item"]:not([data-selected]):not([data-slot="sidebar-item-group"][data-selected] *) > .ui-sidebar-icon {
   color: var(--ui-accent);
   opacity: 1;
 }
@@ -333,7 +334,7 @@
 
 /* Neighbouring highlights stay apart. An open submenu puts its focus guards
    between its row and the next. */
-:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-base-ui-focus-guard])+ :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [data-base-ui-focus-guard]) + :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
   margin-top: 1px;
 }
 
@@ -375,7 +376,7 @@
   letter-spacing: 0.08em;
 }
 
-:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitemcheckbox"], [role="menuitemradio"])>span:first-child {
+:root[data-interface-theme="piloti"] [role="menu"] :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-child {
   left: 7px;
 }
 
@@ -396,7 +397,7 @@
 }
 
 /* 16px icons in menus (the Launcher and dock stacks keep their own sizes). */
-:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu="launcher"], [data-menu="stack"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])> :is(svg, img) {
+:root[data-interface-theme="piloti"] [role="menu"]:not([data-menu="launcher"], [data-menu="stack"]) :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) > :is(svg, img) {
   width: 16px;
   height: 16px;
 }
@@ -469,14 +470,16 @@
 /* ── Buttons: text only when they have a label (macOS) ─────────────────── */
 /* `data-label` is set by <Button> when it has text; `keepIcon` (Add buttons)
    sets `data-keep-icon`. */
-:root[data-interface-theme="piloti"] [data-slot="button"][data-label]:not([data-keep-icon])>svg {
+:root[data-interface-theme="piloti"] [data-slot="button"][data-label]:not([data-keep-icon]) > svg {
   display: none;
 }
 
 /* ── Dark: black hairlines around opaque headerbars, sidebars, side panes ── */
 /* `.dark` is on the root, or on one window (per-app Dark Mode). */
 
-:root[data-interface-theme="piloti"] :is(.dark, .dark *):is([data-slot="window-titlebar"]:not(.bg-transparent)) {
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):is(
+    [data-slot="window-titlebar"]:not(.bg-transparent)
+  ) {
   border-bottom: 1px solid #000;
 }
 
