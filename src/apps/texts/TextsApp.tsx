@@ -1041,7 +1041,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
     if (host.normalizePath(path) !== filePathRef.current) requestShow(() => handleOpenFile(path));
   };
   // Files dragged from Folders open here, not into the text.
-  useOpenDroppedItems(requestOpenPath);
+  useOpenDroppedItems(windowId, requestOpenPath);
   const openAfterDiscard = () => {
     const next = openNextRef.current;
     openNextRef.current = null;

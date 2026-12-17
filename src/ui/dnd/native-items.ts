@@ -145,18 +145,25 @@ export function useNativeItemDrop(piloti: Piloti): void {
  * An app that opens files (Texts, Images): items dragged onto its window open
  * there, the first one, instead of the editor inserting their paths as text.
  * Runs before the page's own handlers, so a text field never sees the drop.
+ * In the shell's page (the demo) only drops on the app's own window count:
+ * the Desktop and the other windows keep theirs.
  */
-export function useOpenDroppedItems(open: (path: string) => void): void {
+export function useOpenDroppedItems(windowId: string, open: (path: string) => void): void {
   const openRef = React.useRef(open);
   openRef.current = open;
   React.useEffect(() => {
+    const elsewhere = (e: DragEvent) => {
+      const own = windowId ? document.querySelector(`[data-window-id="${CSS.escape(windowId)}"]`) : null;
+      return own !== null && !own.contains(e.target as Node | null);
+    };
     const onOver = (e: DragEvent) => {
-      if (!carriesItems(e.dataTransfer)) return;
+      if (!carriesItems(e.dataTransfer) || elsewhere(e)) return;
       e.preventDefault();
       e.stopPropagation();
       e.dataTransfer!.dropEffect = "copy";
     };
     const onDrop = (e: DragEvent) => {
+      if (elsewhere(e)) return;
       const dragged = readDraggedItems(e.dataTransfer);
       if (!dragged || dragged.appNames) return;
       e.preventDefault();
@@ -171,5 +178,5 @@ export function useOpenDroppedItems(open: (path: string) => void): void {
       window.removeEventListener("dragover", onOver, true);
       window.removeEventListener("drop", onDrop, true);
     };
-  }, []);
+  }, [windowId]);
 }

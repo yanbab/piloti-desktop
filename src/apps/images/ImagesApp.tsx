@@ -510,7 +510,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
     [host, persistViewStateNow],
   );
   // Files dragged from Folders open here.
-  useOpenDroppedItems(navigateToPath);
+  useOpenDroppedItems(windowId, navigateToPath);
 
   menuHandlersRef.current = {
     save: () => {
