@@ -51,7 +51,7 @@ function OverviewWorkspacesBar({
     <div
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "relative flex w-full shrink-0 items-center justify-center px-6 pt-[42px] pb-3 ui-material-hud transition-[translate,opacity] duration-[var(--fx-duration-slide)] ease-[var(--fx-ease-settle)]",
+        "relative flex w-full shrink-0 items-center justify-center px-6 pt-10.5 pb-3 ui-material-hud transition-[translate,opacity] duration-(--fx-duration-slide) ease-(--fx-ease-settle)",
         !shown && "-translate-y-[calc(100%+24px)] opacity-0",
       )}
     >
@@ -110,7 +110,7 @@ function OverviewWorkspacesBar({
                     setOverviewOpen(false);
                   }}
                   className={cn(
-                    "relative h-[68px] w-[114px] overflow-hidden rounded-[8px] outline-none",
+                    "relative h-17 w-28.5 overflow-hidden rounded-lg outline-none",
                     active
                       ? "ring-2 ring-white"
                       : "opacity-85 ring-1 ring-white/25",
@@ -202,7 +202,7 @@ function OverviewWorkspacesBar({
             })
           }
           className={cn(
-            "relative flex h-[68px] w-[114px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] bg-black/15 text-ui-label ring-1 ring-black/15 outline-none dark:bg-white/15 dark:text-white/90 dark:ring-white/20",
+            "relative flex h-17 w-28.5 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-black/15 text-ui-label ring-1 ring-black/15 outline-none dark:bg-white/15 dark:text-white/90 dark:ring-white/20",
             draggingWindowId &&
               hoveredTarget === "new" &&
               "bg-ui-accent/35 ring-2 ring-ui-accent"
@@ -311,7 +311,7 @@ function WorkspaceOverview() {
       onClick={() => setOverviewOpen(false)}
       className={cn(
         // Only the cards fade (below): the workspaces strip slides in and out on its own, as the Dock does.
-        "fixed inset-0 z-[90] flex flex-col overflow-hidden outline-none",
+        "fixed inset-0 z-90 flex flex-col overflow-hidden outline-none",
         !overviewOpen && "pointer-events-none",
       )}
     >
@@ -325,7 +325,7 @@ function WorkspaceOverview() {
       {/* Transparent interactive hit overlays aligned with scaled real windows */}
       <div
         className={cn(
-          "relative min-h-0 flex-1 overflow-hidden transition-opacity duration-[var(--fx-duration-overview)] ease-[var(--fx-ease-settle)] animate-in fade-in motion-reduce:animate-none",
+          "relative min-h-0 flex-1 overflow-hidden transition-opacity duration-(--fx-duration-overview) ease-(--fx-ease-settle) animate-in fade-in motion-reduce:animate-none",
           !overviewOpen && "opacity-0",
         )}
       >
@@ -441,7 +441,7 @@ function WorkspaceOverview() {
                   className="size-12"
                   glyphClassName="size-7"
                 />
-                <span className="mt-1 max-w-[200px] truncate px-2 text-ui-body font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                <span className="mt-1 max-w-50 truncate px-2 text-ui-body font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                   {win.title}
                 </span>
               </div>

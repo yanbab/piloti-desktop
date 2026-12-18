@@ -77,7 +77,7 @@ export function WorkspaceDots({ workspaceCount, activeWorkspace, windows, overvi
             <span
               key={ws}
               className={cn(
-                "h-[6px] rounded-full transition-[width,background-color] duration-[var(--fx-duration-quick)] ease-[var(--fx-ease-settle)] motion-reduce:transition-none",
+                "h-1.5 rounded-full transition-[width,background-color] duration-(--fx-duration-quick) ease-(--fx-ease-settle) motion-reduce:transition-none",
                 active
                   ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
                   : hasWins

@@ -39,7 +39,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-[450] bg-ui-scrim duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-fade)] data-open:animate-in data-open:fade-in-0",
+        "fixed inset-0 z-450 bg-ui-scrim duration-(--fx-duration-fade) ease-(--fx-ease-fade) data-open:animate-in data-open:fade-in-0",
         className
       )}
       {...props}
@@ -68,7 +68,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-[450] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] rounded-ui-box border border-ui-separator text-ui-label shadow-ui-menu ui-material-menu outline-none duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-fade)] data-open:animate-in data-open:fade-in-0 motion-reduce:animate-none sm:max-w-md",
+          "fixed top-1/2 left-1/2 z-450 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-ui-box border border-ui-separator text-ui-label shadow-ui-menu ui-material-menu outline-none duration-(--fx-duration-fade) ease-(--fx-ease-fade) data-open:animate-in data-open:fade-in-0 motion-reduce:animate-none sm:max-w-md",
           variant === "menu"
             ? "gap-0 overflow-hidden p-0"
             : "gap-4 p-5 data-open:zoom-in-[0.97]",

@@ -95,10 +95,10 @@ export function InfoPane({
         className={cn(
           "flex shrink-0 overflow-hidden",
           overlay
-            ? "absolute inset-y-0 right-0 z-30 bg-ui-window shadow-xl transition-transform duration-200 ease-[var(--fx-ease-settle)]"
+            ? "absolute inset-y-0 right-0 z-30 bg-ui-window shadow-xl transition-transform duration-200 ease-(--fx-ease-settle)"
             : "relative",
           overlay && (pane.open ? "translate-x-0" : "pointer-events-none translate-x-full"),
-          !overlay && !panel.dragging && "transition-[width] duration-200 ease-[var(--fx-ease-settle)]",
+          !overlay && !panel.dragging && "transition-[width] duration-200 ease-(--fx-ease-settle)",
           !overlay && !pane.open && "pointer-events-none",
         )}
         style={{ width: overlay ? panel.width : pane.open ? panel.width : 0 }}

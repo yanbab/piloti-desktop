@@ -908,7 +908,7 @@ export function WindowManager() {
             ...(typeof snapPreview === "object" ? snapPreview : null),
           }}
           className={cn(
-            "pointer-events-none absolute top-1.5 z-[5] rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-[var(--fx-duration-fade)] ease-[var(--fx-ease-settle)]",
+            "pointer-events-none absolute top-1.5 z-5 rounded-[14px] border-2 border-ui-accent/70 bg-ui-accent/18 backdrop-blur-sm transition-[left,right,margin] duration-(--fx-duration-fade) ease-(--fx-ease-settle)",
             snapPreview === "left" && "left-2 right-1/2 mr-1",
             snapPreview === "right" && "right-2 left-1/2 ml-1",
             snapPreview === "full" && "inset-x-2"

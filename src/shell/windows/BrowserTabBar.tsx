@@ -50,7 +50,7 @@ const tabClass = (active: boolean, pinned = false) =>
   cn(
     // Flat compartments: tabs fill the bar's height, share it up to 240px
     // each and are split by hairlines; the active one takes the page colour.
-    "group relative flex min-w-0 max-w-60 flex-1 basis-0 items-stretch overflow-hidden border-ui-separator not-first:border-l text-ui-body select-none transition-colors duration-[var(--fx-duration-fade)]",
+    "group relative flex min-w-0 max-w-60 flex-1 basis-0 items-stretch overflow-hidden border-ui-separator not-first:border-l text-ui-body select-none transition-colors duration-(--fx-duration-fade)",
     // A narrow tab (see `TabContents`) measures itself.
     pinned ? "max-w-10 min-w-10 flex-none items-center justify-center" : "@container",
     active

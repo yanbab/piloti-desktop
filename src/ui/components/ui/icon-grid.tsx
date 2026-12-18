@@ -1156,13 +1156,13 @@ export function IconGrid({
                 ? "flex-row items-center justify-start gap-1 px-1.5 py-0.5 text-left"
                 : "flex-col items-center justify-start gap-1.5 px-1 py-1.5 text-center",
               !isDragging &&
-              "transition-[left,top,width,height,background-color,opacity] duration-200 ease-[var(--fx-ease-settle)]",
+              "transition-[left,top,width,height,background-color,opacity] duration-200 ease-(--fx-ease-settle)",
             )}
           >
             <div
               style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
               className={cn(
-                "relative shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[width,height,opacity,filter] duration-200 ease-[var(--fx-ease-settle)]",
+                "relative shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition-[width,height,opacity,filter] duration-200 ease-(--fx-ease-settle)",
                 item.kind === "file" &&
                 item.path &&
                 openFilePaths.has(item.path.replace(/\/+$/, "") || "/") &&
