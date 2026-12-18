@@ -78,7 +78,7 @@ export function StatusIcons() {
         <SymbolicIcon
           name="power-profile-power-saver"
           fallback={GaugeIcon}
-          className="size-4"
+          className="size-4 text-amber-500"
         />
       )}
       {batteryInfo.present && (

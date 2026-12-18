@@ -16,7 +16,7 @@ export function PluginStatusItems() {
         <button
           key={item.fullId}
           type="button"
-          aria-label={item.tooltip || item.label}
+          title={item.tooltip || item.label}
           onClick={() => {
             try {
               item.onClick?.();

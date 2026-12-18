@@ -1,29 +1,18 @@
-/** The menu bar's status icons and clock: they open the control panel and the notifications. */
+/** The menu bar's status icons: they open the control panel and the notifications. */
 import * as React from "react";
-import { formatClock } from "@/core/system/clock";
-import { dateLocale } from "@/core/system/date-locale";
 import { _ } from "@/core/util/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/ui/components/ui/dropdown-menu";
 import { useDesktopSettings, useUpdateSettings, useWindowActions, useWindowManagerSelector } from "@/ui/context/DesktopStateContext";
-import { useNow } from "@/ui/hooks/use-now";
 import { ControlPanel, FloatingNotifications } from "./ControlPanel";
 import { StatusIcons } from "./StatusIcons";
 
-export function ControlPanelButton() {
+/** `anchorRef`: the last button of the bar, whose end the panel lines up with. */
+export function ControlPanelButton({ anchorRef }: { anchorRef: React.RefObject<HTMLElement | null> }) {
   const controlPanelOpen = useWindowManagerSelector((wm) => wm.controlPanelOpen);
   const { setLauncherOpen, setControlPanelOpen } = useWindowActions();
-  const settings = useDesktopSettings([
-    "clock24Hour",
-    "clockShowDate",
-    "clockShowDay",
-    "clockShowSeconds",
-    "soundOverAmplification",
-    "volume",
-  ]);
+  const settings = useDesktopSettings(["soundOverAmplification", "volume"]);
   const updateSettings = useUpdateSettings();
   const controlPanelPopupRef = React.useRef<HTMLDivElement | null>(null);
-  const { now, timeZone } = useNow(settings.clockShowSeconds);
-  const locale = dateLocale();
 
   return (
     <DropdownMenu
@@ -45,18 +34,9 @@ export function ControlPanelButton() {
           const next = Math.max(0, Math.min(settings.soundOverAmplification ? 150 : 100, settings.volume + step));
           updateSettings({ volume: next, muted: next === 0 });
         }}
-        className="flex h-full shrink-0 cursor-default items-center gap-2.5 rounded-none rounded-l-ui-control pr-3 pl-2 text-ui-body font-normal tracking-tight whitespace-nowrap tabular-nums outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
+        className="flex h-full shrink-0 cursor-default items-center gap-2 rounded-ui-control px-2 text-ui-body font-normal outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
       >
         <StatusIcons />
-        <span>
-          {formatClock(now, locale, {
-            hour24: settings.clock24Hour,
-            seconds: settings.clockShowSeconds,
-            weekday: settings.clockShowDay,
-            date: settings.clockShowDate,
-            timeZone,
-          })}
-        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         ref={controlPanelPopupRef}
@@ -64,6 +44,8 @@ export function ControlPanelButton() {
         initialFocus={controlPanelPopupRef}
         // Built once, then shown and hidden.
         keepMounted
+        // At the screen's edge, right of the clock too.
+        anchor={anchorRef}
         align="end"
         sideOffset={6}
         data-menu="control-panel"

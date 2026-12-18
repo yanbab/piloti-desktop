@@ -18,7 +18,7 @@ import { AppSquircleIcon } from "@/ui/components/elements/AppSymbol";
 import { DesktopBackgroundLayers } from "@/shell/desktop/DesktopBackgroundLayers";
 import { isCloseOnLeft } from "@/ui/components/ui/window";
 import { HoverCloseButton } from "@/shell/windows/HoverCloseButton";
-import { useSlideShown } from "@/ui/fx/slide";
+import { slideTransition, useSlideShown } from "@/ui/fx/slide";
 import { useFocusTrap } from "@/ui/hooks/use-focus-trap";
 
 export { computeOverviewColumns } from "@/shell/overview/overview-layout";
@@ -50,9 +50,12 @@ function OverviewWorkspacesBar({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
+      style={{
+        transition: slideTransition("translate", "opacity"),
+      }}
       className={cn(
-        "relative flex w-full shrink-0 items-center justify-center px-6 pt-[42px] pb-3 ui-material-hud transition-[translate,opacity] duration-[var(--fx-duration-slide)] ease-[var(--fx-ease-settle)]",
-        !shown && "-translate-y-[calc(100%+24px)] opacity-0",
+        "relative flex w-full shrink-0 items-center justify-center px-6 pt-[42px] pb-3 ui-material-hud",
+        !shown && "-translate-y-full opacity-0",
       )}
     >
       <div className="flex max-w-full items-center gap-4 overflow-x-auto px-3 py-2.5">

@@ -1,6 +1,7 @@
 # Packages every Piloti image gets, besides piloti-desktop itself (installed from
 # the .deb, with domicile and the icon themes it depends on).
 # Kept to names that exist in stable and sid; ./build-image.sh --check proves it.
+
 greetd
 dbus-user-session
 network-manager
@@ -34,9 +35,6 @@ console-setup
 accountsservice
 kbd
 
-# initramfs-tools compresses with zstd when it is there (it is only a Recommends, and
-# the image is built without recommends: "zstd not found" warning, bigger initrd).
-zstd
 
 # Piloti performance (zram, early OOM killer)
 systemd-zram-generator
@@ -166,7 +164,10 @@ mesa-va-drivers
 # Filesystems & archives
 exfatprogs
 ntfs-3g
+zip
 unzip
+# initramfs-tools compresses with zstd when it is there
+zstd
 
 # VM guest integration
 open-vm-tools
@@ -175,7 +176,6 @@ rtkit
 
 # Debconf GTK frontend
 libgtk3-perl
-openssh-server
 gvfs-backends
 
 # Command line tools
@@ -186,6 +186,12 @@ bash-completion
 git
 wget
 man-db
-opensh-client
+openssh-client
+
+# Services
+openssh-server
+#apache2
+
 # Main Browser
+#firefox
 chromium

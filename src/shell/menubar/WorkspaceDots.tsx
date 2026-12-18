@@ -57,6 +57,7 @@ export function WorkspaceDots({ workspaceCount, activeWorkspace, windows, overvi
         type="button"
         data-menubar-nav="workspace"
         aria-label={_("Toggle Overview")}
+        title={`${_("Overview")} (Meta+↑ / F3)`}
         aria-pressed={overviewOpen}
         onClick={onToggle}
         className={cn(
