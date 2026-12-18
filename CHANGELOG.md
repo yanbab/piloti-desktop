@@ -2,6 +2,21 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.35.1 — 2026-12-18
+
+Changes since v0.35.0.
+
+- `2c3960be` installer: disable auto eject
+- `c0002be3` Menubar/Overview polish, read-only emblem, InfoPane metadata and compact tags
+- `8b9f0180` Control panel, capture picker, About workspace, and Folders InfoPane/list/statusbar
+- `44483b50` App Market: show Flatpak downloads in PlanDialog and grey Cancel button
+- `5e239f60` Clean up root bun/index.html, finish Wired pill, polish App Market UI
+- `827770cd` installer: remove packages choice
+- `0dc64316` Built-in app icons in every icon theme; Overview strip slides in and out
+- `70d02162` 0.35 papercuts: installer, menubar, dock, info panels, one popup at a time
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.35.0 — 2026-12-17
 
 Changes since v0.34.0.
