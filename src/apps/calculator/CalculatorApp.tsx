@@ -365,19 +365,22 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
         data-window-no-drag
         aria-label={_("Close window")}
         onClick={handleClose}
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-black/8 text-ui-label-secondary transition-colors outline-none hover-fill:bg-black/15 hover-fill:text-ui-label active:bg-black/22 dark:bg-white/10 dark:hover-fill:bg-white/18 dark:hover-fill:text-ui-label dark:active:bg-white/24"
+        className="piloti-calc-close flex size-5 shrink-0 items-center justify-center transition-colors outline-none"
       >
         <XIcon className="size-3" strokeWidth={2.5} />
       </button>
   );
 
+  const displayLen =
+    formatted.length > 11 ? "long" : formatted.length > 8 ? "medium" : "short";
+
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-transparent text-ui-label select-none">
+    <div className="piloti-calc-root flex h-full w-full flex-col overflow-hidden select-none">
       {/* Combined Vibrant Headerbar + Result Display */}
       <div
         ref={headerRef}
         data-window-drag-region={isCsd ? "" : undefined}
-        className="bg-ui-sidebar ui-material-sidebar flex shrink-0 flex-col justify-between border-b border-ui-separator/60 px-2.5 pt-2 pb-2"
+        className="piloti-calc-header ui-material-sidebar flex shrink-0 flex-col justify-between px-2.5 pt-2 pb-2"
       >
         <div
           ref={topBarRef}
@@ -391,12 +394,7 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
             aria-pressed={scientific}
             aria-label={_("Scientific")}
             onClick={() => setScientific(!scientific)}
-            className={cn(
-              "inline-flex h-5 shrink-0 cursor-default items-center justify-center rounded-full px-2 text-ui-small font-medium leading-none transition-colors outline-none select-none",
-              scientific
-                ? "bg-ui-accent text-white hover-fill:brightness-110 active:brightness-95"
-                : "bg-black/8 text-ui-label-secondary hover-fill:bg-black/15 hover-fill:text-ui-label active:bg-black/22 dark:bg-white/10 dark:hover-fill:bg-white/18 dark:hover-fill:text-ui-label dark:active:bg-white/24",
-            )}
+            className="piloti-calc-pill inline-flex h-5 shrink-0 cursor-default items-center justify-center px-2 transition-colors outline-none select-none"
           >
             {_("Scientific")}
           </button>
@@ -405,7 +403,7 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
             role="status"
             aria-live="polite"
             className={cn(
-              "inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-black/8 px-2 text-ui-small font-medium leading-none text-ui-label-secondary transition-opacity duration-200 select-none dark:bg-white/10",
+              "piloti-calc-pill inline-flex h-5 shrink-0 items-center justify-center px-2 transition-opacity duration-200 select-none",
               copied ? "opacity-100" : "pointer-events-none opacity-0",
             )}
           >
@@ -423,19 +421,13 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
           }}
           className="mt-1 flex cursor-default flex-col items-end justify-end"
         >
-          <div className="flex h-3.5 w-full items-center justify-end text-ui-caption text-ui-dim tabular-nums">
+          <div className="piloti-calc-expr flex h-3.5 w-full items-center justify-end tabular-nums">
             <span className="truncate">{expressionLine}</span>
           </div>
           <div className="flex h-[36px] w-full items-end justify-end">
             <div
-              className={cn(
-                "w-full truncate text-right font-extralight tracking-tight tabular-nums",
-                formatted.length > 11
-                  ? "text-[1.25rem] leading-[1.15]"
-                  : formatted.length > 8
-                    ? "text-ui-title leading-[1.1]"
-                    : "text-[2.125rem] leading-[1.05]",
-              )}
+              data-len={displayLen}
+              className="piloti-calc-display w-full truncate text-right tabular-nums"
             >
               {formatted}
             </div>
@@ -444,73 +436,25 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
       </div>
 
       {/* Keypad */}
-      <div className="flex min-h-0 flex-1 overflow-hidden bg-ui-window p-1.5">
+      <div className="piloti-calc-keypad flex min-h-0 flex-1 overflow-hidden p-1.5">
         <div ref={keypadContentRef} className="flex h-full w-full items-stretch gap-1.5">
         {scientific && (
           <div className="grid h-full min-w-[92px] flex-[2] grid-cols-2 grid-rows-5 gap-1">
-            <button
-              type="button"
-              onClick={() => applyUnary("sq", (x) => x * x)}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              x²
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("sqrt", (x) => Math.sqrt(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              √x
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("sin", (x) => Math.sin(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              sin
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("cos", (x) => Math.cos(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              cos
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("tan", (x) => Math.tan(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              tan
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("ln", (x) => Math.log(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              ln
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("log", (x) => Math.log10(x))}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              log
-            </button>
-            <button
-              type="button"
-              onClick={() => applyUnary("inv", (x) => 1 / x)}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-            >
-              1/x
-            </button>
+            <button type="button" onClick={() => applyUnary("sq", (x) => x * x)} className="piloti-calc-key piloti-calc-key-sci">x²</button>
+            <button type="button" onClick={() => applyUnary("sqrt", (x) => Math.sqrt(x))} className="piloti-calc-key piloti-calc-key-sci">√x</button>
+            <button type="button" onClick={() => applyUnary("sin", (x) => Math.sin(x))} className="piloti-calc-key piloti-calc-key-sci">sin</button>
+            <button type="button" onClick={() => applyUnary("cos", (x) => Math.cos(x))} className="piloti-calc-key piloti-calc-key-sci">cos</button>
+            <button type="button" onClick={() => applyUnary("tan", (x) => Math.tan(x))} className="piloti-calc-key piloti-calc-key-sci">tan</button>
+            <button type="button" onClick={() => applyUnary("ln", (x) => Math.log(x))} className="piloti-calc-key piloti-calc-key-sci">ln</button>
+            <button type="button" onClick={() => applyUnary("log", (x) => Math.log10(x))} className="piloti-calc-key piloti-calc-key-sci">log</button>
+            <button type="button" onClick={() => applyUnary("inv", (x) => 1 / x)} className="piloti-calc-key piloti-calc-key-sci">1/x</button>
             <button
               type="button"
               onClick={() => {
                 setDisplay(Number(Math.PI.toPrecision(12)).toString());
                 setWaitingForOperand(false);
               }}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
+              className="piloti-calc-key piloti-calc-key-sci"
             >
               π
             </button>
@@ -520,7 +464,7 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
                 setDisplay(Number(Math.E.toPrecision(12)).toString());
                 setWaitingForOperand(false);
               }}
-              className="rounded-ui-control bg-black/14 text-ui-small font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
+              className="piloti-calc-key piloti-calc-key-sci"
             >
               e
             </button>
@@ -529,114 +473,33 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
 
         <div className="grid h-full min-w-0 flex-[4] grid-cols-4 grid-rows-5 gap-1">
           {/* Row 1 */}
-          <button
-            type="button"
-            onClick={clearAll}
-            className="rounded-ui-control bg-black/14 text-ui-body font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-          >
-            {clearLabel}
-          </button>
-          <button
-            type="button"
-            onClick={toggleSign}
-            className="rounded-ui-control bg-black/14 text-ui-body font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-          >
-            +/−
-          </button>
-          <button
-            type="button"
-            onClick={inputPercent}
-            className="rounded-ui-control bg-black/14 text-ui-body font-medium text-ui-label outline-none hover-fill:bg-black/20 focus:outline-none active:bg-black/26 dark:bg-white/12 dark:hover-fill:bg-white/18 dark:active:bg-white/24"
-          >
-            %
-          </button>
-          <button
-            type="button"
-            onClick={() => performOperation("/")}
-            className="rounded-ui-control bg-ui-accent text-ui-title font-medium text-white outline-none hover-fill:brightness-110 focus:outline-none active:brightness-90"
-          >
-            ÷
-          </button>
+          <button type="button" onClick={clearAll} className="piloti-calc-key piloti-calc-key-fn">{clearLabel}</button>
+          <button type="button" onClick={toggleSign} className="piloti-calc-key piloti-calc-key-fn">+/−</button>
+          <button type="button" onClick={inputPercent} className="piloti-calc-key piloti-calc-key-fn">%</button>
+          <button type="button" onClick={() => performOperation("/")} className="piloti-calc-key piloti-calc-key-op">÷</button>
 
           {/* Row 2 */}
           {["7", "8", "9"].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => inputDigit(d)}
-              className="rounded-ui-control bg-black/7 text-ui-title font-medium text-ui-label outline-none hover-fill:bg-black/13 focus:outline-none active:bg-black/20 dark:bg-white/24 dark:hover-fill:bg-white/30 dark:active:bg-white/36"
-            >
-              {d}
-            </button>
+            <button key={d} type="button" onClick={() => inputDigit(d)} className="piloti-calc-key piloti-calc-key-num">{d}</button>
           ))}
-          <button
-            type="button"
-            onClick={() => performOperation("*")}
-            className="rounded-ui-control bg-ui-accent text-ui-title font-medium text-white outline-none hover-fill:brightness-110 focus:outline-none active:brightness-90"
-          >
-            ×
-          </button>
+          <button type="button" onClick={() => performOperation("*")} className="piloti-calc-key piloti-calc-key-op">×</button>
 
           {/* Row 3 */}
           {["4", "5", "6"].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => inputDigit(d)}
-              className="rounded-ui-control bg-black/7 text-ui-title font-medium text-ui-label outline-none hover-fill:bg-black/13 focus:outline-none active:bg-black/20 dark:bg-white/24 dark:hover-fill:bg-white/30 dark:active:bg-white/36"
-            >
-              {d}
-            </button>
+            <button key={d} type="button" onClick={() => inputDigit(d)} className="piloti-calc-key piloti-calc-key-num">{d}</button>
           ))}
-          <button
-            type="button"
-            onClick={() => performOperation("-")}
-            className="rounded-ui-control bg-ui-accent text-ui-title font-medium text-white outline-none hover-fill:brightness-110 focus:outline-none active:brightness-90"
-          >
-            −
-          </button>
+          <button type="button" onClick={() => performOperation("-")} className="piloti-calc-key piloti-calc-key-op">−</button>
 
           {/* Row 4 */}
           {["1", "2", "3"].map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => inputDigit(d)}
-              className="rounded-ui-control bg-black/7 text-ui-title font-medium text-ui-label outline-none hover-fill:bg-black/13 focus:outline-none active:bg-black/20 dark:bg-white/24 dark:hover-fill:bg-white/30 dark:active:bg-white/36"
-            >
-              {d}
-            </button>
+            <button key={d} type="button" onClick={() => inputDigit(d)} className="piloti-calc-key piloti-calc-key-num">{d}</button>
           ))}
-          <button
-            type="button"
-            onClick={() => performOperation("+")}
-            className="rounded-ui-control bg-ui-accent text-ui-title font-medium text-white outline-none hover-fill:brightness-110 focus:outline-none active:brightness-90"
-          >
-            +
-          </button>
+          <button type="button" onClick={() => performOperation("+")} className="piloti-calc-key piloti-calc-key-op">+</button>
 
           {/* Row 5 */}
-          <button
-            type="button"
-            onClick={() => inputDigit("0")}
-            className="col-span-2 flex items-center justify-center rounded-ui-control bg-black/7 text-ui-title font-medium text-ui-label outline-none hover-fill:bg-black/13 focus:outline-none active:bg-black/20 dark:bg-white/24 dark:hover-fill:bg-white/30 dark:active:bg-white/36"
-          >
-            0
-          </button>
-          <button
-            type="button"
-            onClick={inputDecimal}
-            className="rounded-ui-control bg-black/7 text-ui-title font-medium text-ui-label outline-none hover-fill:bg-black/13 focus:outline-none active:bg-black/20 dark:bg-white/24 dark:hover-fill:bg-white/30 dark:active:bg-white/36"
-          >
-            .
-          </button>
-          <button
-            type="button"
-            onClick={performEquals}
-            className="rounded-ui-control bg-ui-accent text-ui-title font-medium text-white outline-none hover-fill:brightness-110 focus:outline-none active:brightness-90"
-          >
-            =
-          </button>
+          <button type="button" onClick={() => inputDigit("0")} className="piloti-calc-key piloti-calc-key-num col-span-2 flex items-center justify-center">0</button>
+          <button type="button" onClick={inputDecimal} className="piloti-calc-key piloti-calc-key-num">.</button>
+          <button type="button" onClick={performEquals} className="piloti-calc-key piloti-calc-key-op">=</button>
         </div>
         </div>
       </div>

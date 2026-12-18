@@ -1,0 +1,172 @@
+/*
+ * Calculator (`apps/calculator/CalculatorApp.tsx`): header display, mode pill,
+ * and keypad buttons using only semantic theme tokens.
+ */
+
+@layer components {
+  .piloti-calc-root {
+    background-color: transparent;
+    color: var(--ui-label);
+  }
+
+  .piloti-calc-header {
+    background-color: var(--ui-sidebar);
+    border-bottom: 1px solid color-mix(in srgb, var(--ui-separator) 60%, transparent);
+  }
+
+  .piloti-calc-close {
+    border-radius: 9999px;
+    background-color: rgb(0 0 0 / 0.08);
+    color: var(--ui-label-secondary);
+  }
+  .piloti-calc-close:hover {
+    background-color: rgb(0 0 0 / 0.15);
+    color: var(--ui-label);
+  }
+  .piloti-calc-close:active {
+    background-color: rgb(0 0 0 / 0.22);
+  }
+  .dark .piloti-calc-close {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  .dark .piloti-calc-close:hover {
+    background-color: rgb(255 255 255 / 0.18);
+    color: var(--ui-label);
+  }
+  .dark .piloti-calc-close:active {
+    background-color: rgb(255 255 255 / 0.24);
+  }
+
+  .piloti-calc-pill {
+    border-radius: 9999px;
+    font-size: var(--ui-font-small);
+    font-weight: var(--piloti-font-weight-medium, 500);
+    line-height: 1;
+    background-color: rgb(0 0 0 / 0.08);
+    color: var(--ui-label-secondary);
+  }
+  .dark .piloti-calc-pill {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  button.piloti-calc-pill:hover {
+    background-color: rgb(0 0 0 / 0.15);
+    color: var(--ui-label);
+  }
+  button.piloti-calc-pill:active {
+    background-color: rgb(0 0 0 / 0.22);
+  }
+  .dark button.piloti-calc-pill:hover {
+    background-color: rgb(255 255 255 / 0.18);
+    color: var(--ui-label);
+  }
+  .dark button.piloti-calc-pill:active {
+    background-color: rgb(255 255 255 / 0.24);
+  }
+  .piloti-calc-pill[aria-pressed="true"] {
+    background-color: var(--ui-accent);
+    color: #fff;
+  }
+  .piloti-calc-pill[aria-pressed="true"]:hover {
+    background-color: var(--ui-accent);
+    color: #fff;
+    filter: brightness(1.1);
+  }
+  .piloti-calc-pill[aria-pressed="true"]:active {
+    filter: brightness(0.95);
+  }
+
+  .piloti-calc-expr {
+    font-size: var(--ui-font-caption);
+    color: var(--ui-dim);
+  }
+
+  .piloti-calc-display {
+    font-weight: 200;
+    letter-spacing: -0.025em;
+    font-size: 2.125rem;
+    line-height: 1.05;
+  }
+  .piloti-calc-display[data-len="medium"] {
+    font-size: var(--ui-font-title);
+    line-height: 1.1;
+  }
+  .piloti-calc-display[data-len="long"] {
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+
+  .piloti-calc-keypad {
+    background-color: var(--ui-window);
+  }
+
+  .piloti-calc-key {
+    border-radius: var(--ui-radius-control);
+    font-weight: var(--piloti-font-weight-medium, 500);
+    color: var(--ui-label);
+    outline: none;
+  }
+
+  .piloti-calc-key-sci,
+  .piloti-calc-key-fn {
+    background-color: rgb(0 0 0 / 0.14);
+  }
+  .piloti-calc-key-sci {
+    font-size: var(--ui-font-small);
+  }
+  .piloti-calc-key-fn {
+    font-size: var(--ui-font-body);
+  }
+  .piloti-calc-key-sci:hover,
+  .piloti-calc-key-fn:hover {
+    background-color: rgb(0 0 0 / 0.2);
+  }
+  .piloti-calc-key-sci:active,
+  .piloti-calc-key-fn:active {
+    background-color: rgb(0 0 0 / 0.26);
+  }
+  .dark .piloti-calc-key-sci,
+  .dark .piloti-calc-key-fn {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+  .dark .piloti-calc-key-sci:hover,
+  .dark .piloti-calc-key-fn:hover {
+    background-color: rgb(255 255 255 / 0.18);
+  }
+  .dark .piloti-calc-key-sci:active,
+  .dark .piloti-calc-key-fn:active {
+    background-color: rgb(255 255 255 / 0.24);
+  }
+
+  .piloti-calc-key-num {
+    font-size: var(--ui-font-title);
+    background-color: rgb(0 0 0 / 0.07);
+  }
+  .piloti-calc-key-num:hover {
+    background-color: rgb(0 0 0 / 0.13);
+  }
+  .piloti-calc-key-num:active {
+    background-color: rgb(0 0 0 / 0.2);
+  }
+  .dark .piloti-calc-key-num {
+    background-color: rgb(255 255 255 / 0.24);
+  }
+  .dark .piloti-calc-key-num:hover {
+    background-color: rgb(255 255 255 / 0.3);
+  }
+  .dark .piloti-calc-key-num:active {
+    background-color: rgb(255 255 255 / 0.36);
+  }
+
+  .piloti-calc-key-op {
+    font-size: var(--ui-font-title);
+    background-color: var(--ui-accent);
+    color: #fff;
+  }
+  .piloti-calc-key-op:hover {
+    filter: brightness(1.1);
+  }
+  .piloti-calc-key-op:active {
+    filter: brightness(0.9);
+  }
+}
+

@@ -1,5 +1,4 @@
 {
-  "calculator/CalculatorApp.tsx": 244,
   "console/InspectorJsonCard.tsx": 2,
   "console/PerformanceSection.tsx": 10,
   "console/StateSection.tsx": 25,
@@ -9,7 +8,7 @@
   "files/FilesApp.tsx": 12,
   "files/FilesBottomBar.tsx": 5,
   "files/FilesHeader.tsx": 6,
-  "files/FilesInfoPane.tsx": 8,
+  "files/FilesInfoPane.tsx": 3,
   "files/FolderBackgroundMenu.tsx": 5,
   "images/ImagesApp.tsx": 59,
   "login/LoginScreenApp.tsx": 50,
