@@ -778,8 +778,32 @@ export function IconGrid({
     };
 
     let lastSelected: string[] | null = null;
+    let lastPreviewSet = new Set<string>(marqueeRef.current?.initialSelection ?? []);
     let rafId = 0;
     let pendingEvent: PointerEvent | null = null;
+
+    const previewSelection = (nextIds: readonly string[]) => {
+      const nextSet = new Set(nextIds);
+      const changed = new Set<string>();
+      for (const id of lastPreviewSet) {
+        if (!nextSet.has(id)) changed.add(id);
+      }
+      for (const id of nextSet) {
+        if (!lastPreviewSet.has(id)) changed.add(id);
+      }
+      for (const id of changed) {
+        const el = itemRefs.current.get(id);
+        if (!el) continue;
+        const isSelected = nextSet.has(id);
+        el.setAttribute("aria-selected", isSelected ? "true" : "false");
+        const label = el.querySelector<HTMLElement>('[data-slot="icon-label"]');
+        if (label) {
+          if (isSelected) label.setAttribute("data-selected", "true");
+          else label.removeAttribute("data-selected");
+        }
+      }
+      lastPreviewSet = nextSet;
+    };
 
     const applyMarqueeSelection = (e: PointerEvent, commitMove: boolean) => {
       const cur = marqueeRef.current;
@@ -818,11 +842,15 @@ export function IconGrid({
       }
       if (!sameIds(lastSelected, nextIds)) {
         lastSelected = nextIds;
-        onSelectIdsRef.current(nextIds);
+        if (commitMove) {
+          previewSelection(nextIds);
+        }
       }
 
       if (commitMove) {
         marqueeRef.current = { ...cur, currentX, currentY, active: true };
+      } else {
+        onSelectIdsRef.current(nextIds);
       }
     };
 
@@ -868,8 +896,9 @@ export function IconGrid({
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerUp);
-    // Escape or a missed release: the selection stays as drawn.
+    // Escape or a missed release: commit the previewed selection as drawn.
     const untrack = trackDrag(() => {
+      if (lastSelected !== null) onSelectIdsRef.current(lastSelected);
       marqueeRef.current = null;
       setMarquee(null);
     });
@@ -1370,7 +1399,7 @@ export function IconGrid({
                 className={cn(
                   "w-fit max-w-full shrink-0 rounded px-1.5 py-0.5 text-ui-body leading-[1.3] font-medium text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]",
                   compactHorizontal && "truncate",
-                  selected && "bg-ui-accent text-white drop-shadow-none",
+                  "data-[selected=true]:bg-ui-accent data-[selected=true]:text-white data-[selected=true]:drop-shadow-none",
                 )}
               >
                 <span
