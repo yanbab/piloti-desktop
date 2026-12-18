@@ -1537,7 +1537,7 @@ export function WebViewSurface({
               className="absolute inset-0 z-30"
               onClick={() => setDemoPopupOpen(false)}
             />
-            <div className="absolute top-1.5 right-2 z-40 w-[290px] max-w-[calc(100%-16px)] rounded-ui-box border border-ui-separator bg-ui-window p-3.5 text-ui-label shadow-2xl">
+            <div className="absolute top-1.5 right-2 z-40 w-72.5 max-w-[calc(100%-16px)] rounded-ui-box border border-ui-separator bg-ui-window p-3.5 text-ui-label shadow-2xl">
               <div className="flex items-center gap-2">
                 <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} className="size-4 text-ui-accent" />
                 <div className="text-ui-body font-semibold">

@@ -80,7 +80,7 @@ export function WorkspaceTransition({
   return (
     <div
       role="status"
-      className="pointer-events-none absolute top-1/2 left-1/2 z-[2] -translate-x-1/2 -translate-y-1/2 rounded-ui-control bg-ui-hud-dark px-2.5 py-1 text-ui-small text-ui-hud-dark-label"
+      className="pointer-events-none absolute top-1/2 left-1/2 z-2 -translate-x-1/2 -translate-y-1/2 rounded-ui-control bg-ui-hud-dark px-2.5 py-1 text-ui-small text-ui-hud-dark-label"
     >
       {_("Workspace %s is empty", String(activeWorkspace))}
     </div>

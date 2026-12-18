@@ -87,7 +87,7 @@ export function AuthPasswordCard({
           : undefined
       }
       className={cn(
-        "relative z-10 flex w-[320px] max-w-[calc(100vw-32px)] flex-col items-center gap-3.5 rounded-[22px] bg-white/10 p-6 text-white shadow-2xl ring-1 ring-white/20 backdrop-blur-xl",
+        "relative z-10 flex w-80 max-w-[calc(100vw-32px)] flex-col items-center gap-3.5 rounded-[22px] bg-white/10 p-6 text-white shadow-2xl ring-1 ring-white/20 backdrop-blur-xl",
         className,
       )}
     >

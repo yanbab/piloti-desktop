@@ -312,7 +312,7 @@ export function SettingsApp({
       title={_("Settings")}
       iconName="settings"
       sidebarItems={sidebarItems}
-      sidebarWidthClass="w-[176px]"
+      sidebarWidthClass="w-44"
       sidebarId="settings-sidebar"
       sidebarDensity="tall"
       sidebarRef={sidebarNavRef}

@@ -84,7 +84,7 @@ function StateFileRow({
         </button>
       </div>
       {open && (
-        <div className="border-t border-ui-separator/60 bg-black/[0.02] p-3 dark:bg-white/[0.02]">
+        <div className="border-t border-ui-separator/60 bg-black/2 p-3 dark:bg-white/2">
           {parsed ? (
             <JsonTree data={parsed} themeMode={themeMode} />
           ) : (

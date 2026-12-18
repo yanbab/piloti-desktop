@@ -65,7 +65,7 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
                 checked={win.id === focusedWindowId}
                 onClick={() => focusWindow(win.id)}
               >
-                <span className="max-w-[180px] truncate">{win.title}</span>
+                <span className="max-w-45 truncate">{win.title}</span>
                 {win.minimized && <MenubarBadge>{_("Min")}</MenubarBadge>}
               </MenubarCheckboxItem>
             ))}

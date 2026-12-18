@@ -607,7 +607,7 @@ export function AdwSplitView({
                             "pointer-events-none rounded-ui-control border border-ui-separator px-2.5 shadow-md",
                             tall
                               ? "h-[37px] gap-3 py-2 text-ui-body"
-                              : "h-[32px] gap-2.5 py-1.5 text-ui-body",
+                              : "h-8 gap-2.5 py-1.5 text-ui-body",
                             item.selected
                               ? "bg-ui-accent font-medium text-white shadow-xs"
                               : "bg-ui-sidebar font-normal text-ui-label",

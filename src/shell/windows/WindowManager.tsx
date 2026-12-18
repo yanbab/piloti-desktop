@@ -921,7 +921,7 @@ export function WindowManager() {
         // Shell windows outside the window list (About Computer) join it here.
         data-window-stage=""
         style={outgoingWorkspace ? { willChange: "transform" } : undefined}
-        className="pointer-events-none absolute inset-0 z-[1] [&>*]:pointer-events-auto"
+        className="pointer-events-none absolute inset-0 z-1 [&>*]:pointer-events-auto"
       >
         {renderedWindows.map((win) => {
           const isPinned = Boolean(win.pinned);

@@ -191,7 +191,7 @@ export function FileChooserPortalDialog({
           </div>
         </div>
 
-        <div className="flex min-h-[260px] flex-1 overflow-hidden">
+        <div className="flex min-h-65 flex-1 overflow-hidden">
           <aside className="w-36 shrink-0 space-y-1 border-r border-ui-separator p-2">
             {places.map((p) => (
               <button
@@ -367,7 +367,7 @@ export function FileChooserPortalDialog({
                 items={body.filters.map((f, idx) => ({ value: idx, label: f.name }))}
                 onValueChange={(val) => setFilterIdx(Number(val))}
               >
-                <SelectTrigger aria-label={_("File type")} className="max-w-[200px]">
+                <SelectTrigger aria-label={_("File type")} className="max-w-50">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

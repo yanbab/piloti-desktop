@@ -30,7 +30,7 @@ function ToastViewport({
         data-slot="toast-viewport"
         data-position={position}
         className={cn(
-          "pointer-events-none fixed z-[450] flex w-[312px] max-w-[calc(100vw-12px)] flex-col gap-2 outline-none",
+          "pointer-events-none fixed z-450 flex w-78 max-w-[calc(100vw-12px)] flex-col gap-2 outline-none",
           VIEWPORT_POSITION_CLASSES[position],
           className
         )}

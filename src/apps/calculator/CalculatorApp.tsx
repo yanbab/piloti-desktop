@@ -424,7 +424,7 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
           <div className="piloti-calc-expr flex h-3.5 w-full items-center justify-end tabular-nums">
             <span className="truncate">{expressionLine}</span>
           </div>
-          <div className="flex h-[36px] w-full items-end justify-end">
+          <div className="flex h-9 w-full items-end justify-end">
             <div
               data-len={displayLen}
               className="piloti-calc-display w-full truncate text-right tabular-nums"
@@ -439,7 +439,7 @@ export const CalculatorApp: React.FC<CalculatorAppProps> = ({
       <div className="piloti-calc-keypad flex min-h-0 flex-1 overflow-hidden p-1.5">
         <div ref={keypadContentRef} className="flex h-full w-full items-stretch gap-1.5">
         {scientific && (
-          <div className="grid h-full min-w-[92px] flex-[2] grid-cols-2 grid-rows-5 gap-1">
+          <div className="grid h-full min-w-23 flex-[2] grid-cols-2 grid-rows-5 gap-1">
             <button type="button" onClick={() => applyUnary("sq", (x) => x * x)} className="piloti-calc-key piloti-calc-key-sci">x²</button>
             <button type="button" onClick={() => applyUnary("sqrt", (x) => Math.sqrt(x))} className="piloti-calc-key piloti-calc-key-sci">√x</button>
             <button type="button" onClick={() => applyUnary("sin", (x) => Math.sin(x))} className="piloti-calc-key piloti-calc-key-sci">sin</button>

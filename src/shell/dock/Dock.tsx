@@ -523,10 +523,10 @@ export const Dock = React.memo(function Dock() {
 
   const dockWrapperClass =
     dockPosition === "left"
-      ? "pointer-events-none fixed inset-y-0 left-0 z-[100] flex flex-row items-center"
+      ? "pointer-events-none fixed inset-y-0 left-0 z-100 flex flex-row items-center"
       : dockPosition === "right"
-        ? "pointer-events-none fixed inset-y-0 right-0 z-[100] flex flex-row-reverse items-center"
-        : "pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center";
+        ? "pointer-events-none fixed inset-y-0 right-0 z-100 flex flex-row-reverse items-center"
+        : "pointer-events-none fixed inset-x-0 bottom-0 z-100 flex flex-col items-center";
 
   const sortableIds = dockApps
     .filter((a) => settings.pinnedAppIds.includes(a.id))

@@ -4,7 +4,7 @@ import { cn } from "@/core/util/utils";
 
 const TooltipProvider = TooltipPrimitive.Provider;
 // Above windows, menus and dialogs; under the OSD (870) and the lock screen (900).
-const TOOLTIP_LAYER = "pointer-events-none z-[860]";
+const TOOLTIP_LAYER = "pointer-events-none z-860";
 function Tooltip({
   disableHoverablePopup = true,
   ...props

@@ -70,7 +70,7 @@ function ToastBannerStack() {
                   appName={data?.appName || "Piloti System"}
                   icon={data?.icon}
                   urgency={data?.urgency}
-                  className="mt-0.5 size-9 rounded-[8px]"
+                  className="mt-0.5 size-9 rounded-lg"
                 />
 
                 <div className="min-w-0 flex-1">

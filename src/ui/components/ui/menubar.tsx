@@ -100,7 +100,7 @@ function MenubarContent({
         anchor={anchor}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-[610] outline-none"
+        className="isolate z-610 outline-none"
       >
         <MenuPrimitive.Popup
           data-slot="menubar-content"

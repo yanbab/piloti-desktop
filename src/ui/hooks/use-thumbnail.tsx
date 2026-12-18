@@ -109,7 +109,7 @@ export function LazyThumbnail({
 /** A thumbnail framed like a photo print. */
 export function ThumbnailFrame({ url }: { url: string }) {
   return (
-    <div className="flex size-full scale-[1.12] items-center justify-center rounded-[2px] border border-black bg-white p-[2px] shadow-xs">
+    <div className="flex size-full scale-[1.12] items-center justify-center rounded-xs border border-black bg-white p-0.5 shadow-xs">
       <img src={url} alt="" draggable={false} className="size-full rounded-[1px] object-cover" />
     </div>
   );
@@ -118,6 +118,6 @@ export function ThumbnailFrame({ url }: { url: string }) {
 /** What a thumbnail's frame shows until it arrives: the window's own background, so nothing flashes. */
 export function ThumbnailPlaceholder() {
   return (
-    <div className="flex size-full scale-[1.12] items-center justify-center rounded-[2px] border border-ui-separator bg-ui-window p-[2px]" />
+    <div className="flex size-full scale-[1.12] items-center justify-center rounded-xs border border-ui-separator bg-ui-window p-0.5" />
   );
 }

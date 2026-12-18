@@ -222,12 +222,12 @@ function DesktopSurface() {
 
       {/* Subtle Night Light Warmth Filter in Browser Dev Mode (Domicile uses hardware LUT on Linux) */}
       {settings.nightLight && simulatedHardware && (
-        <div className="pointer-events-none fixed inset-0 z-[45] bg-amber-500/12 mix-blend-multiply" />
+        <div className="pointer-events-none fixed inset-0 z-45 bg-amber-500/12 mix-blend-multiply" />
       )}
 
       {/* Idle Blank Warning Toast */}
       {idleWarningMs !== undefined && (
-        <div className="pointer-events-none fixed top-11 left-1/2 z-[460] -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-ui-body font-medium text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+        <div className="pointer-events-none fixed top-11 left-1/2 z-460 -translate-x-1/2 rounded-full bg-black/80 px-4 py-1.5 text-ui-body font-medium text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
           Screen will dim in {Math.max(1, Math.ceil(idleWarningMs / 1000))}s due to inactivity
         </div>
       )}
@@ -317,7 +317,7 @@ function DesktopSurface() {
 
       {/* Bottom Dock */}
       <div className={hasFullscreenWindow ? "hidden" : undefined}>
-        <PartBoundary name="Dock" className="fixed bottom-0 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-t-ui-box bg-ui-window p-3 text-ui-label">
+        <PartBoundary name="Dock" className="fixed bottom-0 left-1/2 z-100 flex -translate-x-1/2 items-center gap-3 rounded-t-ui-box bg-ui-window p-3 text-ui-label">
           <Dock />
         </PartBoundary>
       </div>
@@ -340,7 +340,7 @@ function DesktopSurface() {
 
       {/* Overview (Workspaces & Window Spread) */}
       {overviewMounted && (
-        <PartBoundary name="Overview" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-3 bg-ui-window text-ui-label">
+        <PartBoundary name="Overview" className="fixed inset-0 z-100 flex flex-col items-center justify-center gap-3 bg-ui-window text-ui-label">
           <Overview />
         </PartBoundary>
       )}
@@ -381,9 +381,9 @@ function DesktopSurface() {
       <DomicileShellCommandBridge />
       <ShellFocusAndContextGuard />
       {/* Quitting/restarting/powering off: the desktop fades out (`fadeRoot`); this only blocks input meanwhile. */}
-      {sessionExiting && <div aria-hidden="true" className="fixed inset-0 z-[9999]" />}
+      {sessionExiting && <div aria-hidden="true" className="fixed inset-0 z-9999" />}
       {webPowerPhase !== "active" && (
-        <div className="fixed inset-0 z-[9998] flex flex-col items-center justify-center gap-4 bg-black text-white select-none">
+        <div className="fixed inset-0 z-9998 flex flex-col items-center justify-center gap-4 bg-black text-white select-none">
           {webPowerPhase === "restarting" ? (
             <>
               <div className="size-7 animate-spin rounded-full border-2 border-white/25 border-t-white" />

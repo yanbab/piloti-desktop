@@ -83,7 +83,7 @@ function CommandDialog({
         showBackdrop={false}
         showCloseButton={showCloseButton}
         className={cn(
-          "top-[36px] right-2.5 left-auto translate-x-0 translate-y-0 w-full max-w-[calc(100vw-20px)] sm:w-[340px] sm:max-w-[340px]",
+          "top-9 right-2.5 left-auto translate-x-0 translate-y-0 w-full max-w-[calc(100vw-20px)] sm:w-85 sm:max-w-85",
           className
         )}
       >
@@ -111,7 +111,7 @@ function CommandInput({
 }) {
   return (
     <div data-slot="command-input-wrapper" className="flex h-12 shrink-0 items-center gap-2.5 border-b border-ui-grid px-4">
-      <SearchIcon className="size-[18px] shrink-0 text-ui-label-secondary" strokeWidth={2.25} />
+      <SearchIcon className="size-4.5 shrink-0 text-ui-label-secondary" strokeWidth={2.25} />
       <InlineCompletionInput
         // Not with `props`: the completion input's own ref would replace it.
         ref={ref}

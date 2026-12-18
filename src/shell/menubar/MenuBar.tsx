@@ -179,7 +179,7 @@ export const MenuBar = React.memo(function MenuBar() {
   }, []);
 
   return (
-    <header ref={headerRef} className="relative z-[200] flex h-[30px] w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
+    <header ref={headerRef} className="relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 ui-material-hud" />
       <ForceQuitConfirm />
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">

@@ -32,7 +32,7 @@ export function AppNameMenu({ app, focusedWindow, focusedWindowId, menus, model,
   return (
     <MenubarMenu>
       <MenubarTrigger app>
-        <span className="max-w-[180px] truncate">{_(app.shortName)}</span>
+        <span className="max-w-45 truncate">{_(app.shortName)}</span>
       </MenubarTrigger>
       <MenubarContent>
         {discovered ? (

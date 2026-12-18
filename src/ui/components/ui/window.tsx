@@ -38,14 +38,14 @@ type WindowHandle = {
 // 4px inward on corners) so they remain easy to grab without stealing clicks
 // from client-side headerbar buttons near window corners.
 const RESIZE_HANDLES: Record<ResizeEdge, string> = {
-  n: "inset-x-3 -top-[9px] h-[12px] cursor-ns-resize",
-  s: "inset-x-3 -bottom-[9px] h-[12px] cursor-ns-resize",
-  e: "inset-y-3 -right-[9px] w-[12px] cursor-ew-resize",
-  w: "inset-y-3 -left-[9px] w-[12px] cursor-ew-resize",
-  nw: "-top-[8px] -left-[8px] size-3 cursor-nwse-resize",
-  ne: "-top-[8px] -right-[8px] size-3 cursor-nesw-resize",
-  se: "-right-[8px] -bottom-[8px] size-3 cursor-nwse-resize",
-  sw: "-bottom-[8px] -left-[8px] size-3 cursor-nesw-resize",
+  n: "inset-x-3 -top-[9px] h-3 cursor-ns-resize",
+  s: "inset-x-3 -bottom-[9px] h-3 cursor-ns-resize",
+  e: "inset-y-3 -right-[9px] w-3 cursor-ew-resize",
+  w: "inset-y-3 -left-[9px] w-3 cursor-ew-resize",
+  nw: "-top-2 -left-2 size-3 cursor-nwse-resize",
+  ne: "-top-2 -right-2 size-3 cursor-nesw-resize",
+  se: "-right-2 -bottom-2 size-3 cursor-nwse-resize",
+  sw: "-bottom-2 -left-2 size-3 cursor-nesw-resize",
 }
 
 const RESIZE_CURSORS: Record<ResizeEdge, string> = {

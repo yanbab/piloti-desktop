@@ -79,10 +79,10 @@ export function WorkspaceDots({ workspaceCount, activeWorkspace, windows, overvi
               className={cn(
                 "h-1.5 rounded-full transition-[width,background-color] duration-(--fx-duration-quick) ease-(--fx-ease-settle) motion-reduce:transition-none",
                 active
-                  ? "w-[12px] bg-ui-label shadow-xs dark:bg-white"
+                  ? "w-3 bg-ui-label shadow-xs dark:bg-white"
                   : hasWins
-                    ? "w-[6px] bg-ui-label/55 dark:bg-white/55"
-                    : "w-[6px] bg-ui-label/28 dark:bg-white/28"
+                    ? "w-1.5 bg-ui-label/55 dark:bg-white/55"
+                    : "w-1.5 bg-ui-label/28 dark:bg-white/28"
               )}
             />
           );

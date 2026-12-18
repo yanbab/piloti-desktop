@@ -487,7 +487,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       {/* Top Greeter Menu Bar (transparent over black background) */}
       <header
         data-window-drag-region={showWindowChrome ? "" : undefined}
-        className="relative z-20 grid h-[30px] w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-transparent px-2 text-ui-body text-white"
+        className="relative z-20 grid h-7.5 w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-transparent px-2 text-ui-body text-white"
       >
         {/* Left: Window menu (preview only), Session & Keyboard selectors */}
         <div className="flex items-center gap-1" data-window-no-drag>
@@ -507,10 +507,10 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={_("Session")}
-              className="flex h-[24px] items-center gap-1.5 rounded-ui-control px-2 text-ui-body font-medium outline-none transition-colors hover-fill:bg-white/10 active:bg-white/18 data-popup-open:bg-white/15"
+              className="flex h-6 items-center gap-1.5 rounded-ui-control px-2 text-ui-body font-medium outline-none transition-colors hover-fill:bg-white/10 active:bg-white/18 data-popup-open:bg-white/15"
             >
               <MonitorIcon className="size-3.5 opacity-85" />
-              <span className="max-w-[160px] truncate">
+              <span className="max-w-40 truncate">
                 {_(activeSession.label)}
               </span>
               <ChevronDownIcon className="size-3 opacity-65" />
@@ -535,7 +535,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
             value={keyboardLayout}
             onValueChange={handleKeyboardChange}
             align="start"
-            triggerClassName="h-[24px]"
+            triggerClassName="h-6"
           />
         </div>
 
@@ -608,7 +608,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       {/* Main GDM Greeter Stage */}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center p-6">
         {view === "users" && (
-          <div className="flex w-[320px] max-w-[calc(100vw-32px)] flex-col gap-2 animate-in fade-in-0 zoom-in-95 duration-150">
+          <div className="flex w-80 max-w-[calc(100vw-32px)] flex-col gap-2 animate-in fade-in-0 zoom-in-95 duration-150">
             {users.map((user) => {
               const displayName = user.name?.trim()
                 ? _(user.name)
@@ -618,7 +618,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
                   key={user.id}
                   type="button"
                   onClick={() => handleSelectUser(user.id)}
-                  className="flex w-full items-center gap-3 rounded-[16px] bg-white/10 px-3.5 py-2.5 text-left text-white shadow-lg ring-1 ring-white/20 transition-colors outline-none hover-fill:bg-white/16 active:bg-white/20"
+                  className="flex w-full items-center gap-3 rounded-2xl bg-white/10 px-3.5 py-2.5 text-left text-white shadow-lg ring-1 ring-white/20 transition-colors outline-none hover-fill:bg-white/16 active:bg-white/20"
                 >
                   <span className="size-9 shrink-0">{avatarOf(user)}</span>
                   <span className="min-w-0 flex-1 truncate text-ui-body font-medium">
@@ -647,7 +647,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
         {view === "other-user" && (
           <form
             onSubmit={handleSubmitOtherUser}
-            className="relative flex w-[320px] max-w-[calc(100vw-32px)] flex-col items-center gap-3.5 rounded-[22px] bg-white/10 p-6 text-white shadow-2xl ring-1 ring-white/20 animate-in fade-in-0 zoom-in-95 duration-150"
+            className="relative flex w-80 max-w-[calc(100vw-32px)] flex-col items-center gap-3.5 rounded-[22px] bg-white/10 p-6 text-white shadow-2xl ring-1 ring-white/20 animate-in fade-in-0 zoom-in-95 duration-150"
           >
             <button
               type="button"

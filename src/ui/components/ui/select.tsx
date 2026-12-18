@@ -189,7 +189,7 @@ function SelectContent({
         align={align}
         alignOffset={alignOffset}
         // Above portal dialogs (z-800) so selects work inside them; below the lock screen.
-        className="isolate z-[850] outline-none"
+        className="isolate z-850 outline-none"
       >
         <MenuPrimitive.Popup
           data-slot="select-content"
@@ -237,7 +237,7 @@ function SelectItem({
     >
       <span
         data-slot="select-item-indicator"
-        className="pointer-events-none absolute left-[10px] flex size-3.5 items-center justify-center"
+        className="pointer-events-none absolute left-2.5 flex size-3.5 items-center justify-center"
       >
         <MenuPrimitive.RadioItemIndicator>
           <CheckIcon className="size-3.5" strokeWidth={2.5} />

@@ -35,7 +35,7 @@ export function CaptureIndicators() {
         return (
           <div
             key={cap.id}
-            className="mr-1 flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-rose-500/85 px-2 text-ui-caption font-semibold text-white"
+            className="mr-1 flex h-5.5 shrink-0 items-center gap-1 rounded-full bg-rose-500/85 px-2 text-ui-caption font-semibold text-white"
           >
             <span className="size-1.5 animate-pulse rounded-full bg-white" />
             <span>

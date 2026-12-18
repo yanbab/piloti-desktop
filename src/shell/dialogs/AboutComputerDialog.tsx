@@ -70,7 +70,7 @@ export function ComputerHardwareIllustration({
       {/* Active Wallpaper Viewport */}
       {screenContent ? (
         <foreignObject x="29" y="17" width="102" height="62">
-          <div className="relative h-full w-full overflow-hidden rounded-[2px]">
+          <div className="relative h-full w-full overflow-hidden rounded-xs">
             {screenContent}
           </div>
         </foreignObject>

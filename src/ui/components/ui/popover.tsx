@@ -39,7 +39,7 @@ function PopoverContent({
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
-        className="z-[860]"
+        className="z-860"
       >
         <PopupSurfaceScope>
           <PopoverPrimitive.Popup

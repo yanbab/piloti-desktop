@@ -194,17 +194,17 @@ function Dock({
 
   const positionClass =
     position === "left"
-      ? "flex-col w-[calc(var(--dock-size)+14px)] h-fit items-start rounded-r-[18px] rounded-l-none border border-l-0 px-[7px] py-[10px] data-[state=hidden]:-translate-x-[calc(100%+24px)]"
+      ? "flex-col w-[calc(var(--dock-size)+14px)] h-fit items-start rounded-r-[18px] rounded-l-none border border-l-0 px-[7px] py-2.5 data-[state=hidden]:-translate-x-[calc(100%+24px)]"
       : position === "right"
-        ? "flex-col w-[calc(var(--dock-size)+14px)] h-fit items-end rounded-l-[18px] rounded-r-none border border-r-0 px-[7px] py-[10px] data-[state=hidden]:translate-x-[calc(100%+24px)]"
-        : "flex-row h-[calc(var(--dock-size)+14px)] w-fit items-end rounded-t-[18px] rounded-b-none border border-b-0 px-[10px] py-[7px] data-[state=hidden]:translate-y-[calc(100%+24px)]"
+        ? "flex-col w-[calc(var(--dock-size)+14px)] h-fit items-end rounded-l-[18px] rounded-r-none border border-r-0 px-[7px] py-2.5 data-[state=hidden]:translate-x-[calc(100%+24px)]"
+        : "flex-row h-[calc(var(--dock-size)+14px)] w-fit items-end rounded-t-[18px] rounded-b-none border border-b-0 px-2.5 py-[7px] data-[state=hidden]:translate-y-[calc(100%+24px)]"
 
   const edgeSensorClass =
     position === "left"
-      ? "fixed inset-y-0 left-0 z-[99] w-[4px]"
+      ? "fixed inset-y-0 left-0 z-99 w-1"
       : position === "right"
-        ? "fixed inset-y-0 right-0 z-[99] w-[4px]"
-        : "fixed inset-x-0 bottom-0 z-[99] h-[4px]"
+        ? "fixed inset-y-0 right-0 z-99 w-1"
+        : "fixed inset-x-0 bottom-0 z-99 h-1"
 
   return (
     <DockPositionContext.Provider value={position}>
@@ -308,10 +308,10 @@ function DockItem({
 
   const buttonBorderHitbox =
     position === "left"
-      ? "-inset-y-1 -left-[8px] -right-1"
+      ? "-inset-y-1 -left-2 -right-1"
       : position === "right"
-        ? "-inset-y-1 -left-1 -right-[8px]"
-        : "-inset-x-1 -top-1 -bottom-[8px]"
+        ? "-inset-y-1 -left-1 -right-2"
+        : "-inset-x-1 -top-1 -bottom-2"
 
   const button = (
     <button
@@ -365,7 +365,7 @@ function DockItem({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress === null ? undefined : Math.round(progress * 100)}
-          className="pointer-events-none absolute inset-x-[10%] bottom-[5%] z-20 h-[6px] overflow-hidden rounded-full border border-white/90 bg-black/60 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
+          className="pointer-events-none absolute inset-x-[10%] bottom-[5%] z-20 h-1.5 overflow-hidden rounded-full border border-white/90 bg-black/60 shadow-[0_0_0_1px_rgb(0_0_0/0.35)]"
         >
           {progress === null ? (
             <span className="absolute inset-y-0 left-0 w-2/5 animate-[dock-progress-indeterminate_1.1s_ease-in-out_infinite] rounded-full bg-white motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-60" />
@@ -405,7 +405,7 @@ function DockItem({
       {label ? (
         <Tooltip>
           <TooltipTrigger render={button} />
-          <TooltipContent data-dock-label="" side={tooltipSide} sideOffset={9} className="z-[400]">
+          <TooltipContent data-dock-label="" side={tooltipSide} sideOffset={9} className="z-400">
             {label}
           </TooltipContent>
         </Tooltip>
@@ -551,8 +551,8 @@ function DockSeparator({
       aria-valuenow={resizeSize}
       className={cn(
         isVertical
-          ? "group/sep my-[2px] flex h-[19px] w-(--dock-size) shrink-0 touch-none items-center justify-center self-center select-none cursor-ew-resize"
-          : "group/sep mx-[2px] flex h-(--dock-size) w-[19px] shrink-0 touch-none items-center justify-center self-center select-none cursor-ns-resize",
+          ? "group/sep my-0.5 flex h-[19px] w-(--dock-size) shrink-0 touch-none items-center justify-center self-center select-none cursor-ew-resize"
+          : "group/sep mx-0.5 flex h-(--dock-size) w-[19px] shrink-0 touch-none items-center justify-center self-center select-none cursor-ns-resize",
         className
       )}
       onPointerDown={handlePointerDown}

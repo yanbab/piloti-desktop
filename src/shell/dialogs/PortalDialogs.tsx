@@ -348,7 +348,7 @@ function GlobalShortcutsPortalDialog({
                         }
                       }}
                       className={cn(
-                        "h-6 min-w-[96px] rounded border px-2 text-center font-mono text-ui-small outline-none transition-colors",
+                        "h-6 min-w-24 rounded border px-2 text-center font-mono text-ui-small outline-none transition-colors",
                         isRecording
                           ? "border-ui-accent bg-ui-accent/15 text-ui-accent"
                           : "border-ui-separator bg-black/5 hover-fill:bg-black/10 dark:bg-white/10 dark:hover-fill:bg-white/15"
@@ -627,7 +627,7 @@ function PickColorPortalOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[800] flex cursor-crosshair items-center justify-center bg-black/15 select-none"
+      className="fixed inset-0 z-800 flex cursor-crosshair items-center justify-center bg-black/15 select-none"
       onPointerMove={(e) =>
         setCursor({
           x: Math.max(0, Math.round(e.clientX)),

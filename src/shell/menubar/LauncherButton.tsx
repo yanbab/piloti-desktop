@@ -77,7 +77,7 @@ export function LauncherButton({ clusterRef }: { clusterRef: React.RefObject<HTM
         collisionAvoidance={{ side: "none", align: "none" }}
         data-menu="launcher"
         // 6px from the screen edge (alignOffset 5 + mr-px), like the Piloti menu.
-        className="mr-px w-[312px] max-w-[calc(100vw-16px)] overflow-hidden p-0"
+        className="mr-px w-78 max-w-[calc(100vw-16px)] overflow-hidden p-0"
       >
         <Launcher />
       </DropdownMenuContent>

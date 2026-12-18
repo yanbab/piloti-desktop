@@ -48,7 +48,7 @@ export function HelpMenuSearch({
       className="flex flex-col"
       onPointerMove={(e) => e.stopPropagation()}
     >
-      <label className="mx-[2px] mb-1 flex h-[30px] items-center gap-2 rounded-[8px] bg-black/6 px-2.5 dark:bg-white/10">
+      <label className="mx-0.5 mb-1 flex h-7.5 items-center gap-2 rounded-lg bg-black/6 px-2.5 dark:bg-white/10">
         <SymbolicIcon name="system-search" fallback={SearchIcon} className="size-3.5 shrink-0 text-ui-label-secondary" />
         <input
           ref={inputRef}
@@ -86,7 +86,7 @@ export function HelpMenuSearch({
         <div ref={listRef} role="listbox" aria-label={_("Menu Items")} className="max-h-[min(60vh,420px)] overflow-y-auto">
           <div className={MENU_LABEL_CLASS}>{_("Menu Items")}</div>
           {results.length === 0 ? (
-            <div className="px-[12px] py-1.5 text-ui-body text-ui-label-tertiary">
+            <div className="px-3 py-1.5 text-ui-body text-ui-label-tertiary">
               {_("No matching commands")}
             </div>
           ) : (
@@ -102,7 +102,7 @@ export function HelpMenuSearch({
                 onPointerEnter={() => setActiveIndex(index)}
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => run(command)}
-                className={cn(MENU_ITEM_CLASS, "pl-[30px]")}
+                className={cn(MENU_ITEM_CLASS, "pl-7.5")}
               >
                 {command.checked && (
                   <SymbolicIcon name="object-select" fallback={CheckIcon} className="absolute left-[9px] size-3.5" />

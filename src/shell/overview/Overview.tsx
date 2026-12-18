@@ -144,7 +144,7 @@ function OverviewWorkspacesBar({
                           height: `${heightPct}%`,
                         }}
                         className={cn(
-                          "pointer-events-none absolute rounded-[2px] border shadow-xs transition-opacity duration-150",
+                          "pointer-events-none absolute rounded-xs border shadow-xs transition-opacity duration-150",
                           isPreview
                             ? "border-white/90 bg-ui-accent/70 ring-1 ring-ui-accent"
                             : "border-black/20 bg-ui-window dark:border-white/20",
@@ -223,7 +223,7 @@ function OverviewWorkspacesBar({
                   width: `${widthPct}%`,
                   height: `${heightPct}%`,
                 }}
-                className="pointer-events-none absolute rounded-[2px] border border-white/90 bg-ui-accent/70 shadow-xs"
+                className="pointer-events-none absolute rounded-xs border border-white/90 bg-ui-accent/70 shadow-xs"
               />
             );
           })()}

@@ -14,7 +14,7 @@ function MiniWindow({ dark }: { dark: boolean }) {
         <span className="size-[3px] rounded-full" style={{ background: line }} />
       </div>
       <div className="flex flex-1 gap-1.5 p-1.5">
-        <div className="w-4 rounded-[2px]" style={{ background: bar }} />
+        <div className="w-4 rounded-xs" style={{ background: bar }} />
         <div className="flex flex-1 flex-col gap-1">
           <span className="h-[3px] w-3/4 rounded-full" style={{ background: "var(--color-ui-accent, #3584e4)" }} />
           <span className="h-[3px] w-full rounded-full" style={{ background: line }} />
@@ -54,7 +54,7 @@ export function StyleThumbnails({
           >
             <span
               className={cn(
-                "relative block h-[54px] w-[86px] overflow-hidden rounded-[8px] ring-1 ring-black/15 transition-shadow group-focus-visible:ring-2 group-focus-visible:ring-ui-accent/60 dark:ring-white/20",
+                "relative block h-13.5 w-21.5 overflow-hidden rounded-lg ring-1 ring-black/15 transition-shadow group-focus-visible:ring-2 group-focus-visible:ring-ui-accent/60 dark:ring-white/20",
                 selected && "ring-2 ring-ui-accent",
               )}
             >

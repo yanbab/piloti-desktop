@@ -105,7 +105,7 @@ export function LockScreen() {
       aria-label={_("Piloti Session Locked")}
       aria-hidden={leaving || undefined}
       onKeyDown={handleDialogKeyDown}
-      className="fixed inset-0 z-[900] flex flex-col items-center justify-center text-white animate-in fade-in-0"
+      className="fixed inset-0 z-900 flex flex-col items-center justify-center text-white animate-in fade-in-0"
       style={{
         opacity: leaving ? 0 : 1,
         transform: leaving ? "scale(1.04)" : undefined,
@@ -168,7 +168,7 @@ export function LockScreen() {
       {settings.notificationsEnabled &&
         settings.notificationShowOnLockScreen &&
         notifications.length > 0 && (
-          <div className="relative z-10 mt-5 flex w-[320px] max-w-[calc(100vw-32px)] flex-col gap-2">
+          <div className="relative z-10 mt-5 flex w-80 max-w-[calc(100vw-32px)] flex-col gap-2">
             {notifications.slice(0, 3).map((n) => (
               <div
                 key={n.id}

@@ -71,7 +71,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         anchor={anchor}
         collisionAvoidance={collisionAvoidance}
-        className="isolate z-[610] outline-none"
+        className="isolate z-610 outline-none"
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
@@ -127,7 +127,7 @@ function DropdownMenuCheckboxItem({
       closeOnClick
       {...props}
     >
-      <span className={cn("pointer-events-none absolute flex size-3.5 items-center justify-center", checkAt === "end" ? "right-[10px]" : "left-[10px]")}>
+      <span className={cn("pointer-events-none absolute flex size-3.5 items-center justify-center", checkAt === "end" ? "right-2.5" : "left-2.5")}>
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon className="size-3.5" strokeWidth={2.5} />
         </MenuPrimitive.CheckboxItemIndicator>
@@ -153,7 +153,7 @@ function DropdownMenuRadioItem({
       closeOnClick
       {...props}
     >
-      <span className="pointer-events-none absolute left-[10px] flex size-3.5 items-center justify-center">
+      <span className="pointer-events-none absolute left-2.5 flex size-3.5 items-center justify-center">
         <MenuPrimitive.RadioItemIndicator>
           <CircleIcon className="size-1.5 fill-current" />
         </MenuPrimitive.RadioItemIndicator>
@@ -254,7 +254,7 @@ function DropdownMenuSubContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-[610] outline-none"
+        className="isolate z-610 outline-none"
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-sub-content"

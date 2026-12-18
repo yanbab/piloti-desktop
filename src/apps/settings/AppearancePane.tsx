@@ -85,7 +85,7 @@ export function AppearancePane() {
               <GroupedFormRowTitle>{_("Accent Color")}</GroupedFormRowTitle>
             </GroupedFormRowLabel>
             <GroupedFormRowControl className="w-full sm:w-auto">
-              <div className="flex max-w-full flex-wrap items-center justify-start gap-2 sm:max-w-[260px] sm:justify-end">
+              <div className="flex max-w-full flex-wrap items-center justify-start gap-2 sm:max-w-65 sm:justify-end">
                 <label
                   title={_("Custom Accent Color")}
                   aria-label={_("Custom Accent Color")}
@@ -95,7 +95,7 @@ export function AppearancePane() {
                       : "conic-gradient(#ff3b30, #ff9500, #ffcc00, #28cd41, #007aff, #af52de, #ff2d55, #ff3b30)",
                   }}
                   className={cn(
-                    "relative flex size-[18px] cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-white/25 transition-transform hover:scale-110",
+                    "relative flex size-4.5 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-white/25 transition-transform hover:scale-110",
                     Boolean(settings.customAccentHex) && "scale-110 ring-white/60"
                   )}
                 >
@@ -128,7 +128,7 @@ export function AppearancePane() {
                       }
                       style={{ backgroundColor: color.cssVar }}
                       className={cn(
-                        "flex size-[18px] items-center justify-center rounded-full ring-1 ring-white/25 transition-transform hover:scale-110",
+                        "flex size-4.5 items-center justify-center rounded-full ring-1 ring-white/25 transition-transform hover:scale-110",
                         selected && "scale-110 ring-white/60"
                       )}
                     >

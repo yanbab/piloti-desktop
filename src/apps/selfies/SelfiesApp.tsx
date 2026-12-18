@@ -235,7 +235,7 @@ export const SelfiesApp: React.FC<SelfiesAppProps> = ({ host, windowId = "" }) =
               <span
                 className={cn(
                   "bg-rose-500 transition-all duration-150",
-                  recording ? "size-2.5 rounded-[2px]" : "size-4 rounded-full",
+                  recording ? "size-2.5 rounded-xs" : "size-4 rounded-full",
                 )}
               />
             </button>

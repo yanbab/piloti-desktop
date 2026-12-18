@@ -79,7 +79,7 @@ function ControlSplitPill({
     <div
       data-slot="control-pill"
       className={cn(
-        "flex items-stretch overflow-hidden rounded-[12px]",
+        "flex items-stretch overflow-hidden rounded-xl",
         active ? "bg-ui-accent text-white" : "bg-black/6 text-ui-label dark:bg-white/8",
         className,
       )}
@@ -166,7 +166,7 @@ function WiredPill({
         onToggleExpand={onToggle}
         className="col-span-2"
       >
-        <CableIcon aria-hidden className="size-[18px] shrink-0" />
+        <CableIcon aria-hidden className="size-4.5 shrink-0" />
         <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
         <span className="ml-auto truncate text-ui-small opacity-80">{statusLabel}</span>
       </ControlSplitPill>
@@ -417,7 +417,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         <div
           data-slot="control-card"
           aria-label={_("Calendar")}
-          className="flex flex-col rounded-[16px] bg-black/6 pb-2 dark:bg-white/8"
+          className="flex flex-col rounded-2xl bg-black/6 pb-2 dark:bg-white/8"
         >
           <CalendarMonth now={now} timeZone={timeZone} locale={locale} initialFocusRef={calendarFocusRef} />
           <div className="mt-1 flex justify-end border-t border-ui-separator px-3 pt-2">
@@ -436,7 +436,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
       )}
 
       {/* Sound Volume & Display Brightness Sliders */}
-      <div data-slot="control-card" className="flex flex-col gap-2.5 rounded-[16px] bg-black/6 p-3 dark:bg-white/8">
+      <div data-slot="control-card" className="flex flex-col gap-2.5 rounded-2xl bg-black/6 p-3 dark:bg-white/8">
         {/* Sound Volume + Audio Output Picker Toggle */}
         <div className="flex items-center gap-2 text-ui-label dark:text-white">
           <div className="relative flex flex-1 items-center">
@@ -516,7 +516,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
                 {_("Using default system output.")}
               </div>
             ) : (
-              <div className="flex max-h-[132px] flex-col gap-0.5 overflow-y-auto">
+              <div className="flex max-h-33 flex-col gap-0.5 overflow-y-auto">
                 {audioSinks.map((sink) => (
                   <button
                     key={sink.id}
@@ -585,7 +585,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             }}
             onToggleExpand={() => togglePicker("wifi")}
           >
-            <WifiSignalIcon signal={connectedSignal} className="size-[18px] shrink-0" />
+            <WifiSignalIcon signal={connectedSignal} className="size-4.5 shrink-0" />
             <span className="truncate text-ui-body font-medium">Wi-Fi</span>
           </ControlSplitPill>
         )}
@@ -603,7 +603,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             }}
             onToggleExpand={() => togglePicker("bluetooth")}
           >
-            <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-[18px] shrink-0" />
+            <SymbolicIcon name="bluetooth-active" fallback={BluetoothIcon} className="size-4.5 shrink-0" />
             <span className="truncate text-ui-body font-medium">Bluetooth</span>
           </ControlSplitPill>
         )}
@@ -635,7 +635,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
                 {_("No wireless networks discovered.")}
               </div>
             ) : (
-              <div className="flex max-h-[148px] flex-col gap-0.5 overflow-y-auto">
+              <div className="flex max-h-37 flex-col gap-0.5 overflow-y-auto">
                 {liveWifiNetworks.map((net) => {
                   const connected = net.ssid === settings.connectedWifi;
                   return (
@@ -729,7 +729,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
                 {_("No paired Bluetooth devices nearby.")}
               </div>
             ) : (
-              <div className="flex max-h-[148px] flex-col gap-0.5 overflow-y-auto">
+              <div className="flex max-h-37 flex-col gap-0.5 overflow-y-auto">
                 {bluetoothDevices.map((device) => (
                   <button
                     key={device.path}
@@ -769,13 +769,13 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             });
           }}
           data-slot="control-pill" className={cn(
-            "flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-left",
             resolvedTheme === "dark"
               ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
               : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18"
           )}
         >
-          <SymbolicIcon name="weather-clear-night" fallback={MoonIcon} className="size-[18px] shrink-0" />
+          <SymbolicIcon name="weather-clear-night" fallback={MoonIcon} className="size-4.5 shrink-0" />
           <span className="truncate text-ui-body font-medium">
             {_("Dark Mode")}
           </span>
@@ -794,13 +794,13 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             updateSettings({ doNotDisturb: next });
           }}
           data-slot="control-pill" className={cn(
-            "flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-left",
             settings.doNotDisturb
               ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
               : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18"
           )}
         >
-          <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-[18px] shrink-0" />
+          <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-4.5 shrink-0" />
           <span className="truncate text-ui-body font-medium">
             {_("Silent")}
           </span>
@@ -819,13 +819,13 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             updateSettings({ nightLight: next });
           }}
           data-slot="control-pill" className={cn(
-            "flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-left",
             settings.nightLight
               ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
               : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18"
           )}
         >
-          <SymbolicIcon name="night-light" fallback={FlameIcon} className="size-[18px] shrink-0" />
+          <SymbolicIcon name="night-light" fallback={FlameIcon} className="size-4.5 shrink-0" />
           <span className="truncate text-ui-body font-medium">
             {_("Night Light")}
           </span>
@@ -837,13 +837,13 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           aria-pressed={settings.powerMode === "power-saver"}
           onClick={togglePowerSaver}
           data-slot="control-pill" className={cn(
-            "flex items-center gap-2.5 rounded-[12px] px-3 py-2 text-left",
+            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-left",
             settings.powerMode === "power-saver"
               ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
               : "bg-black/6 text-ui-label active:bg-black/14 dark:bg-white/8 dark:active:bg-white/18"
           )}
         >
-          <SymbolicIcon name="power-profile-power-saver" fallback={GaugeIcon} className="size-[18px] shrink-0" />
+          <SymbolicIcon name="power-profile-power-saver" fallback={GaugeIcon} className="size-4.5 shrink-0" />
           <span className="truncate text-ui-body font-medium">
             {_("Power Saver")}
           </span>

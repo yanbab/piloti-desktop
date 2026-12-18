@@ -387,7 +387,7 @@ export function BrowserTabBar({
         createPortal(
           <>
           {/* Pages are iframes/web views that swallow the pointer: cover them while dragging. */}
-          {overlay && <div className="fixed inset-0 z-[9998] cursor-grabbing" />}
+          {overlay && <div className="fixed inset-0 z-9998 cursor-grabbing" />}
           {/* A moving tab stays flat: no shadow, fade or animation, it lands where it is dropped. */}
           <DragOverlay zIndex={9999} modifiers={[keepInBar]} dropAnimation={null}>
             {overlayTab && overlay ? (

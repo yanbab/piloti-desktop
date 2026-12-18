@@ -268,7 +268,7 @@ function FontPopoverSelector({
         if (!next) setSearch("");
       }}
     >
-      <Popover.Trigger data-slot="select-trigger" className="inline-flex h-7 max-w-[260px] items-center gap-1.5 rounded-ui-control px-2.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/6 focus-visible:outline-none dark:hover-fill:bg-white/10">
+      <Popover.Trigger data-slot="select-trigger" className="inline-flex h-7 max-w-65 items-center gap-1.5 rounded-ui-control px-2.5 text-ui-body font-medium text-ui-label transition-colors hover-fill:bg-black/6 focus-visible:outline-none dark:hover-fill:bg-white/10">
         <span className="truncate">{summary}</span>
         <ChevronsUpDownIcon className="size-3.5 shrink-0 text-ui-label-secondary" />
       </Popover.Trigger>

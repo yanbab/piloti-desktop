@@ -58,7 +58,7 @@ function ContextMenuContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-[610] outline-none"
+        className="isolate z-610 outline-none"
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"

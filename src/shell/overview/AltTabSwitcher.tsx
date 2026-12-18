@@ -45,7 +45,7 @@ export function AltTabSwitcher() {
       aria-hidden={!altTabVisible || undefined}
       // Hidden, not removed: it is laid out already when it has to show.
       className={cn(
-        "fixed inset-0 z-[500] flex items-center justify-center p-6 contain-strict",
+        "fixed inset-0 z-500 flex items-center justify-center p-6 contain-strict",
         !altTabVisible && "pointer-events-none invisible",
       )}
       onClick={() => closeAltTab()}
@@ -83,11 +83,11 @@ export function AltTabSwitcher() {
                   tabIndex={-1}
                   onPointerEnter={() => setAltTabIndex(index)}
                   onClick={() => commitAltTab(win.id)}
-                  className="group relative flex w-[72px] shrink-0 flex-col items-center outline-none focus-visible:outline-none"
+                  className="group relative flex w-18 shrink-0 flex-col items-center outline-none focus-visible:outline-none"
                 >
                   <div
                     className={cn(
-                      "relative flex size-[72px] items-center justify-center rounded-[14px] p-1",
+                      "relative flex size-18 items-center justify-center rounded-[14px] p-1",
                       selected
                         ? "bg-black/14 dark:bg-white/16"
                         : "bg-transparent hover-fill:bg-black/6 dark:hover-fill:bg-white/8",

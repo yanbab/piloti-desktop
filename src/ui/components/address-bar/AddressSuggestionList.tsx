@@ -51,7 +51,7 @@ export function AddressSuggestionList({
       role="listbox"
       aria-label={label}
       data-slot="address-suggestions"
-      className="fixed z-[750] overflow-hidden rounded-ui-box border border-ui-separator py-1 text-ui-label shadow-ui-menu ui-material-menu"
+      className="fixed z-750 overflow-hidden rounded-ui-box border border-ui-separator py-1 text-ui-label shadow-ui-menu ui-material-menu"
     >
       {heading && (
         <div className="px-3 pt-1 pb-0.5 text-ui-caption font-semibold text-ui-label-secondary">

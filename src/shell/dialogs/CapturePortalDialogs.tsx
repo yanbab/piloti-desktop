@@ -93,7 +93,7 @@ function DesktopCapturePicker({
         if (hit) onPickWindow(hit);
         else onPickDesktop();
       }}
-      className="fixed inset-0 z-[800] overflow-hidden select-none"
+      className="fixed inset-0 z-800 overflow-hidden select-none"
     >
       <img
         src={desk.frame}

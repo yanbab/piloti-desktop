@@ -261,7 +261,7 @@ function WallpaperThumbnail({
   return (
     <div
       ref={boxRef}
-      className="ui-thumbnail-tile relative aspect-[16/10] w-full overflow-hidden rounded-[8px] transition-transform duration-200 [contain:paint] [content-visibility:auto] [contain-intrinsic-size:auto_160px] group-hover:scale-[1.02]"
+      className="ui-thumbnail-tile relative aspect-[16/10] w-full overflow-hidden rounded-lg transition-transform duration-200 [contain:paint] [content-visibility:auto] [contain-intrinsic-size:auto_160px] group-hover:scale-[1.02]"
     >
       <DesktopBackgroundLayers spec={thumbSpec} />
     </div>
@@ -757,7 +757,7 @@ export function WallpaperPane() {
           });
         }}
         className={cn(
-          "group relative overflow-hidden rounded-[8px] transition-all outline-none",
+          "group relative overflow-hidden rounded-lg transition-all outline-none",
           selected
             ? "ring-2 ring-ui-accent ring-offset-2 ring-offset-ui-window"
             : "opacity-90 hover:opacity-100"
@@ -933,7 +933,7 @@ export function WallpaperPane() {
                     placeholder="file:///usr/share/backgrounds/... (.svg, .jpg, .html, .css)"
                     value={lightUriDraft}
                     onChange={(e) => setLightUriDraft(e.target.value)}
-                    className="min-w-[160px] flex-1"
+                    className="min-w-40 flex-1"
                   />
                   <Button
                     size="sm"
@@ -973,7 +973,7 @@ export function WallpaperPane() {
                     placeholder="file:///usr/share/backgrounds/...-d.svg"
                     value={darkUriDraft}
                     onChange={(e) => setDarkUriDraft(e.target.value)}
-                    className="min-w-[160px] flex-1"
+                    className="min-w-40 flex-1"
                   />
                   <Button
                     size="sm"
@@ -1019,7 +1019,7 @@ export function WallpaperPane() {
                       updateGnomeBg({ pictureOptions: value as GnomePictureOptions })
                     }
                   >
-                    <SelectTrigger className="w-[170px]">
+                    <SelectTrigger className="w-42.5">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1070,7 +1070,7 @@ export function WallpaperPane() {
                       })
                     }
                   >
-                    <SelectTrigger className="w-[160px]">
+                    <SelectTrigger className="w-40">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

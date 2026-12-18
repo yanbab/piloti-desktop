@@ -111,7 +111,7 @@ export function PointMenu({
   return createPortal(
     <div
       data-popup-backdrop=""
-      className="fixed inset-0 z-[500]"
+      className="fixed inset-0 z-500"
       onClick={onClose}
       onContextMenu={(e) => {
         e.preventDefault();
