@@ -181,7 +181,11 @@ export async function createAppModuleHost(
   const takeRequest = async (): Promise<string | null> => {
     const request = `.cache/piloti/${appId}-open`;
     const path = (await readModuleText(files, request))?.trim() || null;
-    if (path) await files.write(request, "").catch(() => {});
+    if (path) {
+      await files.write(request, "").catch((err) => {
+        console.warn(`[module-host] failed to clear request file ${request}`, err);
+      });
+    }
     if (path !== SPARE_REQUEST) return path;
     given = waitForRequest();
     return null;

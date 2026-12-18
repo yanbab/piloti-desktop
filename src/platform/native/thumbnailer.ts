@@ -138,9 +138,13 @@ export function createThumbnails(host: ThumbnailHost) {
       await host.write(`${dir}/${hash}.png`, tagged);
       return true;
     }
-    await ensureDirs([`${cacheDir}/fail/piloti`]).catch(() => undefined);
+    await ensureDirs([`${cacheDir}/fail/piloti`]).catch((err) => {
+      console.warn("[thumbnailer] failed to create fail cache dir", err);
+    });
     const marker = addPngTextChunks(FAIL_PNG, { "Thumb::URI": uri, ...(mtime ? { "Thumb::MTime": mtime } : {}) });
-    await host.write(failMarker, marker ?? FAIL_PNG).catch(() => undefined);
+    await host.write(failMarker, marker ?? FAIL_PNG).catch((err) => {
+      console.warn("[thumbnailer] failed to write fail marker", failMarker, err);
+    });
     return false;
   }
 
