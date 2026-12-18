@@ -22,6 +22,7 @@
 @import "./components/replace-bar.css";
 @import "./components/applications.css";
 @import "./components/calculator.css";
+@import "./components/images.css";
 @import "./components/info-pane.css";
 
 /* Sample files (`scripts/make-samples.sh`): reading their named pipe never ends. */

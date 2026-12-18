@@ -10,7 +10,6 @@
   "files/FilesHeader.tsx": 6,
   "files/FilesInfoPane.tsx": 3,
   "files/FolderBackgroundMenu.tsx": 5,
-  "images/ImagesApp.tsx": 59,
   "login/LoginScreenApp.tsx": 50,
   "monitor/MonitorApp.tsx": 25,
   "selfies/SelfiesApp.tsx": 17,

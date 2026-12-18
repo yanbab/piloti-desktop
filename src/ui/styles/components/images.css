@@ -1,0 +1,104 @@
+/*
+ * Images viewer (`apps/images/ImagesApp.tsx`): canvas, title input/button,
+ * save action, crop rectangle, and floating HUD zoom/rotate toolbar.
+ */
+
+@layer components {
+  .piloti-images-root {
+    background-color: var(--ui-window);
+    color: var(--ui-label);
+  }
+
+  .piloti-images-title-input {
+    border-radius: var(--ui-radius-control);
+    border: 1px solid var(--ui-accent);
+    background-color: var(--ui-window);
+    font-size: var(--ui-font-body);
+    font-weight: var(--piloti-font-weight-semibold, 500);
+    color: var(--ui-label);
+  }
+
+  .piloti-images-title-btn {
+    border-radius: var(--ui-radius-control);
+    font-size: var(--ui-font-body);
+    font-weight: var(--piloti-font-weight-semibold, 500);
+    color: var(--ui-label);
+  }
+  .piloti-images-title-btn:hover {
+    background-color: rgb(0 0 0 / 0.08);
+  }
+  .dark .piloti-images-title-btn:hover {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+
+  .piloti-images-title-text {
+    font-size: var(--ui-font-body);
+    font-weight: var(--piloti-font-weight-semibold, 500);
+    color: var(--ui-label);
+  }
+
+  .piloti-images-save-btn {
+    border-radius: var(--ui-radius-control);
+    background-color: var(--ui-accent);
+    color: #fff;
+  }
+  .piloti-images-save-btn:hover {
+    opacity: 0.9;
+  }
+
+  .piloti-images-canvas {
+    background-color: rgb(0 0 0 / 0.25);
+  }
+  .dark .piloti-images-canvas {
+    background-color: rgb(0 0 0 / 0.45);
+  }
+
+  .piloti-images-img {
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  }
+
+  .piloti-images-crop {
+    border: 2px solid var(--ui-accent);
+    background-color: color-mix(in srgb, var(--ui-accent) 15%, transparent);
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.45);
+  }
+
+  .piloti-images-hud {
+    border-radius: var(--ui-radius-box);
+    border: 1px solid rgb(255 255 255 / 0.15);
+    background-color: var(--ui-hud-dark);
+    color: var(--ui-hud-dark-label);
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  }
+
+  .piloti-images-hud-btn {
+    border-radius: var(--ui-radius-control);
+  }
+  .piloti-images-hud-btn:hover {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+  .piloti-images-hud-btn:active {
+    background-color: rgb(255 255 255 / 0.25);
+  }
+  .piloti-images-hud-btn[data-active="true"] {
+    background-color: var(--ui-accent);
+    color: #fff;
+  }
+  .piloti-images-hud-btn[data-tone="confirm"] {
+    background-color: #059669;
+    color: #fff;
+  }
+  .piloti-images-hud-btn[data-tone="confirm"]:hover {
+    background-color: #10b981;
+  }
+
+  .piloti-images-hud-zoom {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: var(--ui-font-small);
+  }
+
+  .piloti-images-hud-sep {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+}
+

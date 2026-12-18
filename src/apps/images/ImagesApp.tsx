@@ -665,7 +665,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
   return (
     <div
       data-drop-window-id={windowId}
-      className="relative flex h-full w-full flex-col overflow-hidden bg-ui-window text-ui-label select-none"
+      className="piloti-images-root relative flex h-full w-full flex-col overflow-hidden select-none"
     >
       {/* Headerbar */}
       <HeaderBar onClose={requestClose}>
@@ -705,7 +705,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                 if (dot > 0) e.currentTarget.setSelectionRange(0, dot);
                 else e.currentTarget.select();
               }}
-              className="h-6 w-48 rounded-ui-control border border-ui-accent bg-ui-window px-2 text-center text-ui-body font-semibold text-ui-label outline-none"
+              className="piloti-images-title-input h-6 w-48 px-2 text-center outline-none"
             />
           ) : isRenameableVfsFile ? (
             <button
@@ -715,12 +715,12 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                 setDraftTitle(fileName);
                 setEditingTitle(true);
               }}
-              className="truncate rounded-ui-control px-2 py-0.5 text-ui-body font-semibold whitespace-nowrap text-ui-label transition-colors hover-fill:bg-black/8 dark:hover-fill:bg-white/10"
+              className="piloti-images-title-btn truncate px-2 py-0.5 whitespace-nowrap transition-colors"
             >
               {fileName}
             </button>
           ) : (
-            <span className="pointer-events-none truncate text-ui-body font-semibold whitespace-nowrap text-ui-label">
+            <span className="piloti-images-title-text pointer-events-none truncate whitespace-nowrap">
               {fileName}
             </span>
           )}
@@ -732,7 +732,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               type="button"
               aria-label={_("Save Changes")}
               onClick={() => void handleSave()}
-              className="flex size-7 items-center justify-center rounded-ui-control bg-ui-accent text-white transition-opacity hover-fill:opacity-90"
+              className="piloti-images-save-btn flex size-7 items-center justify-center transition-opacity"
             >
               <SaveIcon className="size-4" />
             </button>
@@ -793,7 +793,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           setIsPanning(false);
         }}
         className={cn(
-          "relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/25 dark:bg-black/45",
+          "piloti-images-canvas relative flex min-h-0 flex-1 items-center justify-center overflow-hidden",
           !isPdf && !cropping && activeSrc && (isPanning ? "cursor-grabbing" : "cursor-grab"),
         )}
       >
@@ -822,7 +822,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                   setDimensions({ width: el.naturalWidth, height: el.naturalHeight });
                 }
               }}
-              className="max-h-[82vh] max-w-[90vw] object-contain shadow-xl"
+              className="piloti-images-img max-h-[82vh] max-w-[90vw] object-contain"
             />
             {cropping && (
               <div
@@ -869,7 +869,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                   width: `${cropRect.w}%`,
                   height: `${cropRect.h}%`,
                 }}
-                className="absolute cursor-crosshair border-2 border-ui-accent bg-ui-accent/15 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
+                className="piloti-images-crop absolute cursor-crosshair"
               />
             )}
           </div>
@@ -895,7 +895,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
           onPointerMove={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
           onWheel={(e) => e.stopPropagation()}
-          className="absolute bottom-3 left-1/2 z-20 cursor-default flex -translate-x-1/2 items-center gap-1 rounded-ui-box border border-white/15 bg-ui-hud-dark p-1 text-ui-hud-dark-label shadow-xl backdrop-blur-md"
+          className="piloti-images-hud absolute bottom-3 left-1/2 z-20 cursor-default flex -translate-x-1/2 items-center gap-1 p-1 backdrop-blur-md"
         >
           <button
             type="button"
@@ -903,11 +903,11 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             onClick={() =>
               setZoom((z) => Math.max(0.15, Number((z / 1.25).toFixed(2))))
             }
-            className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15 active:bg-white/25"
+            className="piloti-images-hud-btn flex size-8 items-center justify-center"
           >
             <ZoomOutIcon className="size-4" />
           </button>
-          <span className="min-w-10 text-center font-mono text-ui-small tabular-nums opacity-85">
+          <span className="piloti-images-hud-zoom min-w-10 text-center tabular-nums opacity-85">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -916,7 +916,7 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
             onClick={() =>
               setZoom((z) => Math.min(12, Number((z * 1.25).toFixed(2))))
             }
-            className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15 active:bg-white/25"
+            className="piloti-images-hud-btn flex size-8 items-center justify-center"
           >
             <ZoomInIcon className="size-4" />
           </button>
@@ -927,28 +927,26 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15 active:bg-white/25"
+            className="piloti-images-hud-btn flex size-8 items-center justify-center"
           >
             <Maximize2Icon className="size-3.5" />
           </button>
           {!isPdf && (<>
-          <div className="mx-0.5 h-4 w-px bg-white/15" />
+          <div className="piloti-images-hud-sep mx-0.5 h-4 w-px" />
           <button
             type="button"
             title={_("Rotate 90°")}
             onClick={() => setRotation((r) => (r + 90) % 360)}
-            className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15 active:bg-white/25"
+            className="piloti-images-hud-btn flex size-8 items-center justify-center"
           >
             <RotateCwIcon className="size-4" />
           </button>
           <button
             type="button"
             title={_("Crop")}
+            data-active={cropping ? "true" : undefined}
             onClick={() => setCropping((c) => !c)}
-            className={cn(
-              "flex size-8 items-center justify-center rounded-ui-control transition-colors",
-              cropping ? "bg-ui-accent text-white" : "hover-fill:bg-white/15",
-            )}
+            className="piloti-images-hud-btn flex size-8 items-center justify-center transition-colors"
           >
             <CropIcon className="size-4" />
           </button>
@@ -957,8 +955,9 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
               <button
                 type="button"
                 title={_("Apply Crop")}
+                data-tone="confirm"
                 onClick={applyCrop}
-                className="flex size-8 items-center justify-center rounded-ui-control bg-emerald-600 text-white hover-fill:bg-emerald-500"
+                className="piloti-images-hud-btn flex size-8 items-center justify-center"
               >
                 <CheckIcon className="size-4" />
               </button>
@@ -969,19 +968,19 @@ export const ImagesApp: React.FC<ImagesAppProps> = ({
                   setCropRect({ x: 15, y: 15, w: 70, h: 70 });
                   setCropping(false);
                 }}
-                className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15"
+                className="piloti-images-hud-btn flex size-8 items-center justify-center"
               >
                 <XIcon className="size-4" />
               </button>
             </>
           )}
           </>)}
-          <div className="mx-0.5 h-4 w-px bg-white/15" />
+          <div className="piloti-images-hud-sep mx-0.5 h-4 w-px" />
           <button
             type="button"
             title={_("Reset (0)")}
             onClick={resetView}
-            className="flex size-8 items-center justify-center rounded-ui-control hover-fill:bg-white/15 active:bg-white/25"
+            className="piloti-images-hud-btn flex size-8 items-center justify-center"
           >
             <RotateCcwIcon className="size-3.5" />
           </button>
