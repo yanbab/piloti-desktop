@@ -1231,7 +1231,7 @@ export function IconGrid({
                   </svg>
                 </span>
               )}
-              {(item.isUnreadable || item.isUnwritable || (item.kind === "file" && item.isExecutable)) && (
+              {(item.isUnreadable || (item.kind === "file" && item.isExecutable)) && (
                 <div className="pointer-events-none absolute -top-1 -left-1 z-10 flex flex-col items-center gap-0.5">
                   {item.isUnreadable && (
                     <span
@@ -1241,16 +1241,6 @@ export function IconGrid({
                       className="flex items-center justify-center rounded-full bg-red-600 text-white shadow-xs ring-1 ring-black/25"
                     >
                       <BanIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
-                    </span>
-                  )}
-                  {!item.isUnreadable && item.isUnwritable && (
-                    <span
-                      aria-label={_("Read-only")}
-                      title={_("Read-only")}
-                      style={{ width: `${emblemSize}px`, height: `${emblemSize}px` }}
-                      className="flex items-center justify-center rounded-full bg-amber-600 text-white shadow-xs ring-1 ring-black/25"
-                    >
-                      <LockIcon style={{ width: `${emblemGlyphSize}px`, height: `${emblemGlyphSize}px` }} />
                     </span>
                   )}
                   {item.kind === "file" && item.isExecutable && (
