@@ -63,8 +63,7 @@ e2fsprogs
 rsync
 
 # Ejects the live medium at the end of the install (finished.conf).
-# FIXME : Crash on eject after install
-eject
+# eject # FIXME : Crash after install
 squashfs-tools
 os-prober
 xdg-user-dirs
@@ -187,6 +186,6 @@ bash-completion
 git
 wget
 man-db
-
+opensh-client
 # Main Browser
 chromium
