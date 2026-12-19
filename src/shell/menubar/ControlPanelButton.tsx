@@ -68,8 +68,9 @@ export function ControlPanelButton() {
         sideOffset={6}
         data-menu="control-panel"
         // The scroll container is padded so the panel and notification
-        // shadows (same as menus) are not clipped by its overflow.
-        className="-mr-[11px] w-87 max-w-[calc(100vw-8px)] overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent! pt-0 pr-3 pb-8 pl-6 shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!"
+        // shadows (same as menus) are not clipped by its overflow. It scrolls as
+        // one, without a scrollbar: one appearing would shift everything.
+        className="-mr-[11px] [scrollbar-width:none] w-87 max-w-[calc(100vw-8px)] overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent! pt-0 pr-3 pb-8 pl-6 shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!"
       >
         <div data-slot="control-panel" className="rounded-ui-box p-3 shadow-ui-popover ui-material-menu">
           <ControlPanel open={controlPanelOpen} />

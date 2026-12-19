@@ -15,7 +15,7 @@
  *   - Boxed Lists: 14px bold section headers, edge-to-edge row dividers, 52px AdwActionRow height
  */
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *):where(:not(.light, .light *)));
 /* Hover fills: Adwaita highlights controls on hover; the macOS themes
    (Piloti, Cupertino) do not,
    only menus do. Use `hover-fill:…` (bg, text, brightness…) instead of
@@ -25,7 +25,11 @@
 :root {
   --font-ui: "Adwaita Sans", "Cantarell", "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-ui-mono: "Adwaita Mono", "Source Code Pro", "JetBrains Mono", ui-monospace, monospace;
+}
 
+/* `.light` is one window on a dark desktop (per-app Dark Mode), as `.dark` is on a light one. */
+:root,
+.light {
   /* Official GNOME 47 / Libadwaita 1.6 Accent Colors */
   --ui-blue: #3584e4;
   --ui-teal: #2190a4;
@@ -305,6 +309,21 @@
   --ui-sidebar: #28282c;
 }
 
+/* Over the translucent sidebar that vibrancy.css gives such a window. */
+:root:not([data-interface-theme="cupertino"]) .light[data-slot="window"][data-inactive] {
+  --ui-sidebar: #f2f2f4 !important;
+}
+:root:not([data-interface-theme="cupertino"]) .dark[data-slot="window"][data-inactive] {
+  --ui-sidebar: #28282c !important;
+}
+
+[data-slot="window"].light {
+  color-scheme: light;
+}
+[data-slot="window"].dark {
+  color-scheme: dark;
+}
+
 [data-slot="window"][data-inactive] .bg-ui-sidebar {
   background-color: var(--ui-sidebar) !important;
   backdrop-filter: none !important;
@@ -314,7 +333,8 @@
 /*
  * Adwaita High-Contrast Theme Variant (Light & Dark)
  */
-:root[data-high-contrast="true"] {
+:root[data-high-contrast="true"],
+:root[data-high-contrast="true"] .light {
   --ui-window: #ffffff;
   --ui-sidebar: #ebebf0;
   --ui-label: #000000;

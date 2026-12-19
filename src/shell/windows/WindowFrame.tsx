@@ -7,6 +7,7 @@ import * as React from "react";
 import { canResize } from "@/core/windows/tiling";
 import { showsTabBarFor } from "@/core/windows/tab-bar";
 import { countRender } from "@/core/util/render-stats";
+import type { ResolvedScheme } from "@/core/config/color-scheme";
 import { cn } from "@/core/util/utils";
 import { sameData } from "@/core/windows/share-windows";
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
@@ -71,7 +72,7 @@ export const WindowFrame = React.memo(function WindowFrame({
   bottomClearance,
   loading,
   closing,
-  dark,
+  scheme,
   deferred,
   modifierGrab,
 }: {
@@ -99,7 +100,8 @@ export const WindowFrame = React.memo(function WindowFrame({
   bottomClearance: number;
   loading: boolean;
   closing: boolean;
-  dark: boolean;
+  /** The app's own light or dark; `undefined` follows the desktop. */
+  scheme: ResolvedScheme | undefined;
   deferred: boolean;
   modifierGrab: boolean;
 }) {
@@ -185,8 +187,8 @@ export const WindowFrame = React.memo(function WindowFrame({
         (overviewOpen || slideX !== 0) && "pointer-events-none",
         closing && "pointer-events-none",
         !isActiveWorkspace && "invisible pointer-events-none",
-        // Per-app dark mode (`apps/<app-id>.ini` color-scheme=dark).
-        dark && "dark",
+        // The app's own light or dark (`apps/<app-id>.ini` color-scheme).
+        scheme,
       )}
       aria-hidden={!isActiveWorkspace || undefined}
       data-deferred={deferred || undefined}

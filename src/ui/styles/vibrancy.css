@@ -14,7 +14,8 @@
  * is active, surfaces remain pure opaque Adwaita from `adwaita.css`.
  */
 
-:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) {
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]),
+:root:not([data-interface-theme="cupertino"])[data-more-transparency="true"]:not([data-high-contrast="true"]) .light {
   /* Material 1: Menus, popovers & sidebars (subtle, high-contrast) */
   --piloti-surface-menu: rgb(245 245 248 / 0.84);
   --piloti-backdrop-menu: blur(18px) saturate(135%);
@@ -88,7 +89,7 @@
   backdrop-filter: var(--piloti-backdrop-menu);
 }
 
-:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"],
+:root:not([data-interface-theme="cupertino"]).dark[data-more-transparency="true"]:not([data-high-contrast="true"]) [data-slot="monitor-widget"]:where(:not(.light *)),
 :root:not([data-interface-theme="cupertino"]):not(.dark)[data-more-transparency="true"]:not([data-high-contrast="true"]) .dark [data-slot="monitor-widget"] {
   background-color: rgb(255 255 255 / 0.08);
 }

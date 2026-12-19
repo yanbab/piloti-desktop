@@ -80,8 +80,9 @@ export interface WindowsContextValue {
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   controlPanelOpen: boolean;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  aboutOpen: boolean;
-  setAboutOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  /** About Computer: when it was last asked for, 0 while closed. */
+  aboutOpen: number;
+  setAboutOpen: React.Dispatch<React.SetStateAction<number>>;
   /** The switcher's own state: a Tab press redraws it and nothing else. */
   altTabStore: SelectorStore<AltTabState>;
   setAltTabIndex: (index: number) => void;

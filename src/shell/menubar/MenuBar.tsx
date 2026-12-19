@@ -86,9 +86,12 @@ export const MenuBar = React.memo(function MenuBar() {
   );
 
   // One About window per app (Help ▸ About <App>).
-  const [aboutApps, setAboutApps] = React.useState<AppDefinition[]>([]);
+  const [aboutApps, setAboutApps] = React.useState<{ app: AppDefinition; asked: number }[]>([]);
   const openAppAbout = React.useCallback((app: AppDefinition) => {
-    setAboutApps((prev) => (prev.some((a) => a.id === app.id) ? prev : [...prev, app]));
+    const entry = { app, asked: performance.now() };
+    setAboutApps((prev) =>
+      prev.some((a) => a.app.id === app.id) ? prev.map((a) => (a.app.id === app.id ? entry : a)) : [...prev, entry],
+    );
   }, []);
   const [helpMenuOpen, setHelpMenuOpen] = React.useState(false);
 
@@ -264,12 +267,13 @@ export const MenuBar = React.memo(function MenuBar() {
         <ControlPanelButton />
       </div>
 
-      {aboutApps.map((app, index) => (
+      {aboutApps.map(({ app, asked }, index) => (
         <AppAboutWindow
           key={app.id}
           app={app}
+          asked={asked}
           index={index}
-          onClose={() => setAboutApps((prev) => prev.filter((a) => a.id !== app.id))}
+          onClose={() => setAboutApps((prev) => prev.filter((a) => a.app.id !== app.id))}
         />
       ))}
     </header>

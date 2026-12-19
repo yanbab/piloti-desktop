@@ -25,12 +25,12 @@
     transition-duration: 150ms;
     transition-timing-function: var(--fx-ease-standard);
   }
-  .dark .ui-checkbox {
+  .dark .ui-checkbox:where(:not(.light *)) {
     border-color: rgb(255 255 255 / 0.25);
     background-color: rgb(255 255 255 / 0.1);
   }
   .ui-checkbox[data-checked],
-  .dark .ui-checkbox[data-checked] {
+  .dark .ui-checkbox[data-checked]:where(:not(.light *)) {
     border-color: var(--ui-accent);
     background-color: var(--ui-accent);
   }

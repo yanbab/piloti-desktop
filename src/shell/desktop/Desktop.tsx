@@ -356,7 +356,7 @@ function DesktopSurface() {
       </React.Suspense>
 
       {/* About Computer Dialog */}
-      {aboutOpen && (
+      {aboutOpen > 0 && (
         <React.Suspense fallback={null}>
           <AboutComputerDialog />
         </React.Suspense>

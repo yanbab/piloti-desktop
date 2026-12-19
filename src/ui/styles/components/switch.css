@@ -27,7 +27,7 @@
   .ui-switch[data-unchecked] {
     background-color: rgb(0 0 0 / 0.16);
   }
-  .dark .ui-switch[data-unchecked] {
+  .dark .ui-switch[data-unchecked]:where(:not(.light *)) {
     background-color: #4e4e52;
   }
   .ui-switch[data-checked] {
@@ -56,7 +56,7 @@
   .ui-switch-thumb[data-unchecked] {
     translate: 0 0;
   }
-  .dark .ui-switch-thumb[data-unchecked] {
+  .dark .ui-switch-thumb[data-unchecked]:where(:not(.light *)) {
     background-color: #d2d2d5;
   }
   .ui-switch-thumb[data-checked] {

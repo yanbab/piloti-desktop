@@ -59,7 +59,7 @@ export function HelpMenu({
           appAction: handleMenuAction,
           edit: onEdit,
           window: windowAction,
-          about: () => setAboutOpen(true),
+          about: () => setAboutOpen(performance.now()),
           aboutApp: () => onAbout(app),
           launch: (appId) => launchApp(appId),
           reload: () => window.location.reload(),

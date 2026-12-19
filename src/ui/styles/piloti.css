@@ -15,7 +15,8 @@
    colors follow macOS. Materials (menus, popovers, dock, sidebar) keep
    Piloti's vibrant translucency from vibrancy.css. */
 
-:root[data-interface-theme="piloti"] {
+:root[data-interface-theme="piloti"],
+:root[data-interface-theme="piloti"] .light {
   /* System colors */
   --ui-blue: #0088ff;
   --ui-indigo: #6155f5;
@@ -76,7 +77,8 @@
   --ui-accent-soft: color-mix(in srgb, var(--ui-accent) 70%, rgb(170 170 178));
 }
 
-:root[data-interface-theme="piloti"].dark {
+:root[data-interface-theme="piloti"].dark,
+:root[data-interface-theme="piloti"] .dark {
   --ui-blue: #0091ff;
   --ui-indigo: #6d7cff;
   --ui-purple: #db34f2;
@@ -477,16 +479,16 @@
 /* ── Dark: black hairlines around opaque headerbars, sidebars, side panes ── */
 /* `.dark` is on the root, or on one window (per-app Dark Mode). */
 
-:root[data-interface-theme="piloti"] :is(.dark, .dark *):is(
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):where(:not(.light, .light *)):is(
     [data-slot="window-titlebar"]:not(.bg-transparent)
   ) {
   border-bottom: 1px solid #000;
 }
 
-:root[data-interface-theme="piloti"] :is(.dark, .dark *):is(aside.bg-ui-sidebar) {
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):where(:not(.light, .light *)):is(aside.bg-ui-sidebar) {
   border-right: 1px solid #000;
 }
 
-:root[data-interface-theme="piloti"] :is(.dark, .dark *):is([data-slot="info-pane"] > aside) {
+:root[data-interface-theme="piloti"] :is(.dark, .dark *):where(:not(.light, .light *)):is([data-slot="info-pane"] > aside) {
   border-left: 1px solid #000;
 }

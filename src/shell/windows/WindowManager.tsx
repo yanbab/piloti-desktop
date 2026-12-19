@@ -12,6 +12,7 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { WindowRequestKind } from "@domicile-desktop/sdk/window-state";
 import { moduleInstance, resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { WindowMenuItems } from "@/ui/components/elements/WindowMenuButton";
+import { forcedScheme } from "@/core/config/color-scheme";
 import {
   getAppSetting,
   getAppSettingsVersion,
@@ -980,7 +981,7 @@ export function WindowManager() {
                 (win.ready === false || Boolean(win.builtinComponent && !domReadyIds.has(win.id)))
               }
               closing={closingWindowIds.has(win.id)}
-              dark={appSettingsVersion >= 0 && getAppSetting(win.appId, "color-scheme") === "dark"}
+              scheme={appSettingsVersion >= 0 ? forcedScheme(getAppSetting(win.appId, "color-scheme")) : undefined}
               // Other workspaces, and windows still coming back: no style, layout or paint of the content.
               deferred={!isActiveWorkspace || (!isOutgoing && Boolean(revealedIds && !revealedIds.has(win.id)))}
               modifierGrab={modifierGrabActive && !altTabOpen}

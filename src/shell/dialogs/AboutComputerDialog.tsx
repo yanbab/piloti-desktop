@@ -1,22 +1,14 @@
 import { DesktopBackgroundLayers } from "@/shell/desktop/DesktopBackgroundLayers";
 import * as React from "react";
-import { createPortal } from "react-dom";
-import { currentTopZ, nextZ } from "@/ui/context/windows/z-order";
 import { usePiloti } from "@/platform/shared/piloti";
 import { Button } from "@/ui/components/ui/button";
-import {
-  Window,
-  isCloseOnLeft,
-  WindowControls,
-  WindowMain,
-} from "@/ui/components/ui/window";
+import { AboutWindow } from "@/shell/windows/AboutWindow";
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
   useWindowActions,
-  useWindowManagerSelector, useDesktopSetting
+  useWindowManagerSelector,
 } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
-import { cn } from "@/core/util/utils";
 import { type ComputerInfo, formatRenderingLabel, probeComputerInfo } from "@/platform/shared/system-info";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
@@ -126,17 +118,7 @@ let lastInfo: ComputerInfo | null = null;
 export function AboutComputerDialog() {
   const piloti = usePiloti();
   const { simulatedHardware } = useCapabilities();
-  const closeOnLeft = isCloseOnLeft(useDesktopSetting("windowButtonLayout"));
-  const activeWorkspace = useDesktopSetting("activeWorkspace");
   const aboutOpen = useWindowManagerSelector((wm) => wm.aboutOpen);
-  const [workspace, setWorkspace] = React.useState(activeWorkspace);
-  const prevOpen = React.useRef(false);
-  React.useEffect(() => {
-    if (aboutOpen && !prevOpen.current) {
-      setWorkspace(activeWorkspace);
-    }
-    prevOpen.current = aboutOpen;
-  }, [aboutOpen, activeWorkspace]);
   const { setAboutOpen, launchApp } = useWindowActions();
   // The last probe, or blank: never a made-up name that changes under the eyes.
   const [info, setInfo] = React.useState<ComputerInfo>(() => lastInfo ?? PENDING_INFO);
@@ -191,120 +173,61 @@ export function AboutComputerDialog() {
     { label: _("Memory"), value: _(info.memory) },
   ];
 
-  // A window among the others: it goes behind the one clicked next, and stays
-  // in the work area, under the menu bar.
-  const [stage] = React.useState(() =>
-    typeof document !== "undefined"
-      ? document.querySelector<HTMLElement>("[data-window-stage]")
-      : null
-  );
-  const [zIndex, setZIndex] = React.useState(nextZ);
-  const raise = () => setZIndex((z) => (z === currentTopZ() ? z : nextZ()));
-
-  const [pos, setPos] = React.useState(() => {
-    const width = stage?.clientWidth ?? window.innerWidth;
-    const height = stage?.clientHeight ?? window.innerHeight;
-    return {
-      x: Math.max(24, Math.round((width - 300) / 2)),
-      y: Math.max(24, Math.round((height - 420) / 2)),
-    };
-  });
-
-  // The window fits its content (measured once rendered).
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const [contentHeight, setContentHeight] = React.useState(420);
-  React.useLayoutEffect(() => {
-    const el = contentRef.current;
-    if (!aboutOpen || !el) return;
-    const measure = () => setContentHeight(Math.ceil(el.getBoundingClientRect().height));
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [aboutOpen]);
-
   if (!aboutOpen) return null;
 
-  const frame = (
-    <Window
-      position={pos}
-      onPositionChange={setPos}
-      size={{ width: 300, height: contentHeight }}
-      draggable
-      resizable={false}
-      bounds="parent"
-      buttonLayout={closeOnLeft ? "close:" : ":close"}
-      onClose={() => setAboutOpen(false)}
-      onPointerDownCapture={raise}
-      style={{
-        position: stage ? "absolute" : "fixed",
-        top: 0,
-        left: 0,
-        zIndex,
-        display: activeWorkspace === workspace ? undefined : "none",
-      }}
-    >
-      <WindowMain className="relative">
-        {/* Measured: the window is exactly as tall as its content. */}
-        <div ref={contentRef} className="flex flex-col rounded-[inherit]">
-          {/* Header strip, opaque like the body (no vibrancy); drag it
-              to move. */}
-          <header
-            data-window-drag-region=""
-            className="relative flex flex-col items-center gap-1 rounded-t-[inherit] border-b border-ui-separator bg-ui-window px-4 pt-4 pb-4 text-center"
-          >
-            <div className={cn("absolute top-2.5", closeOnLeft ? "left-2.5" : "right-2.5")} data-window-no-drag>
-              <WindowControls side={closeOnLeft ? "left" : "right"} />
-            </div>
-            <ComputerHardwareIllustration
-              className="pointer-events-none mb-1 h-24 w-38 shrink-0 drop-shadow-md"
-              screenContent={<DesktopBackgroundLayers />}
-            />
-            {/* font-bold maps to the UI's semibold weight: the title is heavier. */}
-            {/* A no-break space holds each line until the probe answers. */}
-            <h2 className="w-full truncate text-ui-title font-extrabold text-ui-label">
-              {info.computerName || "\u00a0"}
-            </h2>
-            {/* Two lines: the model, then the architecture. */}
-            <p className="w-full text-ui-body text-ui-label-secondary">
-              {[0, 1].map((line) => (
-                <span key={line} className="block truncate">
-                  {info.modelSubtitle.split(" · ")[line] || "\u00a0"}
-                </span>
-              ))}
-            </p>
-          </header>
+  return (
+    <AboutWindow width={300} asked={aboutOpen} onClose={() => setAboutOpen(0)}>
+      {/* Header strip, opaque like the body (no vibrancy); drag it
+          to move. */}
+      <header
+        data-window-drag-region=""
+        className="relative flex flex-col items-center gap-1 rounded-t-[inherit] border-b border-ui-separator bg-ui-window px-4 pt-4 pb-4 text-center"
+      >
+        <ComputerHardwareIllustration
+          className="pointer-events-none mb-1 h-24 w-38 shrink-0 drop-shadow-md"
+          screenContent={<DesktopBackgroundLayers />}
+        />
+        {/* font-bold maps to the UI's semibold weight: the title is heavier. */}
+        {/* A no-break space holds each line until the probe answers. */}
+        <h2 className="w-full truncate text-ui-title font-extrabold text-ui-label">
+          {info.computerName || "\u00a0"}
+        </h2>
+        {/* Two lines: the model, then the architecture. */}
+        <p className="w-full text-ui-body text-ui-label-secondary">
+          {[0, 1].map((line) => (
+            <span key={line} className="block truncate">
+              {info.modelSubtitle.split(" · ")[line] || "\u00a0"}
+            </span>
+          ))}
+        </p>
+      </header>
 
-          <div className="flex flex-col gap-4 rounded-b-[inherit] bg-ui-window p-4">
-          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5 rounded-ui-box bg-black/4 px-4 py-3.5 text-ui-body dark:bg-white/5">
-            {rows.map((row) => (
-              <React.Fragment key={row.label}>
-                <dt className="font-medium text-ui-label">{row.label}</dt>
-                <dd className="truncate text-right text-ui-label-secondary select-text">
-                  {row.value}
-                </dd>
-              </React.Fragment>
-            ))}
-          </dl>
+      <div className="flex flex-col gap-4 rounded-b-[inherit] bg-ui-window p-4">
+      <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5 rounded-ui-box bg-black/4 px-4 py-3.5 text-ui-body dark:bg-white/5">
+        {rows.map((row) => (
+          <React.Fragment key={row.label}>
+            <dt className="font-medium text-ui-label">{row.label}</dt>
+            <dd className="truncate text-right text-ui-label-secondary select-text">
+              {row.value}
+            </dd>
+          </React.Fragment>
+        ))}
+      </dl>
 
-          <div className="flex justify-center">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setAboutOpen(false);
-                launchApp("console", { payload: "inspector" });
-              }}
-            >
-              {_("More info…")}
-            </Button>
-          </div>
-          </div>
-        </div>
-      </WindowMain>
-    </Window>
+      <div className="flex justify-center">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setAboutOpen(0);
+            launchApp("console", { payload: "inspector" });
+          }}
+        >
+          {_("More info…")}
+        </Button>
+      </div>
+      </div>
+    </AboutWindow>
   );
-  return stage ? createPortal(frame, stage) : frame;
 }
-

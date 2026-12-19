@@ -31,7 +31,11 @@ export const webHardware: Hardware = {
       return webDemoUsb.subscribe(() => onChange(demoDrives()));
     },
     mount: async () => SIMULATED_USB_PATH,
-    eject: async () => webDemoUsb.unmount(),
+    // As long as a real one takes to write what is left.
+    eject: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      webDemoUsb.unmount();
+    },
   },
   media: { watch: never, control: nothing },
 };

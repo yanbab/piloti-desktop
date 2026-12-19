@@ -5,8 +5,8 @@
  *   [General]
  *   color-scheme=dark
  *
- * Keys the shell itself applies: `color-scheme` (`dark` forces the app's
- * windows dark; absent = follow the desktop). Plugins read and write them
+ * Keys the shell itself applies: `color-scheme` (`dark` or `light` forces the
+ * app's windows; absent = follow the desktop). Plugins read and write them
  * through `piloti.apps`. Stored through the settings layer (`engine/settings.ts`);
  * the app's own schemas live in other sections of the same file.
  */

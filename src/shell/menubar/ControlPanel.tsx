@@ -1,6 +1,7 @@
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
-import { readNetworkState, type NetworkState } from "@/platform/shared/system-commands";
+import { setWiredActive, type NetworkState } from "@/platform/shared/system-commands";
+import { refreshNetworkState, useNetworkState } from "@/ui/hooks/use-network-state";
 import { CableIcon } from "lucide-react";
 import { countRender } from "@/core/util/render-stats";
 import { usePortalRequests } from "@domicile-desktop/react/portals";
@@ -52,6 +53,8 @@ import {
 } from "@/shell/notifications/NotificationParts";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 
+type WiredDevice = NetworkState["wired"][number];
+
 // One array while there is nothing, so memos and effects keep still.
 const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
 
@@ -63,6 +66,7 @@ function ControlSplitPill({
   onPrimaryClick,
   onToggleExpand,
   primaryTitle,
+  primaryDisabled,
   className,
   children,
 }: {
@@ -72,6 +76,7 @@ function ControlSplitPill({
   onPrimaryClick: () => void;
   onToggleExpand: () => void;
   primaryTitle?: string;
+  primaryDisabled?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -87,6 +92,7 @@ function ControlSplitPill({
       <button
         type="button"
         title={primaryTitle}
+        disabled={primaryDisabled}
         onClick={onPrimaryClick}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2 text-left",
@@ -120,7 +126,7 @@ function ControlSplitPill({
 /**
  * The wired connection, on a computer with an Ethernet port. Expands to show
  * each interface's name, speed, and IP address, with a link to Network Settings.
- * Read again each time the panel opens, and while it is shown.
+ * A click connects or disconnects, as for Wi-Fi.
  */
 function WiredPill({
   open,
@@ -132,25 +138,38 @@ function WiredPill({
   onToggle: () => void;
 }) {
   const piloti = usePiloti();
-  const { systemServices } = useCapabilities();
   const { setControlPanelOpen, launchApp } = useWindowActions();
-  const [network, setNetwork] = React.useState<NetworkState | null>(null);
+  const { pushNotification } = useSystemBackends();
+  const network = useNetworkState();
+  const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
-    if (!systemServices || !open) return;
-    let gone = false;
-    const read = () =>
-      void readNetworkState(piloti).then((state) => !gone && setNetwork(state), () => undefined);
-    read();
-    const timer = window.setInterval(read, 5000);
-    return () => {
-      gone = true;
-      window.clearInterval(timer);
-    };
-  }, [open, piloti, systemServices]);
+    if (open) void refreshNetworkState(piloti);
+  }, [open, piloti]);
   if (!network?.wired.length) return null;
-  const connected = network.wired.some((d) => d.connected);
   const activeDevice = network.wired.find((d) => d.connected);
-  const statusLabel = activeDevice?.speed ?? (connected ? _("Connected") : _("Not connected"));
+  const connected = Boolean(activeDevice);
+  const canConnect = network.wired.some((d) => d.available);
+  const statusLabel = connected
+    ? (activeDevice?.speed ?? _("Connected"))
+    : canConnect
+      ? _("Not connected")
+      : _("No cable");
+  const setActive = async (devices: readonly WiredDevice[], active: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    console.info("[Piloti] control-panel: wired", active ? "on" : "off");
+    for (const device of devices) {
+      const done = await setWiredActive(piloti, device.name, active);
+      if (done.ok) continue;
+      pushNotification({
+        appName: _("Network"),
+        summary: active ? _("Could not connect %s", device.name) : _("Could not disconnect %s", device.name),
+        body: done.error,
+      });
+    }
+    await refreshNetworkState(piloti);
+    setBusy(false);
+  };
   const openNetworkSettings = () => {
     setControlPanelOpen(false);
     launchApp("settings", { payload: "network" });
@@ -161,8 +180,11 @@ function WiredPill({
         active={connected}
         expanded={expanded}
         expandLabel={_("Wired")}
-        primaryTitle={connected ? _("Connected") : _("Not connected")}
-        onPrimaryClick={openNetworkSettings}
+        primaryTitle={connected ? _("Disconnect") : _("Connect")}
+        primaryDisabled={busy || (!connected && !canConnect)}
+        onPrimaryClick={() =>
+          void setActive(network.wired.filter((d) => (connected ? d.connected : d.available)), !connected)
+        }
         onToggleExpand={onToggle}
         className="col-span-2"
       >
@@ -192,7 +214,9 @@ function WiredPill({
               <button
                 key={device.name}
                 type="button"
-                onClick={openNetworkSettings}
+                title={device.connected ? _("Disconnect") : _("Connect")}
+                disabled={busy || (!device.connected && !device.available)}
+                onClick={() => void setActive([device], !device.connected)}
                 data-slot="control-row"
                 className={cn(
                   "flex items-center justify-between gap-2 rounded-ui-control px-2.5 py-1.5 text-left text-ui-small",
@@ -209,7 +233,7 @@ function WiredPill({
                   )}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-ui-caption text-ui-label-secondary tabular-nums">
-                  <span>{device.connected ? (device.address ?? _("Connected")) : _("Not connected")}</span>
+                  <span>{device.connected ? (device.address ?? _("Connected")) : device.available ? _("Not connected") : _("No cable")}</span>
                   {device.connected && (
                     <SymbolicIcon name="object-select" fallback={CheckIcon} className="size-3.5 text-ui-accent" />
                   )}
@@ -237,7 +261,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     [portalRequests]
   );
   const { systemServices } = useCapabilities();
-  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "dockAutoHide", "dockPosition", "dockSize", "muted", "nightLight", "notificationsEnabled", "powerMode", "soundOverAmplification", "volume", "wifiEnabled"]);
+  const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "muted", "nightLight", "notificationsEnabled", "powerMode", "soundOverAmplification", "volume", "wifiEnabled"]);
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
   const {
@@ -319,17 +343,9 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
     });
   };
 
-  const bottomDockClearance =
-    settings.dockPosition === "bottom" && !settings.dockAutoHide
-      ? settings.dockSize + 38
-      : 16;
-
   return (
     <div
       aria-label={_("Notifications and Quick Settings")}
-      style={{
-        maxHeight: `calc(100vh - ${44 + bottomDockClearance}px)`,
-      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") return;
         if (
@@ -345,7 +361,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         }
         e.stopPropagation();
       }}
-      className="flex w-full flex-col gap-3 overflow-hidden"
+      className="flex w-full flex-col gap-3"
     >
       {/* Top Header: Settings Shortcut + Date & Quick Actions */}
       <div className="flex shrink-0 items-center justify-between px-1">

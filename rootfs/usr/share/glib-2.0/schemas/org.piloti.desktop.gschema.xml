@@ -6,7 +6,7 @@
       <default>'adwaita'</default>
     </key>
     <key name="color-scheme" type="s">
-      <default>'system'</default>
+      <default>'light'</default>
     </key>
     <key name="accent-color" type="s">
       <default>'teal'</default>

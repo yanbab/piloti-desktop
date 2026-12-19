@@ -56,7 +56,7 @@ export function PilotiMenu({ model }: { model: "mac" | "pc" }) {
         <PilotiLogo className="size-4.5" />
       </MenubarTrigger>
       <MenubarContent alignOffset={6}>
-        <MenubarItem onClick={() => setAboutOpen(true)}>
+        <MenubarItem onClick={() => setAboutOpen(performance.now())}>
           {_("About")}
         </MenubarItem>
         <MenubarSeparator />

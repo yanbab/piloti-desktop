@@ -10,8 +10,11 @@ import { useAppDomicile } from "@domicile-desktop/react/domicile-provider";
 import type { AppMain } from "@domicile-desktop/sdk/app";
 import * as React from "react";
 import { applyColors, applyFonts, applyInterface, resolveTheme } from "@/core/config/appearance";
+import { forcedScheme, type ResolvedScheme } from "@/core/config/color-scheme";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import { restoreSymbolicIcons, setSymbolicIconResolver } from "@/core/icons/symbolic-icons";
+import { moduleAppId } from "@/core/data/app-modules";
+import { parseIniText } from "@/core/config/ini";
 import { _, ensureLocale, followLocale } from "@/core/util/i18n";
 import { loadSystemLanguage } from "@/core/util/system-language";
 import {
@@ -79,15 +82,19 @@ async function applySymbolicIcons(
   });
 }
 
+/** The app's own light or dark, from its settings file; `undefined` follows the desktop. */
+let ownScheme: ResolvedScheme | undefined;
+
 function applyLook(settings: DesktopSettings, files: ModuleFiles): void {
   const root = document.documentElement;
   applyInterface(root, settings, settings.reduceMotion);
   setFxSpeed(settings.animationSpeed, root);
   applyFonts(root, settings);
-  applyColors(root, settings, resolveTheme(settings.themeMode, { hour: new Date().getHours() }));
+  applyColors(root, settings, ownScheme ?? resolveTheme(settings.themeMode, { hour: new Date().getHours() }));
   void applySymbolicIcons(settings.interfaceTheme === "adwaita", files);
 }
 
+const APP_SETTINGS = ".config/piloti/apps";
 const LOCALE_INI = ".config/piloti/locale.ini";
 
 /** Tells the shell once the app's first drawing is on screen. */
@@ -142,8 +149,24 @@ export function mountModuleApp(
         let settings = module.desktop.current();
         setAppScopes(settings.appScopes);
         // Before the first drawing, so no icon pops in.
-        await applySymbolicIcons(settings.interfaceTheme === "adwaita", files, symbols);
+        const readScheme = async () =>
+          forcedScheme(
+            parseIniText((await readModuleText(files, `${APP_SETTINGS}/${moduleAppId(options.appId)}.ini`)) ?? "")
+              .General?.["color-scheme"],
+          );
+        const [scheme] = await Promise.all([
+          readScheme(),
+          applySymbolicIcons(settings.interfaceTheme === "adwaita", files, symbols),
+        ]);
+        ownScheme = scheme;
         applyLook(settings, files);
+        module.watchDir(APP_SETTINGS, () => {
+          void readScheme().then((next) => {
+            if (next === ownScheme) return;
+            ownScheme = next;
+            applyLook(settings, files);
+          });
+        });
         let visible = true;
         const host = options.decorations === "host";
         // Window Controls Overlay: the page knows the free part of its titlebar,

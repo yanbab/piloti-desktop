@@ -9,6 +9,9 @@ const ROOT = "/org/freedesktop/UDisks2";
 const BLOCK = `${SERVICE}.Block`;
 const FILESYSTEM = `${SERVICE}.Filesystem`;
 const DRIVE = `${SERVICE}.Drive`;
+const JOB = `${SERVICE}.Job`;
+/** What UDisks2 is doing when a drive is on its way out, whoever asked. */
+const LEAVING = new Set(["filesystem-unmount", "drive-eject", "drive-power-off"]);
 const OBJECT_MANAGER = "org.freedesktop.DBus.ObjectManager";
 const PROPERTIES = "org.freedesktop.DBus.Properties";
 
@@ -27,6 +30,13 @@ function bytesToPath(value: unknown): string {
 /** The volumes to show out of `GetManagedObjects`: removable ones with a filesystem. */
 export function parseUDisksDrives(managed: Managed): DriveInfo[] {
   const drives: DriveInfo[] = [];
+  const leaving = new Set(
+    Object.values(managed).flatMap((interfaces) => {
+      const job = interfaces?.[JOB];
+      const objects = prop(job, "Objects");
+      return LEAVING.has(String(prop(job, "Operation"))) && Array.isArray(objects) ? objects.map(String) : [];
+    }),
+  );
   for (const [id, interfaces] of Object.entries(managed)) {
     const block = interfaces?.[BLOCK];
     const filesystem = interfaces?.[FILESYSTEM];
@@ -50,6 +60,7 @@ export function parseUDisksDrives(managed: Managed): DriveInfo[] {
       label: (typeof label === "string" && label.trim()) || device.slice(device.lastIndexOf("/") + 1),
       kind: optical ? "optical" : "usb",
       mountPath: mountPath || null,
+      ...(leaving.has(id) || leaving.has(String(prop(block, "Drive"))) ? { ejecting: true } : {}),
     });
   }
   return drives.sort((a, b) => a.id.localeCompare(b.id));

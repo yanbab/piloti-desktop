@@ -148,7 +148,7 @@ export interface DesktopSettings {
 
 export const DEFAULT_SETTINGS: DesktopSettings = {
   interfaceTheme: "adwaita",
-  themeMode: "system",
+  themeMode: "light",
   accentColor: "teal",
   customAccentHex: "",
   highContrast: false,

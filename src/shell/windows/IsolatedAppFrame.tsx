@@ -1,3 +1,6 @@
+import { getAppSetting, getAppSettingsVersion, subscribeAppSettings } from "@/core/config/app-settings";
+import { forcedScheme } from "@/core/config/color-scheme";
+import { moduleAppId } from "@/core/data/app-modules";
 import { setWindowTitle } from "@/core/windows/window-titles";
 import { runShellCall } from "@/core/ports/shell-calls";
 import { createShellContract } from "@/platform/shared/shell-contract";
@@ -95,9 +98,16 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
     return `${url.pathname}${url.search}${hash}`;
   }, [appId, initialHash, initialPath, isCsd, isHttpRuntime, windowId]);
 
+  const appSettingsVersion = React.useSyncExternalStore(
+    subscribeAppSettings,
+    getAppSettingsVersion,
+    getAppSettingsVersion,
+  );
+  const scheme =
+    appSettingsVersion >= 0 ? forcedScheme(getAppSetting(moduleAppId(appId), "color-scheme")) : undefined;
   const themeConfig = React.useMemo(
     () => ({
-      themeMode: settings.themeMode,
+      themeMode: scheme ?? settings.themeMode,
       accentColor: settings.accentColor,
       fontSansFamily: settings.fontSansFamily,
       fontMonoFamily: settings.fontMonoFamily,
@@ -107,6 +117,7 @@ export const IsolatedAppFrame: React.FC<IsolatedAppFrameProps> = ({
     }),
     [
       reducedMotion,
+      scheme,
       settings.accentColor,
       settings.fontMonoFamily,
       settings.fontSansFamily,

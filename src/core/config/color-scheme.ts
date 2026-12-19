@@ -40,3 +40,8 @@ export function gtkThemeName(scheme: ResolvedScheme, highContrast: boolean, chos
   if (name && !/^highcontrast/i.test(name) && !/^adwaita(-dark)?$/i.test(name)) return name;
   return scheme === "dark" ? "Adwaita-dark" : "Adwaita";
 }
+
+/** An app's own `color-scheme` (`apps/<app-id>.ini`); `undefined` follows the desktop. */
+export function forcedScheme(value: string | undefined): ResolvedScheme | undefined {
+  return value === "dark" || value === "light" ? value : undefined;
+}

@@ -62,15 +62,16 @@ export function DockDrives({
       label={drive.label}
       tileProps={{
         "data-dock-context": `drive:${drive.id}`,
-        ...(drive.mountPath ? { "data-vfs-drop-path": drive.mountPath } : {}),
+        "aria-busy": drive.ejecting || undefined,
+        ...(drive.mountPath && !drive.ejecting ? { "data-vfs-drop-path": drive.mountPath } : {}),
         className: cn(
           "transition-all duration-300 ease-out",
           state === "entering" && "scale-75 opacity-0",
-          state === "idle" && "scale-100 opacity-100",
+          state === "idle" && (drive.ejecting ? "scale-100 opacity-40 grayscale" : "scale-100 opacity-100"),
           state === "exiting" && "scale-75 -translate-y-1 opacity-0",
         ),
       }}
-      onClick={(e) => onOpen(drive, e.currentTarget as HTMLElement)}
+      onClick={(e) => !drive.ejecting && onOpen(drive, e.currentTarget as HTMLElement)}
     >
       <AppSquircleIcon iconUrl={iconUrl(drive)} animateOnHover={false} playNonce={plays} className="size-full" />
     </DockItem>

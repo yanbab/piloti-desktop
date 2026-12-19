@@ -39,11 +39,20 @@ function DesktopCapturePicker({
 }) {
   const windows = useWindowManagerSelector((wm) => wm.windows);
   const { activeWorkspace } = useDesktopSettings(["activeWorkspace"]);
+  // Where each window is drawn: a maximized one keeps its former bounds in the
+  // store, and those are measured from under the menu bar.
   const visibleWindows = React.useMemo(
     () =>
       windows
-        .filter((w) => !w.minimized && w.workspace === activeWorkspace)
-        .sort((a, b) => b.zIndex - a.zIndex),
+        .filter((w) => !w.minimized && (w.pinned || w.workspace === activeWorkspace))
+        .sort((a, b) => Number(Boolean(b.alwaysOnTop)) - Number(Boolean(a.alwaysOnTop)) || b.zIndex - a.zIndex)
+        .flatMap((w) => {
+          const rect = document
+            .querySelector<HTMLElement>(`[data-window-id="${CSS.escape(w.id)}"]`)
+            ?.getBoundingClientRect();
+          if (!rect?.width || !rect.height) return [];
+          return [{ ...w, position: { x: rect.left, y: rect.top }, size: { width: rect.width, height: rect.height } }];
+        }),
     [windows, activeWorkspace],
   );
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);

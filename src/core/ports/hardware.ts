@@ -70,6 +70,8 @@ export interface DriveInfo {
   kind: "usb" | "optical";
   /** `null` while not mounted. */
   mountPath: string | null;
+  /** On its way out: unmounting, or being ejected. */
+  ejecting?: boolean;
 }
 
 export interface MprisMediaInfo {

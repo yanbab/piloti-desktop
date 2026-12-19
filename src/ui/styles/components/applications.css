@@ -203,7 +203,7 @@
   :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])) .piloti-apps-row:not([data-selected="true"]):hover {
     background-color: rgb(0 0 0 / 0.03);
   }
-  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-row:not([data-selected="true"]):hover {
+  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-row:not([data-selected="true"]):hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.04);
   }
 
@@ -344,8 +344,8 @@
   .piloti-apps-progress-trigger:focus-visible {
     background-color: rgb(0 0 0 / 0.06);
   }
-  .dark .piloti-apps-progress-trigger:hover,
-  .dark .piloti-apps-progress-trigger:focus-visible {
+  .dark .piloti-apps-progress-trigger:hover:where(:not(.light *)),
+  .dark .piloti-apps-progress-trigger:focus-visible:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.09);
   }
 
@@ -359,7 +359,7 @@
     border-radius: 9999px;
     background-color: rgb(0 0 0 / 0.1);
   }
-  .dark .piloti-apps-progress-track {
+  .dark .piloti-apps-progress-track:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.14);
   }
 
@@ -391,7 +391,7 @@
     border-top: 1px solid color-mix(in srgb, var(--ui-separator) 75%, transparent);
     background-color: rgb(0 0 0 / 0.025);
   }
-  .dark .piloti-apps-progress-details {
+  .dark .piloti-apps-progress-details:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.03);
   }
 
@@ -461,7 +461,7 @@
     font-size: var(--ui-font-caption);
     color: var(--ui-label-secondary);
   }
-  .dark .piloti-apps-badge {
+  .dark .piloti-apps-badge:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.1);
   }
 
@@ -490,7 +490,7 @@
   :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])) .piloti-apps-card:not([data-selected="true"]):hover {
     background-color: rgb(0 0 0 / 0.03);
   }
-  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-card:not([data-selected="true"]):hover {
+  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-card:not([data-selected="true"]):hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.04);
   }
 
@@ -518,7 +518,7 @@
   :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])) .piloti-apps-category-card:hover {
     background-color: rgb(0 0 0 / 0.03);
   }
-  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-category-card:hover {
+  :where(:root:not([data-interface-theme="piloti"], [data-interface-theme="cupertino"])).dark .piloti-apps-category-card:hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.04);
   }
 

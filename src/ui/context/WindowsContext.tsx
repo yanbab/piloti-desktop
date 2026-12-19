@@ -133,7 +133,7 @@ export function useWindowsValue(
     return onShellEvent("piloti:open-launcher", onOpenLauncher);
   }, []);
   const [controlPanelOpen, setControlPanelOpen] = React.useState(false);
-  const [aboutOpen, setAboutOpen] = React.useState(false);
+  const [aboutOpen, setAboutOpen] = React.useState(0);
   const [overviewOpen, setOverviewOpen] = React.useState(false);
   const overviewOpenRef = React.useRef(overviewOpen);
   overviewOpenRef.current = overviewOpen;

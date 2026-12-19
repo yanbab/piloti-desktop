@@ -153,3 +153,6 @@ export function webViewAppId(
     (view.isApp ? `webview:${view.id}` : "browser")
   );
 }
+
+/** The app whose settings a module follows: Folders' module is `files`, its app `nautilus`. */
+export const moduleAppId = (id: string): string => APP_MODULES.find((m) => m.id === id)?.appId ?? id;

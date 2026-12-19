@@ -140,7 +140,7 @@
     font-weight: var(--piloti-font-weight-semibold, 500);
     color: var(--ui-label);
   }
-  .dark .ui-menu-badge {
+  .dark .ui-menu-badge:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.1);
   }
 }

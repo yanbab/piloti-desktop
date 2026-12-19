@@ -1017,7 +1017,7 @@ export const Dock = React.memo(function Dock() {
               .map((drive) => (
                 <React.Fragment key={drive.id}>
                   {drive.mountPath && <DockMenuFiles path={drive.mountPath} />}
-                  <ContextMenuItem onClick={() => ejectDrive(drive)}>{_("Eject")}</ContextMenuItem>
+                  <ContextMenuItem disabled={drive.ejecting} onClick={() => ejectDrive(drive)}>{_("Eject")}</ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem onClick={() => handleOpenDrive(drive)}>{_("Open “%s”", drive.label)}</ContextMenuItem>
                 </React.Fragment>

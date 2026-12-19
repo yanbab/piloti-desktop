@@ -29,4 +29,21 @@ describe("UDisks2 drives", () => {
       { id: "/b/sr0", label: "Debian 13", kind: "optical", mountPath: "/media/cdrom0" },
     ]);
   });
+
+  test("a drive on its way out says so, whoever asked", () => {
+    const job = (operation: string, objects: string[]) => ({
+      "org.freedesktop.UDisks2.Job": { Operation: v(operation), Objects: v(objects) },
+    });
+    const ejecting = (jobs: Parameters<typeof parseUDisksDrives>[0]) =>
+      parseUDisksDrives({
+        "/d/stick": drive({ ConnectionBus: "usb" }),
+        "/b/sdb1": volume("/d/stick", "/dev/sdb1", "Key", ["/media/key"]),
+        ...jobs,
+      })[0]?.ejecting;
+    expect(ejecting({})).toBeUndefined();
+    expect(ejecting({ "/jobs/1": job("filesystem-unmount", ["/b/sdb1"]) })).toBe(true);
+    expect(ejecting({ "/jobs/1": job("drive-power-off", ["/d/stick"]) })).toBe(true);
+    expect(ejecting({ "/jobs/1": job("filesystem-unmount", ["/b/other"]) })).toBeUndefined();
+    expect(ejecting({ "/jobs/1": job("filesystem-mount", ["/b/sdb1"]) })).toBeUndefined();
+  });
 });

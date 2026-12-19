@@ -26,14 +26,14 @@
   .piloti-calc-close:active {
     background-color: rgb(0 0 0 / 0.22);
   }
-  .dark .piloti-calc-close {
+  .dark .piloti-calc-close:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.1);
   }
-  .dark .piloti-calc-close:hover {
+  .dark .piloti-calc-close:hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.18);
     color: var(--ui-label);
   }
-  .dark .piloti-calc-close:active {
+  .dark .piloti-calc-close:active:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.24);
   }
 
@@ -45,7 +45,7 @@
     background-color: rgb(0 0 0 / 0.08);
     color: var(--ui-label-secondary);
   }
-  .dark .piloti-calc-pill {
+  .dark .piloti-calc-pill:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.1);
   }
   button.piloti-calc-pill:hover {
@@ -55,11 +55,11 @@
   button.piloti-calc-pill:active {
     background-color: rgb(0 0 0 / 0.22);
   }
-  .dark button.piloti-calc-pill:hover {
+  .dark button.piloti-calc-pill:hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.18);
     color: var(--ui-label);
   }
-  .dark button.piloti-calc-pill:active {
+  .dark button.piloti-calc-pill:active:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.24);
   }
   .piloti-calc-pill[aria-pressed="true"] {
@@ -124,16 +124,16 @@
   .piloti-calc-key-fn:active {
     background-color: rgb(0 0 0 / 0.26);
   }
-  .dark .piloti-calc-key-sci,
-  .dark .piloti-calc-key-fn {
+  .dark .piloti-calc-key-sci:where(:not(.light *)),
+  .dark .piloti-calc-key-fn:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.12);
   }
-  .dark .piloti-calc-key-sci:hover,
-  .dark .piloti-calc-key-fn:hover {
+  .dark .piloti-calc-key-sci:hover:where(:not(.light *)),
+  .dark .piloti-calc-key-fn:hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.18);
   }
-  .dark .piloti-calc-key-sci:active,
-  .dark .piloti-calc-key-fn:active {
+  .dark .piloti-calc-key-sci:active:where(:not(.light *)),
+  .dark .piloti-calc-key-fn:active:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.24);
   }
 
@@ -147,13 +147,13 @@
   .piloti-calc-key-num:active {
     background-color: rgb(0 0 0 / 0.2);
   }
-  .dark .piloti-calc-key-num {
+  .dark .piloti-calc-key-num:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.24);
   }
-  .dark .piloti-calc-key-num:hover {
+  .dark .piloti-calc-key-num:hover:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.3);
   }
-  .dark .piloti-calc-key-num:active {
+  .dark .piloti-calc-key-num:active:where(:not(.light *)) {
     background-color: rgb(255 255 255 / 0.36);
   }
 

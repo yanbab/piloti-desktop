@@ -7,6 +7,8 @@ type Host = { processes: Pick<Processes, "run"> };
 export interface WiredDevice {
   name: string;
   connected: boolean;
+  /** A cable is plugged in, and NetworkManager looks after the port. */
+  available: boolean;
   connection: string;
   address?: string;
   gateway?: string;
@@ -62,7 +64,13 @@ export async function readNetworkState(host: Host): Promise<NetworkState | null>
       .filter(([, type]) => type === "ethernet")
       .map(async ([name = "", , state = "", connection = ""]): Promise<WiredDevice> => {
         const connected = state.startsWith("connected");
-        const device: WiredDevice = { name, connected, connection, dns: [] };
+        const device: WiredDevice = {
+          name,
+          connected,
+          available: state !== "unavailable" && state !== "unmanaged",
+          connection,
+          dns: [],
+        };
         if (!connected) return device;
         const shown = await nmcli(
           host,
@@ -90,6 +98,10 @@ export async function readNetworkState(host: Host): Promise<NetworkState | null>
     .map(([name = "", id = "", , active]) => ({ id, name, active: active === "yes" }));
   return { wired, vpns };
 }
+
+/** Disconnected by hand, a port stays so until it is connected again. */
+export const setWiredActive = (host: Host, name: string, active: boolean) =>
+  nmcli(host, "device", active ? "connect" : "disconnect", name);
 
 export const setVpnActive = (host: Host, id: string, active: boolean) =>
   nmcli(host, "connection", active ? "up" : "down", "uuid", id);

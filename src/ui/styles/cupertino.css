@@ -10,7 +10,10 @@
   /* Fonts. SF Pro is not redistributable; the system stack resolves to it on Apple devices. */
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Helvetica Neue", "Segoe UI", Inter, system-ui, sans-serif;
   --font-ui-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
 
+:root[data-interface-theme="cupertino"],
+:root[data-interface-theme="cupertino"] .light {
   /* Accents */
   --ui-blue: #0088ff;
   --ui-red: #ff383c;
@@ -208,12 +211,19 @@
   --ui-sidebar-selection: rgb(0 0 0 / 0.04);
 }
 
-:root[data-interface-theme="cupertino"].dark [data-slot="window"][data-inactive],
+:root[data-interface-theme="cupertino"].dark [data-slot="window"][data-inactive]:where(:not(.light *)),
 :root[data-interface-theme="cupertino"] .dark[data-slot="window"][data-inactive] {
   --ui-accent: rgb(255 255 255 / 0.21);
   --ui-sidebar: #24272d;
   --ui-sidebar-selection: rgb(255 255 255 / 0.065);
   --ui-glass: #2e3032;
+}
+
+:root[data-interface-theme="cupertino"] .light[data-slot="window"][data-inactive] {
+  --ui-accent: rgb(0 0 0 / 0.14);
+  --ui-sidebar: rgb(240 244 248 / 0.97);
+  --ui-sidebar-selection: rgb(0 0 0 / 0.04);
+  --ui-glass: rgb(255 255 255 / 0.82);
 }
 
 /* ── Materials: translucent surfaces blur what is behind them ────────── */
@@ -296,14 +306,14 @@
 :root[data-interface-theme="cupertino"] [data-slot="switch"][data-unchecked] {
   background-color: rgb(0 0 0 / 0.085);
 }
-:root[data-interface-theme="cupertino"].dark [data-slot="switch"][data-unchecked],
+:root[data-interface-theme="cupertino"].dark [data-slot="switch"][data-unchecked]:where(:not(.light *)),
 :root[data-interface-theme="cupertino"] .dark [data-slot="switch"][data-unchecked] {
   background-color: rgb(255 255 255 / 0.085);
 }
 :root[data-interface-theme="cupertino"] [data-slot="window"][data-inactive] [data-slot="switch"][data-checked] {
   background-color: rgb(0 0 0 / 0.14);
 }
-:root[data-interface-theme="cupertino"].dark [data-slot="window"][data-inactive] [data-slot="switch"][data-checked],
+:root[data-interface-theme="cupertino"].dark [data-slot="window"][data-inactive] [data-slot="switch"][data-checked]:where(:not(.light *)),
 :root[data-interface-theme="cupertino"] .dark[data-slot="window"][data-inactive] [data-slot="switch"][data-checked] {
   background-color: rgb(255 255 255 / 0.13);
 }

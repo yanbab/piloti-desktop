@@ -522,6 +522,7 @@ export {
   importVpn,
   readNetworkState,
   setVpnActive,
+  setWiredActive,
   type NetworkState,
 } from "@/platform/native/network-manager";
 export {

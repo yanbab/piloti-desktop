@@ -60,17 +60,11 @@ export const WindowMenuButton = React.memo(function WindowMenuButton({
   return (
     <DropdownMenu
       open={open}
-      onOpenChange={(nextOpen, eventDetails) => {
-        if (nextOpen && eventDetails?.reason === "trigger-press") {
-          return;
-        }
-        setOpen(nextOpen);
-      }}
+      onOpenChange={setOpen}
     >
       <DropdownMenuTrigger
         aria-label={_("Window menu")}
         data-window-menu=""
-        onClick={() => setOpen((v) => !v)}
         // A bare symbol in the sidebar icons' colour, focused window or not,
         // full when pressed or open. Sized like Close; mx-0.5
         // keeps it centred 23px from the edge, above the sidebar icons.
