@@ -20,10 +20,17 @@ export interface X11WindowMenuInfo {
 
 function cleanXpropString(raw: string): string | undefined {
   const trimmed = raw.trim();
-  if (!trimmed || /not found\.?$/i.test(trimmed)) return undefined;
+  if (!trimmed || /not found\.?$/i.test(trimmed) || /no such atom/i.test(trimmed)) {
+    return undefined;
+  }
   const quoted = /^"(.*)"$/.exec(trimmed);
   const val = quoted ? quoted[1]! : trimmed;
   return val && val !== "null" ? val : undefined;
+}
+
+function cleanXpropObjectPath(raw: string): string | undefined {
+  const val = cleanXpropString(raw);
+  return val?.startsWith("/") ? val : undefined;
 }
 
 /**
@@ -64,17 +71,17 @@ export function parseX11WindowMenuProps(rawOutput: string): X11WindowMenuInfo | 
     } else if (key === "_KDE_NET_WM_APPMENU_SERVICE_NAME") {
       kdeService = cleanXpropString(rhs);
     } else if (key === "_KDE_NET_WM_APPMENU_OBJECT_PATH") {
-      kdePath = cleanXpropString(rhs);
+      kdePath = cleanXpropObjectPath(rhs);
     } else if (key === "_GTK_UNIQUE_BUS_NAME") {
       gtkBusName = cleanXpropString(rhs);
     } else if (key === "_GTK_APPLICATION_OBJECT_PATH") {
-      gtkAppPath = cleanXpropString(rhs);
+      gtkAppPath = cleanXpropObjectPath(rhs);
     } else if (key === "_GTK_WINDOW_OBJECT_PATH") {
-      gtkWinPath = cleanXpropString(rhs);
+      gtkWinPath = cleanXpropObjectPath(rhs);
     } else if (key === "_GTK_MENUBAR_OBJECT_PATH") {
-      gtkMenubarPath = cleanXpropString(rhs);
+      gtkMenubarPath = cleanXpropObjectPath(rhs);
     } else if (key === "_GTK_APPMENU_OBJECT_PATH") {
-      gtkAppmenuPath = cleanXpropString(rhs);
+      gtkAppmenuPath = cleanXpropObjectPath(rhs);
     }
   }
 

@@ -482,4 +482,237 @@ _KDE_NET_WM_APPMENU_SERVICE_NAME:  not found.
     expect(activated[0]?.body[0]).toBe("save");
     stop2();
   });
+
+  test("handles appmenu-gtk3-module 25.04 lazy DescribeAll after Menus.Start, X11 menubar-only path, and submenu-action", async () => {
+    const fakeStream = () =>
+      new ReadableStream({
+        start(c) {
+          c.close();
+        },
+      });
+
+    // 1. Wayland /org/appmenu/gtk/window/menus/menubar/0: DescribeAll is empty until Menus.Start runs
+    let menusStarted = false;
+    const calls: Array<{ path: string; member: string; body: unknown[] }> = [];
+    const waylandPiloti = {
+      dbus: {
+        match: async () =>
+          Ok({
+            items: fakeStream(),
+            ended: Promise.resolve(Ok(undefined)),
+            stop: () => {},
+          }),
+        call: async (req: {
+          destination: string;
+          path: string;
+          interface: string;
+          member: string;
+          body?: unknown[];
+        }) => {
+          if (req.destination === "com.canonical.AppMenu.Registrar") {
+            return Ok({ body: [[]] });
+          }
+          if (req.destination === "org.freedesktop.DBus" && req.member === "ListNames") {
+            return Ok({ body: [[":1.3460"]] });
+          }
+          if (req.destination === "org.freedesktop.DBus" && req.member === "GetConnectionUnixProcessID") {
+            return Ok({ body: [3460] });
+          }
+          if (req.destination === ":1.3460" && req.member === "Introspect") {
+            if (req.path === "/") {
+              return Ok({ body: ['<node><node name="org"/></node>'] });
+            }
+            if (req.path === "/org") {
+              return Ok({ body: ['<node><node name="appmenu"/></node>'] });
+            }
+            if (req.path === "/org/appmenu") {
+              return Ok({ body: ['<node><node name="gtk"/></node>'] });
+            }
+            if (req.path === "/org/appmenu/gtk") {
+              return Ok({ body: ['<node><node name="window"/></node>'] });
+            }
+            if (req.path === "/org/appmenu/gtk/window") {
+              return Ok({ body: ['<node><node name="menus"/></node>'] });
+            }
+            if (req.path === "/org/appmenu/gtk/window/menus") {
+              return Ok({ body: ['<node><node name="menubar"/></node>'] });
+            }
+            if (req.path === "/org/appmenu/gtk/window/menus/menubar") {
+              return Ok({ body: ['<node><node name="0"/></node>'] });
+            }
+            if (req.path === "/org/appmenu/gtk/window/menus/menubar/0") {
+              return Ok({
+                body: [
+                  '<node><interface name="org.gtk.Menus"/><interface name="org.gtk.Actions"/></node>',
+                ],
+              });
+            }
+          }
+          if (req.destination === ":1.3460" && req.member === "Start") {
+            menusStarted = true;
+            return Ok({
+              body: [
+                [
+                  [
+                    0,
+                    0,
+                    [
+                      {
+                        label: { value: "_Fichier" },
+                        "submenu-action": { value: "unity.-Fichier-0" },
+                        ":submenu": { value: [1, 0] },
+                      },
+                    ],
+                  ],
+                  [
+                    1,
+                    0,
+                    [
+                      {
+                        label: { value: "Disabled Item" },
+                        action: { value: "unity.disabled-act" },
+                      },
+                      {
+                        label: { value: "Mode" },
+                        action: { value: "unity.mode" },
+                        target: { value: "sci" },
+                      },
+                    ],
+                  ],
+                ],
+              ],
+            });
+          }
+          if (req.destination === ":1.3460" && req.member === "DescribeAll") {
+            return Ok({
+              body: [
+                menusStarted
+                  ? {
+                      "disabled-act": [false, "", []],
+                      mode: [true, "s", [{ value: "sci" }]],
+                    }
+                  : {},
+              ],
+            });
+          }
+          if (req.destination === ":1.3460" && (req.member === "Activate" || req.member === "SetState")) {
+            calls.push({ path: req.path, member: req.member, body: req.body ?? [] });
+            return Ok({ body: [] });
+          }
+          return Err({ kind: "failed", message: "unhandled" });
+        },
+      },
+    } as unknown as Piloti;
+
+    let waylandMenu: Awaited<ReturnType<typeof buildRemoteMenuFromBrowserAppMenu>> = null;
+    const stopWayland = await discoverRemoteGlobalMenu(
+      waylandPiloti,
+      {
+        pid: 3460,
+        onUpdate: (m) => {
+          waylandMenu = m;
+        },
+      },
+      () => false,
+    );
+    expect(waylandMenu?.source).toBe("gtk-menus");
+    expect(waylandMenu?.sections[0]?.items[0]).toMatchObject({
+      label: "Disabled Item",
+      enabled: false,
+    });
+    expect(waylandMenu?.sections[0]?.items[1]).toMatchObject({
+      label: "Mode",
+      toggleKind: "radio",
+      checked: true,
+    });
+
+    waylandMenu?.aboutToShowSection?.(0);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls[0]).toEqual({
+      path: "/org/appmenu/gtk/window/menus/menubar/0",
+      member: "SetState",
+      body: ["-Fichier-0", { signature: "b", value: true }, {}],
+    });
+    stopWayland();
+
+    // 2. X11 galculator with missing-atom lines and only _GTK_MENUBAR_OBJECT_PATH
+    const parsedX11 = parseX11WindowMenuProps(`
+XID=0x400003
+_NET_WM_PID = 256373
+WM_CLASS = "galculator", "Galculator"
+_GTK_UNIQUE_BUS_NAME = ":1.3549"
+_GTK_APPLICATION_OBJECT_PATH:  no such atom on any window.
+_GTK_WINDOW_OBJECT_PATH:  no such atom on any window.
+_GTK_MENUBAR_OBJECT_PATH = "/org/appmenu/gtk/window/0"
+_GTK_APPMENU_OBJECT_PATH:  no such atom on any window.
+`);
+    expect(parsedX11).toEqual({
+      windowId: 0x400003,
+      pid: 256373,
+      wmClasses: ["galculator", "Galculator"],
+      gtkMenus: {
+        busName: ":1.3549",
+        menubarPath: "/org/appmenu/gtk/window/0",
+        appmenuPath: undefined,
+        appActionPath: undefined,
+        winActionPath: undefined,
+      },
+    });
+
+    const x11Calls: Array<{ path: string; member: string; body: unknown[] }> = [];
+    const x11GalculatorPiloti = {
+      dbus: {
+        ...waylandPiloti.dbus,
+        call: async (req: {
+          destination: string;
+          path: string;
+          interface: string;
+          member: string;
+          body?: unknown[];
+        }) => {
+          if (req.destination === "com.canonical.AppMenu.Registrar") {
+            return Ok({ body: [[]] });
+          }
+          if (req.destination === ":1.3549" && req.member === "Start") {
+            return Ok({
+              body: [
+                [
+                  [0, 0, [{ label: { value: "_File" }, ":submenu": { value: [1, 0] } }]],
+                  [1, 0, [{ label: { value: "_Quit" }, action: { value: "unity.gtk-quit" } }]],
+                ],
+              ],
+            });
+          }
+          if (req.destination === ":1.3549" && req.member === "DescribeAll") {
+            return Ok({ body: [{ "gtk-quit": [true, "", []] }] });
+          }
+          if (req.destination === ":1.3549" && req.member === "Activate") {
+            x11Calls.push({ path: req.path, member: req.member, body: req.body ?? [] });
+            return Ok({ body: [] });
+          }
+          return Err({ kind: "failed", message: "unhandled" });
+        },
+      },
+    } as unknown as Piloti;
+
+    let x11GalculatorMenu: typeof waylandMenu = null;
+    const stopX11 = await discoverRemoteGlobalMenu(
+      x11GalculatorPiloti,
+      {
+        inspectX11Window: async () => parsedX11,
+        onUpdate: (m) => {
+          x11GalculatorMenu = m;
+        },
+      },
+      () => false,
+    );
+    const quitItem = x11GalculatorMenu?.sections[0]?.items[0];
+    if (quitItem?.kind === "item") await quitItem.activate?.();
+    expect(x11Calls[0]).toMatchObject({
+      path: "/org/appmenu/gtk/window/0",
+      member: "Activate",
+    });
+    expect(x11Calls[0]?.body[0]).toBe("gtk-quit");
+    stopX11();
+  });
 });

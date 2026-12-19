@@ -27,6 +27,7 @@ export interface RemoteMenuItemEntry {
   shortcut?: string;
   checked?: boolean;
   toggleKind?: "checkmark" | "radio";
+  submenuAction?: string;
   submenu?: RemoteMenuEntry[];
   activate?: () => Promise<void> | void;
 }
@@ -40,6 +41,7 @@ export type RemoteMenuEntry = RemoteMenuItemEntry | RemoteMenuSeparatorEntry;
 
 export interface RemoteMenuSection {
   title: string;
+  submenuAction?: string;
   items: RemoteMenuEntry[];
 }
 
@@ -128,6 +130,7 @@ export interface GtkActionDescriptor {
 export interface GtkMenuRawItem {
   label?: string;
   action?: string;
+  submenuAction?: string;
   target?: unknown;
   accel?: string;
   section?: [number, number];
@@ -396,6 +399,10 @@ export function parseGtkMenusStartResponse(
         const v = unwrapVariant(dict.action);
         if (typeof v === "string") item.action = v;
       }
+      if ("submenu-action" in dict) {
+        const v = unwrapVariant(dict["submenu-action"]);
+        if (typeof v === "string" && v) item.submenuAction = v;
+      }
       if ("target" in dict) {
         item.target = dict.target;
       }
@@ -493,6 +500,7 @@ export function buildSectionsFromGtkMenus(
           id: `sub-${++seq}-${label}`,
           label,
           enabled: subItems.length > 0,
+          ...(raw.submenuAction ? { submenuAction: raw.submenuAction } : {}),
           submenu: subItems,
         });
         continue;
@@ -549,7 +557,11 @@ export function buildSectionsFromGtkMenus(
       const key = `${entry.label}\n${signature(entry.submenu)}`;
       if (seenSections.has(key)) continue;
       seenSections.add(key);
-      sections.push({ title: entry.label, items: entry.submenu });
+      sections.push({
+        title: entry.label,
+        ...(entry.submenuAction ? { submenuAction: entry.submenuAction } : {}),
+        items: entry.submenu,
+      });
     } else {
       appActions.push(entry);
     }
@@ -611,7 +623,9 @@ export interface GtkActionPaths {
 }
 
 const isWindowPath = (path: string) => /\/window\/[^/]+$/.test(path);
-const isUnityWindowPath = (path: string) => /\/com\/canonical\/unity\/gtk\/window\/[^/]+$/.test(path);
+const isUnityWindowPath = (path: string) =>
+  /\/com\/canonical\/unity\/gtk\/window\/[^/]+$/.test(path) ||
+  /^\/org\/appmenu\/gtk\/window\/.+$/.test(path);
 
 /** Where a connection's application and window actions are. */
 export function gtkActionPaths(actions: readonly string[], base?: string): GtkActionPaths {
@@ -642,7 +656,9 @@ export function groupGtkMenus(
 ): Array<{ menuPaths: string[]; paths: GtkActionPaths }> {
   const groups = new Map<string, string[]>();
   for (const path of exports.menus) {
-    const base = path.replace(/\/menus\/[^/]+$/, "");
+    const base = isUnityWindowPath(path)
+      ? path
+      : path.replace(/\/menus\/[^/]+(?:\/[^/]+)?$/, "");
     groups.set(base, [...(groups.get(base) ?? []), path]);
   }
   return [...groups].map(([base, menuPaths]) => ({
@@ -1068,95 +1084,14 @@ export async function discoverRemoteGlobalMenu(
     const readAndEmit = async (): Promise<boolean> => {
       const sections: RemoteMenuSection[] = [];
       const gtkAppMenuItems: RemoteMenuEntry[] = [];
+      let activeAboutToShow: ((sectionIdx: number) => void) | undefined;
 
       for (const group of groups) {
         if (sections.length > 0 || gtkAppMenuItems.length > 0) break;
 
-        const actionsByPath = new Map<string, Map<string, GtkActionDescriptor>>();
-        const groupActions = new Map<string, GtkActionDescriptor>();
-
-        const collectActions = async (
-          path: string,
-          prefixes: Array<"app" | "win" | "unity">
-        ) => {
-          const body = await dbusCall(
-            piloti,
-            busName,
-            path,
-            "org.gtk.Actions",
-            "DescribeAll"
-          );
-          const map = parseGtkActionsDescribeAll(body?.[0]);
-          actionsByPath.set(path, map);
-          for (const prefix of prefixes) {
-            for (const [k, v] of map) groupActions.set(`${prefix}.${k}`, v);
-          }
-        };
-
-        if (group.paths.app) await collectActions(group.paths.app, ["app"]);
-        if (group.paths.win && group.paths.win !== group.paths.unity) {
-          await collectActions(group.paths.win, ["win"]);
-        }
-        if (group.paths.unity) {
-          await collectActions(
-            group.paths.unity,
-            group.paths.unity === group.paths.win ? ["unity", "win"] : ["unity"]
-          );
-        }
-        for (const extraPath of group.paths.extra ?? []) {
-          if (!actionsByPath.has(extraPath)) {
-            await collectActions(extraPath, []);
-          }
-        }
-        if (cancelled()) return false;
-
-        const resolveAction = (fullName: string): GtkActionDescriptor | undefined => {
-          const direct = groupActions.get(fullName);
-          if (direct) return direct;
-          const dot = fullName.indexOf(".");
-          const shortName = dot > 0 ? fullName.slice(dot + 1) : fullName;
-          for (const map of actionsByPath.values()) {
-            const hit = map.get(shortName);
-            if (hit) return hit;
-          }
-          return undefined;
-        };
-
-        const activateAction = async (fullAction: string, target?: unknown) => {
-          const dot = fullAction.indexOf(".");
-          const prefix = dot > 0 ? fullAction.slice(0, dot) : "";
-          const shortName = dot > 0 ? fullAction.slice(dot + 1) : fullAction;
-
-          let targetPath: string | undefined;
-          if (prefix === "app") {
-            targetPath = group.paths.app ?? group.paths.win ?? group.paths.unity;
-          } else if (prefix === "unity") {
-            targetPath = group.paths.unity ?? group.paths.win ?? group.paths.app;
-          } else if (prefix === "win") {
-            targetPath = group.paths.win ?? group.paths.unity ?? group.paths.app;
-          } else {
-            for (const [p, map] of actionsByPath) {
-              if (map.has(shortName)) {
-                targetPath = p;
-                break;
-              }
-            }
-            targetPath ??= group.paths.win ?? group.paths.unity ?? group.paths.app;
-          }
-          if (!targetPath) return;
-          const encodedTarget =
-            target !== undefined ? toVariantSignature(target) : null;
-          await dbusCall(
-            piloti,
-            busName,
-            targetPath,
-            "org.gtk.Actions",
-            "Activate",
-            "sava{sv}",
-            [shortName, encodedTarget ? [encodedTarget] : [], {}]
-          );
-        };
-
+        // 1. Start menus FIRST: appmenu-gtk-module populates its action group
+        // lazily during `org.gtk.Menus.Start`.
+        const startedMenus: Array<{ menuPath: string; allGroups: GtkMenuRawGroup[] }> = [];
         for (const menuPath of group.menuPaths) {
           const allGroups: GtkMenuRawGroup[] = [];
           const seenGroups = new Set<number>();
@@ -1199,27 +1134,7 @@ export async function discoverRemoteGlobalMenu(
           }
 
           if (allGroups.length > 0) {
-            const built = buildSectionsFromGtkMenus(allGroups, {
-              actionsByFullName: groupActions,
-              resolveAction,
-              onActivate: activateAction,
-            });
-            if (menuPath.endsWith("/appmenu")) {
-              for (const s of built.sections) {
-                gtkAppMenuItems.push({
-                  kind: "item",
-                  id: `gtk-appmenu-${s.title}`,
-                  label: s.title,
-                  enabled: true,
-                  submenu: s.items,
-                });
-              }
-              gtkAppMenuItems.push(...built.appActions);
-            } else {
-              sections.push(...built.sections);
-              gtkAppMenuItems.push(...built.appActions);
-            }
-
+            startedMenus.push({ menuPath, allGroups });
             const subGroupList = Array.from(seenGroups);
             endSubscriptions.push(() => {
               void dbusCall(piloti, busName, menuPath, "org.gtk.Menus", "End", "au", [
@@ -1228,6 +1143,161 @@ export async function discoverRemoteGlobalMenu(
             });
           }
         }
+        if (startedMenus.length === 0) continue;
+
+        // 2. DescribeAll SECOND across app, win, unity, extra, and menu paths.
+        const actionsByPath = new Map<string, Map<string, GtkActionDescriptor>>();
+        const groupActions = new Map<string, GtkActionDescriptor>();
+
+        const collectActions = async (
+          path: string,
+          prefixes: Array<"app" | "win" | "unity">
+        ) => {
+          const body = await dbusCall(
+            piloti,
+            busName,
+            path,
+            "org.gtk.Actions",
+            "DescribeAll"
+          );
+          const map = parseGtkActionsDescribeAll(body?.[0]);
+          actionsByPath.set(path, map);
+          for (const prefix of prefixes) {
+            for (const [k, v] of map) groupActions.set(`${prefix}.${k}`, v);
+          }
+        };
+
+        if (group.paths.app) await collectActions(group.paths.app, ["app"]);
+        if (group.paths.win && group.paths.win !== group.paths.unity) {
+          await collectActions(group.paths.win, ["win"]);
+        }
+        if (group.paths.unity) {
+          await collectActions(
+            group.paths.unity,
+            group.paths.unity === group.paths.win ? ["unity", "win"] : ["unity"]
+          );
+        }
+        for (const extraPath of group.paths.extra ?? []) {
+          if (!actionsByPath.has(extraPath)) {
+            await collectActions(
+              extraPath,
+              isUnityWindowPath(extraPath) ? ["unity", "win"] : []
+            );
+          }
+        }
+        for (const menuPath of group.menuPaths) {
+          if (!actionsByPath.has(menuPath)) {
+            await collectActions(
+              menuPath,
+              isUnityWindowPath(menuPath) ? ["unity", "win"] : ["unity"]
+            );
+          }
+        }
+        if (cancelled()) return false;
+
+        const resolveAction = (fullName: string): GtkActionDescriptor | undefined => {
+          const direct = groupActions.get(fullName);
+          if (direct) return direct;
+          const dot = fullName.indexOf(".");
+          const shortName = dot > 0 ? fullName.slice(dot + 1) : fullName;
+          for (const map of actionsByPath.values()) {
+            const hit = map.get(shortName);
+            if (hit) return hit;
+          }
+          return undefined;
+        };
+
+        const findTargetActionPath = (
+          prefix: string,
+          shortName: string
+        ): string | undefined => {
+          let preferred: string | undefined;
+          if (prefix === "app") preferred = group.paths.app;
+          else if (prefix === "unity") preferred = group.paths.unity;
+          else if (prefix === "win") preferred = group.paths.win;
+
+          if (preferred && actionsByPath.get(preferred)?.has(shortName)) {
+            return preferred;
+          }
+          for (const [p, map] of actionsByPath) {
+            if (map.has(shortName)) return p;
+          }
+          return (
+            preferred ??
+            group.paths.unity ??
+            group.paths.win ??
+            group.paths.app ??
+            group.menuPaths[0]
+          );
+        };
+
+        const splitFullAction = (fullAction: string) => {
+          const dot = fullAction.indexOf(".");
+          return {
+            prefix: dot > 0 ? fullAction.slice(0, dot) : "",
+            shortName: dot > 0 ? fullAction.slice(dot + 1) : fullAction,
+          };
+        };
+
+        const activateAction = async (fullAction: string, target?: unknown) => {
+          const { prefix, shortName } = splitFullAction(fullAction);
+          const targetPath = findTargetActionPath(prefix, shortName);
+          if (!targetPath) return;
+          const encodedTarget =
+            target !== undefined ? toVariantSignature(target) : null;
+          await dbusCall(
+            piloti,
+            busName,
+            targetPath,
+            "org.gtk.Actions",
+            "Activate",
+            "sava{sv}",
+            [shortName, encodedTarget ? [encodedTarget] : [], {}]
+          );
+        };
+
+        const announceSubmenu = async (fullAction: string) => {
+          const { prefix, shortName } = splitFullAction(fullAction);
+          const targetPath = findTargetActionPath(prefix, shortName);
+          if (!targetPath) return;
+          await dbusCall(
+            piloti,
+            busName,
+            targetPath,
+            "org.gtk.Actions",
+            "SetState",
+            "sva{sv}",
+            [shortName, { signature: "b", value: true }, {}]
+          );
+        };
+
+        for (const { menuPath, allGroups } of startedMenus) {
+          const built = buildSectionsFromGtkMenus(allGroups, {
+            actionsByFullName: groupActions,
+            resolveAction,
+            onActivate: activateAction,
+          });
+          if (menuPath.endsWith("/appmenu")) {
+            for (const s of built.sections) {
+              gtkAppMenuItems.push({
+                kind: "item",
+                id: `gtk-appmenu-${s.title}`,
+                label: s.title,
+                enabled: true,
+                submenu: s.items,
+              });
+            }
+            gtkAppMenuItems.push(...built.appActions);
+          } else {
+            sections.push(...built.sections);
+            gtkAppMenuItems.push(...built.appActions);
+          }
+        }
+
+        activeAboutToShow = (sectionIdx: number) => {
+          const act = sections[sectionIdx]?.submenuAction;
+          if (act) void announceSubmenu(act);
+        };
       }
 
       if (cancelled()) return false;
@@ -1239,6 +1309,7 @@ export async function discoverRemoteGlobalMenu(
         sections,
         appActions:
           gtkAppMenuItems.length > 0 ? gtkAppMenuItems : desktopFallbackActions,
+        ...(activeAboutToShow ? { aboutToShowSection: activeAboutToShow } : {}),
         cleanup: stopGtk,
       });
       return true;
@@ -1372,12 +1443,18 @@ export async function discoverRemoteGlobalMenu(
         x11.gtkMenus.appmenuPath,
       ].filter((p): p is string => Boolean(p && p.startsWith("/")));
       if (menuPaths.length > 0) {
+        const unityPath =
+          x11.gtkMenus.menubarPath && isUnityWindowPath(x11.gtkMenus.menubarPath)
+            ? x11.gtkMenus.menubarPath
+            : undefined;
         const gtkStop = await loadGtkMenus(x11.gtkMenus.busName, [
           {
             menuPaths,
             paths: {
               app: x11.gtkMenus.appActionPath,
-              win: x11.gtkMenus.winActionPath,
+              win: x11.gtkMenus.winActionPath ?? unityPath,
+              unity: unityPath,
+              extra: menuPaths,
             },
           },
         ]);
