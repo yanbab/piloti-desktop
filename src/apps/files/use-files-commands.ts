@@ -571,5 +571,5 @@ export function useFilesMenuBar(files: FilesMenuBar) {
     items.length,
     reloadDir,
     windowId,
-    setInfoPaneOpen, latestActionsRef, setConfirmAction, setSearchOpen, setSearchQuery, setShowStatusBar]);
+    setInfoPaneOpen, latestActionsRef, setConfirmAction, setSearchOpen, setSearchQuery]);
 }
