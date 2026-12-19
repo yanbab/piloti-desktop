@@ -67,7 +67,7 @@ describe("launcher layout", () => {
     expect(snapped).toEqual({ x: 0, y: 0 });
   });
 
-  test("near an edge, only a release snaps: a size change leaves the launcher where it is", () => {
+  it("near an edge, only a release snaps: a size change leaves the launcher where it is", () => {
     const params = {
       baseRect: { left: 1122, top: 36, width: 312, height: 388 },
       desiredX: -400,
