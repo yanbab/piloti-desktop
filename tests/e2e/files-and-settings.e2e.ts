@@ -1,34 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { bootDesktop, getAppWindow, launchFromDock } from "./helpers";
+import { bootDesktop, getAppWindow, launchApp, launchFromDock } from "./helpers";
 
 test.describe("Folders, Text Editor & Settings", () => {
-  test("Settings Appearance theme change updates shell and Security switches Apps/Permissions", async ({
-    page,
-  }) => {
+  test("Settings changes the style at once, and goes from pane to pane", async ({ page }) => {
     await bootDesktop(page);
 
     const settingsWin = await launchFromDock(page, "settings");
-    await settingsWin.getByRole("button", { name: "Appearance" }).click();
-    await settingsWin.getByRole("button", { name: "Adwaita" }).click();
+    await settingsWin.locator('[data-sidebar-item="appearance"]').click();
+    await settingsWin.getByRole("radio", { name: "Dark", exact: true }).click();
+    await expect(page.locator("html")).toHaveClass(/(^| )dark( |$)/);
 
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-interface-theme",
-      "adwaita"
-    );
-
-    await settingsWin.getByRole("button", { name: "Permissions" }).click();
-    await expect(
-      settingsWin.getByRole("button", { name: "Permissions", exact: true }).last()
-    ).toBeVisible();
-    await settingsWin
-      .getByRole("button", { name: "Permissions", exact: true })
-      .last()
-      .click();
-    await expect(
-      settingsWin.locator('[data-slot="settings-list-row"]', {
-        hasText: "Notifications",
-      })
-    ).toBeVisible();
+    await settingsWin.locator('[data-sidebar-item="notifications"]').click();
+    await expect(settingsWin.getByText("Do Not Disturb").first()).toBeVisible();
   });
 
   test("Folders navigates to ~/.config/piloti, opens settings.ini in Texts, and mounts/ejects USB", async ({
@@ -57,10 +40,9 @@ test.describe("Folders, Text Editor & Settings", () => {
     await expect(textsWin).toBeVisible();
     await expect(textsWin).toContainText("settings.ini");
 
-    // Mount and eject simulated USB via Settings -> Advanced
-    const settingsWin = await launchFromDock(page, "settings");
-    await settingsWin.getByRole("button", { name: "Advanced" }).click();
-    const mountBtn = settingsWin.getByRole("button", {
+    // Mount and eject simulated USB, from the Console's tests
+    const consoleWin = await launchApp(page, "console");
+    const mountBtn = consoleWin.getByRole("button", {
       name: "Mount USB Drive",
     });
     await expect(mountBtn).toBeVisible();
@@ -77,7 +59,8 @@ test.describe("Folders, Text Editor & Settings", () => {
       .last();
     await expect(usbFilesWin).toContainText("PILOTI USB");
     const ejectBtn = usbFilesWin.getByRole("button", {
-      name: "Eject USB Drive",
+      name: "Eject",
+      exact: true,
     });
     await expect(ejectBtn).toBeVisible();
     await ejectBtn.click();

@@ -84,6 +84,7 @@ function DesktopCapturePicker({
   return (
     <div
       role="dialog"
+      data-slot="capture-picker"
       aria-label={modeLabel}
       style={{ cursor: CAMERA_CURSOR }}
       onPointerMove={(e) => hitTest(e.clientX, e.clientY)}
@@ -118,6 +119,7 @@ function DesktopCapturePicker({
       />
       {hovered ? (
         <div
+          data-slot="capture-target"
           style={{
             left: hovered.position.x,
             top: hovered.position.y,

@@ -11,11 +11,11 @@ test.describe("Shell & Menubar", () => {
     // Top-left (0, 0) opens Piloti menu
     await page.mouse.click(0, 0);
     await expect(
-      page.getByRole("menuitem", { name: "About Computer" })
+      page.getByRole("menuitem", { name: "About", exact: true })
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("menuitem", { name: "About Computer" })
+      page.getByRole("menuitem", { name: "About", exact: true })
     ).toBeHidden();
 
     // Top-right (width - 1, 0) opens Control Panel

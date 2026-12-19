@@ -4,6 +4,7 @@ import {
   getAppWindow,
   launchFromDock,
   openViaLauncher,
+  settledBox,
 } from "./helpers";
 
 test.describe("Built-in Apps", () => {
@@ -13,23 +14,22 @@ test.describe("Built-in Apps", () => {
     await bootDesktop(page);
 
     const calcWin = await launchFromDock(page, "calculator");
-    const basicBox = await calcWin.boundingBox();
-    expect(basicBox).not.toBeNull();
+    const basicBox = await settledBox(calcWin);
 
     const sciToggle = calcWin.getByRole("button", { name: "Scientific" });
     await sciToggle.click();
     await expect(sciToggle).toHaveAttribute("aria-pressed", "true");
 
-    const sciBox = await calcWin.boundingBox();
-    expect(sciBox).not.toBeNull();
-    expect(sciBox!.width).toBeGreaterThan(basicBox!.width + 50);
+    const sciBox = await settledBox(calcWin);
+    expect(sciBox.width).toBeGreaterThan(basicBox.width + 50);
 
     await sciToggle.click();
     await expect(sciToggle).toHaveAttribute("aria-pressed", "false");
 
-    const backBox = await calcWin.boundingBox();
-    expect(backBox).not.toBeNull();
-    expect(Math.abs(backBox!.width - basicBox!.width)).toBeLessThanOrEqual(6);
+    // It shrinks back with an animation.
+    await expect
+      .poll(async () => Math.abs((await calcWin.boundingBox())!.width - basicBox.width))
+      .toBeLessThanOrEqual(6);
 
     await calcWin.getByRole("button", { name: "Close window" }).click();
     await expect(calcWin).toBeHidden();
@@ -45,8 +45,9 @@ test.describe("Built-in Apps", () => {
     const updatesItem = storeWin.locator('[data-sidebar-item="updates"]');
     await expect(updatesItem).toBeVisible({ timeout: 25_000 });
     await updatesItem.click();
-    await expect(storeWin.getByText(/Software is up to date|Flatpak updates available/)).toBeVisible();
+    await expect(storeWin.getByText(/Software is up to date|updates? available/).first()).toBeVisible({ timeout: 15_000 });
 
+    await storeWin.locator('[data-sidebar-item="discover"]').click();
     await storeWin.locator('[data-slot="header-search-toggle"]').click();
     const searchInput = storeWin.locator("input").first();
     await expect(searchInput).toBeVisible();
@@ -55,7 +56,7 @@ test.describe("Built-in Apps", () => {
     await searchInput.fill("");
   });
 
-  test("Desktop Console switches between Infos and Advanced modules", async ({
+  test("Desktop Console switches between its modules", async ({
     page,
   }) => {
     await bootDesktop(page);
@@ -63,16 +64,16 @@ test.describe("Built-in Apps", () => {
     await openViaLauncher(page, "Console", "console");
     const consoleWin = getAppWindow(page, "console");
 
-    const infosTab = consoleWin.getByRole("button", { name: /^Infos$/ });
-    await expect(infosTab).toBeVisible({ timeout: 15_000 });
-    await expect(infosTab).toHaveAttribute("aria-pressed", "true");
+    const testsTab = consoleWin.getByRole("button", { name: /^Tests$/ });
+    await expect(testsTab).toBeVisible({ timeout: 15_000 });
+    await expect(testsTab).toHaveAttribute("aria-pressed", "true");
 
-    const advancedTab = consoleWin.getByRole("button", { name: /^Advanced$/ });
-    await advancedTab.click();
-    await expect(advancedTab).toHaveAttribute("aria-pressed", "true");
+    const dataTab = consoleWin.getByRole("button", { name: /^Data$/ });
+    await dataTab.click();
+    await expect(dataTab).toHaveAttribute("aria-pressed", "true");
 
-    await infosTab.click();
-    await expect(infosTab).toHaveAttribute("aria-pressed", "true");
+    await testsTab.click();
+    await expect(testsTab).toHaveAttribute("aria-pressed", "true");
   });
 });
 

@@ -54,6 +54,18 @@ sh scripts/try.sh --clean                # remove the web worktrees
 See `scripts/try.conf` / `scripts/try.local.conf` (ignored by git); an environment variable of the same
 name (`PILOTI_VM`, `PILOTI_VM_DIR`, `PILOTI_REPO`, `PILOTI_TREES`, `PILOTI_BUILD`) wins over both.
 
+#### Check the VM
+
+```sh
+node scripts/vm-check.mjs                # the desktop running on the VM, with a real pointer
+node scripts/vm-check.mjs --web <url>    # the same checks on the demo, to work on the script
+```
+
+Before each release: the window menu, light and dark per app, About, the
+screenshot picker, the control panel. It ends with the list of what is left to
+do by hand. It stops if the VM was used less than a minute ago (`--force`), and
+needs "Remote DevTools" (Console ▸ Tests), then a new login.
+
 #### In a VM
 
 These run in a VM, from a folder shared with the host or from its own clone.

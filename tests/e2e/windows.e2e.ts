@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bootDesktop, getAppWindow, launchFromDock } from "./helpers";
+import { bootDesktop, getAppWindow, launchApp, launchFromDock } from "./helpers";
 
 test.describe("Window Management", () => {
   test("opens apps, moves/resizes Terminal, and restores state on reload", async ({
@@ -8,7 +8,7 @@ test.describe("Window Management", () => {
     await bootDesktop(page);
 
     const filesWin = await launchFromDock(page, "nautilus");
-    const textsWin = await launchFromDock(page, "texts");
+    const textsWin = await launchApp(page, "texts");
     const termWin = await launchFromDock(page, "terminal");
 
     await expect(filesWin).toBeVisible();
@@ -121,4 +121,21 @@ test("Alt+Tab redraws only the switcher, and the focus change only the windows c
   expect(afterCommit.WindowBody).toBe(afterTab.WindowBody);
   console.log("renders on commit", afterCommit.WindowFrame! - afterTab.WindowFrame!, afterCommit.WindowView! - afterTab.WindowView!);
   expect(afterCommit.WindowFrame! - afterTab.WindowFrame!).toBeLessThanOrEqual(6);
+});
+
+test("stopping again while the windows come back loses none of them", async ({ page }) => {
+  await bootDesktop(page);
+  const apps = ["nautilus", "terminal", "texts", "calculator"];
+  for (const app of apps) await launchApp(page, app);
+  // Wait for debounced VFS session persistence
+  await page.waitForTimeout(600);
+
+  // At several points of the restore: before the shell draws, as it does, just after.
+  for (const wait of [150, 300, 800, 1600]) {
+    await page.reload({ waitUntil: "commit" });
+    await page.waitForTimeout(wait);
+  }
+  await page.reload({ waitUntil: "domcontentloaded" });
+  for (const app of apps) await expect(getAppWindow(page, app)).toBeVisible({ timeout: 20_000 });
+  for (const app of apps) await expect(page.locator(`[data-slot="window"][data-app-id="${app}"]`)).toHaveCount(1);
 });
