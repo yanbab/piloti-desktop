@@ -1009,10 +1009,15 @@ export function useWindowsValue(
 
   const moveWindowByWorkspaceDelta = React.useCallback(
     (delta: -1 | 1) => {
-      if (!focusedWindowId) return;
+      // In the Overview, the window its keyboard selection is on.
+      const selected = overviewOpenRef.current
+        ? document.activeElement?.closest<HTMLElement>("[data-overview-window]")?.dataset.overviewWindow
+        : undefined;
+      const windowId = selected ?? focusedWindowId;
+      if (!windowId) return;
       const target = workspaceAt(settings.activeWorkspace + delta, settings.workspaceCount);
       if (target !== settings.activeWorkspace) {
-        moveWindowToWorkspace(focusedWindowId, target);
+        moveWindowToWorkspace(windowId, target);
         updateSettings({ activeWorkspace: target });
       }
     },

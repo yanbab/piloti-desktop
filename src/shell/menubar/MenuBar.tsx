@@ -6,6 +6,7 @@
 import * as React from "react";
 import type { AppDefinition } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
+import { cn } from "@/core/util/utils";
 import { countRender } from "@/core/util/render-stats";
 import { installSelectAll } from "@/core/windows/select-all";
 import { onShellEvent } from "@/core/windows/shell-events";
@@ -180,7 +181,15 @@ export const MenuBar = React.memo(function MenuBar() {
 
   return (
     <header ref={headerRef} className="relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 ui-material-hud" />
+      {/* One surface for the bar and the Overview's workspaces strip: it waits above
+          the screen, and slides down with the windows so the bar seems to grow. */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 -top-28 bottom-0 -z-10 ui-material-hud transition-[translate] duration-(--fx-duration-scale) ease-(--fx-ease-settle)",
+          overviewOpen && "translate-y-28 starting:translate-y-0",
+        )}
+      />
       <ForceQuitConfirm />
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear

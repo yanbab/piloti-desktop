@@ -23,7 +23,7 @@ export function HoverCloseButton({
     <WindowControlButton
       {...props}
       className={cn(
-        "absolute bg-ui-window/85 opacity-0 shadow-md backdrop-blur-md transition-opacity group-hover:opacity-100",
+        "absolute bg-ui-window/85 opacity-0 shadow-md backdrop-blur-md transition-opacity group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ui-accent",
         inset ? "top-1.5" : "-top-2",
         inset
           ? closeOnLeft ? "left-1.5" : "right-1.5"

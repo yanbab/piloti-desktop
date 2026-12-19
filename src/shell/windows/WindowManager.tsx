@@ -1,7 +1,7 @@
 /// <reference types="@domicile-desktop/react/elements" />
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
 import { dockReach, resolveEffectiveZIndices } from "@/core/windows/tiling";
-import { WorkspaceTransition, useWorkspaceSwitch } from "@/shell/windows/WorkspaceTransition";
+import { EmptyWorkspaceHint, setWorkspaceZooming, useWorkspaceSwitch } from "@/shell/windows/WorkspaceTransition";
 import { useWorkspaceReveal } from "@/shell/windows/use-workspace-reveal";
 import { logAppEvent, recordAppReady } from "@/core/util/perf-log";
 import * as React from "react";
@@ -23,7 +23,7 @@ import {
   consumeLaunchOriginRect,
   type LaunchOriginRect,
 } from "@/core/windows/launch-origin";
-import { computeOverviewWindowLayouts, overviewFrameOf } from "@/shell/overview/overview-layout";
+import { computeOverviewLayouts } from "@/shell/overview/overview-layout";
 import {
   getWindowPresentations,
   presentationTransform,
@@ -659,20 +659,17 @@ export function WindowManager() {
   React.useEffect(() => {
     setWorkArea(workArea);
   }, [workArea]);
-  const outgoingWorkspace = useWorkspaceSwitch(settings.activeWorkspace, workspaceStageRef);
-  const overviewLayouts = React.useMemo(() => {
-    if (!overviewOpen || typeof window === "undefined") return null;
-    const stage = { width: window.innerWidth, height: window.innerHeight - 30 };
-    const frame = overviewFrameOf(workArea, stage);
-    const map = computeOverviewWindowLayouts(workspaceWindows, stage.width, stage.height, frame);
-    if (outgoingWorkspace && outgoingWorkspace.workspace !== settings.activeWorkspace) {
-      const outgoingWins = windows.filter((w) => !w.pinned && w.workspace === outgoingWorkspace.workspace);
-      for (const [id, layout] of computeOverviewWindowLayouts(outgoingWins, stage.width, stage.height, frame)) {
-        map.set(id, layout);
-      }
-    }
-    return map;
-  }, [overviewOpen, workspaceWindows, windows, outgoingWorkspace, settings.activeWorkspace, workArea]);
+  const workspaceSwitch = useWorkspaceSwitch(workspaceStageRef, overviewOpen);
+  const overviewLayouts = React.useMemo(
+    () =>
+      overviewOpen
+        ? computeOverviewLayouts(windows, settings.activeWorkspace, workArea, {
+            width: window.innerWidth,
+            height: window.innerHeight - 30,
+          })
+        : null,
+    [overviewOpen, windows, settings.activeWorkspace, workArea],
+  );
   React.useEffect(() => {
     pruneWindowPresentations(new Set(windows.map((w) => w.id)));
   }, [windows]);
@@ -695,7 +692,7 @@ export function WindowManager() {
       stage.style.transformOrigin = "top left";
       stage.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scaleX}, ${scaleY})`;
       // The workspace changes right after: no slide on top of the zoom.
-      stage.dataset.zooming = "";
+      setWorkspaceZooming(true);
       void stage.offsetWidth;
       stage.style.transition = fxTransition(FX_DURATION.overview, "settle", "transform");
       stage.style.transform = "translate3d(0, 0, 0) scale(1, 1)";
@@ -703,12 +700,13 @@ export function WindowManager() {
         stage.style.transition = "";
         stage.style.transformOrigin = "";
         stage.style.transform = "";
-        delete stage.dataset.zooming;
+        setWorkspaceZooming(false);
       }, FX_DURATION.overview + 20);
     };
     const offZoomFromThumb = onShellEvent("piloti:workspace-zoom-from-thumb", onZoomFromThumb);
     return () => {
       window.clearTimeout(cleanupTimer);
+      setWorkspaceZooming(false);
       offZoomFromThumb();
     };
   }, []);
@@ -920,24 +918,21 @@ export function WindowManager() {
         ref={workspaceStageRef}
         // Shell windows outside the window list (About Computer) join it here.
         data-window-stage=""
-        style={outgoingWorkspace ? { willChange: "transform" } : undefined}
+        style={workspaceSwitch ? { willChange: "transform" } : undefined}
         className="pointer-events-none absolute inset-0 z-1 [&>*]:pointer-events-auto"
       >
         {renderedWindows.map((win) => {
           const isPinned = Boolean(win.pinned);
           const isOutgoing =
-            outgoingWorkspace !== null &&
+            workspaceSwitch !== null &&
             !isPinned &&
-            win.workspace === outgoingWorkspace.workspace &&
+            win.workspace === workspaceSwitch.outgoing &&
             win.workspace !== settings.activeWorkspace;
           const isActiveWorkspace = isPinned || win.workspace === settings.activeWorkspace || isOutgoing;
           const isFocused = !isOutgoing && isActiveWorkspace && focusedWindowId === win.id;
           const isCsd = isClientFrame(win);
           const isWaylandSurface = Boolean(win.waylandAppId) && compositor;
-          const ovLayout =
-            overviewOpen && isActiveWorkspace
-              ? overviewLayouts?.get(win.id)
-              : undefined;
+          const ovLayout = overviewLayouts?.get(win.id);
           const presentation = ovLayout
             ? undefined
             : windowPresentations.get(win.id);
@@ -950,7 +945,8 @@ export function WindowManager() {
             )
             : undefined;
 
-          const frame = (
+          // Never wrapped: a wrapper coming and going would mount the window again.
+          return (
             <WindowFrame
               key={win.id}
               api={api}
@@ -961,6 +957,13 @@ export function WindowManager() {
               isWaylandSurface={isWaylandSurface}
               overview={ovLayout}
               overviewOpen={overviewOpen}
+              slideX={isOutgoing ? workspaceSwitch.side * stageSize.width : 0}
+              still={
+                !isActiveWorkspace ||
+                isOutgoing ||
+                // Until the Overview opens or closes in the middle of the slide.
+                (workspaceSwitch !== null && workspaceSwitch.overviewOpen === overviewOpen)
+              }
               presentation={presentation}
               presented={presented}
               workArea={workArea}
@@ -983,18 +986,6 @@ export function WindowManager() {
               modifierGrab={modifierGrabActive && !altTabOpen}
             />
           );
-          if (isOutgoing) {
-            return (
-              <div
-                key={win.id}
-                className="pointer-events-none! absolute inset-0 [&>*]:pointer-events-none"
-                style={{ transform: `translateX(${outgoingWorkspace.offsetPercent}%)` }}
-              >
-                {frame}
-              </div>
-            );
-          }
-          return frame;
         })}
       </div>
       {/* Every window's view, and every web tab's, rendered once whatever
@@ -1025,8 +1016,7 @@ export function WindowManager() {
           />
         )),
       ])}
-      <WorkspaceTransition
-        stageRef={workspaceStageRef}
+      <EmptyWorkspaceHint
         empty={!overviewOpen && !renderedWindows.some((w) => (w.pinned || w.workspace === settings.activeWorkspace) && !w.minimized)}
       />
 

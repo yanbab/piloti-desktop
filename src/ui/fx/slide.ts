@@ -1,8 +1,8 @@
 /**
  * piloti-fx, edge panels: panels that slide in from a screen edge and back
- * out, such as the workspaces strip at the top of the Overview and the
- * on-screen keyboard at the bottom. One duration and one curve, so every edge
- * panel moves the same way.
+ * out, such as the on-screen keyboard at the bottom. One duration and one
+ * curve, so every edge panel moves the same way. (The Overview's workspaces
+ * strip moves with the windows instead: `--fx-duration-scale`.)
  *
  * The curve is the settle (`FX_EASE.settle`): a panel coming to rest moves
  * like an item dropped into place.

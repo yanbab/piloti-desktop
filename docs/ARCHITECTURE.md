@@ -88,6 +88,12 @@ both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windo
   a process and a page takes most of the opening time. It costs 65 to 110 MB: none is kept with less
   than 600 MB available.
 
+**Overview and workspaces** move on the compositor only. A window is never wrapped or moved in React
+to animate (it would mount again): the outgoing workspace is offset by its own `transform`, and only the
+stage slides (`useWorkspaceSwitch`). The Overview lays out every workspace, not just the one on screen,
+so a switch inside it is a plain slide. Its icons don't travel, they fade in once the windows are there.
+The strip has no background: the menu bar's surface grows by its height.
+
 ## Built-in apps
 
 - Described by `rootfs/usr/share/applications/piloti-*.desktop` (`X-Piloti-*` keys), read by

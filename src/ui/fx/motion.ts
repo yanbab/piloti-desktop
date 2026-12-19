@@ -39,7 +39,7 @@ const BASE_DURATION = {
   /** A window flying out of its Dock tile or launcher icon. */
   open: 240,
   /** Sliding to another workspace. */
-  workspaceSwitch: 260,
+  workspaceSwitch: 350,
   /** Overview in and out, workspace moves. */
   overview: 350,
   /** Edge panels sliding in and out (`ui/fx/slide.ts`). */

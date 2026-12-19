@@ -7,7 +7,7 @@
  * and Domicile then asks nothing of the focused window. Its presses don't
  * dismiss the open menu or Launcher either (`KEEPS_POPUPS_ATTRIBUTE`).
  *
- * It slides up and down like the Overview's workspaces strip (`ui/fx/slide.ts`).
+ * It slides up and down as an edge panel (`ui/fx/slide.ts`).
  *
  * What it types goes to a `TextInputTarget`: the shell's own fields for now.
  */

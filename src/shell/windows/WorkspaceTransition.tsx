@@ -1,80 +1,105 @@
 import * as React from "react";
-import { useDesktopSettings } from "@/ui/context/DesktopStateContext";
+import { useDesktopSettings, useSettingsSelector } from "@/ui/context/DesktopStateContext";
 import { _ } from "@/core/util/i18n";
 import { FX_DURATION, FX_EASE } from "@/ui/fx/motion";
 
-const SLIDE_MS = FX_DURATION.workspaceSwitch;
 const HINT_MS = 1400;
 
-export interface OutgoingWorkspaceSlide {
-  workspace: number;
-  offsetPercent: number;
+/** The stage grows out of a thumbnail (`piloti:workspace-zoom-from-thumb`): no slide on top of it. */
+let zooming = false;
+export function setWorkspaceZooming(on: boolean): void {
+  zooming = on;
+}
+
+/** A workspace switch under way. */
+export interface WorkspaceSwitch {
+  /** The workspace sliding out, or `null` when the new one just shows (zoom, reduced motion, removal). */
+  outgoing: number | null;
+  /** Where it sits beside the new one: -1 on its left, 1 on its right. */
+  side: -1 | 1;
+  /** Whether the Overview was open when it began. */
+  overviewOpen: boolean;
 }
 
 /**
- * Keeps the outgoing workspace visible at an offset during the slide transition
- * so both workspaces move together like one continuous desktop.
+ * Slides `trackRef` from the side of the new workspace, as one strip: the
+ * content of `outgoing` is drawn one width away, on `side`, and goes with it.
+ * Only the track moves, on the compositor; nothing inside it animates.
+ *
+ * The window stage and the Overview's cards both use it: their slides start in
+ * the same commit, so they stay together.
  */
 export function useWorkspaceSwitch(
-  activeWorkspace: number,
-  stageRef: React.RefObject<HTMLElement | null>,
-): OutgoingWorkspaceSlide | null {
-  const { reduceMotion } = useDesktopSettings(["reduceMotion"]);
-  const previous = React.useRef(activeWorkspace);
-  const [outgoing, setOutgoing] = React.useState<OutgoingWorkspaceSlide | null>(null);
+  trackRef: React.RefObject<HTMLElement | null>,
+  overviewOpen: boolean,
+): WorkspaceSwitch | null {
+  const { activeWorkspace, workspaceCount } = useDesktopSettings(["activeWorkspace", "workspaceCount"]);
+  const reducedMotion = useSettingsSelector((v) => v.reducedMotion);
+  const [seen, setSeen] = React.useState({ workspace: activeWorkspace, count: workspaceCount });
+  const [current, setCurrent] = React.useState<WorkspaceSwitch | null>(null);
 
-  React.useLayoutEffect(() => {
-    const prev = previous.current;
-    const direction = Math.sign(activeWorkspace - prev);
-    if (!direction) return;
-    previous.current = activeWorkspace;
-    const reduced = reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || stageRef.current?.dataset.zooming !== undefined) {
-      setOutgoing(null);
-      return;
+  // Set while rendering: the first frame of the new workspace already has the old one beside it.
+  if (seen.workspace !== activeWorkspace || seen.count !== workspaceCount) {
+    setSeen({ workspace: activeWorkspace, count: workspaceCount });
+    if (seen.workspace !== activeWorkspace) {
+      // A workspace removed renumbers the others: the same one may still be on screen.
+      const still = zooming || reducedMotion || workspaceCount < seen.count;
+      setCurrent({
+        outgoing: still ? null : seen.workspace,
+        side: activeWorkspace > seen.workspace ? -1 : 1,
+        overviewOpen,
+      });
     }
-    setOutgoing({ workspace: prev, offsetPercent: -direction * 100 });
-    const timer = window.setTimeout(() => setOutgoing(null), SLIDE_MS);
-    return () => window.clearTimeout(timer);
-  }, [activeWorkspace, reduceMotion, stageRef]);
+  }
 
-  return outgoing;
+  // Where the track was when a new switch interrupted the last one.
+  const interruptedAt = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (!current) return;
+    const track = trackRef.current;
+    const duration = FX_DURATION.workspaceSwitch;
+    const from = interruptedAt.current;
+    interruptedAt.current = 0;
+    const slide =
+      track && current.outgoing !== null
+        ? track.animate(
+            [
+              { transform: `translate3d(${from - current.side * track.clientWidth}px, 0, 0)` },
+              { transform: "translate3d(0, 0, 0)" },
+            ],
+            { duration, easing: FX_EASE.settle },
+          )
+        : undefined;
+    const done = () => setCurrent(null);
+    // The slide's own end: after a slow frame it starts, and finishes, later than a timer.
+    if (slide) slide.onfinish = done;
+    const timer = slide ? 0 : window.setTimeout(done, duration);
+    return () => {
+      window.clearTimeout(timer);
+      if (track && slide?.playState === "running") {
+        interruptedAt.current = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+      }
+      slide?.cancel();
+    };
+  }, [current, trackRef]);
+
+  return current;
 }
 
-/**
- * Slides the window stage in from the side of the new workspace, and says so
- * when that workspace has no window.
- */
-export function WorkspaceTransition({
-  stageRef,
-  empty,
-}: {
-  stageRef: React.RefObject<HTMLElement | null>;
-  empty: boolean;
-}) {
-  const { activeWorkspace, reduceMotion } = useDesktopSettings(["activeWorkspace", "reduceMotion"]);
+/** Says so, for a moment, when the workspace just switched to has no window. */
+export function EmptyWorkspaceHint({ empty }: { empty: boolean }) {
+  const { activeWorkspace } = useDesktopSettings(["activeWorkspace"]);
   const previous = React.useRef(activeWorkspace);
   // The workspace the hint is about, while it shows.
   const [hint, setHint] = React.useState<number | null>(null);
 
-  React.useLayoutEffect(() => {
-    const direction = Math.sign(activeWorkspace - previous.current);
-    if (!direction) return;
+  React.useEffect(() => {
+    if (previous.current === activeWorkspace) return;
     previous.current = activeWorkspace;
     setHint(activeWorkspace);
     const timer = window.setTimeout(() => setHint(null), HINT_MS);
-    const reduced = reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const slide = reduced || stageRef.current?.dataset.zooming !== undefined
-      ? undefined
-      : stageRef.current?.animate(
-          [{ transform: `translateX(${direction * 100}%)` }, { transform: "translateX(0)" }],
-          { duration: SLIDE_MS, easing: FX_EASE.settle },
-        );
-    return () => {
-      window.clearTimeout(timer);
-      slide?.cancel();
-    };
-  }, [activeWorkspace, reduceMotion, stageRef]);
+    return () => window.clearTimeout(timer);
+  }, [activeWorkspace]);
 
   if (!empty || hint !== activeWorkspace) return null;
   return (

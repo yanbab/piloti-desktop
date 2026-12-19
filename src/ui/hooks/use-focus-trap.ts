@@ -25,7 +25,7 @@ export function useFocusTrap(
 
     const focusables = () =>
       Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+        (el) => el.checkVisibility({ visibilityProperty: true }) || el === document.activeElement,
       );
 
     const rafId = requestAnimationFrame(() => {

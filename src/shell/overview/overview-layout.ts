@@ -31,6 +31,69 @@ export const overviewFrameOf =
     return { ...win.position, ...win.size };
   };
 
+/**
+ * Height of the workspaces strip the menu bar grows by. Kept equal to the
+ * `h-28` / `translate-y-28` classes of `MenuBar` and `Overview`.
+ */
+export const OVERVIEW_STRIP_HEIGHT = 112;
+
+/** The windows the Overview spreads out on `workspace`: a pinned one is on the active workspace only. */
+export const overviewWindowsOn = (
+  windows: readonly DesktopWindowInstance[],
+  workspace: number,
+  activeWorkspace: number,
+): DesktopWindowInstance[] =>
+  windows.filter((w) => (w.pinned ? activeWorkspace : w.workspace) === workspace);
+
+/**
+ * Where every window goes, each workspace spread out on its own. All of them,
+ * not only the one on screen: switching then only slides, nothing scales.
+ */
+export function computeOverviewLayouts(
+  windows: readonly DesktopWindowInstance[],
+  activeWorkspace: number,
+  workArea: OverviewFrame,
+  stage: { width: number; height: number },
+): Map<string, OverviewWindowLayout> {
+  const frameOf = overviewFrameOf(workArea, stage);
+  const result = new Map<string, OverviewWindowLayout>();
+  for (const workspace of new Set(windows.map((w) => (w.pinned ? activeWorkspace : w.workspace)))) {
+    const on = overviewWindowsOn(windows, workspace, activeWorkspace);
+    for (const [id, layout] of computeOverviewWindowLayouts(on, stage.width, stage.height, frameOf)) {
+      result.set(id, layout);
+    }
+  }
+  return result;
+}
+
+export type OverviewDirection = "left" | "right" | "up" | "down";
+
+/** The window an arrow key goes to from `id`: the nearest one that way, if any. */
+export function overviewNeighbour(
+  layouts: readonly OverviewWindowLayout[],
+  id: string,
+  direction: OverviewDirection,
+): string | undefined {
+  const from = layouts.find((l) => l.id === id);
+  if (!from) return undefined;
+  const horizontal = direction === "left" || direction === "right";
+  const sign = direction === "right" || direction === "down" ? 1 : -1;
+  const centre = (l: OverviewWindowLayout) => [l.targetX + l.scaledWidth / 2, l.targetY + l.scaledHeight / 2] as const;
+  const [fx, fy] = centre(from);
+  let best: { id: string; cost: number } | undefined;
+  for (const l of layouts) {
+    if (l.id === id) continue;
+    const [x, y] = centre(l);
+    const along = (horizontal ? x - fx : y - fy) * sign;
+    const across = Math.abs(horizontal ? y - fy : x - fx);
+    // Left and right stay in the row; up and down take the closest column.
+    if (along < 8 || (horizontal && across > along)) continue;
+    const cost = along + across * 2;
+    if (!best || cost < best.cost) best = { id: l.id, cost };
+  }
+  return best?.id;
+}
+
 export function computeOverviewColumns(count: number): number {
   if (count <= 1) return 1;
   if (count === 2) return 2;
@@ -45,7 +108,7 @@ export function computeOverviewWindowLayouts(
   viewportWidth: number,
   viewportHeight: number,
   frameOf: (win: DesktopWindowInstance) => OverviewFrame = (win) => ({ ...win.position, ...win.size }),
-  bannerHeight = 114,
+  bannerHeight = OVERVIEW_STRIP_HEIGHT,
 ): Map<string, OverviewWindowLayout> {
   const result = new Map<string, OverviewWindowLayout>();
   if (windows.length === 0) return result;

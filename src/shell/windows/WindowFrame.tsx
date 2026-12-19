@@ -57,6 +57,8 @@ export const WindowFrame = React.memo(function WindowFrame({
   isWaylandSurface,
   overview,
   overviewOpen,
+  slideX = 0,
+  still,
   presentation,
   presented,
   workArea,
@@ -81,6 +83,10 @@ export const WindowFrame = React.memo(function WindowFrame({
   isWaylandSurface: boolean;
   overview?: { dx: number; dy: number; scale: number };
   overviewOpen: boolean;
+  /** Its workspace is sliding out: drawn this many px beside the new one. */
+  slideX?: number;
+  /** Takes its place at once: it is off screen, or its whole workspace is moving. */
+  still: boolean;
   presentation?: WindowPresentation;
   presented?: ReturnType<typeof presentationTransform>;
   workArea: { x: number; y: number; width: number; height: number };
@@ -160,12 +166,12 @@ export const WindowFrame = React.memo(function WindowFrame({
         zIndex,
         transformOrigin: "top left",
         transform: overview
-          ? `translate(${overview.dx}px, ${overview.dy}px) scale(${overview.scale})`
+          ? `translate3d(${overview.dx + slideX}px, ${overview.dy}px, 0px) scale(${overview.scale})`
           : presented
-            ? `translate(${presented.dx}px, ${presented.dy}px) scale(${presented.scale})`
-            : "translate3d(0px, 0px, 0px) scale(1)",
+            ? `translate3d(${presented.dx + slideX}px, ${presented.dy}px, 0px) scale(${presented.scale})`
+            : `translate3d(${slideX}px, 0px, 0px) scale(1)`,
         transition:
-          presentation?.animate === false
+          still || presentation?.animate === false
             ? "none"
             : // No opacity fade: while a window is part transparent the
               // vibrant sidebar cannot blur what is behind the window.
@@ -176,7 +182,7 @@ export const WindowFrame = React.memo(function WindowFrame({
         win.fullscreen && "rounded-none!",
         isWaylandSurface && "bg-transparent",
         loading && "opacity-0 pointer-events-none",
-        overviewOpen && "pointer-events-none",
+        (overviewOpen || slideX !== 0) && "pointer-events-none",
         closing && "pointer-events-none",
         !isActiveWorkspace && "invisible pointer-events-none",
         // Per-app dark mode (`apps/<app-id>.ini` color-scheme=dark).
