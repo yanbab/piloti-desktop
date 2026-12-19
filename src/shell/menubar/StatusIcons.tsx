@@ -8,7 +8,6 @@ import { shallowEqual } from "@/ui/context/windows/window-manager-store";
 import { useNetworkState } from "@/ui/hooks/use-network-state";
 import { _ } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
-import { batteryTone } from "@/ui/components/elements/power-saver";
 
 /** Do not disturb, network, Bluetooth, sound and battery, on the control panel's button. */
 export function StatusIcons() {
@@ -31,7 +30,7 @@ export function StatusIcons() {
   const wiredOff = !wiredConnected && wired.some((d) => d.available || !wifiPresent);
 
   return (
-    <span className="flex items-center gap-2.5 text-ui-label/90 dark:text-white/90">
+    <span className="flex items-center gap-3.5 text-ui-label/90 dark:text-white/90">
       {settings.doNotDisturb ? (
         <SymbolicIcon name="notifications-disabled" fallback={BellOffIcon} className="size-4 text-ui-label/45 dark:text-white/45" />
       ) : hasNotifications ? (
@@ -71,12 +70,7 @@ export function StatusIcons() {
       {batteryInfo.present && (
         <span
           data-slot="menubar-battery"
-          // The icon turns orange in power saver mode, not the percentage.
-          {...(settings.powerMode === "power-saver" && { title: _("Power Saver") })}
-          className={cn(
-            "inline-flex items-center gap-1 text-ui-body tabular-nums",
-            batteryTone(settings.powerMode)
-          )}
+          className="inline-flex items-center gap-1 text-ui-body tabular-nums"
         >
           {batteryInfo.charging ? (
             <SymbolicIcon name="battery-good-charging" fallback={BatteryChargingIcon} className="size-4" />

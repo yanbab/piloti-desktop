@@ -45,7 +45,7 @@ export function ControlPanelButton() {
           const next = Math.max(0, Math.min(settings.soundOverAmplification ? 150 : 100, settings.volume + step));
           updateSettings({ volume: next, muted: next === 0 });
         }}
-        className="flex h-full shrink-0 cursor-default items-center gap-2.5 rounded-none rounded-l-ui-control pr-3 pl-2 text-ui-body font-normal tracking-tight whitespace-nowrap tabular-nums outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
+        className="flex h-full shrink-0 cursor-default items-center gap-3.5 rounded-none rounded-l-ui-control pr-3 pl-2 text-ui-body font-normal tracking-tight whitespace-nowrap tabular-nums outline-none select-none active:bg-black/14 data-popup-open:bg-black/12 focus-visible:bg-black/10 dark:active:bg-white/18 dark:data-popup-open:bg-white/15 dark:focus-visible:bg-white/12"
       >
         <StatusIcons />
         <span>

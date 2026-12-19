@@ -39,7 +39,7 @@ import {
   useUpdateSettings,
   useSettingsSelector,
 } from "@/ui/context/DesktopStateContext";
-import { _, getLocale } from "@/core/util/i18n";
+import { _ } from "@/core/util/i18n";
 import { dateLocale } from "@/core/system/date-locale";
 import { useNow } from "@/ui/hooks/use-now";
 import { CalendarMonth } from "./CalendarMonth";
@@ -57,6 +57,44 @@ type WiredDevice = NetworkState["wired"][number];
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_REQUESTS: NonNullable<ReturnType<typeof usePortalRequests>> = [];
+
+/** The header's round buttons; the date is one too, as wide as its text. */
+const HEADER_BUTTON =
+  "flex h-7 items-center justify-center rounded-full bg-black/8 text-ui-label active:bg-black/16 dark:bg-white/10 dark:active:bg-white/22";
+
+/** "Saturday, December 19", or "Wed, September 30" where the whole day would be cut. */
+function panelDate(now: Date, locale: string, timeZone: string | undefined): string {
+  const write = (weekday: "long" | "short") =>
+    now.toLocaleDateString(locale, { weekday, month: "long", day: "numeric", timeZone });
+  const whole = write("long");
+  return whole.length > 22 ? write("short") : whole;
+}
+
+/** "Settings…", at the top right of every section that has a page in Settings. */
+function SectionSettingsButton({ page }: { page: string }) {
+  const { setControlPanelOpen, launchApp } = useWindowActions();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setControlPanelOpen(false);
+        launchApp("settings", { payload: page });
+      }}
+      className="shrink-0 rounded-ui-control px-1.5 py-0.5 text-ui-small font-medium text-ui-accent active:bg-black/8 dark:active:bg-white/10"
+    >
+      {_("Settings…")}
+    </button>
+  );
+}
+
+function SectionHeader({ title, page }: { title: string; page: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2 pl-1">
+      <span className="min-w-0 truncate text-ui-small font-medium text-ui-label-secondary">{title}</span>
+      <SectionSettingsButton page={page} />
+    </div>
+  );
+}
 
 /** Split pill shared by Wired, Wi-Fi, and Bluetooth: main action left, expand chevron right. */
 function ControlSplitPill({
@@ -138,7 +176,6 @@ function WiredPill({
   onToggle: () => void;
 }) {
   const piloti = usePiloti();
-  const { setControlPanelOpen, launchApp } = useWindowActions();
   const { pushNotification } = useSystemBackends();
   const network = useNetworkState();
   const [busy, setBusy] = React.useState(false);
@@ -170,10 +207,6 @@ function WiredPill({
     await refreshNetworkState(piloti);
     setBusy(false);
   };
-  const openNetworkSettings = () => {
-    setControlPanelOpen(false);
-    launchApp("settings", { payload: "network" });
-  };
   return (
     <>
       <ControlSplitPill
@@ -197,18 +230,7 @@ function WiredPill({
           data-slot="control-card"
           className="col-span-2 flex flex-col gap-1 rounded-[14px] bg-black/6 p-2.5 dark:bg-white/8"
         >
-          <div className="mb-1 flex items-center justify-between px-1">
-            <span className="text-ui-small font-medium text-ui-label-secondary">
-              {_("Wired")}
-            </span>
-            <button
-              type="button"
-              onClick={openNetworkSettings}
-              className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-            >
-              {_("Network Settings…")}
-            </button>
-          </div>
+          <SectionHeader title={_("Wired")} page="network" />
           <div className="flex flex-col gap-0.5">
             {network.wired.map((device) => (
               <button
@@ -363,91 +385,74 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
       }}
       className="flex w-full flex-col gap-3"
     >
-      {/* Top Header: Settings Shortcut + Date & Quick Actions */}
-      <div className="flex shrink-0 items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            title={_("Settings")}
-            onClick={(e) => {
-              console.info("[Piloti] control-panel: open settings");
-              captureLaunchOriginFromElement(e.currentTarget);
-              setControlPanelOpen(false);
-              launchApp("settings");
-            }}
-            className="flex size-7 items-center justify-center rounded-full bg-black/8 text-ui-label active:bg-black/16 dark:bg-white/10 dark:active:bg-white/22"
-          >
-            <SymbolicIcon name="emblem-system" fallback={SlidersHorizontalIcon} className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-expanded={calendarOpen}
-            title={_("Calendar")}
-            onClick={() => setCalendarOpen((prev) => !prev)}
-            className="flex min-w-0 items-center gap-1 rounded-ui-control px-1.5 py-0.5 text-ui-body font-medium text-ui-label-secondary active:bg-black/8 dark:active:bg-white/10"
-          >
-            <span className="truncate">
-              {now.toLocaleDateString(
-                getLocale() === "fr" ? "fr-FR" : "en-US",
-                {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                }
-              )}
-            </span>
-            <SymbolicIcon
-              name="pan-end"
-              fallback={ChevronRightIcon}
-              className={cn("size-3.5 shrink-0 transition-transform duration-150", calendarOpen && "rotate-90")}
-            />
-          </button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            title={_("Take Screenshot (Print)")}
-            onClick={() => {
-              setControlPanelOpen(false);
-              void takeScreenshot();
-            }}
-            className="flex size-7 items-center justify-center rounded-full bg-black/8 text-ui-label active:bg-black/16 dark:bg-white/10 dark:active:bg-white/22"
-          >
-            <SymbolicIcon name="camera-photo" fallback={CameraIcon} className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title={_("Record Screen")}
-            onClick={() => {
-              setControlPanelOpen(false);
-              void startScreenRecording();
-            }}
-            className="flex size-7 items-center justify-center rounded-full bg-black/8 text-ui-label active:bg-black/16 dark:bg-white/10 dark:active:bg-white/22"
-          >
-            <SymbolicIcon name="camera-video" fallback={VideoIcon} className="size-3.5" />
-          </button>
-        </div>
+      {/* The date, then the actions, Settings last. */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-expanded={calendarOpen}
+          title={_("Calendar")}
+          onClick={() => setCalendarOpen((prev) => !prev)}
+          className={cn(HEADER_BUTTON, "min-w-0 gap-1 pr-2 pl-3 text-ui-body font-medium")}
+        >
+          <span className="truncate first-letter:uppercase">
+            {panelDate(now, locale, timeZone)}
+          </span>
+          <SymbolicIcon
+            name="pan-end"
+            fallback={ChevronRightIcon}
+            className={cn("size-3.5 shrink-0 transition-transform duration-150", calendarOpen && "rotate-90")}
+          />
+        </button>
+        <button
+          type="button"
+          title={_("Take Screenshot (Print)")}
+          onClick={() => {
+            setControlPanelOpen(false);
+            void takeScreenshot();
+          }}
+          className={cn(HEADER_BUTTON, "ml-auto w-7 shrink-0")}
+        >
+          <SymbolicIcon name="camera-photo" fallback={CameraIcon} className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title={_("Record Screen")}
+          onClick={() => {
+            setControlPanelOpen(false);
+            void startScreenRecording();
+          }}
+          className={cn(HEADER_BUTTON, "w-7 shrink-0")}
+        >
+          <SymbolicIcon name="camera-video" fallback={VideoIcon} className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          title={_("Settings")}
+          onClick={(e) => {
+            console.info("[Piloti] control-panel: open settings");
+            captureLaunchOriginFromElement(e.currentTarget);
+            setControlPanelOpen(false);
+            launchApp("settings");
+          }}
+          className={cn(HEADER_BUTTON, "w-7 shrink-0")}
+        >
+          <SymbolicIcon name="emblem-system" fallback={SlidersHorizontalIcon} className="size-3.5" />
+        </button>
       </div>
 
       {calendarOpen && (
         <div
           data-slot="control-card"
           aria-label={_("Calendar")}
-          className="flex flex-col rounded-2xl bg-black/6 pb-2 dark:bg-white/8"
+          className="rounded-2xl bg-black/6 p-2.5 dark:bg-white/8"
         >
-          <CalendarMonth now={now} timeZone={timeZone} locale={locale} initialFocusRef={calendarFocusRef} />
-          <div className="mt-1 flex justify-end border-t border-ui-separator px-3 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                setControlPanelOpen(false);
-                launchApp("settings", { payload: "datetime" });
-              }}
-              className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-            >
-              {_("Date & Time Settings…")}
-            </button>
-          </div>
+          <CalendarMonth
+            now={now}
+            timeZone={timeZone}
+            locale={locale}
+            initialFocusRef={calendarFocusRef}
+            action={<SectionSettingsButton page="datetime" />}
+          />
         </div>
       )}
 
@@ -488,14 +493,14 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
             type="button"
             title={
               activeSink
-                ? `Output: ${activeSink.description || activeSink.name}`
-                : "Choose audio output device"
+                ? `${_("Output")}: ${activeSink.description || activeSink.name}`
+                : _("Choose audio output device")
             }
             aria-label={_("Choose audio output device")}
             aria-expanded={expandedPicker === "audio"}
             onClick={() => togglePicker("audio")}
             className={cn(
-              "flex size-6 shrink-0 items-center justify-center rounded-full",
+              "flex size-5 shrink-0 items-center justify-center rounded-full",
               expandedPicker === "audio"
                 ? "bg-ui-accent text-white active:bg-[color-mix(in_srgb,var(--ui-accent),white_20%)]"
                 : "bg-black/8 text-ui-label-secondary active:bg-black/16 dark:bg-white/10 dark:active:bg-white/18"
@@ -512,21 +517,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
 
         {expandedPicker === "audio" && (
           <div className="flex flex-col gap-1 border-t border-ui-separator pt-2">
-            <div className="flex items-center justify-between px-0.5">
-              <span className="text-ui-small font-medium text-ui-label-secondary">
-                {_("Output Device")}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setControlPanelOpen(false);
-                  launchApp("settings", { payload: "sound" });
-                }}
-                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-              >
-                {_("Sound Settings…")}
-              </button>
-            </div>
+            <SectionHeader title={_("Output Device")} page="sound" />
             {audioSinks.length === 0 ? (
               <div className="px-1 py-1.5 text-ui-small text-ui-label-secondary">
                 {_("Using default system output.")}
@@ -627,21 +618,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         {/* Inline Wi-Fi Network Picker (expands directly under Wi-Fi / Bluetooth) */}
         {expandedPicker === "wifi" && (
           <div data-slot="control-card" className="col-span-2 flex flex-col gap-1 rounded-[14px] bg-black/6 p-2.5 dark:bg-white/8">
-            <div className="mb-1 flex items-center justify-between px-1">
-              <span className="text-ui-small font-medium text-ui-label-secondary">
-                {_("Wi-Fi Networks")}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setControlPanelOpen(false);
-                  launchApp("settings", { payload: "network" });
-                }}
-                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-              >
-                {_("Network Settings…")}
-              </button>
-            </div>
+            <SectionHeader title={_("Wi-Fi Networks")} page="network" />
             {!settings.wifiEnabled ? (
               <div className="px-2 py-2 text-ui-small text-ui-label-secondary">
                 {_("Wi-Fi is turned off.")}
@@ -721,21 +698,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         {/* Inline Bluetooth Device Picker (expands directly under Wi-Fi / Bluetooth) */}
         {expandedPicker === "bluetooth" && (
           <div data-slot="control-card" className="col-span-2 flex flex-col gap-1 rounded-[14px] bg-black/6 p-2.5 dark:bg-white/8">
-            <div className="mb-1 flex items-center justify-between px-1">
-              <span className="text-ui-small font-medium text-ui-label-secondary">
-                {_("Bluetooth Devices")}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setControlPanelOpen(false);
-                  launchApp("settings", { payload: "network" });
-                }}
-                className="text-ui-caption font-medium text-ui-accent active:opacity-70"
-              >
-                {_("Bluetooth Settings…")}
-              </button>
-            </div>
+            <SectionHeader title={_("Bluetooth Devices")} page="network" />
             {!settings.bluetoothEnabled ? (
               <div className="px-2 py-2 text-ui-small text-ui-label-secondary">
                 {_("Bluetooth is turned off.")}

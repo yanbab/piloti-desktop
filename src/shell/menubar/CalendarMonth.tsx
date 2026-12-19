@@ -27,12 +27,15 @@ export function CalendarMonth({
   timeZone,
   locale,
   initialFocusRef,
+  action,
 }: {
   now: Date;
   timeZone?: string;
   locale: string;
   /** The selected day's button. */
   initialFocusRef: React.RefObject<HTMLButtonElement | null>;
+  /** At the right of the month. */
+  action?: React.ReactNode;
 }) {
   const today = dayAt(now, timeZone);
   const [selected, setSelected] = React.useState<CalendarDay>(today);
@@ -57,11 +60,8 @@ export function CalendarMonth({
   };
 
   return (
-    <div className="px-3 pt-3 pb-1">
-      <div className="flex items-center gap-0.5 pl-1.5">
-        <span id={titleId} className="min-w-0 flex-1 truncate text-ui-body font-semibold">
-          {sentence(formatDay(selected, locale, { month: "long", year: "numeric" }))}
-        </span>
+    <div>
+      <div className="flex items-center">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -71,9 +71,10 @@ export function CalendarMonth({
         >
           <ChevronLeftIcon className="size-4" />
         </Button>
-        <Button variant="ghost" size="sm" disabled={sameDay(selected, today)} onClick={() => setSelected(today)}>
-          {_("Today")}
-        </Button>
+        {/* As wide for every month: the arrows stay under the pointer. */}
+        <span id={titleId} className="w-32 truncate text-center text-ui-body font-semibold">
+          {sentence(formatDay(selected, locale, { month: "long", year: "numeric" }))}
+        </span>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -83,22 +84,23 @@ export function CalendarMonth({
         >
           <ChevronRightIcon className="size-4" />
         </Button>
+        <span className="ml-auto flex">{action}</span>
       </div>
-      <div role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown} className="mt-1 text-center text-ui-body">
-        <div role="row" className="grid grid-cols-7">
+      <div role="grid" aria-labelledby={titleId} onKeyDown={onKeyDown} className="mt-1 flex flex-col gap-0.5 text-center text-ui-body">
+        <div role="row" className="grid grid-cols-7 gap-0.5">
           {weeks[0]!.map((day) => (
             <span
               key={day.day}
               role="columnheader"
               aria-label={formatDay(day, locale, { weekday: "long" })}
-              className="py-1 text-ui-small text-ui-label-secondary"
+              className="text-ui-small text-ui-label-secondary"
             >
               {formatDay(day, locale, { weekday: "short" }).replace(/\.$/, "")}
             </span>
           ))}
         </div>
         {weeks.map((week) => (
-          <div role="row" key={`${week[0]!.month}-${week[0]!.day}`} className="grid grid-cols-7">
+          <div role="row" key={`${week[0]!.month}-${week[0]!.day}`} className="grid grid-cols-7 gap-0.5">
             {week.map((day) => {
               const isSelected = sameDay(day, selected);
               const isToday = sameDay(day, today);
@@ -114,12 +116,13 @@ export function CalendarMonth({
                   aria-label={formatDay(day, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                   onClick={() => setSelected(day)}
                   className={cn(
-                    "mx-auto flex size-8 cursor-default items-center justify-center rounded-full tabular-nums outline-none focus-visible:ui-focus-ring",
+                    // A sidebar item: same corners, type and selection.
+                    "flex h-6 cursor-default items-center justify-center rounded-ui-control tabular-nums outline-none focus-visible:ui-focus-ring",
                     !sameMonth(day, selected) && "text-ui-label-tertiary",
                     isToday
-                      ? "bg-ui-accent font-semibold text-white"
+                      ? "bg-ui-accent font-medium text-white"
                       : isSelected
-                        ? "bg-ui-fill-primary font-semibold"
+                        ? "bg-ui-fill-primary font-medium"
                         : "active:bg-ui-fill-primary",
                   )}
                 >
