@@ -1,6 +1,15 @@
 /** The entries of a menu an app exports, as menu bar items. */
 import * as React from "react";
-import { MenubarCheckboxItem, MenubarItem, MenubarSeparator, MenubarSub, MenubarSubContent, MenubarSubTrigger } from "@/ui/components/ui/menubar";
+import {
+  MenubarCheckboxItem,
+  MenubarItem,
+  MenubarRadioGroup,
+  MenubarRadioItem,
+  MenubarSeparator,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
+} from "@/ui/components/ui/menubar";
 import { type RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 import { MenuShortcutLabel } from "@/ui/components/elements/AppMenuItems";
 
@@ -9,7 +18,7 @@ export function renderRemoteMenuItems(
   computerModel: "mac" | "pc",
 ): React.ReactNode {
   const hasCheckable = entries.some(
-    (e) => e.kind !== "separator" && e.checked !== undefined,
+    (e) => e.kind !== "separator" && (e.checked !== undefined || e.toggleKind !== undefined),
   );
   return entries.map((entry) => {
     if (entry.kind === "separator") {
@@ -26,6 +35,23 @@ export function renderRemoteMenuItems(
             {renderRemoteMenuItems(entry.submenu, computerModel)}
           </MenubarSubContent>
         </MenubarSub>
+      );
+    }
+
+    if (entry.toggleKind === "radio") {
+      return (
+        <MenubarRadioGroup key={entry.id} value={entry.checked ? entry.id : ""}>
+          <MenubarRadioItem
+            value={entry.id}
+            disabled={!entry.enabled}
+            onClick={() => void entry.activate?.()}
+          >
+            {entry.label}
+            {entry.shortcut && (
+              <MenuShortcutLabel shortcut={entry.shortcut} model={computerModel} />
+            )}
+          </MenubarRadioItem>
+        </MenubarRadioGroup>
       );
     }
 

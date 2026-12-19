@@ -115,8 +115,9 @@ libqt5svg5
 adwaita-icon-theme-legacy
 # The font of Athena X11 programs (xcalc, xedit...), set in /etc/X11/Xresources/piloti-adwaita-*.
 xfonts-terminus
-# GTK 3: Adwaita and Adwaita-dark themes (GTK 4 / libadwaita carry theirs).
+# GTK 3: Adwaita and Adwaita-dark themes (GTK 4 / libadwaita carry theirs), and global menu export.
 gnome-themes-extra
+appmenu-gtk3-module
 # gsettings needs a persistent backend and the interface schema, or the icon theme / color scheme
 # set from Settings never reaches GTK 4 apps such as Nautilus.
 dconf-gsettings-backend

@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=com.canonical.AppMenu.Registrar
+Exec=/usr/bin/python3 -u /usr/share/piloti-desktop/piloti-appmenu-registrar.py
+

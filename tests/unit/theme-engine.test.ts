@@ -55,8 +55,10 @@ describe("writers", () => {
     expect(text).toContain("gtk-xft-dpi=98304");
     // GTK 3 gets the variant from the theme name; GTK 4 keeps prefer-dark.
     expect(text).toContain("gtk-application-prefer-dark-theme=0");
+    expect(text).toContain("gtk-shell-shows-menubar=1");
     expect(text).toContain("gtk-theme-name=Adwaita-dark");
     expect(gtkSettingsIni("", spec(), ".config/gtk-4.0")).toContain("gtk-application-prefer-dark-theme=1");
+    expect(gtkSettingsIni("", spec(), ".config/gtk-4.0")).toContain("gtk-shell-shows-menubar=1");
     expect(text).toContain("gtk-icon-theme-name=Papirus");
     expect(text).toContain("gtk-cursor-theme-name=Bibata");
     expect(gtkSettingsIni(text, spec({ iconTheme: "Papirus" }), ".config/gtk-3.0")).toBe(text);

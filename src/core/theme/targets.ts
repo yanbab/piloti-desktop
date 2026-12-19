@@ -125,6 +125,7 @@ export function gtkSettingsEntries(spec: ThemeSpec, dir: (typeof GTK_DIRS)[numbe
   const namedDark = dir === ".config/gtk-3.0" && spec.gtkTheme === "Adwaita-dark";
   const entries: [string, string][] = [
     ["gtk-application-prefer-dark-theme", namedDark ? "0" : gtkPreferDark(spec.scheme)],
+    ["gtk-shell-shows-menubar", "1"],
     ["gtk-theme-name", spec.gtkTheme],
     ["gtk-icon-theme-name", spec.iconTheme],
     ["gtk-cursor-theme-name", spec.cursorTheme],

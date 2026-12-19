@@ -3,16 +3,20 @@
  * command line or calls `piloti.processes` itself
  * (`tests/unit/engine-boundary.test.ts` checks it).
  */
+import { Bus } from "@domicile-desktop/sdk/system";
+import { hostFiles } from "@/core/files/host-files";
 import { must } from "@/core/files/host-result";
 import type { SystemKeyboard } from "@/core/keyboard/system-keyboard";
 import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
 import { baseName } from "@/core/ports/vfs";
 import { MIN_CONTENT_QUERY, walkSearch, type FileHit } from "@/core/files/file-search";
+import { parseX11WindowMenuProps, type X11WindowMenuInfo } from "@/core/xdg/xdg-app-menu";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
-import { commandExists, launchDesktopCommand, x11Environment } from "@/platform/native/exec";
+import { commandExists, discardOutput, launchDesktopCommand, x11Environment } from "@/platform/native/exec";
+import { getCachedXwaylandDisplay } from "@/platform/native/xwayland";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
 export { readStorageUsage } from "@/platform/native/storage-usage";
@@ -544,3 +548,91 @@ export {
   type Printer,
   type PrinterResult,
 } from "@/platform/native/printers";
+
+const APPMENU_REGISTRAR_SCRIPT = "/usr/share/piloti-desktop/piloti-appmenu-registrar.py";
+let registrarBootPromise: Promise<void> | null = null;
+
+/**
+ * Ensures `com.canonical.AppMenu.Registrar` is active on the session bus
+ * (either via D-Bus activation or by spawning the registrar helper).
+ */
+export function ensureAppMenuRegistrar(
+  piloti: Pick<Piloti, "dbus" | "processes">,
+): Promise<void> {
+  if (!getEngine().capabilities.systemServices) return Promise.resolve();
+  if (registrarBootPromise) return registrarBootPromise;
+  registrarBootPromise = (async () => {
+    try {
+      const ping = await piloti.dbus.call({
+        bus: Bus.Session,
+        destination: "com.canonical.AppMenu.Registrar",
+        path: "/com/canonical/AppMenu/Registrar",
+        interface: "org.freedesktop.DBus.Peer",
+        member: "Ping",
+      });
+      if (ping.isOk()) return;
+    } catch {
+      // Fall through to spawning the registrar directly.
+    }
+    try {
+      const spawned = await piloti.processes.spawn(
+        ["python3", "-u", APPMENU_REGISTRAR_SCRIPT],
+      );
+      spawned.match({
+        Ok: (child) => {
+          discardOutput(child.stdout);
+          discardOutput(child.stderr);
+        },
+        Err: () => undefined,
+      });
+    } catch {
+      // Non-fatal if python3 or script is absent.
+    }
+  })();
+  return registrarBootPromise;
+}
+
+/**
+ * Reads X11 window properties (`_NET_WM_PID`, `WM_CLASS`, `_KDE_NET_WM_APPMENU_*`,
+ * `_GTK_*`) for the active Xwayland window when `clientPid` belongs to Xwayland.
+ */
+export async function inspectActiveX11WindowMenu(
+  piloti: Piloti,
+  clientPid?: number | null,
+): Promise<X11WindowMenuInfo | null> {
+  if (!getEngine().capabilities.systemServices || !clientPid) return null;
+  const commRes = await hostFiles(piloti).readText(`/proc/${clientPid}/comm`);
+  const comm = commRes.match({ Ok: (t) => t.trim(), Err: () => "" });
+  if (!comm.startsWith("xwayland-sat") && !comm.startsWith("Xwayland")) {
+    return null;
+  }
+
+  let display = getCachedXwaylandDisplay();
+  if (!display) {
+    const detected = await piloti.processes.run([
+      "sh",
+      "-c",
+      'pgrep -x Xwayland >/dev/null 2>&1 || exit 0; ps -eo args 2>/dev/null | sed -n "s/^[^ ]*xwayland-satellite \\(:[0-9]*\\).*/\\1/p" | head -n 1',
+    ]);
+    display = detected.match({
+      Ok: (r) => (r.code === 0 ? r.stdout.trim() || null : null),
+      Err: () => null,
+    });
+  }
+  if (!display) return null;
+
+  const script = [
+    'pgrep -x Xwayland >/dev/null 2>&1 || exit 0',
+    'id=$(DISPLAY="$1" xprop -root -notype _NET_ACTIVE_WINDOW 2>/dev/null | sed -n \'s/.*\\(0x[0-9a-fA-F]\\+\\).*/\\1/p\' | head -n 1)',
+    '[ -n "$id" ] && [ "$id" != "0x0" ] || exit 0',
+    'printf \'XID=%s\\n\' "$id"',
+    'DISPLAY="$1" xprop -id "$id" -notype _NET_WM_PID WM_CLASS _KDE_NET_WM_APPMENU_SERVICE_NAME _KDE_NET_WM_APPMENU_OBJECT_PATH _GTK_UNIQUE_BUS_NAME _GTK_APPLICATION_OBJECT_PATH _GTK_WINDOW_OBJECT_PATH _GTK_MENUBAR_OBJECT_PATH _GTK_APPMENU_OBJECT_PATH 2>/dev/null || true',
+  ].join("\n");
+
+  const res = await piloti.processes.run(["sh", "-c", script, "sh", display]);
+  const stdout = res.match({
+    Ok: (r) => (r.code === 0 ? r.stdout : ""),
+    Err: () => "",
+  });
+  return stdout ? parseX11WindowMenuProps(stdout) : null;
+}

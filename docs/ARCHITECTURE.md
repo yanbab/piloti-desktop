@@ -215,6 +215,7 @@ which serves notifications, portals, idle, lock and the tray.
 - Files copied in Folders reach other apps through `piloti-file-clipboard.py`, as a web page can only
   put text and images on the clipboard.
 - Dock and app-grid menus come from the Desktop Actions of the `.desktop` file, as in GNOME Shell.
+- Global menu discovery (`core/xdg/xdg-app-menu.ts`): `piloti-appmenu-registrar.py` owns `com.canonical.AppMenu.Registrar` on the session bus, `piloti-session` enables `appmenu-gtk3-module` with `gtk-shell-shows-menubar=1`, Xwayland windows are matched via `_GTK_*`/`_KDE_NET_WM_APPMENU_*` properties, and Domicile Electron windows expose `DomicileBrowserWindow.menu`.
 - A keymap xkb cannot compile ends the session: `check-keyboard.py` repairs it at login.
 
 ### Portals

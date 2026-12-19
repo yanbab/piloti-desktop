@@ -19,6 +19,7 @@ export function selectMenuBarState(wm: WindowsContextValue) {
         appId: fw.appId,
         title: fw.title,
         maximized: fw.maximized,
+        browserWindowId: fw.browserWindowId,
         browserUrl: fw.browserUrl,
         iconUrl: fw.iconUrl,
         waylandAppId: fw.waylandAppId,

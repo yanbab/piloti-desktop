@@ -335,7 +335,7 @@ function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
     "Section: x11",
     "Priority: optional",
     "Architecture: all",
-    "Depends: domicile, adwaita-icon-theme, adwaita-icon-theme-legacy, hicolor-icon-theme, papirus-icon-theme, libarchive-tools, curl, pulseaudio-utils, libglib2.0-bin, adwaita-qt6, adwaita-qt, gnome-themes-extra, libqt6svg6, libqt5svg5, qtwayland5, qt6-svg-plugins, xfonts-terminus",
+    "Depends: domicile, adwaita-icon-theme, adwaita-icon-theme-legacy, hicolor-icon-theme, papirus-icon-theme, libarchive-tools, curl, pulseaudio-utils, libglib2.0-bin, adwaita-qt6, adwaita-qt, gnome-themes-extra, appmenu-gtk3-module, libqt6svg6, libqt5svg5, qtwayland5, qt6-svg-plugins, xfonts-terminus",
     "Recommends: python3, cups, xwayland-satellite, fonts-adwaita, fonts-noto-color-emoji, xdg-utils, dbus-user-session, udisks2, gvfs, gvfs-backends, gvfs-fuse, pkexec, python3-gi, openssh-client, console-setup, accountsservice, x11-xserver-utils, systemd-zram-generator, appstream",
     "Suggests: qt5ct, qt6ct, orca, at-spi2-core, fonts-cantarell, fonts-ubuntu, greetd, gnome-control-center, flatpak, network-manager, pipewire, tecla, wvkbd",
     "Provides: wayland-session",

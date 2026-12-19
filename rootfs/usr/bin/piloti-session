@@ -82,6 +82,30 @@ if [ -r "$settings_ini" ] && grep -qx 'screen-reader=true' "$settings_ini" 2>/de
   export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--force-renderer-accessibility"
 fi
 
+# Legacy GTK 3 GtkMenuBar apps (Geany, GIMP, Inkscape, ...) export their menu
+# over D-Bus when appmenu-gtk3-module is loaded.
+have_appmenu_gtk() {
+  for f in /usr/lib/*/gtk-3.0/modules/libappmenu-gtk-module.so /usr/lib/gtk-3.0/modules/libappmenu-gtk-module.so; do
+    [ -e "$f" ] && return 0
+  done
+  return 1
+}
+if have_appmenu_gtk; then
+  case ":${GTK_MODULES:-}:" in
+    *:appmenu-gtk-module:*) ;;
+    ::) export GTK_MODULES="appmenu-gtk-module" ;;
+    *) export GTK_MODULES="${GTK_MODULES}:appmenu-gtk-module" ;;
+  esac
+  export UBUNTU_MENUPROXY=1
+fi
+
+# Start Canonical AppMenu Registrar early so Qt/Electron/GTK apps find
+# com.canonical.AppMenu.Registrar as soon as they launch.
+if command -v python3 >/dev/null 2>&1 \
+   && [ -r /usr/share/piloti-desktop/piloti-appmenu-registrar.py ]; then
+  python3 -u /usr/share/piloti-desktop/piloti-appmenu-registrar.py >/dev/null 2>&1 &
+fi
+
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
   # shellcheck disable=SC2086 # names, split on purpose
   dbus-update-activation-environment --systemd \
@@ -93,6 +117,8 @@ if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     XDG_SESSION_TYPE \
     XDG_DATA_DIRS \
     QT_QPA_PLATFORMTHEME \
+    GTK_MODULES \
+    UBUNTU_MENUPROXY \
     GDK_DEBUG 2>/dev/null || true
 fi
 

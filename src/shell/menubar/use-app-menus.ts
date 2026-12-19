@@ -4,15 +4,24 @@ import { matchXdgEntryForWaylandWindow } from "xdg-desktop-entry";
 import type { AppMenuSection } from "@/core/data/catalog";
 import { planMenuBar, withShortcutMenus, type MenuBarPlan } from "@/core/menubar/app-menus";
 import { toKeyChord } from "@/core/windows/shortcut-menus";
-import { discoverRemoteGlobalMenu, type RemoteGlobalMenu } from "@/core/xdg/xdg-app-menu";
+import {
+  buildRemoteMenuFromBrowserAppMenu,
+  discoverRemoteGlobalMenu,
+  type RemoteGlobalMenu,
+} from "@/core/xdg/xdg-app-menu";
 import { usePiloti } from "@/platform/shared/piloti";
-import { typeKeyChord } from "@/platform/shared/system-commands";
+import {
+  ensureAppMenuRegistrar,
+  inspectActiveX11WindowMenu,
+  typeKeyChord,
+} from "@/platform/shared/system-commands";
 import { useApps } from "@/ui/context/DesktopStateContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import type { MenuBarWindow } from "./menubar-state";
 
 // One array while there is nothing, so memos and effects keep still.
 const NO_CLIENTS: NonNullable<ReturnType<typeof usePiloti>["windows"]["list"]> = [];
+const NO_BROWSER_WINDOWS: NonNullable<ReturnType<typeof usePiloti>["browser"]["windows"]> = [];
 
 export interface AppMenus {
   /** The menus the focused app exports, or made of its shortcuts. */
@@ -31,7 +40,31 @@ export function useAppMenus(focusedWindow: MenuBarWindow | undefined, catalogMen
   const { installedXdgApps, launchXdgEntry } = useApps();
   const waylandClients =
     useWatch(piloti.windows, "change", () => piloti.windows.list) ?? NO_CLIENTS;
+  const browserWindows =
+    useWatch(piloti.browser, "change", () => piloti.browser.windows) ?? NO_BROWSER_WINDOWS;
   const [exportedMenu, setExportedMenu] = React.useState<RemoteGlobalMenu | null>(null);
+
+  React.useEffect(() => {
+    if (compositor) void ensureAppMenuRegistrar(piloti);
+  }, [compositor, piloti]);
+
+  const browserWindow = React.useMemo(
+    () =>
+      focusedWindow?.browserWindowId
+        ? browserWindows.find((bw) => bw.id === focusedWindow.browserWindowId)
+        : undefined,
+    [focusedWindow?.browserWindowId, browserWindows],
+  );
+
+  const browserAppMenu = React.useMemo(
+    () =>
+      browserWindow?.menu
+        ? buildRemoteMenuFromBrowserAppMenu(browserWindow.menu, (itemId) => {
+            piloti.browser.clickMenu(browserWindow.id, itemId);
+          })
+        : null,
+    [browserWindow?.id, browserWindow?.menu, piloti],
+  );
 
   const client = React.useMemo(
     () =>
@@ -60,11 +93,13 @@ export function useAppMenus(focusedWindow: MenuBarWindow | undefined, catalogMen
       piloti,
       {
         desktopId: client?.desktopId ?? focusedWindow.appId,
+        sandboxAppId: client?.sandboxAppId,
         pid: client?.pid,
         desktopEntry,
         onDesktopAction: (actionId) => {
           if (desktopEntry) launchXdgEntry(desktopEntry, actionId);
         },
+        inspectX11Window: () => inspectActiveX11WindowMenu(piloti, client?.pid),
         onUpdate: (menu) => {
           if (!cancelled) setExportedMenu(menu);
         },
@@ -87,6 +122,7 @@ export function useAppMenus(focusedWindow: MenuBarWindow | undefined, catalogMen
     piloti,
     desktopEntry,
     client?.desktopId,
+    client?.sandboxAppId,
     client?.pid,
     focusedWindow?.appId,
     focusedWindow?.waylandAppId,
@@ -109,10 +145,11 @@ export function useAppMenus(focusedWindow: MenuBarWindow | undefined, catalogMen
 
   const remoteMenu = React.useMemo(
     () =>
-      nativeAppId
+      browserAppMenu ??
+      (nativeAppId
         ? withShortcutMenus(exportedMenu, [client?.desktopId, focusedWindow?.appId], typeShortcut)
-        : exportedMenu,
-    [exportedMenu, nativeAppId, client?.desktopId, focusedWindow?.appId, typeShortcut],
+        : exportedMenu),
+    [browserAppMenu, exportedMenu, nativeAppId, client?.desktopId, focusedWindow?.appId, typeShortcut],
   );
   const plan = React.useMemo(() => planMenuBar(remoteMenu, catalogMenus), [remoteMenu, catalogMenus]);
 

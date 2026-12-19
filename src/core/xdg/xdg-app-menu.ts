@@ -1,13 +1,19 @@
 import { _ } from "@/core/util/i18n";
 import type { Piloti } from "@/core/ports/piloti";
 import {
+  appMenu,
+  MenuEntryKind as AppMenuEntryKind,
+  ToggleKind as AppMenuToggleKind,
+  type AppMenuEntry,
+} from "@domicile-desktop/sdk/app-menu";
+import {
   MenuEntryKind,
   ToggleKind,
   watchMenu,
   type MenuEntry as DbusMenuEntry,
   type WatchedMenu,
 } from "@domicile-desktop/sdk/dbusmenu";
-import { Bus } from "@domicile-desktop/sdk/system";
+import { Bus, ListenedKind } from "@domicile-desktop/sdk/system";
 import type { XdgDesktopEntry } from "./xdg-desktop-entry";
 
 export interface RemoteMenuItemEntry {
@@ -35,12 +41,79 @@ export interface RemoteMenuSection {
 }
 
 export interface RemoteGlobalMenu {
-  source: "gtk-menus" | "dbusmenu" | "gtk-actions" | "desktop-actions" | "shortcuts";
+  source: "app-menu" | "gtk-menus" | "dbusmenu" | "gtk-actions" | "desktop-actions" | "shortcuts";
   busName?: string;
   sections: RemoteMenuSection[];
   appActions: RemoteMenuEntry[];
   aboutToShowSection?: (index: number) => void;
   cleanup: () => void;
+}
+
+function mapAppMenuEntries(
+  entries: readonly AppMenuEntry[],
+  onClickItem: (id: number) => void
+): RemoteMenuEntry[] {
+  return entries.map((entry) => {
+    if (entry.kind === AppMenuEntryKind.Separator) {
+      return { kind: "separator", id: `appmenu-sep-${entry.id}` };
+    }
+    const submenu =
+      entry.submenu && entry.submenu.length > 0
+        ? mapAppMenuEntries(entry.submenu, onClickItem)
+        : undefined;
+    return {
+      kind: "item",
+      id: `appmenu-${entry.id}`,
+      label: entry.label,
+      enabled: entry.enabled,
+      shortcut: entry.accelerator?.label,
+      checked: entry.toggle?.checked,
+      toggleKind:
+        entry.toggle?.kind === AppMenuToggleKind.Radio
+          ? "radio"
+          : entry.toggle?.kind === AppMenuToggleKind.Checkmark
+            ? "checkmark"
+            : undefined,
+      submenu,
+      activate: submenu ? undefined : () => onClickItem(entry.id),
+    };
+  });
+}
+
+/**
+ * Converts a Domicile Electron `DomicileBrowserWindow.menu` JSON string into
+ * a `RemoteGlobalMenu` backed by `piloti.browser.clickMenu`.
+ */
+export function buildRemoteMenuFromBrowserAppMenu(
+  rawMenuJson: string | null | undefined,
+  onClickItem: (id: number) => void
+): RemoteGlobalMenu | null {
+  if (!rawMenuJson) return null;
+  let parsed: readonly AppMenuEntry[];
+  try {
+    parsed = appMenu(rawMenuJson);
+  } catch {
+    return null;
+  }
+  const sections: RemoteMenuSection[] = [];
+  const appActions: RemoteMenuEntry[] = [];
+  for (const entry of parsed) {
+    if (entry.kind === AppMenuEntryKind.Item && entry.submenu && entry.submenu.length > 0) {
+      sections.push({
+        title: entry.label,
+        items: mapAppMenuEntries(entry.submenu, onClickItem),
+      });
+    } else {
+      appActions.push(...mapAppMenuEntries([entry], onClickItem));
+    }
+  }
+  if (sections.length === 0 && appActions.length === 0) return null;
+  return {
+    source: "app-menu",
+    sections,
+    appActions,
+    cleanup: () => {},
+  };
 }
 
 export interface GtkActionDescriptor {
@@ -69,6 +142,27 @@ export interface GtkMenuRawGroup {
  */
 export function stripGtkMnemonic(raw: string): string {
   return raw.replaceAll(/_(_?)/g, "$1").trim();
+}
+
+const KEY_NAME_MAP: Record<string, string> = {
+  plus: "+",
+  minus: "-",
+  equal: "=",
+  comma: ",",
+  period: ".",
+  slash: "/",
+  bracketleft: "[",
+  bracketright: "]",
+  return: "Enter",
+  escape: "Esc",
+  backspace: "Backspace",
+  space: "Space",
+  question: "?",
+};
+
+function formatShortcutKeyName(key: string): string {
+  const lower = key.toLowerCase();
+  return KEY_NAME_MAP[lower] ?? (key.length === 1 ? key.toUpperCase() : key);
 }
 
 /**
@@ -100,29 +194,189 @@ export function formatGtkAccel(raw: string | undefined): string | undefined {
     rest = rest.slice(match[0].length);
   }
 
-  const keyNameMap: Record<string, string> = {
-    plus: "+",
-    minus: "-",
-    equal: "=",
-    comma: ",",
-    period: ".",
-    slash: "/",
-    bracketleft: "[",
-    bracketright: "]",
-    return: "Enter",
-    escape: "Esc",
-    backspace: "Backspace",
-    space: "Space",
-    question: "?",
-  };
-  const lowerKey = rest.toLowerCase();
-  const formattedKey =
-    keyNameMap[lowerKey] ??
-    (rest.length === 1 ? rest.toUpperCase() : rest);
+  const formattedKey = formatShortcutKeyName(rest);
 
   return modifiers.length > 0
     ? `${modifiers.join("+")}+${formattedKey}`
     : formattedKey;
+}
+
+/**
+ * Formats a `com.canonical.dbusmenu` `shortcut` property (`aas`, e.g.
+ * `[["Control", "Shift", "S"]]`) into a human-readable label (`Ctrl+Shift+S`).
+ */
+export function formatDbusMenuShortcut(raw: unknown): string | undefined {
+  const outer = unwrapVariant(raw);
+  if (!Array.isArray(outer) || outer.length === 0) return undefined;
+  const firstChord = unwrapVariant(outer[0]);
+  if (!Array.isArray(firstChord) || firstChord.length === 0) return undefined;
+  const parts = firstChord
+    .map((p) => unwrapVariant(p))
+    .filter((p): p is string => typeof p === "string" && p.length > 0);
+  if (parts.length === 0) return undefined;
+
+  const modifiers: string[] = [];
+  let key: string | undefined;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i]!;
+    const lower = part.toLowerCase();
+    if (i < parts.length - 1) {
+      if (lower === "control" || lower === "primary" || lower === "ctrl") {
+        if (!modifiers.includes("Ctrl")) modifiers.push("Ctrl");
+      } else if (lower === "shift") {
+        if (!modifiers.includes("Shift")) modifiers.push("Shift");
+      } else if (lower === "alt" || lower === "mod1") {
+        if (!modifiers.includes("Alt")) modifiers.push("Alt");
+      } else if (lower === "super" || lower === "meta") {
+        if (!modifiers.includes("Super")) modifiers.push("Super");
+      }
+    } else {
+      key = formatShortcutKeyName(part);
+    }
+  }
+  if (!key) return undefined;
+  return modifiers.length > 0 ? `${modifiers.join("+")}+${key}` : key;
+}
+
+/**
+ * Extracts item ID -> formatted shortcut from `com.canonical.dbusmenu.GetLayout`
+ * return body (`u(ia{sv}av)`).
+ */
+export function extractDbusMenuShortcutsFromLayout(
+  rawBody: unknown
+): Map<number, string> {
+  const shortcuts = new Map<number, string>();
+  if (!Array.isArray(rawBody) || rawBody.length < 2) return shortcuts;
+
+  const walk = (rawNode: unknown) => {
+    const node = unwrapVariant(rawNode);
+    if (!Array.isArray(node) || node.length < 3) return;
+    const id = Number(node[0]);
+    const props = node[1];
+    const children = node[2];
+    if (Number.isFinite(id) && props && typeof props === "object" && "shortcut" in props) {
+      const formatted = formatDbusMenuShortcut((props as Record<string, unknown>).shortcut);
+      if (formatted) shortcuts.set(id, formatted);
+    }
+    if (Array.isArray(children)) {
+      for (const child of children) walk(child);
+    }
+  };
+
+  walk(rawBody[1]);
+  return shortcuts;
+}
+
+/**
+ * Parses `com.canonical.AppMenu.Registrar.GetMenus()` return body (`a(uso)`).
+ */
+export function parseRegistrarMenus(
+  rawBodyFirstArg: unknown
+): Array<{ windowId: number; busName: string; path: string }> {
+  if (!Array.isArray(rawBodyFirstArg)) return [];
+  const out: Array<{ windowId: number; busName: string; path: string }> = [];
+  for (const item of rawBodyFirstArg) {
+    if (!Array.isArray(item) || item.length < 3) continue;
+    const windowId = Number(item[0]);
+    const busName = typeof item[1] === "string" ? item[1] : "";
+    const path = typeof item[2] === "string" ? item[2] : "";
+    if (Number.isFinite(windowId) && busName && path.startsWith("/") && path !== "/") {
+      out.push({ windowId, busName, path });
+    }
+  }
+  return out;
+}
+
+export interface X11WindowMenuInfo {
+  windowId: number;
+  pid?: number;
+  wmClasses: string[];
+  kdeAppMenu?: { busName: string; path: string };
+  gtkMenus?: {
+    busName: string;
+    menubarPath?: string;
+    appmenuPath?: string;
+    appActionPath?: string;
+    winActionPath?: string;
+  };
+}
+
+function cleanXpropString(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed || /not found\.?$/i.test(trimmed)) return undefined;
+  const quoted = /^"(.*)"$/.exec(trimmed);
+  const val = quoted ? quoted[1]! : trimmed;
+  return val && val !== "null" ? val : undefined;
+}
+
+/**
+ * Parses `xprop` output collected for the active X11/Xwayland window.
+ */
+export function parseX11WindowMenuProps(rawOutput: string): X11WindowMenuInfo | null {
+  let windowId: number | undefined;
+  let pid: number | undefined;
+  const wmClasses: string[] = [];
+  let kdeService: string | undefined;
+  let kdePath: string | undefined;
+  let gtkBusName: string | undefined;
+  let gtkAppPath: string | undefined;
+  let gtkWinPath: string | undefined;
+  let gtkMenubarPath: string | undefined;
+  let gtkAppmenuPath: string | undefined;
+
+  for (const line of rawOutput.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("XID=")) {
+      const parsed = Number.parseInt(trimmed.slice(4), 16);
+      if (Number.isFinite(parsed) && parsed > 0) windowId = parsed;
+      continue;
+    }
+    const eq = trimmed.indexOf("=");
+    if (eq < 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const rhs = trimmed.slice(eq + 1).trim();
+
+    if (key === "_NET_WM_PID") {
+      const n = Number.parseInt(rhs, 10);
+      if (Number.isFinite(n) && n > 0) pid = n;
+    } else if (key === "WM_CLASS") {
+      for (const m of rhs.matchAll(/"([^"]+)"/g)) {
+        if (m[1] && !wmClasses.includes(m[1])) wmClasses.push(m[1]);
+      }
+    } else if (key === "_KDE_NET_WM_APPMENU_SERVICE_NAME") {
+      kdeService = cleanXpropString(rhs);
+    } else if (key === "_KDE_NET_WM_APPMENU_OBJECT_PATH") {
+      kdePath = cleanXpropString(rhs);
+    } else if (key === "_GTK_UNIQUE_BUS_NAME") {
+      gtkBusName = cleanXpropString(rhs);
+    } else if (key === "_GTK_APPLICATION_OBJECT_PATH") {
+      gtkAppPath = cleanXpropString(rhs);
+    } else if (key === "_GTK_WINDOW_OBJECT_PATH") {
+      gtkWinPath = cleanXpropString(rhs);
+    } else if (key === "_GTK_MENUBAR_OBJECT_PATH") {
+      gtkMenubarPath = cleanXpropString(rhs);
+    } else if (key === "_GTK_APPMENU_OBJECT_PATH") {
+      gtkAppmenuPath = cleanXpropString(rhs);
+    }
+  }
+
+  if (windowId === undefined) return null;
+  const info: X11WindowMenuInfo = { windowId, wmClasses };
+  if (pid !== undefined) info.pid = pid;
+  if (kdeService && kdePath?.startsWith("/")) {
+    info.kdeAppMenu = { busName: kdeService, path: kdePath };
+  }
+  if (gtkBusName && (gtkMenubarPath || gtkAppmenuPath)) {
+    info.gtkMenus = {
+      busName: gtkBusName,
+      menubarPath: gtkMenubarPath,
+      appmenuPath: gtkAppmenuPath,
+      appActionPath: gtkAppPath,
+      winActionPath: gtkWinPath,
+    };
+  }
+  return info;
 }
 
 /**
@@ -266,6 +520,7 @@ export function buildSectionsFromGtkMenus(
   rawGroups: readonly GtkMenuRawGroup[],
   options: {
     actionsByFullName: Map<string, GtkActionDescriptor>;
+    resolveAction?: (fullName: string) => GtkActionDescriptor | undefined;
     onActivate: (action: string, target?: unknown) => Promise<void> | void;
   }
 ): {
@@ -336,11 +591,19 @@ export function buildSectionsFromGtkMenus(
       if (!label) continue;
       const actionName = raw.action;
       const desc = actionName
-        ? options.actionsByFullName.get(actionName)
+        ? (options.actionsByFullName.get(actionName) ?? options.resolveAction?.(actionName))
         : undefined;
       const enabled = actionName ? (desc ? desc.enabled : true) : false;
-      const checked =
-        desc && typeof desc.state === "boolean" ? desc.state : undefined;
+      const targetVal = raw.target !== undefined ? unwrapVariant(raw.target) : undefined;
+      let checked: boolean | undefined;
+      let toggleKind: "checkmark" | "radio" | undefined;
+      if (targetVal !== undefined && desc && desc.state !== undefined) {
+        checked = targetVal === desc.state;
+        toggleKind = "radio";
+      } else if (desc && typeof desc.state === "boolean") {
+        checked = desc.state;
+        toggleKind = "checkmark";
+      }
 
       result.push({
         kind: "item",
@@ -349,7 +612,7 @@ export function buildSectionsFromGtkMenus(
         enabled,
         shortcut: formatGtkAccel(raw.accel),
         checked,
-        toggleKind: checked !== undefined ? "checkmark" : undefined,
+        toggleKind,
         activate: actionName
           ? () => options.onActivate(actionName, raw.target)
           : undefined,
@@ -432,12 +695,20 @@ export interface AppExports {
 export interface GtkActionPaths {
   app?: string;
   win?: string;
+  unity?: string;
+  extra?: string[];
 }
 
 const isWindowPath = (path: string) => /\/window\/[^/]+$/.test(path);
+const isUnityWindowPath = (path: string) => /\/com\/canonical\/unity\/gtk\/window\/[^/]+$/.test(path);
 
 /** Where a connection's application and window actions are. */
 export function gtkActionPaths(actions: readonly string[], base?: string): GtkActionPaths {
+  // appmenu-gtk-module exports menus & unity/win actions on the same path.
+  if (base && isUnityWindowPath(base)) {
+    const unity = actions.includes(base) ? base : undefined;
+    return { win: unity, unity };
+  }
   // LibreOffice: the menus hang under the window itself.
   if (base && isWindowPath(base)) {
     return { win: actions.includes(base) ? base : undefined };
@@ -449,7 +720,9 @@ export function gtkActionPaths(actions: readonly string[], base?: string): GtkAc
   const win = actions.find((path) =>
     app ? path.startsWith(`${app}/window/`) : isWindowPath(path)
   );
-  return { app, win };
+  const unity = actions.find((path) => isUnityWindowPath(path));
+  const extra = actions.filter((path) => path !== app && path !== win && path !== unity);
+  return extra.length > 0 ? { app, win, unity, extra } : { app, win, unity };
 }
 
 /** The menu objects, grouped by the application or window they belong to. */
@@ -494,7 +767,8 @@ async function scanExports(piloti: Piloti, busName: string): Promise<AppExports>
 
 function mapDbusMenuEntries(
   entries: readonly DbusMenuEntry[],
-  watched: WatchedMenu | null
+  watched: WatchedMenu | null,
+  shortcuts: ReadonlyMap<number, string>
 ): RemoteMenuEntry[] {
   return entries.map((entry) => {
     if (entry.kind === MenuEntryKind.Separator) {
@@ -505,6 +779,7 @@ function mapDbusMenuEntries(
       id: `dbus-${entry.id}`,
       label: entry.label,
       enabled: entry.enabled,
+      shortcut: shortcuts.get(entry.id),
       checked: entry.toggle?.checked,
       toggleKind:
         entry.toggle?.kind === ToggleKind.Radio
@@ -514,7 +789,7 @@ function mapDbusMenuEntries(
             : undefined,
       submenu:
         entry.submenu && entry.submenu.length > 0
-          ? mapDbusMenuEntries(entry.submenu, watched)
+          ? mapDbusMenuEntries(entry.submenu, watched, shortcuts)
           : undefined,
       activate: () => {
         void watched?.click(entry.id);
@@ -562,12 +837,20 @@ async function dbusCall(
 
 async function resolveAppBusNames(
   piloti: Piloti,
-  desktopId?: string,
-  pid?: number | null
+  options: {
+    desktopId?: string;
+    sandboxAppId?: string | null;
+    wmClasses?: readonly string[];
+    pid?: number | null;
+  }
 ): Promise<string[]> {
   const found: string[] = [];
-  const cleanDesktop = desktopId?.replace(/\.desktop$/i, "").trim();
-  if (cleanDesktop && cleanDesktop.includes(".")) {
+  const candidateNames = new Set<string>();
+  for (const rawId of [options.desktopId, options.sandboxAppId, ...(options.wmClasses ?? [])]) {
+    const clean = rawId?.replace(/\.desktop$/i, "").trim();
+    if (clean && clean.includes(".")) candidateNames.add(clean);
+  }
+  for (const name of candidateNames) {
     const hasOwnerBody = await dbusCall(
       piloti,
       "org.freedesktop.DBus",
@@ -575,12 +858,12 @@ async function resolveAppBusNames(
       "org.freedesktop.DBus",
       "NameHasOwner",
       "s",
-      [cleanDesktop]
+      [name]
     );
-    if (hasOwnerBody?.[0] === true) found.push(cleanDesktop);
+    if (hasOwnerBody?.[0] === true && !found.includes(name)) found.push(name);
   }
 
-  if (!pid) return found;
+  if (!options.pid && !options.sandboxAppId) return found;
   const namesBody = await dbusCall(
     piloti,
     "org.freedesktop.DBus",
@@ -591,6 +874,20 @@ async function resolveAppBusNames(
   const names = Array.isArray(namesBody?.[0])
     ? (namesBody[0] as unknown[]).filter((n): n is string => typeof n === "string")
     : [];
+
+  const sandboxId = options.sandboxAppId?.trim();
+  if (sandboxId) {
+    for (const name of names) {
+      if (
+        (name === sandboxId || name.startsWith(`${sandboxId}.`)) &&
+        !found.includes(name)
+      ) {
+        found.push(name);
+      }
+    }
+  }
+
+  if (!options.pid) return found;
 
   // Unique names (`:1.42`) too: an app may own no well-known name (non-unique
   // GApplications, LibreOffice).
@@ -614,7 +911,7 @@ async function resolveAppBusNames(
       return Number(body?.[0]);
     })
   );
-  const own = candidates.filter((_name, i) => pids[i] === pid);
+  const own = candidates.filter((_name, i) => pids[i] === options.pid);
   // Well-known names first: they read better and cover most apps.
   own.sort((x, y) => Number(x.startsWith(":")) - Number(y.startsWith(":")));
   for (const name of own) if (!found.includes(name)) found.push(name);
@@ -638,22 +935,57 @@ async function introspectPath(
   return parseDbusIntrospectXml(xml);
 }
 
+async function readDbusMenuShortcuts(
+  piloti: Piloti,
+  busName: string,
+  path: string
+): Promise<Map<number, string>> {
+  const body = await dbusCall(
+    piloti,
+    busName,
+    path,
+    "com.canonical.dbusmenu",
+    "GetLayout",
+    "iias",
+    [0, -1, ["shortcut", "children-display"]]
+  );
+  return extractDbusMenuShortcutsFromLayout(body);
+}
+
 /**
  * Discovers live XDG / GTK / Canonical DBusMenu global menus and actions for
- * the active Wayland window (falling back gracefully when an app exports none).
+ * the active Wayland or X11/Xwayland window (falling back gracefully when an
+ * app exports none).
  */
 export async function discoverRemoteGlobalMenu(
   piloti: Piloti,
   options: {
     desktopId?: string;
+    sandboxAppId?: string | null;
     pid?: number | null;
     desktopEntry?: XdgDesktopEntry;
     onDesktopAction?: (actionId: string) => void;
+    inspectX11Window?: () => Promise<X11WindowMenuInfo | null>;
     onUpdate: (menu: RemoteGlobalMenu) => void;
   },
   isCancelled: () => boolean
 ): Promise<() => void> {
-  let activeCleanup: (() => void) | undefined;
+  let attemptCleanup: (() => void) | undefined;
+  let retryWatchCleanup: (() => void) | undefined;
+  const retryTimers: Array<ReturnType<typeof setTimeout>> = [];
+  let disposed = false;
+
+  const stopAll = () => {
+    disposed = true;
+    for (const t of retryTimers) clearTimeout(t);
+    retryTimers.length = 0;
+    retryWatchCleanup?.();
+    retryWatchCleanup = undefined;
+    attemptCleanup?.();
+    attemptCleanup = undefined;
+  };
+
+  const cancelled = () => disposed || isCancelled();
 
   const desktopFallbackActions: RemoteMenuEntry[] = (
     options.desktopEntry?.actions ?? []
@@ -666,7 +998,7 @@ export async function discoverRemoteGlobalMenu(
   }));
 
   const emitDesktopFallbackOnly = () => {
-    if (desktopFallbackActions.length > 0 && !isCancelled()) {
+    if (desktopFallbackActions.length > 0 && !cancelled()) {
       options.onUpdate({
         source: "desktop-actions",
         sections: [],
@@ -676,280 +1008,632 @@ export async function discoverRemoteGlobalMenu(
     }
   };
 
-  const busNames = await resolveAppBusNames(
-    piloti,
-    options.desktopId,
-    options.pid
-  );
-  if (isCancelled()) return () => {};
+  const watchDbusSignal = (
+    opts: { sender?: string; interfaceName: string; path?: string },
+    onSignal: (member: string, body: unknown) => void
+  ): (() => void) => {
+    let stopped = false;
+    let listening: { stop: () => void } | undefined;
+    void piloti.dbus
+      .match({
+        bus: Bus.Session,
+        interface: opts.interfaceName,
+        ...(opts.path ? { path: opts.path } : {}),
+        ...(opts.sender ? { sender: opts.sender } : {}),
+      })
+      .then((res) =>
+        res.match({
+          Err: () => undefined,
+          Ok: async (sub) => {
+            listening = sub;
+            if (stopped || cancelled()) {
+              sub.stop();
+              return;
+            }
+            const reader = sub.items.getReader();
+            while (!stopped && !cancelled()) {
+              const next = await reader.read();
+              if (next.done) break;
+              if (next.value.kind === ListenedKind.Heard) {
+                onSignal(next.value.item.member, next.value.item.body);
+              }
+            }
+          },
+        })
+      )
+      .catch(() => undefined);
 
-  // The first connection with a menu wins; else the first one with actions.
-  let chosen: { busName: string; exports: AppExports } | undefined;
-  for (const name of busNames) {
-    const exports = await scanExports(piloti, name);
-    if (isCancelled()) return () => {};
-    if (exports.dbusmenu || exports.menus.length > 0) {
-      chosen = { busName: name, exports };
-      break;
-    }
-    if (exports.actions.length > 0) chosen ??= { busName: name, exports };
-  }
-  if (!chosen) {
-    emitDesktopFallbackOnly();
-    return () => {};
-  }
-  const { busName, exports } = chosen;
+    return () => {
+      stopped = true;
+      listening?.stop();
+    };
+  };
 
-  // 1. `com.canonical.dbusmenu` (Qt/Electron/appmenu-gtk)
-  const dbusMenuPath = exports.dbusmenu;
-  if (dbusMenuPath) {
+  const startDbusMenuWatch = (
+    busName: string,
+    dbusMenuPath: string,
+    registeredWindowId?: number
+  ): (() => void) => {
     let watched: WatchedMenu | null = null;
     let latestEntries: readonly DbusMenuEntry[] = [];
+    let latestShortcuts = new Map<number, string>();
+    let stopUnregWatch: (() => void) | undefined;
 
-    watched = watchMenu(piloti, { bus: busName, path: dbusMenuPath }, (res) => {
-      if (isCancelled()) return;
-      res.match({
-        Ok: (entries) => {
-          latestEntries = entries;
-          const sections: RemoteMenuSection[] = [];
-          const appActions: RemoteMenuEntry[] = [];
-          for (const entry of entries) {
+    const emitMenu = () => {
+      if (cancelled()) return;
+      const sections: RemoteMenuSection[] = [];
+      const appActions: RemoteMenuEntry[] = [];
+      for (const entry of latestEntries) {
+        if (
+          entry.kind === MenuEntryKind.Item &&
+          entry.submenu &&
+          entry.submenu.length > 0
+        ) {
+          sections.push({
+            title: entry.label,
+            items: mapDbusMenuEntries(entry.submenu, watched, latestShortcuts),
+          });
+        } else {
+          appActions.push(...mapDbusMenuEntries([entry], watched, latestShortcuts));
+        }
+      }
+      if (sections.length === 0 && appActions.length === 0) return;
+      options.onUpdate({
+        source: "dbusmenu",
+        busName,
+        sections,
+        appActions: appActions.length > 0 ? appActions : desktopFallbackActions,
+        aboutToShowSection: (sectionIdx) => {
+          let submenuIdx = 0;
+          for (const entry of latestEntries) {
             if (
               entry.kind === MenuEntryKind.Item &&
               entry.submenu &&
               entry.submenu.length > 0
             ) {
-              sections.push({
-                title: entry.label,
-                items: mapDbusMenuEntries(entry.submenu, watched),
-              });
-            } else {
-              appActions.push(...mapDbusMenuEntries([entry], watched));
+              if (submenuIdx === sectionIdx) {
+                void watched?.aboutToShow(entry.id);
+                break;
+              }
+              submenuIdx += 1;
             }
           }
-          if (sections.length === 0 && appActions.length === 0) return;
-          options.onUpdate({
-            source: "dbusmenu",
-            busName,
-            sections,
-            appActions:
-              appActions.length > 0 ? appActions : desktopFallbackActions,
-            aboutToShowSection: (sectionIdx) => {
-              let submenuIdx = 0;
-              for (const entry of latestEntries) {
-                if (
-                  entry.kind === MenuEntryKind.Item &&
-                  entry.submenu &&
-                  entry.submenu.length > 0
-                ) {
-                  if (submenuIdx === sectionIdx) {
-                    void watched?.aboutToShow(entry.id);
-                    break;
-                  }
-                  submenuIdx += 1;
-                }
-              }
-            },
-            cleanup: () => watched?.stop(),
+        },
+        cleanup: () => {
+          watched?.stop();
+          stopUnregWatch?.();
+        },
+      });
+    };
+
+    watched = watchMenu(piloti, { bus: busName, path: dbusMenuPath }, (res) => {
+      if (cancelled()) return;
+      res.match({
+        Ok: (entries) => {
+          latestEntries = entries;
+          emitMenu();
+          void readDbusMenuShortcuts(piloti, busName, dbusMenuPath).then((map) => {
+            if (cancelled() || map.size === 0) return;
+            latestShortcuts = map;
+            emitMenu();
           });
         },
         Err: () => {},
       });
     });
 
-    activeCleanup = () => watched?.stop();
-    return () => activeCleanup?.();
-  }
-
-  // 2. GTK `org.gtk.Menus` & `org.gtk.Actions`
-  const collectActions = async (
-    into: Map<string, GtkActionDescriptor>,
-    path: string,
-    prefix: "app" | "win"
-  ) => {
-    const body = await dbusCall(
-      piloti,
-      busName,
-      path,
-      "org.gtk.Actions",
-      "DescribeAll"
-    );
-    const map = parseGtkActionsDescribeAll(body?.[0]);
-    for (const [k, v] of map) into.set(`${prefix}.${k}`, v);
-  };
-
-  const activatorFor =
-    (paths: GtkActionPaths) => async (fullAction: string, target?: unknown) => {
-      const isWin = fullAction.startsWith("win.");
-      const shortName = fullAction.replace(/^(app|win)\./, "");
-      const targetPath = (isWin ? paths.win : paths.app) ?? paths.win ?? paths.app;
-      if (!targetPath) return;
-      const encodedTarget =
-        target !== undefined ? toVariantSignature(target) : null;
-      await dbusCall(
-        piloti,
-        busName,
-        targetPath,
-        "org.gtk.Actions",
-        "Activate",
-        "sava{sv}",
-        [shortName, encodedTarget ? [encodedTarget] : [], {}]
-      );
-    };
-
-  const endSubscriptions: Array<() => void> = [];
-  const sections: RemoteMenuSection[] = [];
-  const gtkAppMenuItems: RemoteMenuEntry[] = [];
-
-  // One group per window or application that has menus. LibreOffice has one per
-  // window, some of them empty: the first with content is shown.
-  for (const group of groupGtkMenus(exports)) {
-    if (sections.length > 0 || gtkAppMenuItems.length > 0) break;
-    const groupActions = new Map<string, GtkActionDescriptor>();
-    if (group.paths.app) await collectActions(groupActions, group.paths.app, "app");
-    if (group.paths.win) await collectActions(groupActions, group.paths.win, "win");
-    if (isCancelled()) return () => {};
-
-    for (const menuPath of group.menuPaths) {
-      const allGroups: GtkMenuRawGroup[] = [];
-      const seenGroups = new Set<number>();
-      const queue = [0, 1, 2, 3, 4];
-
-      while (queue.length > 0) {
-        const batch = queue.filter((id) => !seenGroups.has(id));
-        for (const id of batch) seenGroups.add(id);
-        if (batch.length === 0) break;
-
-        const startBody = await dbusCall(
-          piloti,
-          busName,
-          menuPath,
-          "org.gtk.Menus",
-          "Start",
-          "au",
-          [batch]
-        );
-        if (isCancelled()) {
-          void dbusCall(piloti, busName, menuPath, "org.gtk.Menus", "End", "au", [
-            Array.from(seenGroups),
-          ]);
-          return () => {};
-        }
-        const parsed = parseGtkMenusStartResponse(startBody?.[0]);
-        if (parsed.length === 0) break;
-        allGroups.push(...parsed);
-
-        for (const g of parsed) {
-          for (const item of g.items) {
-            if (item.section && !seenGroups.has(item.section[0])) {
-              queue.push(item.section[0]);
-            }
-            if (item.submenu && !seenGroups.has(item.submenu[0])) {
-              queue.push(item.submenu[0]);
-            }
+    if (registeredWindowId !== undefined) {
+      stopUnregWatch = watchDbusSignal(
+        {
+          interfaceName: "com.canonical.AppMenu.Registrar",
+          path: "/com/canonical/AppMenu/Registrar",
+        },
+        (member, body) => {
+          if (
+            member === "WindowUnregistered" &&
+            Array.isArray(body) &&
+            Number(body[0]) === registeredWindowId
+          ) {
+            void runAttempt();
           }
         }
-      }
+      );
+    }
 
-      if (allGroups.length > 0) {
-        const built = buildSectionsFromGtkMenus(allGroups, {
-          actionsByFullName: groupActions,
-          onActivate: activatorFor(group.paths),
-        });
-        if (menuPath.endsWith("/appmenu")) {
-          for (const s of built.sections) {
-            gtkAppMenuItems.push({
-              kind: "item",
-              id: `gtk-appmenu-${s.title}`,
-              label: s.title,
-              enabled: true,
-              submenu: s.items,
+    return () => {
+      watched?.stop();
+      stopUnregWatch?.();
+    };
+  };
+
+  const loadGtkMenus = async (
+    busName: string,
+    groups: Array<{ menuPaths: string[]; paths: GtkActionPaths }>
+  ): Promise<(() => void) | null> => {
+    const endSubscriptions: Array<() => void> = [];
+    let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+    let stopSignalWatches: Array<() => void> = [];
+
+    const readAndEmit = async (): Promise<boolean> => {
+      const sections: RemoteMenuSection[] = [];
+      const gtkAppMenuItems: RemoteMenuEntry[] = [];
+
+      for (const group of groups) {
+        if (sections.length > 0 || gtkAppMenuItems.length > 0) break;
+
+        const actionsByPath = new Map<string, Map<string, GtkActionDescriptor>>();
+        const groupActions = new Map<string, GtkActionDescriptor>();
+
+        const collectActions = async (
+          path: string,
+          prefixes: Array<"app" | "win" | "unity">
+        ) => {
+          const body = await dbusCall(
+            piloti,
+            busName,
+            path,
+            "org.gtk.Actions",
+            "DescribeAll"
+          );
+          const map = parseGtkActionsDescribeAll(body?.[0]);
+          actionsByPath.set(path, map);
+          for (const prefix of prefixes) {
+            for (const [k, v] of map) groupActions.set(`${prefix}.${k}`, v);
+          }
+        };
+
+        if (group.paths.app) await collectActions(group.paths.app, ["app"]);
+        if (group.paths.win && group.paths.win !== group.paths.unity) {
+          await collectActions(group.paths.win, ["win"]);
+        }
+        if (group.paths.unity) {
+          await collectActions(
+            group.paths.unity,
+            group.paths.unity === group.paths.win ? ["unity", "win"] : ["unity"]
+          );
+        }
+        for (const extraPath of group.paths.extra ?? []) {
+          if (!actionsByPath.has(extraPath)) {
+            await collectActions(extraPath, []);
+          }
+        }
+        if (cancelled()) return false;
+
+        const resolveAction = (fullName: string): GtkActionDescriptor | undefined => {
+          const direct = groupActions.get(fullName);
+          if (direct) return direct;
+          const dot = fullName.indexOf(".");
+          const shortName = dot > 0 ? fullName.slice(dot + 1) : fullName;
+          for (const map of actionsByPath.values()) {
+            const hit = map.get(shortName);
+            if (hit) return hit;
+          }
+          return undefined;
+        };
+
+        const activateAction = async (fullAction: string, target?: unknown) => {
+          const dot = fullAction.indexOf(".");
+          const prefix = dot > 0 ? fullAction.slice(0, dot) : "";
+          const shortName = dot > 0 ? fullAction.slice(dot + 1) : fullAction;
+
+          let targetPath: string | undefined;
+          if (prefix === "app") {
+            targetPath = group.paths.app ?? group.paths.win ?? group.paths.unity;
+          } else if (prefix === "unity") {
+            targetPath = group.paths.unity ?? group.paths.win ?? group.paths.app;
+          } else if (prefix === "win") {
+            targetPath = group.paths.win ?? group.paths.unity ?? group.paths.app;
+          } else {
+            for (const [p, map] of actionsByPath) {
+              if (map.has(shortName)) {
+                targetPath = p;
+                break;
+              }
+            }
+            targetPath ??= group.paths.win ?? group.paths.unity ?? group.paths.app;
+          }
+          if (!targetPath) return;
+          const encodedTarget =
+            target !== undefined ? toVariantSignature(target) : null;
+          await dbusCall(
+            piloti,
+            busName,
+            targetPath,
+            "org.gtk.Actions",
+            "Activate",
+            "sava{sv}",
+            [shortName, encodedTarget ? [encodedTarget] : [], {}]
+          );
+        };
+
+        for (const menuPath of group.menuPaths) {
+          const allGroups: GtkMenuRawGroup[] = [];
+          const seenGroups = new Set<number>();
+          const queue = [0, 1, 2, 3, 4];
+
+          while (queue.length > 0) {
+            const batch = queue.filter((id) => !seenGroups.has(id));
+            for (const id of batch) seenGroups.add(id);
+            if (batch.length === 0) break;
+
+            const startBody = await dbusCall(
+              piloti,
+              busName,
+              menuPath,
+              "org.gtk.Menus",
+              "Start",
+              "au",
+              [batch]
+            );
+            if (cancelled()) {
+              void dbusCall(piloti, busName, menuPath, "org.gtk.Menus", "End", "au", [
+                Array.from(seenGroups),
+              ]);
+              return false;
+            }
+            const parsed = parseGtkMenusStartResponse(startBody?.[0]);
+            if (parsed.length === 0) break;
+            allGroups.push(...parsed);
+
+            for (const g of parsed) {
+              for (const item of g.items) {
+                if (item.section && !seenGroups.has(item.section[0])) {
+                  queue.push(item.section[0]);
+                }
+                if (item.submenu && !seenGroups.has(item.submenu[0])) {
+                  queue.push(item.submenu[0]);
+                }
+              }
+            }
+          }
+
+          if (allGroups.length > 0) {
+            const built = buildSectionsFromGtkMenus(allGroups, {
+              actionsByFullName: groupActions,
+              resolveAction,
+              onActivate: activateAction,
+            });
+            if (menuPath.endsWith("/appmenu")) {
+              for (const s of built.sections) {
+                gtkAppMenuItems.push({
+                  kind: "item",
+                  id: `gtk-appmenu-${s.title}`,
+                  label: s.title,
+                  enabled: true,
+                  submenu: s.items,
+                });
+              }
+              gtkAppMenuItems.push(...built.appActions);
+            } else {
+              sections.push(...built.sections);
+              gtkAppMenuItems.push(...built.appActions);
+            }
+
+            const subGroupList = Array.from(seenGroups);
+            endSubscriptions.push(() => {
+              void dbusCall(piloti, busName, menuPath, "org.gtk.Menus", "End", "au", [
+                subGroupList,
+              ]);
             });
           }
-          gtkAppMenuItems.push(...built.appActions);
-        } else {
-          sections.push(...built.sections);
-          gtkAppMenuItems.push(...built.appActions);
         }
-
-        const subGroupList = Array.from(seenGroups);
-        endSubscriptions.push(() => {
-          void dbusCall(piloti, busName, menuPath, "org.gtk.Menus", "End", "au", [
-            subGroupList,
-          ]);
-        });
       }
-    }
-  }
 
-  activeCleanup = () => {
-    for (const stop of endSubscriptions) stop();
-  };
+      if (cancelled()) return false;
+      if (sections.length === 0 && gtkAppMenuItems.length === 0) return false;
 
-  if (sections.length > 0 || gtkAppMenuItems.length > 0) {
-    options.onUpdate({
-      source: "gtk-menus",
-      busName,
-      sections,
-      appActions:
-        gtkAppMenuItems.length > 0 ? gtkAppMenuItems : desktopFallbackActions,
-      cleanup: activeCleanup,
-    });
-    return activeCleanup;
-  }
-
-  // 3. Fallback to `org.gtk.Actions` (`DescribeAll`) for GTK4/Libadwaita apps
-  //    that expose GApplication actions without a legacy GtkApplication menubar
-  const appPaths = gtkActionPaths(exports.actions);
-  const actionsByFullName = new Map<string, GtkActionDescriptor>();
-  if (appPaths.app) await collectActions(actionsByFullName, appPaths.app, "app");
-  if (isCancelled()) return () => {};
-  const activateGtkAction = activatorFor(appPaths);
-  if (actionsByFullName.size > 0) {
-    const gappItems: RemoteMenuEntry[] = [];
-    for (const [fullName, desc] of actionsByFullName) {
-      const short = fullName.replace(/^(app|win)\./, "");
-      if (
-        !fullName.startsWith("app.") ||
-        !desc.enabled ||
-        desc.paramType !== "" ||
-        SKIPPED_GAPP_ACTIONS.has(short)
-      ) {
-        continue;
-      }
-      gappItems.push({
-        kind: "item",
-        id: `gact:${fullName}`,
-        // The name in the app's `.desktop` file is translated.
-        label: options.desktopEntry?.actions?.find((a) => a.id === short)?.name ?? _(formatActionTitle(short)),
-        enabled: desc.enabled,
-        checked: typeof desc.state === "boolean" ? desc.state : undefined,
-        toggleKind: typeof desc.state === "boolean" ? "checkmark" : undefined,
-        activate: () => activateGtkAction(fullName),
+      options.onUpdate({
+        source: "gtk-menus",
+        busName,
+        sections,
+        appActions:
+          gtkAppMenuItems.length > 0 ? gtkAppMenuItems : desktopFallbackActions,
+        cleanup: stopGtk,
       });
+      return true;
+    };
+
+    const stopGtk = () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = undefined;
+      for (const stop of stopSignalWatches) stop();
+      stopSignalWatches = [];
+      for (const stop of endSubscriptions) stop();
+      endSubscriptions.length = 0;
+    };
+
+    const ok = await readAndEmit();
+    if (!ok) {
+      stopGtk();
+      return null;
     }
 
-    const seenLabels = new Set(gappItems.map((i) => (i.kind === "item" ? i.label.toLowerCase() : "")));
-    const merged = [
-      ...gappItems,
-      ...desktopFallbackActions.filter(
-        (d) => d.kind !== "item" || !seenLabels.has(d.label.toLowerCase())
-      ),
+    const scheduleReload = () => {
+      if (cancelled()) return;
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => {
+        for (const stop of endSubscriptions) stop();
+        endSubscriptions.length = 0;
+        void readAndEmit();
+      }, 40);
+    };
+
+    stopSignalWatches = [
+      watchDbusSignal({ sender: busName, interfaceName: "org.gtk.Actions" }, (member) => {
+        if (member === "Changed") scheduleReload();
+      }),
+      watchDbusSignal({ sender: busName, interfaceName: "org.gtk.Menus" }, (member) => {
+        if (member === "Changed") scheduleReload();
+      }),
     ];
 
-    if (merged.length > 0 && !isCancelled()) {
-      options.onUpdate({
-        source: "gtk-actions",
+    return stopGtk;
+  };
+
+  let attemptSeq = 0;
+
+  const runAttempt = async (): Promise<boolean> => {
+    const seq = ++attemptSeq;
+    const isStale = () => cancelled() || seq !== attemptSeq;
+
+    attemptCleanup?.();
+    attemptCleanup = undefined;
+
+    const x11 = await options.inspectX11Window?.();
+    if (isStale()) return false;
+
+    const effectivePid = x11?.pid ?? options.pid;
+    const busNames = await resolveAppBusNames(piloti, {
+      desktopId: options.desktopId,
+      sandboxAppId: options.sandboxAppId,
+      wmClasses: x11?.wmClasses,
+      pid: effectivePid,
+    });
+    if (isStale()) return false;
+
+    // 1. Direct X11 KDE/Qt AppMenu properties
+    if (x11?.kdeAppMenu) {
+      attemptCleanup = startDbusMenuWatch(
+        x11.kdeAppMenu.busName,
+        x11.kdeAppMenu.path,
+        x11.windowId
+      );
+      return true;
+    }
+
+    // 2. Canonical AppMenu Registrar (`com.canonical.AppMenu.Registrar`)
+    const regBody = await dbusCall(
+      piloti,
+      "com.canonical.AppMenu.Registrar",
+      "/com/canonical/AppMenu/Registrar",
+      "com.canonical.AppMenu.Registrar",
+      "GetMenus"
+    );
+    if (isStale()) return false;
+    const registeredMenus = parseRegistrarMenus(regBody?.[0]);
+    if (registeredMenus.length > 0) {
+      let matched =
+        x11?.windowId !== undefined
+          ? registeredMenus.find((m) => m.windowId === x11.windowId)
+          : undefined;
+      if (!matched) {
+        const busSet = new Set(busNames);
+        for (let i = registeredMenus.length - 1; i >= 0; i--) {
+          if (busSet.has(registeredMenus[i]!.busName)) {
+            matched = registeredMenus[i];
+            break;
+          }
+        }
+      }
+      if (!matched && effectivePid) {
+        for (let i = registeredMenus.length - 1; i >= 0; i--) {
+          const entry = registeredMenus[i]!;
+          const pidBody = await dbusCall(
+            piloti,
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            "s",
+            [entry.busName]
+          );
+          if (isStale()) return false;
+          if (Number(pidBody?.[0]) === effectivePid) {
+            matched = entry;
+            break;
+          }
+        }
+      }
+      if (matched) {
+        attemptCleanup = startDbusMenuWatch(
+          matched.busName,
+          matched.path,
+          matched.windowId
+        );
+        return true;
+      }
+    }
+
+    // 3. Direct X11 GTK properties (`_GTK_UNIQUE_BUS_NAME`, `_GTK_MENUBAR_OBJECT_PATH`, ...)
+    if (x11?.gtkMenus) {
+      const menuPaths = [
+        x11.gtkMenus.menubarPath,
+        x11.gtkMenus.appmenuPath,
+      ].filter((p): p is string => Boolean(p && p.startsWith("/")));
+      if (menuPaths.length > 0) {
+        const gtkStop = await loadGtkMenus(x11.gtkMenus.busName, [
+          {
+            menuPaths,
+            paths: {
+              app: x11.gtkMenus.appActionPath,
+              win: x11.gtkMenus.winActionPath,
+            },
+          },
+        ]);
+        if (isStale()) {
+          gtkStop?.();
+          return false;
+        }
+        if (gtkStop) {
+          attemptCleanup = gtkStop;
+          return true;
+        }
+      }
+    }
+
+    // 4. D-Bus introspection scan across resolved bus names
+    let chosen: { busName: string; exports: AppExports } | undefined;
+    for (const name of busNames) {
+      const exports = await scanExports(piloti, name);
+      if (isStale()) return false;
+      if (exports.dbusmenu || exports.menus.length > 0) {
+        chosen = { busName: name, exports };
+        break;
+      }
+      if (exports.actions.length > 0) chosen ??= { busName: name, exports };
+    }
+    if (!chosen) {
+      emitDesktopFallbackOnly();
+      return false;
+    }
+
+    const { busName, exports } = chosen;
+
+    if (exports.dbusmenu) {
+      attemptCleanup = startDbusMenuWatch(busName, exports.dbusmenu);
+      return true;
+    }
+
+    if (exports.menus.length > 0) {
+      const gtkStop = await loadGtkMenus(busName, groupGtkMenus(exports));
+      if (isStale()) {
+        gtkStop?.();
+        return false;
+      }
+      if (gtkStop) {
+        attemptCleanup = gtkStop;
+        return true;
+      }
+    }
+
+    // 5. Fallback to `org.gtk.Actions` (`DescribeAll`) for GTK4/Libadwaita apps
+    const appPaths = gtkActionPaths(exports.actions);
+    const actionsByFullName = new Map<string, GtkActionDescriptor>();
+    if (appPaths.app) {
+      const body = await dbusCall(
+        piloti,
         busName,
-        sections: [],
-        appActions: merged,
-        cleanup: activeCleanup,
-      });
-      return activeCleanup;
+        appPaths.app,
+        "org.gtk.Actions",
+        "DescribeAll"
+      );
+      for (const [k, v] of parseGtkActionsDescribeAll(body?.[0])) {
+        actionsByFullName.set(`app.${k}`, v);
+      }
+    }
+    if (isStale()) return false;
+
+    if (actionsByFullName.size > 0) {
+      const gappItems: RemoteMenuEntry[] = [];
+      for (const [fullName, desc] of actionsByFullName) {
+        const short = fullName.replace(/^app\./, "");
+        if (
+          !fullName.startsWith("app.") ||
+          !desc.enabled ||
+          desc.paramType !== "" ||
+          SKIPPED_GAPP_ACTIONS.has(short)
+        ) {
+          continue;
+        }
+        gappItems.push({
+          kind: "item",
+          id: `gact:${fullName}`,
+          label:
+            options.desktopEntry?.actions?.find((a) => a.id === short)?.name ??
+            _(formatActionTitle(short)),
+          enabled: desc.enabled,
+          checked: typeof desc.state === "boolean" ? desc.state : undefined,
+          toggleKind: typeof desc.state === "boolean" ? "checkmark" : undefined,
+          activate: () => {
+            if (!appPaths.app) return;
+            void dbusCall(
+              piloti,
+              busName,
+              appPaths.app,
+              "org.gtk.Actions",
+              "Activate",
+              "sava{sv}",
+              [short, [], {}]
+            );
+          },
+        });
+      }
+
+      const seenLabels = new Set(
+        gappItems.map((i) => (i.kind === "item" ? i.label.toLowerCase() : ""))
+      );
+      const merged = [
+        ...gappItems,
+        ...desktopFallbackActions.filter(
+          (d) => d.kind !== "item" || !seenLabels.has(d.label.toLowerCase())
+        ),
+      ];
+
+      if (merged.length > 0 && !isStale()) {
+        options.onUpdate({
+          source: "gtk-actions",
+          busName,
+          sections: [],
+          appActions: merged,
+          cleanup: () => {},
+        });
+        return false;
+      }
+    }
+
+    emitDesktopFallbackOnly();
+    return false;
+  };
+
+  const foundFullMenu = await runAttempt();
+  if (!foundFullMenu && !cancelled()) {
+    // Watch for late WindowRegistered signals + bounded retries for slow startups.
+    retryWatchCleanup = watchDbusSignal(
+      {
+        interfaceName: "com.canonical.AppMenu.Registrar",
+        path: "/com/canonical/AppMenu/Registrar",
+      },
+      (member) => {
+        if (member === "WindowRegistered" && !cancelled()) {
+          void runAttempt().then((found) => {
+            if (found) {
+              for (const t of retryTimers) clearTimeout(t);
+              retryTimers.length = 0;
+              retryWatchCleanup?.();
+              retryWatchCleanup = undefined;
+            }
+          });
+        }
+      }
+    );
+
+    for (const delay of [250, 900]) {
+      retryTimers.push(
+        setTimeout(() => {
+          if (cancelled()) return;
+          void runAttempt().then((found) => {
+            if (found) {
+              for (const t of retryTimers) clearTimeout(t);
+              retryTimers.length = 0;
+              retryWatchCleanup?.();
+              retryWatchCleanup = undefined;
+            }
+          });
+        }, delay)
+      );
     }
   }
 
-  emitDesktopFallbackOnly();
-  return activeCleanup;
+  return stopAll;
 }
 

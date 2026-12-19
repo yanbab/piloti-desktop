@@ -22,6 +22,7 @@ Depends:
  adwaita-qt6,
  adwaita-qt,
  gnome-themes-extra,
+ appmenu-gtk3-module,
  libqt6svg6,
  libqt5svg5,
  qtwayland5,
