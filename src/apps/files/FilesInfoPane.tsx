@@ -8,6 +8,7 @@ import { BriefcaseIcon, StarIcon as LucideStarIcon, TagIcon } from "lucide-react
 import { AlertCircleIcon } from "@/ui/components/ui/symbols";
 import { NicePathLabel } from "@/ui/components/elements/NicePathLabel";
 import { InfoPane, InfoPaneHeader, InfoPaneRow, InfoPaneRows, useInfoPane } from "@/ui/components/ui/info-pane";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/ui/components/ui/context-menu";
 import { InfoPaneFilePreview } from "@/apps/files/info-previews";
 import { tildePath } from "@/core/address/input";
 import { WEB_VFS_HOME } from "@/core/files/vfs-paths";
@@ -312,7 +313,7 @@ export function FilesInfoPane({
                   className={cn("ui-info-tag", meta.colorClass)}
                 >
                   <Icon className={cn(emblem === "favorite" && active && "fill-current")} />
-                  {_(meta.label)}
+                  <span className="truncate">{_(meta.label)}</span>
                 </button>
               );
             })}
@@ -323,30 +324,42 @@ export function FilesInfoPane({
   );
 }
 
+/** Copied by a click, or from its menu; text selected in it stays a selection. */
 function CopyablePath({ path }: { path: string }) {
   const [copied, setCopied] = React.useState(false);
   const display = tildePath(path, WEB_VFS_HOME);
+  const copy = () =>
+    void navigator.clipboard?.writeText(path).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1200);
+    });
   return (
-    <span
-      role="button"
-      tabIndex={0}
-      title={copied ? _("Copied") : _("Click to copy")}
-      onClick={() => {
-        void navigator.clipboard?.writeText(path).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1200);
-        });
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          e.currentTarget.click();
+    <ContextMenu>
+      <ContextMenuTrigger
+        render={
+          <span
+            role="button"
+            tabIndex={0}
+            title={copied ? _("Copied") : `${path}\n${_("Click to copy")}`}
+            onClick={() => {
+              if (!window.getSelection()?.toString()) copy();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                copy();
+              }
+            }}
+            className="cursor-default select-text hover:underline"
+          />
         }
-      }}
-      className="cursor-pointer select-text hover:underline"
-    >
-      {copied ? _("Copied") : display}
-    </span>
+      >
+        {copied ? _("Copied") : display}
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={copy}>{_("Copy")}</ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

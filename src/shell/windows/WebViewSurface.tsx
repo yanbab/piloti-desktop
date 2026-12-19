@@ -1324,7 +1324,7 @@ export function WebViewSurface({
               suggestionsLabel={addressField.untouched ? _("Bookmarks") : _("Suggestions")}
               suggestionsHeading={addressField.untouched ? _("Bookmarks") : undefined}
               className="ml-1"
-              boxClassName={cn(contrastFg && "bg-[color-mix(in_srgb,currentColor_8%,transparent)]")}
+              boxClassName={cn(contrastFg && addressField.editing && "bg-[color-mix(in_srgb,currentColor_8%,transparent)]")}
               inputClassName={cn(contrastFg && "text-inherit")}
               ghostClassName={contrastFg ? "text-inherit opacity-50" : undefined}
               leading={

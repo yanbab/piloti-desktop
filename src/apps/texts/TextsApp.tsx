@@ -1504,7 +1504,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
               icon={EyeIcon}
               label={_("Preview")}
               aria-pressed={viewMode === "preview"}
-              className={cn(viewMode === "preview" && "bg-black/10 dark:bg-white/15")}
               onClick={() => setViewMode((mode) => (mode === "preview" ? "code" : "preview"))}
             />
           )}

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { MinusIcon, PanelRightIcon, PlusIcon } from "lucide-react";
+import { HeaderButton } from "@/ui/components/elements/header-bar"
 import { Button } from "@/ui/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/components/ui/select"
 import { Switch } from "@/ui/components/ui/switch"
@@ -136,21 +137,13 @@ export function InfoPaneToggle({
   icon?: React.ComponentType<{ className?: string }>
 }) {
   return (
-    <button
-      type="button"
-      aria-label={_("Toggle Info Pane")}
+    <HeaderButton
+      icon={Icon}
+      label={_("Toggle Info Pane")}
       title={_("Get Info")}
       aria-pressed={pane.open}
       onClick={() => pane.setOpen((v) => !v)}
-      className={cn(
-        "flex size-ui-toolbar items-center justify-center rounded-ui-control transition-colors",
-        pane.open
-          ? "bg-black/10 text-ui-label dark:bg-white/15"
-          : "text-ui-label-secondary hover-fill:bg-black/8 hover-fill:text-ui-label dark:hover-fill:bg-white/10"
-      )}
-    >
-      <Icon className="size-4" />
-    </button>
+    />
   )
 }
 

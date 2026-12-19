@@ -205,7 +205,7 @@ export const Launcher = React.memo(function Launcher() {
           }
         }}
         onPointerDown={handleHeaderDragPointerDown}
-        className="cursor-default [&_[data-slot=command-input-wrapper]]:cursor-default"
+        className="cursor-default [&_:is(input,[data-slot=command-input-wrapper])]:cursor-default"
       >
         <CommandInput
           ref={inputRef}

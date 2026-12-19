@@ -41,8 +41,8 @@ export function AddressBar({
   ghostClassName?: string;
   children: React.ReactNode;
   /**
-   * A box at rest too, filling the room (Browser, Folders): `children` is
-   * the text a click edits, `leading` and `trailing` stay in the box.
+   * As wide at rest as while editing (Browser, Folders), without the box:
+   * `children` is the text a click edits, `leading` and `trailing` stay.
    */
   boxed?: boolean;
   /** Before the text: the site's security, the folder's icon. */
@@ -132,7 +132,8 @@ function BoxedAddressBar({
           !leading && "pl-2.5",
           field.editing
             ? "border-ui-accent/70 bg-black/8 dark:bg-white/12"
-            : "border-transparent bg-black/5 hover-fill:bg-black/8 dark:bg-white/6 dark:hover-fill:bg-white/10",
+            : // At rest it is a title, not a field.
+              "border-transparent",
           boxClassName
         )}
       >
@@ -167,7 +168,7 @@ function BoxedAddressBar({
             type="button"
             aria-label={label}
             onClick={field.open}
-            className="flex h-full min-w-0 flex-1 cursor-text items-center truncate text-left text-ui-body"
+            className="flex h-full min-w-0 flex-1 cursor-default items-center truncate text-left text-ui-body"
           >
             <span className="truncate">{children}</span>
           </button>

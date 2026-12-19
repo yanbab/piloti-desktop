@@ -465,6 +465,17 @@ export function FolderTreeView({
 
     const xOf = (e: PointerEvent) => e.clientX - scroller.getBoundingClientRect().left + scroller.scrollLeft;
     const yOf = (e: PointerEvent) => e.clientY - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    // Where the names are drawn, kept for the rows scrolled away since.
+    const extents = new Map<string, { left: number; right: number }>();
+    const touchesName = (id: string, x1: number, x2: number) => {
+      const rect = nameCells.current.get(id)?.getBoundingClientRect();
+      if (rect) {
+        const offset = scroller.scrollLeft - scroller.getBoundingClientRect().left;
+        extents.set(id, { left: rect.left + offset, right: rect.right + offset });
+      }
+      const at = extents.get(id);
+      return !at || (Math.min(x1, x2) <= at.right && Math.max(x1, x2) >= at.left);
+    };
     const apply = (e: PointerEvent, finish: boolean) => {
       const cur = bandRef.current;
       if (!cur) return;
@@ -476,13 +487,20 @@ export function FolderTreeView({
         Math.hypot(currentX - cur.startX, currentY - cur.startY) >= 4;
       if (active) {
         const hit = rowsInBand(cur.startY, currentY, HEADER_PX, rowHeightRef.current, curRows.length);
-        const ids = hit ? curRows.slice(hit.from, hit.to + 1).map((r) => r.id) : [];
+        // As in the grid: what the band touches, the icon or the name, not the
+        // empty end of a row.
+        const ids = hit
+          ? curRows
+              .slice(hit.from, hit.to + 1)
+              .map((r) => r.id)
+              .filter((id) => touchesName(id, cur.startX, currentX))
+          : [];
         const nextIds = cur.additive ? [...new Set([...cur.base, ...ids])] : ids;
         if (!sameIds(lastSelected, nextIds)) {
           lastSelected = nextIds;
           onSelectIdsRef.current(nextIds);
         }
-        const last = hit ? curRows[hit.to]?.id : undefined;
+        const last = ids.at(-1);
         if (last !== undefined) setCursorId(last);
       }
       if (finish) {

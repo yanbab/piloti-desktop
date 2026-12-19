@@ -160,10 +160,10 @@ export function HeaderNote(props: Omit<React.ComponentProps<"span">, "className"
 /**
  * How a header button shows its state, as the window menu button does: no
  * hover, no background, no transition; while pressed, open or on, the symbol
- * goes full black (white in the dark).
+ * goes full black (white in the dark). A toggle that is off is grey.
  */
 const headerStateClass =
-  "bg-transparent text-[color-mix(in_oklab,var(--ui-label)_85%,transparent)] active:bg-transparent active:text-black data-popup-open:bg-transparent data-popup-open:text-black aria-pressed:bg-transparent aria-pressed:text-black dark:active:text-white dark:data-popup-open:text-white dark:aria-pressed:text-white";
+  "bg-transparent text-[color-mix(in_oklab,var(--ui-label)_85%,transparent)] active:bg-transparent active:text-black data-popup-open:bg-transparent data-popup-open:text-black aria-[pressed=false]:not-active:text-ui-label-secondary aria-pressed:bg-transparent aria-pressed:text-black dark:active:text-white dark:data-popup-open:text-white dark:aria-pressed:text-white";
 
 /**
  * The look of a header bar's icon button for a plain `<button>` (one wrapped

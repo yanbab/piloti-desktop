@@ -25,7 +25,6 @@ import { APP_MODULES } from "@/core/data/app-modules";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
-import type { WindowAction } from "@/core/apps/module-channel";
 import {
   getWindowMenuItems,
   subscribeWindowPresentation,
@@ -176,18 +175,9 @@ export function WindowMenuItems({
   const visiblePluginItems = pluginItems.filter(
     (item) => item.visible?.(windowId) ?? true
   );
-  // Editor, Viewer, Terminal and Folders: windows and tabs of one app.
-  const appActions: [string, WindowAction][] | null =
-    appId && !isSingleWindowApp(appId) && APP_MODULES.some((m) => (m.appId ?? m.id) === appId)
-      ? [
-          [_("New Window"), "new-window"],
-          [_("New Tab"), "new-tab"],
-          [_("Close Tab"), "close-tab"],
-          ...(appId === "terminal" ? [] : ([[_("Reopen Closed Tab"), "reopen-tab"]] as [string, WindowAction][])),
-          [_("Quit"), "quit"],
-          [_("Force Quit…"), "force-quit"],
-        ]
-      : null;
+  // Its windows and tabs are in the File menu; a frozen app has no menu left.
+  const canForceQuit =
+    Boolean(appId) && !isSingleWindowApp(appId!) && APP_MODULES.some((m) => (m.appId ?? m.id) === appId);
   const run = (fn: () => void) => () => {
     fn();
     onSelect?.();
@@ -248,23 +238,17 @@ export function WindowMenuItems({
         ),
       )}
       <DropdownMenuSeparator />
-      {appActions && (
-        <>
-          {appActions.map(([label, action]) => (
-            <DropdownMenuItem
-              key={action}
-              onClick={run(() => emitShellEvent("piloti:module-window-action", { instance: "", action }))}
-            >
-              {label}
-              <DropdownMenuShortcut>{windowShortcutLabel(action, appId === "terminal")}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-        </>
-      )}
       <DropdownMenuItem onClick={run(() => closeWindow(windowId))}>
         {_("Close")}
       </DropdownMenuItem>
+      {canForceQuit && (
+        <DropdownMenuItem
+          onClick={run(() => emitShellEvent("piloti:module-window-action", { instance: "", action: "force-quit" }))}
+        >
+          {_("Force Quit…")}
+          <DropdownMenuShortcut>{windowShortcutLabel("force-quit", appId === "terminal")}</DropdownMenuShortcut>
+        </DropdownMenuItem>
+      )}
     </>
   );
 }

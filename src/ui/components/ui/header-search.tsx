@@ -3,7 +3,12 @@ import { SearchIcon, XIcon } from "lucide-react"
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 
 import { _ } from "@/core/util/i18n"
+import { HeaderButton } from "@/ui/components/elements/header-bar"
 import { cn } from "@/core/util/utils"
+
+function SearchSymbol({ className }: { className?: string }) {
+  return <SymbolicIcon name="system-search" fallback={SearchIcon} className={className} />
+}
 
 /**
  * The headerbar search: a magnifying-glass toggle that reveals a search field
@@ -106,22 +111,14 @@ export function HeaderSearch({
         </div>
       )}
       {showToggle && (
-        <button
-          type="button"
-          aria-label={_("Search")}
-          data-slot="header-search-toggle"
+        <HeaderButton
+          icon={SearchSymbol}
+          label={_("Search")}
           title={`${_("Search")} (Ctrl+F)`}
+          data-slot="header-search-toggle"
           aria-pressed={open}
           onClick={toggle}
-          className={cn(
-            "flex size-ui-toolbar shrink-0 items-center justify-center rounded-ui-control transition-colors",
-            open
-              ? "bg-black/10 text-ui-label dark:bg-white/15"
-              : "text-ui-label-secondary hover-fill:bg-black/8 hover-fill:text-ui-label dark:hover-fill:bg-white/10"
-          )}
-        >
-          <SymbolicIcon name="system-search" fallback={SearchIcon} className="size-4" />
-        </button>
+        />
       )}
     </div>
   )
