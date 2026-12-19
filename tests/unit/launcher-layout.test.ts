@@ -35,7 +35,7 @@ describe("launcher layout", () => {
   });
 
   it("computes list room down to the bottom margin with a minimum floor", () => {
-    expect(computeLauncherListRoom(90, 800)).toBe(686);
+    expect(computeLauncherListRoom(90, 800)).toBe(704);
     expect(computeLauncherListRoom(700, 800)).toBe(MIN_LIST_HEIGHT);
   });
 
@@ -66,5 +66,17 @@ describe("launcher layout", () => {
     });
     expect(snapped).toEqual({ x: 0, y: 0 });
   });
-});
 
+  test("near an edge, only a release snaps: a size change leaves the launcher where it is", () => {
+    const params = {
+      baseRect: { left: 1122, top: 36, width: 312, height: 388 },
+      desiredX: -400,
+      desiredY: 450,
+      viewportWidth: 1440,
+      viewportHeight: 900,
+      menuBarHeight: 30,
+    };
+    expect(computeLauncherOffset({ ...params, phase: "clamp" })).toEqual({ x: -400, y: 450 });
+    expect(computeLauncherOffset({ ...params, phase: "settle" })).toEqual({ x: -400, y: 470 });
+  });
+});

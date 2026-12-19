@@ -1,4 +1,5 @@
 import {
+  FLOATING_EDGE_MARGIN,
   floatingBounds,
   floatingDragPosition,
   settleFloatingPosition,
@@ -6,7 +7,7 @@ import {
 
 export const MIN_LIST_HEIGHT = 180;
 export const DEFAULT_LIST_HEIGHT = 360;
-export const LIST_BOTTOM_MARGIN = 24;
+export const LIST_BOTTOM_MARGIN = FLOATING_EDGE_MARGIN;
 export const MAGNETIC_SNAP_PX = 10;
 
 export interface LauncherOffset {
@@ -76,9 +77,11 @@ export function computeResizedListHeight(
 }
 
 /**
- * Computes the next launcher `translate` offset for either `"drag"` (with edge
- * snap + rubber-band resistance) or `"settle"` (clamped inside viewport bounds,
- * with magnetic snap back to `{ x: 0, y: 0 }`).
+ * Computes the next launcher `translate` offset: `"drag"` (edge snap and
+ * rubber-band resistance), `"settle"` for a release (inside the viewport, with
+ * a magnetic snap back to `{ x: 0, y: 0 }`), or `"clamp"` when only its size or
+ * the screen changed (inside the viewport, and nothing else: a snap there
+ * would move a launcher nobody is dragging).
  */
 export function computeLauncherOffset(params: {
   baseRect: LauncherRect;
@@ -87,7 +90,7 @@ export function computeLauncherOffset(params: {
   viewportWidth: number;
   viewportHeight: number;
   menuBarHeight: number;
-  phase: "drag" | "settle";
+  phase: "drag" | "settle" | "clamp";
 }): LauncherOffset {
   const {
     baseRect,
@@ -114,7 +117,7 @@ export function computeLauncherOffset(params: {
   const placed =
     phase === "drag"
       ? floatingDragPosition(rect, bounds)
-      : settleFloatingPosition(rect, bounds);
+      : settleFloatingPosition(rect, bounds, phase === "clamp" ? 0 : undefined);
 
   let nextX = Math.round(placed.x - baseRect.left);
   let nextY = Math.round(placed.y - baseRect.top);
