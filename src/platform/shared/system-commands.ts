@@ -11,7 +11,7 @@ import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
 import { baseName } from "@/core/ports/vfs";
 import { MIN_CONTENT_QUERY, walkSearch, type FileHit } from "@/core/files/file-search";
-import { parseX11WindowMenuProps, type X11WindowMenuInfo } from "@/core/xdg/xdg-app-menu";
+import { parseX11WindowMenuProps, type X11WindowMenuInfo } from "@/core/xdg/xdg-x11-window-menu";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
