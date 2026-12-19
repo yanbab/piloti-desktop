@@ -33,6 +33,15 @@ describe("window-bounds", () => {
     });
   });
 
+  test("a window put back where it was does not move, whatever the top margin", () => {
+    const put = (y: number) =>
+      clampWindowBounds({ x: 275, y }, { width: 890, height: 550 }, 1440, 900, { topMargin: 8, bottomInset: 80 }).position.y;
+    expect(put(168)).toBe(168);
+    expect(put(put(168))).toBe(168);
+    expect(put(0)).toBe(8);
+    expect(put(800)).toBe(240);
+  });
+
   test("shrinks oversized windows to fit smaller screens even below nominal minSize", () => {
     expect(
       clampWindowBounds(

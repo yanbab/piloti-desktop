@@ -88,7 +88,8 @@ export function clampWindowBounds(
   return {
     position: {
       x: Math.max(0, Math.min(maxX, rawX)),
-      y: topMargin + Math.max(0, Math.min(maxY, rawY)),
+      // A minimum, not an offset: a window put back where it was must not move.
+      y: Math.max(topMargin, Math.min(topMargin + maxY, rawY)),
     },
     size: { width, height },
   };
