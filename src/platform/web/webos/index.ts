@@ -8,7 +8,7 @@ import { WEBOS_SYSNAME } from "@/core/ports/os";
 import { parseSystemSample } from "@/core/system/system-stats";
 import { demoProc } from "@/platform/web/webos/proc";
 import { createSystemCommands } from "@/platform/web/webos/commands/system";
-export { createBin, inBin, WEBOS_COMMAND_NAMES } from "@/platform/web/webos/bin";
+export { BIN_DIR, binScripts, inBin, WEBOS_COMMAND_NAMES } from "@/platform/web/webos/bin";
 export { createFileCommands } from "@/platform/web/webos/commands/files";
 
 export const WEBOS_RELEASE = "0.1";

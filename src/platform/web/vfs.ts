@@ -7,7 +7,7 @@ import type { Domicile } from "@domicile-desktop/sdk/desktop/desktop";
 import { getVfsImageThumbnailUrl } from "@/core/files/vfs-media";
 import { WEB_VFS_TRASH, type WebVfsEntry } from "@/core/files/vfs-paths";
 import { demoProc } from "@/platform/web/webos/proc";
-import { createBin, inBin } from "@/platform/web/webos";
+import { BIN_DIR } from "@/platform/web/webos";
 import {
   copyVfsEntry,
   createVfsSymlink,
@@ -30,8 +30,9 @@ import { baseName, createPathQueue, joinPath, parentPath, VfsError, type Vfs } f
 
 const inProc = (path: string) => path === "/proc" || path.startsWith("/proc/") || path.startsWith("/sys/block/zram0/");
 
+/** `/usr/bin` holds the demo's commands, as scripts one may edit. */
 const inBrowserVfs = (path: string) =>
-  [VFS_HOME, "/media/user"].some((root) => path === root || path.startsWith(`${root}/`));
+  [VFS_HOME, "/media/user", BIN_DIR].some((root) => path === root || path.startsWith(`${root}/`));
 
 /** The entry a path leads to, through symlinks. */
 function resolve(path: string, hops = 0): WebVfsEntry | undefined {
@@ -94,16 +95,10 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
   const { files } = domicile;
   const queue = createPathQueue();
   const proc = demoProc();
-  const bin = createBin();
   const ok = <T,>(call: Promise<{ match<R>(on: { Ok: (v: T) => R; Err: () => R }): R }>) =>
     call.then((result) => result.match<T | null>({ Ok: (v) => v, Err: () => null }));
 
   const stat: Vfs["stat"] = async (path) => {
-    if (inBin(path)) {
-      const kind = bin.list(path) ? ("directory" as const) : ("file" as const);
-      const exists = kind === "directory" || bin.read(path) !== null;
-      return exists ? { name: baseName(path), path, kind, size: 0, modifiedMs: 0, realPath: path } : null;
-    }
     if (inProc(path)) {
       const kind = proc.list(path) ? ("directory" as const) : ("file" as const);
       // Sizes are 0, as on Linux; only listings tell which files exist.
@@ -152,7 +147,6 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
 
   return {
     readText: async (path) => {
-      if (inBin(path)) return bin.read(path);
       if (inProc(path)) return proc.read(path);
       if (!inBrowserVfs(path)) return ok(files.readText(path));
       const content = readContent(path);
@@ -169,10 +163,6 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       return null;
     },
     async read(path) {
-      if (inBin(path)) {
-        const text = bin.read(path);
-        return text === null ? null : toBytes(text);
-      }
       if (inProc(path)) {
         const text = proc.read(path);
         return text === null ? null : toBytes(text);
@@ -190,7 +180,6 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
       }),
     stat,
     async list(dir) {
-      if (inBin(dir)) return bin.list(dir)?.map((e) => ({ ...e, path: joinPath(dir, e.name) })) ?? null;
       if (inProc(dir)) return proc.list(dir)?.map((e) => ({ ...e, path: joinPath(dir, e.name) })) ?? null;
       if (!inBrowserVfs(dir)) {
         const entries = await ok(files.readDir(dir));
@@ -202,6 +191,9 @@ export function createWebVfs(domicile: Pick<Domicile, "files">): Vfs {
         }));
         if (dir === "/" && !mapped.some((e) => e.name === "proc")) {
           mapped.push({ name: "proc", path: "/proc", kind: "directory" });
+        }
+        if (dir === parentPath(BIN_DIR) && !mapped.some((e) => e.path === BIN_DIR)) {
+          mapped.push({ name: baseName(BIN_DIR), path: BIN_DIR, kind: "directory" });
         }
         return mapped;
       }

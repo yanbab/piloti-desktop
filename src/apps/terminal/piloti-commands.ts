@@ -76,7 +76,7 @@ function lsDate(ms?: number): string {
   return `${MONTHS[date.getMonth()]} ${String(date.getDate()).padStart(2)} ${last}`;
 }
 
-function parseFlags(command: string, args: string[], allowed: string) {
+export function parseFlags(command: string, args: string[], allowed: string) {
   const flags = new Set<string>();
   const rest: string[] = [];
   let done = false;

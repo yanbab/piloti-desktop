@@ -9,6 +9,8 @@ import {
 import type { KeyValueStorage } from "@/core/ports/vfs-persistence";
 import { DEFAULT_MIMEAPPS_INI } from "@/core/xdg/xdg-mimeapps";
 import { DATA_DIRS, DATA_FILES } from "./data-files";
+import { BIN_DIR, binScripts } from "./webos/bin";
+import { WEBOS_RELEASE } from "./webos";
 
 // What the browser demo starts with (and tops up on every load). Native never uses this.
 // The shipped files spell the home folder `/home/user`. Read when needed:
@@ -39,6 +41,67 @@ function shippedDefaults() {
   };
 }
 
+/** The stock copy of a `/usr/bin` script: kept up to date until edited. */
+const STOCK_KEY = "piloti::stock";
+const MODE_KEY = "piloti::mode";
+
+function fingerprint(text: string): string {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i += 1) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
+function binEntry(name: string, content: string, now: number): WebVfsEntry {
+  const path = `${BIN_DIR}/${name}`;
+  return {
+    id: path,
+    name,
+    kind: "file",
+    path,
+    parentPath: BIN_DIR,
+    content,
+    metadata: { [STOCK_KEY]: fingerprint(content), [MODE_KEY]: 0o755 },
+    updatedAt: now,
+  };
+}
+
+const binDirEntry = (now: number): WebVfsEntry => ({
+  id: BIN_DIR,
+  name: basename(BIN_DIR),
+  kind: "directory",
+  path: BIN_DIR,
+  parentPath: dirname(BIN_DIR),
+  updatedAt: now,
+});
+
+/**
+ * Adds the stock scripts missing from `/usr/bin` (a deleted one comes back),
+ * and updates those not edited since. True if `entries` changed.
+ */
+export function topUpBin(entries: WebVfsEntry[], now = Date.now()): boolean {
+  let changed = false;
+  if (!entries.some((e) => e.path === BIN_DIR)) {
+    entries.push(binDirEntry(now));
+    changed = true;
+  }
+  for (const [name, content] of Object.entries(binScripts(WEBOS_RELEASE))) {
+    const existing = entries.find((e) => e.path === `${BIN_DIR}/${name}`);
+    if (!existing) {
+      entries.push(binEntry(name, content, now));
+      changed = true;
+    } else if (
+      existing.kind === "file" &&
+      existing.content !== content &&
+      existing.content !== undefined &&
+      existing.metadata?.[STOCK_KEY] === fingerprint(existing.content)
+    ) {
+      Object.assign(existing, binEntry(name, content, now));
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function createInitialVfs(): WebVfsEntry[] {
   const defaults = shippedDefaults();
   const now = Date.now();
@@ -63,6 +126,7 @@ export function createInitialVfs(): WebVfsEntry[] {
     });
   }
 
+  topUpBin(entries, now);
   return entries;
 }
 
@@ -76,8 +140,8 @@ export function topUpDefaults(
   kv: KeyValueStorage | null,
 ): boolean {
   const defaults = shippedDefaults();
-  let addedDefaults = false;
   const now = Date.now();
+  let addedDefaults = topUpBin(entries, now);
   if (!entries.some((e) => e.path === `${VFS_HOME}/.config/mimeapps.list`)) {
     if (!entries.some((e) => e.path === `${VFS_HOME}/.config`)) {
       entries.push({

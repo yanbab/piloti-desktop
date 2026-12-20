@@ -42,7 +42,9 @@ points: they pick the platform and mount the shell or the greeter.
 
 **The demo's virtual OS** (piloti-webos: `/proc`, `/usr/bin`, commands) is in `platform/web/webos/`,
 which only the web engine imports (tested), behind `OsPort` (`core/ports/os.ts`). Decided: on Linux
-the real programs win. Not there yet: the Terminal still has its own JavaScript `ls`, `rm`, `top`… on
+the real programs win. In the demo `/usr/bin` is in the browser VFS, seeded with piloti-shell
+scripts (`webos/bin.ts`) that the Terminal runs for its file commands (`apps/terminal/piloti-bin.ts`).
+Not there yet: the Terminal still has its own JavaScript `ls`, `rm`, `top`… on
 both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windows`, `trash`…), and
 `platform/shared/demo-processes.ts` should move to `webos/`.
 

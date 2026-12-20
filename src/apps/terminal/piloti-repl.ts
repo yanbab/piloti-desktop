@@ -54,7 +54,7 @@ const NEEDS_EVAL = "Loops, blocks and scripts need eval, which this shell's secu
 const BLOCK_STATEMENT = /^\s*(for|while|do|if|switch|try|function|class|async\s+function)\b/;
 
 /** False where the content security policy blocks `eval`. */
-const canEval = (() => {
+export const canEval = (() => {
   let known: boolean | undefined;
   return () => {
     if (known === undefined) {
@@ -351,7 +351,7 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
    * Where `eval` is blocked a script runs line by line: commands, `const x = …`,
    * and `for (const x of …) {`, `while (…) {`, `if (…) {` … `} else {` blocks.
    */
-  const runScriptLines = async (source: string, name: string, keepGoing: boolean) => {
+  const runScriptLines = async (source: string, name: string, keepGoing: boolean, locals: Record<string, unknown>) => {
     type Node = { line: string; at: number; body?: Node[]; other?: Node[] };
     const lines = source.split("\n").map((raw, i) => ({ text: raw.trim(), at: i + 1 }));
     let index = 0;
@@ -380,7 +380,7 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
     };
     const { nodes } = parse(false);
     const saved = extra;
-    extra = {};
+    extra = { ...locals };
     const evaluate = (code: string) => evaluateLine(code, names());
     let count = 0;
     const tick = async () => {
@@ -431,13 +431,20 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
   /**
    * Runs a script as one program: JavaScript in which a line may be a command.
    * `#` starts a comment line. With `keepGoing`, a failed command does not end it.
+   * The script sees its words as `args`, and `locals`; it resolves with what the
+   * script returns (where `eval` works).
    */
-  const runScript = async (source: string, name: string, { keepGoing = false } = {}) => {
+  const runScript = async (
+    source: string,
+    name: string,
+    { keepGoing = false, args = [], locals = {} }: { keepGoing?: boolean; args?: unknown[]; locals?: Record<string, unknown> } = {},
+  ): Promise<unknown> => {
     if (depth >= 8) throw new Error(`${name}: scripts nested too deep`);
     depth += 1;
+    const given = { ...locals, args };
     if (lineScripts || !canEval()) {
       try {
-        return await runScriptLines(source, name, keepGoing);
+        return await runScriptLines(source, name, keepGoing, given);
       } finally {
         depth -= 1;
       }
@@ -469,9 +476,9 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
             .filter((w) => w.kind === "js")
             .map((w) => w.text),
       });
-      const inScope: Record<string, unknown> = names();
+      const inScope: Record<string, unknown> = { ...names(), ...given };
       const keys = Object.keys(inScope).filter((name) => name !== "export");
-      await new AsyncFunction(...keys, "__sh", guardLoops(body))(...keys.map((k) => inScope[k]), sh);
+      return await new AsyncFunction(...keys, "__sh", guardLoops(body))(...keys.map((k) => inScope[k]), sh);
     } catch (caught) {
       const error = caught instanceof EvalError ? new Error(NEEDS_EVAL) : caught;
       // A nested script passes it on, so the one that ran it stops too.

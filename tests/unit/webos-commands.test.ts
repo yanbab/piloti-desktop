@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Vfs } from "@/core/ports/vfs";
-import { createWebOs, createFileCommands, createBin, WEBOS_COMMAND_NAMES } from "@/platform/web/webos";
+import { createWebOs, createFileCommands, binScripts, WEBOS_COMMAND_NAMES } from "@/platform/web/webos";
 
 /** Folders are `null`, files their text. */
 function fakeVfs(files: Map<string, string | null>): Vfs {
@@ -93,10 +93,7 @@ describe("piloti-webos identity and /usr/bin", () => {
     expect((await run("which", "nope")).code).toBe(1);
   });
 
-  test("/usr/bin lists every registered command", () => {
-    const bin = createBin();
-    expect(bin.list("/usr/bin")?.map((e) => e.name)).toEqual([...WEBOS_COMMAND_NAMES].sort());
-    expect(bin.read("/usr/bin/ls")).toContain("built-in command: ls");
-    expect(bin.read("/usr/bin/nope")).toBeNull();
+  test("/usr/bin has a script for every registered command", () => {
+    expect(Object.keys(binScripts("0.1")).sort()).toEqual([...WEBOS_COMMAND_NAMES].sort());
   });
 });

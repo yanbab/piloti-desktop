@@ -32,7 +32,8 @@ import {
   stepTerminalMatch,
   type TerminalSearchMatch,
 } from "@/apps/terminal/terminal-utils";
-import { createRepl } from "@/apps/terminal/piloti-repl";
+import { createRepl, formatValue } from "@/apps/terminal/piloti-repl";
+import { createBinCommands, scriptLocals } from "@/apps/terminal/piloti-bin";
 import { createShellCommands, SHELL_COMMAND_HELP } from "@/apps/terminal/piloti-commands";
 import type { TerminalHost } from "@/apps/terminal/host";
 import { complete } from "@/apps/terminal/piloti-completion";
@@ -314,14 +315,42 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   resolveRef.current = shellCommands.resolve;
   const [programIndex] = React.useState(() => (bashAvailable ? createProgramIndex(system) : null));
   const replRef = React.useRef<ReturnType<typeof createRepl> | null>(null);
+  // Without programs (the demo), `/usr/bin` holds the commands as scripts.
+  /** What a script has in reach besides the shell's names (`help` lists them). */
+  const scriptNames = React.useCallback(
+    () =>
+      bashAvailable
+        ? {}
+        : scriptLocals({
+            builtin: shellCommands.commands,
+            vfs: appHost.current.vfs,
+            resolve: shellCommands.resolve,
+            columns: () => termRef.current?.cols ?? 80,
+          }),
+    [bashAvailable, shellCommands],
+  );
+  const [bin] = React.useState(() =>
+    bashAvailable
+      ? null
+      : createBinCommands({
+          vfs: () => appHost.current.vfs,
+          resolve: (path) => shellCommands.resolve(path),
+          run: async (source, name, args) => {
+            const repl = replRef.current;
+            if (!repl) throw new Error(`${name}: the shell is not ready`);
+            return repl.runScript(source, name, { args, locals: scriptNames() });
+          },
+        }),
+  );
+  const fileCommands = React.useMemo(() => (bin ? bin.wrap(shellCommands.commands) : shellCommands.commands), [bin, shellCommands]);
   const scope = React.useCallback(
     () => ({
-      ...shellCommands.commands,
+      ...fileCommands,
       clear: () => termRef.current?.clear(),
-      source: async (path: string) => {
+      source: async (path: string, ...args: unknown[]) => {
         const text = await vfs.readText(shellCommands.resolve(String(path)));
         if (text === null) throw new Error(`source: ${path}: no such file`);
-        await replRef.current?.runScript(text, String(path));
+        return replRef.current?.runScript(text, String(path), { args, locals: scriptNames() });
       },
       about: async () => formatAbout(await host.computerInfo(), PILOTI_VERSION),
       top: async () => {
@@ -377,7 +406,16 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           "Other names run programs of $PATH. Tab completes. Arrays of objects print as tables.",
           "",
           SHELL_COMMAND_HELP,
-          "source file        run a script, line by line (or ./file.psh)",
+          "source file [arg]  run a script, line by line (or ./file.psh); it gets args",
+          ...(bin
+            ? [
+                "",
+                "Commands are scripts in /usr/bin (ls, cat, echo…): read or edit them, add your own.",
+                "A script gets args and prints what it returns; also vfs, resolve(path),",
+                "getopt(args, 'al'), table(rows, paint?), ansi(code, text), builtin.ls(…).",
+                "A deleted one comes back on the next start; builtin.<name> is the original.",
+              ]
+            : []),
           "top                processes, busiest first (q quits)",
           "clear              clear the screen",
           "",
@@ -395,7 +433,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           "piloti             Domicile's desktop plus vfs, desktop, settings, plugins",
         ].join("\n"),
     }),
-    [host, system, vfs, shellCommands, bashAvailable],
+    [host, system, vfs, shellCommands, fileCommands, bin, scriptNames, bashAvailable],
   );
   // The prompt takes the accent color (24-bit).
   const custom = settings.customAccentHex?.trim() ?? "";
@@ -404,6 +442,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     : (ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hex ?? "#3584e4");
   const accentRef = React.useRef(accent);
   accentRef.current = accent;
+  const scriptNamesRef = React.useRef(scriptNames);
+  scriptNamesRef.current = scriptNames;
   const scopeRef = React.useRef(scope);
   scopeRef.current = scope;
 
@@ -602,11 +642,16 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         complete: (text) =>
           complete(text, {
             scope: scopeRef.current(),
-            programs: async () => [...shellCommands.aliases.keys(), ...(programIndex ? await programIndex.all() : [])],
+            programs: async () => [
+              ...shellCommands.aliases.keys(),
+              ...(programIndex ? await programIndex.all() : bin ? await bin.names() : []),
+            ],
             vfs,
             resolve: shellCommands.resolve,
           }),
-        programs: programIndex
+        programs: bin
+          ? bin.programs
+          : programIndex
           ? {
               has: async (name) => {
                 if (!name.includes("/")) return programIndex.has(name);
@@ -651,7 +696,8 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         if (initial.run) {
           const script = await vfs.readText(initial.run);
           if (script === null) throw new Error(`${initial.run}: no such file`);
-          await repl.runScript(script, initial.run.slice(initial.run.lastIndexOf("/") + 1));
+          const out = formatValue(await repl.runScript(script, initial.run.slice(initial.run.lastIndexOf("/") + 1), { locals: scriptNamesRef.current() }), term.cols);
+          if (out) term.write(`${out.replace(/\r?\n/g, "\r\n")}\r\n`);
         }
       });
     } else if (mode === RUN) {

@@ -199,6 +199,15 @@ The Terminal's JavaScript mode; `help` lists its functions, Tab completes. A lin
   result; JavaScript lines do not (use `echo`). To keep a result, call it:
   `const text = await cat('a.txt')`. `#` starts a comment. The first error ends the script, a
   program's exit code does not.
+- **Commands as files (demo only).** `/usr/bin` holds `ls`, `cat`, `echo`, `pwd`, `touch`, `mkdir`,
+  `rmdir`, `uname`, `which` (and `cp`, `mv`, `ln`, `rm`, which call the built-in) as scripts one can
+  read and edit; `ls` runs `/usr/bin/ls`, and any new file there is a command. A file runs only if its
+  first line is `#!/usr/bin/env piloti-shell`; without one, the built-in answers. `cd`, `alias`,
+  `unalias`, `export` and `unset` stay built-in. A script gets `args`, `vfs`, `resolve(path)`,
+  `getopt(args, "al")` (`{ flags, rest }`), `table(rows, paint?)`, `ansi(code, text)` and `builtin`
+  (the original commands), and prints what it `return`s (`source file arg…` passes `args` too).
+  Stock scripts not edited are updated with the demo; a deleted one comes back on the next load. On
+  Linux `/usr/bin` is the system's: never read as scripts.
 - Loops pause every 50 ms so they cannot freeze the desktop (Ctrl+C stops them); one in a function
   that is not `async` is stopped after 5 s.
 - Opening an executable file from Folders runs it in a Terminal
