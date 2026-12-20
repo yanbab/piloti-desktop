@@ -1089,6 +1089,10 @@ export function useWindowsValue(
     closeBrowserTab,
     reopenClosedBrowserTab,
     quitApp,
+    selectBrowserTab,
+    detachBrowserTab,
+    moveBrowserTab,
+    windowsRef: combinedWindowsRef,
     setLauncherOpen,
     setControlPanelOpen,
   });

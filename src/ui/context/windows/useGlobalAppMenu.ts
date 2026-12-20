@@ -13,6 +13,7 @@ import { APP_MODULES } from "@/core/data/app-modules";
 import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
 import type { WindowAction } from "@/core/apps/module-channel";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
+import { mergeableWindows, tabToShow } from "@/core/windows/browser-tabs";
 
 export interface UseGlobalAppMenuParams {
   focusedWindow: DesktopWindowInstance | undefined;
@@ -33,6 +34,11 @@ export interface UseGlobalAppMenuParams {
   reopenClosedBrowserTab?: (windowId: string) => boolean;
   /** Every window of the app closes. */
   quitApp?: (appId: string) => void;
+  selectBrowserTab?: (windowId: string, tabId: string) => void;
+  detachBrowserTab?: (windowId: string, tabId: string) => string | undefined;
+  moveBrowserTab?: (fromWindowId: string, tabId: string, toWindowId: string, index: number) => void;
+  /** All windows, read when a menu entry runs (Merge All Windows). */
+  windowsRef?: React.RefObject<readonly DesktopWindowInstance[]>;
   setLauncherOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setControlPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -52,6 +58,10 @@ export function useGlobalAppMenu({
   closeBrowserTab,
   reopenClosedBrowserTab,
   quitApp,
+  selectBrowserTab,
+  detachBrowserTab,
+  moveBrowserTab,
+  windowsRef,
   setLauncherOpen,
   setControlPanelOpen,
 }: UseGlobalAppMenuParams) {
@@ -245,6 +255,26 @@ export function useGlobalAppMenu({
         }
       } else if (actionId === "app:reopen-tab" && focusedWindow) {
         reopenClosedBrowserTab?.(focusedWindow.id);
+      } else if (actionId.startsWith("tab:") && focusedWindow?.browserWindowId) {
+        const ids = (focusedWindow.browserTabs ?? []).map((t) => t.id);
+        const active = focusedWindow.browserWindowId;
+        const step = actionId.slice("tab:".length);
+        if (step === "move-to-new-window") {
+          if (ids.length > 1) detachBrowserTab?.(focusedWindow.id, active);
+        } else {
+          const target = tabToShow(ids, active, step === "next" || step === "previous" ? step : Number(step));
+          if (target) selectBrowserTab?.(focusedWindow.id, target);
+        }
+      } else if (actionId === "window:merge-all" && focusedWindow) {
+        const into = focusedWindow.id;
+        const active = focusedWindow.browserWindowId;
+        let at = focusedWindow.browserTabs?.length ?? 1;
+        for (const other of mergeableWindows(windowsRef?.current ?? [], focusedWindow)) {
+          const tabs = other.browserTabs?.map((t) => t.id) ?? (other.browserWindowId ? [other.browserWindowId] : []);
+          for (const tab of tabs) moveBrowserTab?.(other.id, tab, into, at++);
+        }
+        // The tab that was showing stays in front.
+        if (active) selectBrowserTab?.(into, active);
       } else if (actionId === "app:quit" && focusedWindow) {
         quitApp?.(focusedWindow.appId);
       } else if (actionId === "app:force-quit" && focusedWindow) {
@@ -319,6 +349,10 @@ export function useGlobalAppMenu({
       launchApp,
       openModuleTab,
       quitApp,
+      selectBrowserTab,
+      detachBrowserTab,
+      moveBrowserTab,
+      windowsRef,
       reopenClosedBrowserTab,
       setControlPanelOpen,
       setLauncherOpen,
@@ -340,6 +374,10 @@ export function useGlobalAppMenu({
       else if (action === "close-tab") handleRef.current("app:close-tab");
       else if (action === "quit") handleRef.current("app:quit");
       else if (action === "force-quit") handleRef.current("app:force-quit");
+      else if (action === "next-tab" || action === "previous-tab") {
+        handleRef.current(`tab:${action.slice(0, -"-tab".length)}`);
+      } else if (action === "last-tab") handleRef.current("tab:-1");
+      else if (action?.startsWith("tab-")) handleRef.current(`tab:${Number(action.slice(4)) - 1}`);
       // The double-clicked window is the focused one.
       else if (action === "zoom") handleRef.current("window:zoom");
     };

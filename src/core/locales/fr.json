@@ -1911,5 +1911,8 @@
   "Take Screenshot": "Prendre une capture d'écran",
   "Empty file": "Fichier vide",
   "Path": "Chemin",
-  "Click to copy": "Cliquer pour copier"
+  "Click to copy": "Cliquer pour copier",
+  "Show Previous Tab": "Afficher l’onglet précédent",
+  "Show Next Tab": "Afficher l’onglet suivant",
+  "Merge All Windows": "Fusionner toutes les fenêtres"
 }

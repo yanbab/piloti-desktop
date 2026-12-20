@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   closedTabsFrom,
+  mergeableWindows,
+  tabToShow,
   detachedTabPlacement,
   mruAfterTabMove,
   placementsAfterTabMove,
@@ -73,5 +75,26 @@ describe("a tab moved to another window", () => {
     const move = { fromWindowId: "x", toWindowId: "y" };
     expect(mruAfterTabMove(["x", "z", "y"], { ...move, fromEmptied: true })).toEqual(["y", "z"]);
     expect(mruAfterTabMove(["x", "z", "y"], { ...move, fromEmptied: false })).toEqual(["y", "x", "z"]);
+  });
+});
+
+describe("Window menu tab entries", () => {
+  test("next and previous wrap, a place past the end stays", () => {
+    const ids = ["a", "b", "c"];
+    expect(tabToShow(ids, "c", "next")).toBe("a");
+    expect(tabToShow(ids, "a", "previous")).toBe("c");
+    expect(tabToShow(ids, "a", 1)).toBe("b");
+    expect(tabToShow(ids, "a", -1)).toBe("c");
+    expect(tabToShow(ids, "a", 5)).toBeNull();
+    expect(tabToShow(ids, "b", 1)).toBeNull();
+    expect(tabToShow(["a"], "a", "next")).toBeNull();
+  });
+
+  test("Merge All Windows takes the app's other tabbed windows on the same workspace", () => {
+    const w = (id: string, appId: string, workspace = 0, pinned = false) => ({ id, appId, workspace, pinned });
+    const into = w("browser:1", "browser");
+    const all = [into, w("browser:2", "browser"), w("browser:3", "texts"), w("browser:4", "browser", 1), w("shell:x", "browser"), w("browser:5", "browser", 1, true)];
+    expect(mergeableWindows(all, into).map((x) => x.id)).toEqual(["browser:2", "browser:5"]);
+    expect(mergeableWindows(all, w("shell:x", "browser"))).toEqual([]);
   });
 });

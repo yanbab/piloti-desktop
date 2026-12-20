@@ -21,6 +21,46 @@ export function takeClosedTab(urls: readonly string[]): { url: string; rest: str
 }
 
 /**
+ * The tab to show after `step` (`next`, `previous`, a place from 0, or -1 for
+ * the last), from `ids` in bar order and the active one; `null` to stay.
+ */
+export function tabToShow(
+  ids: readonly string[],
+  activeId: string | undefined,
+  step: "next" | "previous" | number,
+): string | null {
+  if (ids.length < 2) return null;
+  const at = activeId ? ids.indexOf(activeId) : -1;
+  const next =
+    step === "next"
+      ? (at + 1) % ids.length
+      : step === "previous"
+        ? (at - 1 + ids.length) % ids.length
+        : step < 0
+          ? ids.length - 1
+          : step;
+  const target = ids[next];
+  return target && target !== activeId ? target : null;
+}
+
+/**
+ * The other windows of `into`'s app whose tabs Window ▸ Merge All Windows
+ * brings into it: tabbed ones (Browser, app modules), on its workspace.
+ */
+export function mergeableWindows<
+  T extends { id: string; appId: string; workspace: number; pinned?: boolean; minimized?: boolean },
+>(windows: readonly T[], into: T): T[] {
+  if (!into.id.startsWith("browser:")) return [];
+  return windows.filter(
+    (w) =>
+      w.id !== into.id &&
+      w.id.startsWith("browser:") &&
+      w.appId === into.appId &&
+      (w.workspace === into.workspace || w.pinned || into.pinned),
+  );
+}
+
+/**
  * The window a detached tab gets: its source's size, where it was dropped (or
  * a step down and right of the source), on screen, as a normal window.
  */

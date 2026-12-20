@@ -21,6 +21,7 @@ export function selectMenuBarState(wm: WindowsContextValue) {
         maximized: fw.maximized,
         alwaysOnTop: fw.alwaysOnTop,
         pinned: fw.pinned,
+        tabCount: fw.browserTabs?.length ?? (fw.browserWindowId ? 1 : 0),
         browserWindowId: fw.browserWindowId,
         browserUrl: fw.browserUrl,
         iconUrl: fw.iconUrl,

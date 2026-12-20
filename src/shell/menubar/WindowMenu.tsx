@@ -4,6 +4,8 @@ import { findMatchingWebApp } from "@/core/data/web-apps";
 import { getWindowMenuItems, subscribeWindowPresentation } from "@/core/windows/window-presentation";
 import { windowMenuItems, type WindowMenuItem } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
+import { isSingleWindowApp } from "@/core/windows/single-window-apps";
+import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
 import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
@@ -25,7 +27,12 @@ interface WindowMenuProps {
 }
 
 export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItems, model }: WindowMenuProps) {
-  const { focusWindow } = useWindowActions();
+  const { focusWindow, handleMenuAction } = useWindowActions();
+  // Tabbed windows (Browser, app modules) can be switched, split and merged.
+  const tabbed = Boolean(focusedWindowId?.startsWith("browser:")) && !isSingleWindowApp(focusedWindow?.appId);
+  const tabCount = focusedWindow?.tabCount ?? 0;
+  const canMerge = appWindows.some((w) => w.id !== focusedWindowId && w.id.startsWith("browser:"));
+  const terminal = focusedWindow?.appId === "terminal";
   const windowAction = useWindowMenuAction(focusedWindowId);
   const pluginItems = React.useSyncExternalStore(
     subscribeWindowPresentation,
@@ -61,6 +68,25 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
       <MenubarTrigger>{_("Window")}</MenubarTrigger>
       <MenubarContent>
         {items.map(renderItem)}
+        {tabbed && (
+          <>
+            <MenubarSeparator />
+            <MenubarItem disabled={tabCount < 2} onClick={() => handleMenuAction("tab:previous")}>
+              {_("Show Previous Tab")}
+              <MenuShortcutLabel shortcut={windowShortcutLabel("previous-tab", terminal) ?? ""} model={model} />
+            </MenubarItem>
+            <MenubarItem disabled={tabCount < 2} onClick={() => handleMenuAction("tab:next")}>
+              {_("Show Next Tab")}
+              <MenuShortcutLabel shortcut={windowShortcutLabel("next-tab", terminal) ?? ""} model={model} />
+            </MenubarItem>
+            <MenubarItem disabled={tabCount < 2} onClick={() => handleMenuAction("tab:move-to-new-window")}>
+              {_("Move Tab to New Window")}
+            </MenubarItem>
+            <MenubarItem disabled={!canMerge} onClick={() => handleMenuAction("window:merge-all")}>
+              {_("Merge All Windows")}
+            </MenubarItem>
+          </>
+        )}
         {focusedWindow?.browserUrl && (
           <>
             <MenubarSeparator />

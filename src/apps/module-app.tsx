@@ -189,12 +189,11 @@ export function mountModuleApp(
           });
           if (multiWindow) {
             // File ▸ New Window, New Tab, Reopen Closed Tab, Close Tab, Quit,
-            // Force Quit. A terminal keeps Ctrl+N/T/W/Q for the shell it runs:
+            // Force Quit, and the tab chords of the Window menu. A terminal keeps Ctrl+N/T/W/Q for the shell it runs:
             // it takes the Shift variants (as GNOME Terminal does).
             const terminal = options.appId === "terminal";
             addEventListener("keydown", (e) => {
-              if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-              const action = windowShortcutAction(e.key, e.shiftKey, terminal);
+              const action = windowShortcutAction(e, terminal);
               if (!action) return;
               e.preventDefault();
               module.request({ do: "window-action", action });

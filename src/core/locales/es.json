@@ -1909,5 +1909,8 @@
   "Take Screenshot": "Tomar captura de pantalla",
   "Empty file": "Archivo vacío",
   "Path": "Ruta",
-  "Click to copy": "Haz clic para copiar"
+  "Click to copy": "Haz clic para copiar",
+  "Show Previous Tab": "Mostrar pestaña anterior",
+  "Show Next Tab": "Mostrar pestaña siguiente",
+  "Merge All Windows": "Combinar todas las ventanas"
 }

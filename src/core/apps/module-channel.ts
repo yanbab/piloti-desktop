@@ -76,7 +76,26 @@ export type ModuleRequest =
    */
   | { do: "popup-opened" };
 
-export const WINDOW_ACTIONS = ["new-window", "new-tab", "reopen-tab", "close-tab", "quit", "force-quit", "zoom"] as const;
+export const WINDOW_ACTIONS = [
+  "new-window",
+  "new-tab",
+  "reopen-tab",
+  "close-tab",
+  "quit",
+  "force-quit",
+  "zoom",
+  "next-tab",
+  "previous-tab",
+  "tab-1",
+  "tab-2",
+  "tab-3",
+  "tab-4",
+  "tab-5",
+  "tab-6",
+  "tab-7",
+  "tab-8",
+  "last-tab",
+] as const;
 export type WindowAction = (typeof WINDOW_ACTIONS)[number];
 
 /**
