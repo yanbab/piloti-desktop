@@ -1921,5 +1921,12 @@
   "Show tooltips": "Afficher les info-bulles",
   "Show All Downloads": "Afficher tous les téléchargements",
   "Home Page": "Page d’accueil",
-  "More Options": "Plus d’options"
+  "More Options": "Plus d’options",
+  "Featured App": "À la une",
+  "Show Details": "Afficher les détails",
+  "Update available": "Mise à jour disponible",
+  "All apps up to date": "Toutes les applications sont à jour",
+  "Last checked:": "Dernière vérification :",
+  "Checking for updates…": "Recherche de mises à jour…",
+  "Check for Updates": "Rechercher des mises à jour"
 }

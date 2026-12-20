@@ -13,32 +13,22 @@
     padding: 1.25rem;
   }
 
-  /* appfinder-style slide: saturated tint gradient, a blurred copy of the
-     icon as ambient glow and a dark scrim so the white text stays readable.
-     The blur is on one small image that only repaints when the slide changes. */
+  /* AppFinder's slide: the icon, blown up, blurred and saturated, fills it
+     under a dark scrim; the tint shows only while it loads or without one.
+     The blur is on one image that repaints only when the slide changes. */
   .piloti-apps-featured {
     position: relative;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 13.5rem;
-    min-height: 13.5rem;
+    align-items: center;
+    height: 11rem;
+    min-height: 11rem;
     flex-shrink: 0;
     overflow: hidden;
-    margin-bottom: 0.25rem;
-    padding: 1.5rem 1.25rem;
-    border-radius: var(--ui-radius-box);
-    border: 1px solid var(--ui-separator);
+    padding: 1.25rem 1.5rem;
+    border-radius: calc(var(--ui-radius-box) * 1.5);
     color: #fff;
     background-color: var(--apps-banner-tint, var(--ui-accent));
-    background-image:
-      linear-gradient(135deg, rgb(0 0 0 / 0.12) 0%, rgb(0 0 0 / 0.38) 55%, rgb(0 0 0 / 0.6) 100%),
-      radial-gradient(
-        80% 140% at 15% 0%,
-        color-mix(in srgb, var(--apps-banner-tint, var(--ui-accent)) 70%, white) 0%,
-        transparent 70%
-      );
-    transition: background-color 400ms var(--fx-ease-settle);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
   }
 
   .piloti-apps-featured-backdrop {
@@ -51,54 +41,61 @@
   .piloti-apps-featured-glow {
     position: absolute;
     top: 50%;
-    left: 22%;
-    width: 12rem;
-    height: 12rem;
-    transform: translate(-50%, -50%) scale(2.6);
-    filter: blur(32px) saturate(220%) brightness(0.85);
-    opacity: 0.75;
+    left: 50%;
+    width: 140%;
+    height: 140%;
+    object-fit: cover;
+    transform: translate(-50%, -50%) scale(3.5);
+    filter: blur(48px) saturate(240%) brightness(0.8);
+    opacity: 0.9;
+  }
+  .piloti-apps-featured-scrim {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(to bottom right, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.55));
   }
   @keyframes piloti-apps-featured-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
 
-  .piloti-apps-featured-row {
+  .piloti-apps-featured-hero {
     position: relative;
     z-index: 1;
     display: flex;
+    min-width: 0;
+    flex: 1 1 0%;
     align-items: center;
-    gap: 0.75rem;
+    gap: 1.25rem;
+    outline: none;
+    animation: piloti-apps-featured-in 500ms var(--fx-ease-settle) both;
   }
 
-  .piloti-apps-featured-nav {
+  .piloti-apps-featured-icon {
+    width: 6rem;
+    height: 6rem;
+    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.3));
+  }
+
+  .piloti-apps-featured-eyebrow {
     display: flex;
-    width: 2rem;
-    height: 2rem;
-    flex-shrink: 0;
     align-items: center;
-    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    font-size: var(--ui-font-caption);
+    font-weight: var(--piloti-font-weight-semibold, 600);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.75);
+  }
+  .piloti-apps-featured-chip {
+    padding: 0.0625rem 0.5rem;
     border-radius: 9999px;
     background-color: rgb(255 255 255 / 0.18);
     color: #fff;
-    opacity: 0;
-    transition: opacity 150ms var(--fx-ease-standard), background-color 150ms var(--fx-ease-standard);
-  }
-  .piloti-apps-featured:hover .piloti-apps-featured-nav,
-  .piloti-apps-featured-nav:focus-visible {
-    opacity: 1;
-  }
-
-  .piloti-apps-featured-hero {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 0%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    text-align: center;
-    outline: none;
+    letter-spacing: normal;
+    text-transform: none;
+    font-weight: var(--piloti-font-weight-medium, 500);
   }
 
   .piloti-apps-featured-title {
@@ -106,10 +103,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--ui-font-title);
-    font-weight: var(--piloti-font-weight-semibold, 600);
+    font-size: calc(var(--ui-font-title) * 1.25);
+    font-weight: var(--piloti-font-weight-bold, 700);
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+    margin-bottom: 0.125rem;
     color: #fff;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   }
 
   .piloti-apps-featured-subtitle {
@@ -117,30 +117,105 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    min-height: 2lh;
-    max-width: 32rem;
+    max-width: 36rem;
     font-size: var(--ui-font-body);
     color: rgb(255 255 255 / 0.85);
-    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+
+  .piloti-apps-featured-action {
+    display: flex;
+    margin-top: 0.625rem;
   }
 
   .piloti-apps-featured-dots {
+    position: absolute;
+    right: 1rem;
+    bottom: 0.875rem;
+    z-index: 2;
     display: flex;
-    justify-content: center;
+    align-items: center;
     gap: 0.375rem;
-    margin-top: 0.75rem;
+    padding: 0.3125rem 0.5rem;
+    border-radius: 9999px;
+    background-color: rgb(0 0 0 / 0.25);
   }
 
   .piloti-apps-featured-dot {
     width: 0.375rem;
     height: 0.375rem;
     border-radius: 9999px;
-    background-color: rgb(255 255 255 / 0.4);
-    transition: background-color 150ms var(--fx-ease-standard), transform 150ms var(--fx-ease-standard);
+    background-color: rgb(255 255 255 / 0.45);
+    transition: background-color 150ms var(--fx-ease-standard), width 150ms var(--fx-ease-standard);
   }
   .piloti-apps-featured-dot[data-active="true"] {
+    width: 1rem;
     background-color: #fff;
-    transform: scale(1.2);
+  }
+
+  /* Under the slide (AppFinder's hub): the updates, when they were last
+     checked, and a button to check again. */
+  .piloti-apps-news {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+  }
+  .piloti-apps-news-badge {
+    display: inline-flex;
+    max-width: 100%;
+    flex-shrink: 0;
+    max-width: 55%;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: var(--ui-radius-control);
+    font-size: var(--ui-font-body);
+    font-weight: var(--piloti-font-weight-medium, 500);
+    color: var(--ui-label-secondary);
+    background-image: linear-gradient(to right, var(--ui-fill-primary, rgb(0 0 0 / 0.06)), transparent);
+  }
+  .piloti-apps-news-badge[data-tone="accent"] {
+    color: var(--ui-label);
+    background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--ui-accent) 22%, transparent),
+      color-mix(in srgb, var(--ui-accent) 8%, transparent)
+    );
+  }
+  .piloti-apps-news-badge[data-tone="accent"]:hover {
+    background-image: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--ui-accent) 30%, transparent),
+      color-mix(in srgb, var(--ui-accent) 14%, transparent)
+    );
+  }
+  .piloti-apps-news-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--ui-label-tertiary);
+  }
+  .piloti-apps-news-badge[data-tone="accent"] .piloti-apps-news-dot {
+    background-color: var(--ui-accent);
+  }
+  .piloti-apps-news-time {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ui-font-small);
+    color: var(--ui-label-secondary);
+  }
+  .piloti-apps-news-time strong {
+    font-weight: var(--piloti-font-weight-medium, 500);
+    color: var(--ui-label);
+  }
+  .piloti-apps-news-end {
+    display: flex;
+    flex-shrink: 0;
   }
 
   .piloti-apps-icon-box {
@@ -494,6 +569,23 @@
     background-color: rgb(255 255 255 / 0.04);
   }
 
+  .piloti-apps-card-badge {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--ui-label-tertiary);
+  }
+  .piloti-apps-card-badge[data-tone="accent"] {
+    color: var(--ui-accent);
+  }
+
+  .piloti-apps-menu-item:hover {
+    background-color: var(--ui-menu-highlight);
+  }
+  .piloti-apps-menu-item:disabled {
+    opacity: 0.5;
+  }
+
   .piloti-apps-category-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
@@ -599,4 +691,16 @@
     border-radius: var(--ui-radius-control);
     background-color: var(--ui-group);
   }
+}
+
+/* The sidebar's search, a rounded box as in AppFinder (over the field's pill). */
+.piloti-apps-search[data-slot="search-field"] {
+  border-radius: var(--ui-radius-control);
+}
+
+/* The slide's button: white on the colour, as in AppFinder (over the button's own fill). */
+.piloti-apps-featured-action button:not(:disabled) {
+  background: #fff;
+  color: #1a1a1a;
+  border-color: transparent;
 }

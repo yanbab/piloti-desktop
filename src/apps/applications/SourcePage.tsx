@@ -4,7 +4,7 @@
  * the rest behind the filter.
  */
 import * as React from "react";
-import { PackageList, type ActivityOf, type PackageActions } from "@/apps/applications/PackageRow";
+import { PackageGrid, type ActivityOf, type PackageActions } from "@/apps/applications/PackageCard";
 import { mergeSearch, sortByName } from "@/core/packages/match";
 import type { PackageEntry } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
@@ -92,7 +92,7 @@ export function SourcePage({
         </div>
       )}
       {shown.length > 0 ? (
-        <PackageList entries={shown} {...list} />
+        <PackageGrid entries={shown} {...list} />
       ) : loading ? (
         <EmptyState icon={<PackageIcon />} title={searching ? _("Searching…") : _("Loading…")} />
       ) : (

@@ -3,7 +3,7 @@ import * as React from "react";
 import { ExternalLinkIcon, Loader2Icon } from "lucide-react";
 import { PackageIconBox } from "@/apps/applications/FeaturedBanner";
 import { InstallButton } from "@/apps/applications/InstallButton";
-import { canOpen, installedTarget, type PackageActions } from "@/apps/applications/PackageRow";
+import { canOpen, installedTarget, type PackageActions } from "@/apps/applications/PackageCard";
 import type { PackageDetails, PackageEntry, PackageSource, PackageUpdate } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";

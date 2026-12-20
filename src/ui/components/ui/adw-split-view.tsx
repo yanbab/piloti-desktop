@@ -95,6 +95,11 @@ export interface AdwSplitViewProps {
   sidebarAcceptsBookmarks?: boolean;
   compactBreakpoint?: number;
   sidebarRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Above the sidebar's list and not scrolled with it (a search field). Hidden
+   * while the sidebar shows icons only.
+   */
+  sidebarTop?: React.ReactNode;
   onSidebarKeyDown?: React.KeyboardEventHandler<HTMLElement>;
   onSidebarKeyUp?: React.KeyboardEventHandler<HTMLElement>;
   onCompactChange?: (compact: boolean) => void;
@@ -231,6 +236,7 @@ export function AdwSplitView({
   sidebarAcceptsBookmarks = false,
   compactBreakpoint = 640,
   sidebarRef,
+  sidebarTop,
   onSidebarKeyDown,
   onSidebarKeyUp,
   onCompactChange,
@@ -407,9 +413,6 @@ export function AdwSplitView({
             className={cn(
               "bg-transparent transition-colors",
               showCompact && "justify-center px-[9px]",
-              sidebarScrolled
-                ? "border-b border-ui-separator/70"
-                : "border-b border-transparent",
             )}
           >
             {/* Collapsed, the content's header draws the window buttons. The
@@ -437,6 +440,12 @@ export function AdwSplitView({
           </WindowTitlebar>
         )}
 
+        {sidebarTop && !showCompact && (
+          <div data-slot="sidebar-top" className="shrink-0 px-[9px] pt-0.5 pb-2">
+            {sidebarTop}
+          </div>
+        )}
+
         <TooltipProvider delay={450}>
           <nav
             ref={navRef}
@@ -444,7 +453,9 @@ export function AdwSplitView({
             data-sidebar-bookmarks={sidebarAcceptsBookmarks ? "" : undefined}
             onScroll={(e) => setSidebarScrolled(e.currentTarget.scrollTop > 2)}
             className={cn(
-              "ui-sidebar-nav",
+              "ui-sidebar-nav border-t transition-colors",
+              // What scrolled under the top edge: a line shows that there is more above.
+              sidebarScrolled ? "border-ui-separator" : "border-transparent",
               showCompact
                 ? "overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 : "overflow-y-auto",

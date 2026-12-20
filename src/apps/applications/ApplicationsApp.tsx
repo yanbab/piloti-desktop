@@ -11,6 +11,7 @@ import {
   MusicIcon,
   PackageIcon,
   PaletteIcon,
+  RefreshCwIcon,
   WrenchIcon,
 } from "@/ui/components/ui/symbols";
 import {
@@ -36,7 +37,14 @@ import {
 import { FeaturedBanner, PackageIconBox } from "@/apps/applications/FeaturedBanner";
 import type { ApplicationsHost, ApplicationsNotification } from "@/apps/applications/host";
 import { PackageInfo } from "@/apps/applications/PackageInfo";
-import { installedTarget, PackageList, type PackageActions } from "@/apps/applications/PackageRow";
+import {
+  canOpen,
+  installedTarget,
+  PackageCard,
+  PackageGrid,
+  PackageMenu,
+  type PackageActions,
+} from "@/apps/applications/PackageCard";
 import { PlanDialog, type PlanRequest } from "@/apps/applications/PlanDialog";
 import { ProgressFooter } from "@/apps/applications/ProgressFooter";
 import { RuntimesSection } from "@/apps/applications/RuntimesSection";
@@ -59,8 +67,8 @@ import { HeaderBar, HeaderHeading, HeaderNote } from "@/ui/components/elements/h
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { Button } from "@/ui/components/ui/button";
 import { EmptyState } from "@/ui/components/ui/empty-state";
-import { HeaderSearch } from "@/ui/components/ui/header-search";
-import { InfoPane, InfoPaneToggle, useInfoPane } from "@/ui/components/ui/info-pane";
+import { InfoPane, useInfoPane } from "@/ui/components/ui/info-pane";
+import { SearchField } from "@/ui/components/ui/search-field";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import { onShellEvent, type ShellEventMap } from "@/core/windows/shell-events";
@@ -211,7 +219,6 @@ export function ApplicationsApp({
   const [typed, setQuery] = React.useState("");
   /** Behind what is typed when the lists are long: the field never waits for them. */
   const query = React.useDeferredValue(typed);
-  const [searchOpen, setSearchOpen] = React.useState(false);
   const [sortMode, setSortMode] = React.useState<SortMode>("popularity");
   const [kind, setKind] = React.useState<KindFilter>("app");
   const [selected, setSelected] = React.useState<PackageEntry | null>(null);
@@ -321,6 +328,10 @@ export function ApplicationsApp({
 
   const infoPane = useInfoPane("applications-info");
   const { setOpen: setInfoOpen } = infoPane;
+  // Its actions are the app's: it is open from the start, when the window has room for it.
+  React.useEffect(() => {
+    if ((mainRef.current?.clientWidth ?? 0) >= 900) setInfoOpen(true);
+  }, [setInfoOpen]);
   const select = React.useCallback(
     (entry: PackageEntry) => {
       setSelected(entry);
@@ -329,6 +340,7 @@ export function ApplicationsApp({
     [setInfoOpen],
   );
 
+  const [menu, setMenu] = React.useState<{ entry: PackageEntry; at: { x: number; y: number } } | null>(null);
   const actions = React.useMemo<PackageActions>(() => {
     const about =
       (make: (entry: PackageEntry) => PackageAction) =>
@@ -348,6 +360,7 @@ export function ApplicationsApp({
         if (systemServices) return launchApp(entry.launchId ?? entry.id);
         notify({ appName: "App Market", summary: entry.name, body: _("Runs natively on Linux") });
       },
+      menu: (entry, at) => setMenu({ entry, at }),
     };
   }, [ask, launchApp, notify, select, sourceOf, systemServices]);
 
@@ -507,9 +520,8 @@ export function ApplicationsApp({
     return {
       featured: catalogItems.slice(0, 8),
       sections: [
-        { key: "popular", title: "Popular", sort: "popularity" as SortMode, items: top("popularity") },
-        { key: "updated", title: "New Versions", sort: "updated" as SortMode, items: dated("updatedAt") ? top("updated") : [] },
         { key: "newest", title: "New Apps", sort: "newest" as SortMode, items: dated("addedAt") ? top("newest") : [] },
+        { key: "updated", title: "New Versions", sort: "updated" as SortMode, items: dated("updatedAt") ? top("updated") : [] },
       ],
     };
   }, [catalogItems]);
@@ -571,7 +583,6 @@ export function ApplicationsApp({
           if (!source) return;
           showCategory("all");
           setQuery(link.appId);
-          setSearchOpen(true);
           select(named(source, link.appId));
           return;
         }
@@ -595,7 +606,6 @@ export function ApplicationsApp({
           showCategory(`source:${source.id}`);
           setKind("all");
           setQuery(entry.id);
-          setSearchOpen(true);
           actions.install(entry);
           return;
         }
@@ -701,16 +711,37 @@ export function ApplicationsApp({
     alternativesOf,
     sourceName,
   };
+  const checkedAt = states.reduce<number | undefined>(
+    (latest, s) => (s.checkedAt && (!latest || s.checkedAt > latest) ? s.checkedAt : latest),
+    undefined,
+  );
+  const checkAll = () => {
+    for (const { source, availability } of statesRef.current) if (availability?.available) check(source);
+  };
+  const featuredAction = (entry: PackageEntry) => {
+    const alternatives = alternativesOf(entry);
+    const target = installedTarget(entry, alternatives);
+    const activity = activityOf(entry) ?? alternatives.map(activityOf).find(Boolean);
+    if (activity) return <Button type="button" disabled>{activity}</Button>;
+    if (target.installed && updateOf(target)) {
+      return <Button type="button" onClick={() => actions.update(target)}>{_("Update")}</Button>;
+    }
+    if (canOpen(target)) return <Button type="button" onClick={() => actions.open(target)}>{_("Open")}</Button>;
+    if (!target.installed) return <Button type="button" onClick={() => actions.install(entry)}>{_("Install")}</Button>;
+    return null;
+  };
   const selectedAlternatives = selectedEntry ? alternativesOf(selectedEntry) : [];
   const shownOperation = current && (logOpen || current.status === "running" || current.status === "error") ? current : null;
 
-  const openSearch = () => {
-    setSearchOpen(true);
-    requestAnimationFrame(() => searchInputRef.current?.focus());
+  /** The search covers the lists: Updates has none to search, All is shown instead. */
+  const search = (text: string) => {
+    if (text.trim() && category === "updates") showCategory("all");
+    setQuery(text);
   };
+  const openSearch = () => requestAnimationFrame(() => searchInputRef.current?.focus());
   const onKeyDown = (e: React.KeyboardEvent) => {
     // A dialog's keys bubble up to here: they are not a search.
-    if (request || category === "updates" || e.altKey) return;
+    if (request || e.altKey) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
       e.preventDefault();
       openSearch();
@@ -722,7 +753,7 @@ export function ApplicationsApp({
       (e.target instanceof HTMLElement && e.target.isContentEditable);
     if (e.ctrlKey || e.metaKey || e.key.length !== 1 || e.key === " " || typing) return;
     e.preventDefault();
-    setQuery((prev) => prev + e.key);
+    search(typed + e.key);
     openSearch();
   };
 
@@ -734,6 +765,18 @@ export function ApplicationsApp({
       sidebarId="applications-sidebar"
       compactBreakpoint={580}
       sidebarRef={sidebarRef}
+      sidebarTop={
+        <SearchField
+          ref={searchInputRef}
+          variant="filled"
+          size="lg"
+          className="piloti-apps-search w-full"
+          value={typed}
+          onChange={(e) => search(e.target.value)}
+          placeholder={_("Search")}
+          aria-label={_("Search")}
+        />
+      }
       onSidebarKeyDown={onSidebarKeyDown}
       onSidebarKeyUp={onSidebarKeyUp}
       onKeyDown={onKeyDown}
@@ -754,18 +797,6 @@ export function ApplicationsApp({
               )}
             </div>
           </HeaderBar.Start>
-          <HeaderBar.End>
-            {category !== "updates" && (
-              <HeaderSearch
-                open={searchOpen}
-                onOpenChange={setSearchOpen}
-                query={typed}
-                onQueryChange={setQuery}
-                inputRef={searchInputRef}
-              />
-            )}
-            <InfoPaneToggle pane={infoPane} />
-          </HeaderBar.End>
         </HeaderBar>
       }
       rightPane={
@@ -805,6 +836,18 @@ export function ApplicationsApp({
               setLogOpen(false);
             }}
           />
+          {menu && (
+            <PackageMenu
+              entry={menu.entry}
+              at={menu.at}
+              activity={activityOf(menu.entry) ?? alternativesOf(menu.entry).map(activityOf).find(Boolean)}
+              hasUpdate={Boolean(updateOf(installedTarget(menu.entry, alternativesOf(menu.entry))))}
+              actions={actions}
+              alternatives={alternativesOf(menu.entry)}
+              sourceName={sourceName}
+              onClose={() => setMenu(null)}
+            />
+          )}
           {request && (
             <PlanDialog
               request={request}
@@ -865,12 +908,11 @@ export function ApplicationsApp({
                     (op.action.kind === "update-all" || op.action.kind === "refresh" || op.action.kind === "cancel-offline"),
                 )
               }
-              onSelect={select}
+              actions={actions}
               onCheck={({ source }) => check(source)}
               onUpdateAll={({ source }, offline) => void ask(source, { kind: "update-all", offline }, _(source.title))}
               onCancelOffline={({ source }) => void ask(source, { kind: "cancel-offline" }, _(source.title))}
               onRestart={() => void runPowerAction(piloti, "restart")}
-              onUpdate={actions.update}
               onRepair={({ source }) => repair(source)}
             />
           ) : pageState ? (
@@ -908,7 +950,64 @@ export function ApplicationsApp({
               )}
               {!mimeFilter && category === "discover" && !query.trim() ? (
                 <>
-                  <FeaturedBanner items={discover.featured} onSelect={select} />
+                  <FeaturedBanner
+                    items={discover.featured}
+                    categoryLabel={(item) => _(CATEGORY_LABELS[item.category] ?? item.category)}
+                    onSelect={select}
+                    action={featuredAction}
+                  />
+
+                  <NewsBar
+                    updates={updateCount}
+                    checkedAt={checkedAt}
+                    checking={refreshing}
+                    onShowUpdates={() => showCategory("updates")}
+                    onCheck={checkAll}
+                  />
+
+                  {discover.sections.map(
+                    (section) =>
+                      section.items.length > 0 && (
+                        <section key={section.key} className="piloti-apps-section">
+                          <div className="piloti-apps-section-header">
+                            <h2 className="piloti-apps-section-title">{_(section.title)}</h2>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSortMode(section.sort);
+                                showCategory("all");
+                              }}
+                            >
+                              {_("Show more")}
+                            </Button>
+                          </div>
+                          <div className="piloti-apps-card-grid">
+                            {section.items.map(({ key, entry }) => {
+                              const alternatives = alternativesOf(entry);
+                              const target = installedTarget(entry, alternatives);
+                              return (
+                                <PackageCard
+                                  key={key}
+                                  entry={entry}
+                                  iconUrl={iconOf(entry)}
+                                  selected={selectedKey === key}
+                                  activity={activityOf(entry) ?? alternatives.map(activityOf).find(Boolean)}
+                                  hasUpdate={Boolean(updateOf(target))}
+                                  installed={target.installed}
+                                  actions={actions}
+                                  onOpen={() => {
+                                    if (canOpen(target)) actions.open(target);
+                                    else if (!target.installed) actions.install(entry);
+                                  }}
+                                />
+                              );
+                            })}
+                          </div>
+                        </section>
+                      ),
+                  )}
 
                   <section className="piloti-apps-section">
                     <div className="piloti-apps-section-header">
@@ -931,48 +1030,6 @@ export function ApplicationsApp({
                       ))}
                     </div>
                   </section>
-
-                  {discover.sections.map(
-                    (section) =>
-                      section.items.length > 0 && (
-                        <section key={section.key} className="piloti-apps-section">
-                          <div className="piloti-apps-section-header">
-                            <h2 className="piloti-apps-section-title">{_(section.title)}</h2>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSortMode(section.sort);
-                                showCategory("all");
-                              }}
-                            >
-                              {_("Show more")}
-                            </Button>
-                          </div>
-                          <div className="piloti-apps-card-grid">
-                            {section.items.map(({ key, entry }) => (
-                              <button
-                                key={key}
-                                type="button"
-                                data-selected={selectedKey === key ? "true" : undefined}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  select(entry);
-                                }}
-                                className="piloti-apps-card"
-                              >
-                                <PackageIconBox url={iconOf(entry)} title={entry.name} className="size-12" />
-                                <div className="min-w-0 flex-1">
-                                  <div className="piloti-apps-row-title">{entry.name}</div>
-                                  <p className="piloti-apps-row-subtitle">{entry.summary}</p>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        </section>
-                      ),
-                  )}
                 </>
               ) : shownEntries.length === 0 ? (
                 <EmptyState
@@ -980,7 +1037,7 @@ export function ApplicationsApp({
                   title={mimeFilter?.loading ? _("Loading…") : _("No applications found")}
                 />
               ) : (
-                <PackageList entries={shownEntries} {...listProps} />
+                <PackageGrid entries={shownEntries} {...listProps} />
               )}
               {category === "installed" &&
                 !mimeFilter &&
@@ -1022,6 +1079,61 @@ function MissingNotice({
           {activity ?? _("Install")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Under the slide: the updates waiting, when they were last checked, and a button to check again. */
+function NewsBar({
+  updates,
+  checkedAt,
+  checking,
+  onShowUpdates,
+  onCheck,
+}: {
+  updates: number;
+  checkedAt?: number;
+  checking: boolean;
+  onShowUpdates: () => void;
+  onCheck: () => void;
+}) {
+  const when = checkedAt ? new Date(checkedAt) : null;
+  const today = when && when.toDateString() === new Date().toDateString();
+  const time = when?.toLocaleString(undefined, today ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div role="region" aria-label={_("Updates")} className="piloti-apps-news" onClick={(e) => e.stopPropagation()}>
+      {updates > 0 ? (
+        <button type="button" data-tone="accent" onClick={onShowUpdates} className="piloti-apps-news-badge">
+          <span className="piloti-apps-news-dot" />
+          <span className="truncate">
+            {updates === 1 ? _("1 update available") : _("%d updates available", updates)}
+          </span>
+        </button>
+      ) : (
+        <div className="piloti-apps-news-badge">
+          <span className="piloti-apps-news-dot" />
+          <span className="truncate">{_("All apps up to date")}</span>
+        </div>
+      )}
+      <span className="piloti-apps-news-time">
+        {time ? (
+          <>
+            {_("Last checked:")} <strong>{time}</strong>
+          </>
+        ) : (
+          _("Checking for updates…")
+        )}
+      </span>
+      <div className="piloti-apps-news-end">
+        <Button type="button" variant="secondary" disabled={checking} onClick={onCheck}>
+          {checking ? (
+            <Loader2Icon className="mr-1.5 size-3.5 animate-spin" />
+          ) : (
+            <RefreshCwIcon className="mr-1.5 size-3.5" />
+          )}
+          {checking ? _("Checking…") : _("Check for Updates")}
+        </Button>
+      </div>
     </div>
   );
 }

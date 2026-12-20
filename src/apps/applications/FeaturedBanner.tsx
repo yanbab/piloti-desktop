@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronLeftIcon, ChevronRightIcon, PackageIcon } from "@/ui/components/ui/symbols";
+import { PackageIcon } from "@/ui/components/ui/symbols";
 import type { PackageEntry } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
 import { fallbackTintForId, type CatalogItem } from "./data";
@@ -41,16 +41,22 @@ export function PackageIconBox({
 }
 
 /**
- * Featured carousel isolated in its own memoized component so periodic
- * slide advances only re-render this banner and never repaint large backdrops
- * with CSS blur filters.
+ * The featured slider, as AppFinder draws it: the icon, blown up, blurred and
+ * saturated, fills the slide under a dark scrim; the app sits on the left with
+ * its name, summary and one action, the dots at the bottom right. The blur is
+ * on one image that changes only with the slide.
  */
 export const FeaturedBanner = React.memo(function FeaturedBanner({
   items,
+  categoryLabel,
   onSelect,
+  action,
 }: {
   items: readonly CatalogItem[];
+  categoryLabel?: (item: CatalogItem) => string | undefined;
   onSelect: (entry: PackageEntry) => void;
+  /** The slide's button (Install, Open…). */
+  action?: (entry: PackageEntry) => React.ReactNode;
 }) {
   const [slideIndex, setSlideIndex] = React.useState(0);
   const [hovered, setHovered] = React.useState(false);
@@ -77,77 +83,64 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
   const active = items[activeIndex] ?? null;
 
   if (!active) {
-    return (
-      <section
-        aria-hidden="true"
-        className="piloti-apps-featured"
-      />
-    );
+    return <section aria-hidden="true" className="piloti-apps-featured" />;
   }
 
+  const { entry } = active;
+  const category = categoryLabel?.(active);
   return (
     <section
       aria-label={_("Featured applications")}
       onClick={(e) => e.stopPropagation()}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
-      style={{ "--apps-banner-tint": fallbackTintForId(active.entry.id) } as React.CSSProperties}
+      style={{ "--apps-banner-tint": fallbackTintForId(entry.id) } as React.CSSProperties}
       className="piloti-apps-featured"
     >
       <div key={active.key} className="piloti-apps-featured-backdrop" aria-hidden="true">
-        {active.entry.iconUrl && (
-          <img src={active.entry.iconUrl} alt="" draggable={false} className="piloti-apps-featured-glow" />
-        )}
+        {entry.iconUrl && <img src={entry.iconUrl} alt="" draggable={false} className="piloti-apps-featured-glow" />}
+        <div className="piloti-apps-featured-scrim" />
       </div>
-      <div className="piloti-apps-featured-row">
-        <button
-          type="button"
-          aria-label={_("Previous")}
-          onClick={() =>
-            setSlideIndex((prev) => (prev - 1 + items.length) % items.length)
-          }
-          className="piloti-apps-featured-nav"
-        >
-          <ChevronLeftIcon className="size-4" />
-        </button>
 
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => onSelect(active.entry)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onSelect(active.entry);
-            }
-          }}
-          className="piloti-apps-featured-hero"
-        >
-          <PackageIconBox
-            url={active.entry.iconUrl}
-            title={active.entry.name}
-            className="size-20"
-          />
-          <div className="piloti-apps-featured-title">{active.entry.name}</div>
-          <p className="piloti-apps-featured-subtitle">{active.entry.summary}</p>
+      <div
+        key={`${active.key}:hero`}
+        role="button"
+        tabIndex={0}
+        onClick={() => onSelect(entry)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          onSelect(entry);
+        }}
+        className="piloti-apps-featured-hero"
+      >
+        <PackageIconBox url={entry.iconUrl} title={entry.name} className="piloti-apps-featured-icon" />
+        <div className="min-w-0 flex-1">
+          <div className="piloti-apps-featured-eyebrow">
+            <span>{_("Featured App")}</span>
+            {category && <span className="piloti-apps-featured-chip">{category}</span>}
+            {entry.version && <span className="piloti-apps-featured-chip">{entry.version}</span>}
+          </div>
+          <div className="piloti-apps-featured-title">{entry.name}</div>
+          <p className="piloti-apps-featured-subtitle">{entry.summary}</p>
+          {action && (
+            <div className="piloti-apps-featured-action" onClick={(e) => e.stopPropagation()}>
+              {action(entry)}
+            </div>
+          )}
         </div>
-
-        <button
-          type="button"
-          aria-label={_("Next")}
-          onClick={() => setSlideIndex((prev) => (prev + 1) % items.length)}
-          className="piloti-apps-featured-nav"
-        >
-          <ChevronRightIcon className="size-4" />
-        </button>
       </div>
 
       {items.length > 1 && (
-        <div className="piloti-apps-featured-dots" aria-hidden="true">
+        <div className="piloti-apps-featured-dots">
           {items.map((item, idx) => (
-            <span
+            <button
               key={item.key}
+              type="button"
+              aria-label={item.entry.name}
+              aria-current={idx === activeIndex ? "true" : undefined}
               data-active={idx === activeIndex ? "true" : undefined}
+              onClick={() => setSlideIndex(idx)}
               className="piloti-apps-featured-dot"
             />
           ))}
@@ -156,4 +149,3 @@ export const FeaturedBanner = React.memo(function FeaturedBanner({
     </section>
   );
 });
-

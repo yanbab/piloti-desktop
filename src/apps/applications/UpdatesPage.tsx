@@ -1,13 +1,12 @@
 /** Updates: each source's, with what is wrong when they could not be read. */
 import * as React from "react";
-import { PackageIconBox } from "@/apps/applications/FeaturedBanner";
+import { PackageCard, type ActivityOf, type PackageActions } from "@/apps/applications/PackageCard";
 import { RepairNotice } from "@/apps/applications/SourcePage";
 import type { PackageEntry, PackageUpdate } from "@/core/ports/package-source";
 import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";
 import { ChevronDownIcon, ChevronRightIcon, RefreshCwIcon } from "@/ui/components/ui/symbols";
 import { packageKey } from "./data";
-import type { ActivityOf } from "./PackageRow";
 import type { SourceState } from "./use-sources";
 
 export interface UpdatesPageProps {
@@ -18,13 +17,13 @@ export interface UpdatesPageProps {
   entryOf: (state: SourceState, update: PackageUpdate) => PackageEntry;
   iconOf: (entry: PackageEntry) => string | undefined;
   busy: (state: SourceState) => boolean;
-  onSelect: (entry: PackageEntry) => void;
+  /** Selecting a card, its menu, and updating one. */
+  actions: PackageActions;
   onCheck: (state: SourceState) => void;
   /** `offline`: installed when the computer next starts. */
   onUpdateAll: (state: SourceState, offline?: boolean) => void;
   onCancelOffline: (state: SourceState) => void;
   onRestart: () => void;
-  onUpdate: (entry: PackageEntry) => void;
   onRepair: (state: SourceState) => void;
 }
 
@@ -47,10 +46,9 @@ function SourceUpdates({
   entryOf,
   iconOf,
   busy,
-  onSelect,
+  actions,
   onCheck,
   onUpdateAll,
-  onUpdate,
   onRepair,
   onCancelOffline,
   onRestart,
@@ -140,54 +138,29 @@ function SourceUpdates({
       </div>
 
       {open && updates.length > 0 && (
-        <div className="piloti-apps-list">
+        <div className="piloti-apps-card-grid">
           {updates.map((update) => {
             const entry = entryOf(state, update);
             const key = packageKey(source.id, update.id);
             const from = update.currentVersion ?? entry.version;
-            const activity = activityOf(entry);
             return (
-              <div
+              <PackageCard
                 key={key}
-                role="button"
-                tabIndex={0}
-                data-selected={selectedKey === key ? "true" : undefined}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelect(entry);
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-                  e.preventDefault();
-                  onSelect(entry);
-                }}
-                className="piloti-apps-row"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <PackageIconBox url={iconOf(entry)} title={update.name} className="size-10" />
-                  <div className="min-w-0">
-                    <div className="piloti-apps-row-title">{entry.name}</div>
-                    <p className="piloti-apps-row-subtitle">
-                      {update.version
-                        ? from && from !== update.version
-                          ? `${from} → ${update.version}`
-                          : update.version
-                        : update.id}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={working || Boolean(activity)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUpdate(entry);
-                  }}
-                >
-                  {activity ?? _("Update")}
-                </Button>
-              </div>
+                entry={entry}
+                iconUrl={iconOf(entry)}
+                subtitle={
+                  update.version
+                    ? from && from !== update.version
+                      ? `${from} → ${update.version}`
+                      : update.version
+                    : update.id
+                }
+                selected={selectedKey === key}
+                activity={activityOf(entry)}
+                hasUpdate
+                actions={actions}
+                onOpen={() => !working && actions.update(entry)}
+              />
             );
           })}
         </div>

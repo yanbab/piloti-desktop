@@ -15,6 +15,8 @@ export interface SourceState {
   updates: PackageUpdate[];
   /** Why the updates could not be read. */
   updatesError: string | null;
+  /** When the updates were last read (ms). */
+  checkedAt?: number;
 }
 
 const EMPTY: Omit<SourceState, "source"> = {
@@ -45,8 +47,9 @@ export function useSources(sources: readonly PackageSource[]) {
     if (!availability.available) return [];
     // The network may be slow or away: the installed list does not wait for it.
     void source.listUpdates().then(
-      (updates) => patch({ updates, updatesError: null }),
-      (error: unknown) => patch({ updatesError: error instanceof Error ? error.message : String(error) }),
+      (updates) => patch({ updates, updatesError: null, checkedAt: Date.now() }),
+      (error: unknown) =>
+        patch({ updatesError: error instanceof Error ? error.message : String(error), checkedAt: Date.now() }),
     );
     const installed = await source.listInstalled();
     patch({ installed });
