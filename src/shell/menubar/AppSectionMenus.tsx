@@ -1,120 +1,49 @@
-/** The focused app's own menus in the bar: those it exports, or the catalog's. */
-import { ChevronsRightIcon } from "lucide-react";
+/** One of the focused app's own menus in the bar: one it exports, or the catalog's. */
 import type { AppMenuSection } from "@/core/data/catalog";
 import { announceSection } from "@/core/menubar/app-menus";
 import { _ } from "@/core/util/i18n";
 import type { RemoteGlobalMenu, RemoteMenuSection } from "@/core/xdg/xdg-app-menu";
 import type { AppMenuItemState } from "@/platform/shared/app-bridge";
 import { AppMenuItems } from "@/ui/components/elements/AppMenuItems";
-import { MenubarContent, MenubarMenu, MenubarSub, MenubarSubContent, MenubarSubTrigger, MenubarTrigger } from "@/ui/components/ui/menubar";
-import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { useWindowActions } from "@/ui/context/DesktopStateContext";
+import { BarContent, BarMenu, BarTrigger } from "./bar-menu";
 import { renderRemoteMenuItems } from "./remote-menu";
-import { BAR_OVERFLOW_ATTRIBUTE, BAR_SECTION_ATTRIBUTE } from "./use-menu-overflow";
+import { BAR_SECTION_ATTRIBUTE } from "./use-menu-overflow";
 
-interface RemoteMenusProps {
+interface RemoteMenuProps {
   menu: RemoteGlobalMenu;
-  sections: RemoteMenuSection[];
-  /** How many fit; the others go under a "»" button at their end. */
-  shown: number;
+  section: RemoteMenuSection;
   model: "mac" | "pc";
 }
 
-/** The menus an app exports (XDG, D-Bus), or made of its shortcuts. */
-export function RemoteMenus({ menu, sections, shown, model }: RemoteMenusProps) {
-  const hidden = sections.slice(shown);
-  const index = (section: RemoteMenuSection) => menu.sections.indexOf(section);
+/** A menu an app exports (XDG, D-Bus), or made of its shortcuts. */
+export function RemoteSectionMenu({ menu, section, model }: RemoteMenuProps) {
   return (
-    <>
-      {sections.slice(0, shown).map((section) => (
-        <MenubarMenu
-          key={`remote-${index(section)}-${section.title}`}
-          onOpenChange={(open) => {
-            if (open) announceSection(menu, section);
-          }}
-        >
-          <MenubarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{section.title}</MenubarTrigger>
-          <MenubarContent>{renderRemoteMenuItems(section.items, model)}</MenubarContent>
-        </MenubarMenu>
-      ))}
-      {hidden.length > 0 && (
-        <MenubarMenu
-          onOpenChange={(open) => {
-            if (open) hidden.forEach((section) => announceSection(menu, section));
-          }}
-        >
-          <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
-            <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
-          </MenubarTrigger>
-          <MenubarContent>
-            {renderRemoteMenuItems(
-              hidden.map((section) => ({
-                kind: "item" as const,
-                id: `more-${index(section)}`,
-                label: section.title,
-                enabled: true,
-                submenu: section.items,
-              })),
-              model,
-            )}
-          </MenubarContent>
-        </MenubarMenu>
-      )}
-    </>
+    <BarMenu
+      onOpenChange={(open) => {
+        if (open) announceSection(menu, section);
+      }}
+    >
+      <BarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{section.title}</BarTrigger>
+      <BarContent>{renderRemoteMenuItems(section.items, model)}</BarContent>
+    </BarMenu>
   );
 }
 
-interface CatalogMenusProps {
-  sections: AppMenuSection[];
-  /** How many fit; when omitted, all sections are shown. */
-  shown?: number;
+interface CatalogMenuProps {
+  section: AppMenuSection;
   menuState: Record<string, AppMenuItemState>;
   model: "mac" | "pc";
 }
 
-export function CatalogMenus({ sections, shown, menuState, model }: CatalogMenusProps) {
+export function CatalogSectionMenu({ section, menuState, model }: CatalogMenuProps) {
   const { handleMenuAction } = useWindowActions();
-  const visible = shown === undefined ? sections : sections.slice(0, shown);
-  const hidden = shown === undefined ? [] : sections.slice(shown);
   return (
-    <>
-      {visible.map((section) => (
-        <MenubarMenu key={section.title}>
-          <MenubarTrigger {...(shown !== undefined ? { [BAR_SECTION_ATTRIBUTE]: true } : {})}>
-            {_(section.title)}
-          </MenubarTrigger>
-          <MenubarContent>
-            <AppMenuItems
-              items={section.items}
-              menuState={menuState}
-              onAction={handleMenuAction}
-              computerModel={model}
-            />
-          </MenubarContent>
-        </MenubarMenu>
-      ))}
-      {hidden.length > 0 && (
-        <MenubarMenu>
-          <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
-            <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
-          </MenubarTrigger>
-          <MenubarContent>
-            {hidden.map((section) => (
-              <MenubarSub key={section.title}>
-                <MenubarSubTrigger>{_(section.title)}</MenubarSubTrigger>
-                <MenubarSubContent>
-                  <AppMenuItems
-                    items={section.items}
-                    menuState={menuState}
-                    onAction={handleMenuAction}
-                    computerModel={model}
-                  />
-                </MenubarSubContent>
-              </MenubarSub>
-            ))}
-          </MenubarContent>
-        </MenubarMenu>
-      )}
-    </>
+    <BarMenu>
+      <BarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{_(section.title)}</BarTrigger>
+      <BarContent>
+        <AppMenuItems items={section.items} menuState={menuState} onAction={handleMenuAction} computerModel={model} />
+      </BarContent>
+    </BarMenu>
   );
 }

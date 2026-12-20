@@ -38,6 +38,7 @@ import { typeKeyChord } from "@/platform/shared/system-commands";
 import type { Vfs } from "@/core/ports/vfs";
 import { setFxSpeed } from "@/ui/fx/motion";
 import { GlobalTitleTooltip } from "@/ui/components/ui/tooltip";
+import { deliverTypeahead, focusWindowAutofocusTarget } from "@/platform/shared/app-bridge";
 import { windowShortcutAction } from "@/core/windows/window-shortcuts";
 import { closePopupSurface, watchPopupLayer } from "@/ui/hooks/popup-layer";
 
@@ -213,6 +214,9 @@ export function mountModuleApp(
           if (open) module.request({ do: "popup-opened" });
         });
         module.onClosePopups(closePopupSurface);
+        // The window takes the keyboard: so does what the app marked for it.
+        addEventListener("focus", focusWindowAutofocusTarget);
+        module.onTypeahead(deliverTypeahead);
         module.desktop.watch((next) => {
           applyLook((settings = next), files);
           setAppScopes(next.appScopes);
@@ -222,6 +226,8 @@ export function mountModuleApp(
         // "System" follows the time of day.
         window.setInterval(() => applyLook(settings, files), 60_000);
         document.title = _(options.title);
+        // Native form controls and the first paint follow the desktop's scheme at once.
+        document.documentElement.style.colorScheme = "light dark";
         const render = await setup({ ...module, files });
         installEditActions(module.instance);
         installModuleSelectAll(module.instance);

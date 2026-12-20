@@ -7,7 +7,9 @@ import type { EditMenuCommand } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
 import { onShellEvent } from "@/core/windows/shell-events";
 import type { AppMenuItemState } from "@/platform/shared/app-bridge";
-import { MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { MenubarItem, MenubarSeparator } from "@/ui/components/ui/menubar";
+import { BarContent, BarMenu, BarTrigger } from "./bar-menu";
+import { BAR_SECTION_ATTRIBUTE } from "./use-menu-overflow";
 import { useSystemActions, useWindowActions } from "@/ui/context/DesktopStateContext";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { buildIssueUrl } from "./app-help-links";
@@ -29,6 +31,12 @@ interface HelpMenuProps {
   /** Held by the bar: opening it can add a menu there. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * "bar": drawn in the bar. "floating": cut from the bar, only there to anchor
+   * the command search (an invisible trigger at its end). Under "»" it is
+   * drawn inside an OverflowScope, with "bar" or "floating" left unset.
+   */
+  placement?: "bar" | "floating" | "overflow";
 }
 
 export function HelpMenu({
@@ -42,6 +50,7 @@ export function HelpMenu({
   onAbout,
   open,
   onOpenChange,
+  placement = "bar",
 }: HelpMenuProps) {
   const { compositor } = useCapabilities();
   const { lockSession, requestPowerAction } = useSystemActions();
@@ -93,16 +102,18 @@ export function HelpMenu({
   React.useEffect(
     () =>
       onShellEvent("piloti:open-command-hud", () => {
+        if (placement === "overflow") return;
         setLauncherOpen(false);
         setControlPanelOpen(false);
         onOpenChange(true);
         requestAnimationFrame(() => searchInputRef.current?.focus());
       }),
-    [onOpenChange, setControlPanelOpen, setLauncherOpen],
+    [onOpenChange, placement, setControlPanelOpen, setLauncherOpen],
   );
 
   // On a discovered menu it only shows for the command search.
-  if (plan.discovered && !open) return null;
+  if (plan.discovered && (!open || placement === "overflow")) return null;
+  const controlled = placement !== "overflow";
 
   const reportIssue = () => {
     const issueUrl = buildIssueUrl(app.id === "desktop" ? "Piloti Desktop" : app.name);
@@ -111,21 +122,28 @@ export function HelpMenu({
   };
 
   return (
-    <MenubarMenu
-      open={open}
+    <BarMenu
+      open={controlled ? open : undefined}
       onOpenChange={(next) => {
-        onOpenChange(next);
+        if (controlled) onOpenChange(next);
         if (next) announceSection(remoteMenu, plan.helpSection);
       }}
     >
-      <MenubarTrigger>{_("Help")}</MenubarTrigger>
-      <MenubarContent className="w-[22rem]">
+      <BarTrigger
+        {...(placement === "floating"
+          ? { className: "invisible absolute top-0 right-0 pointer-events-none", tabIndex: -1, "aria-hidden": true }
+          : { [BAR_SECTION_ATTRIBUTE]: true })}
+      >
+        {_("Help")}
+      </BarTrigger>
+      <BarContent className="w-[22rem]">
         <HelpMenuSearch
           commands={commands}
           model={model}
           inputRef={searchInputRef}
           onRun={(command) => {
-            onOpenChange(false);
+            if (controlled) onOpenChange(false);
+            else document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
             // Let the menu close (and focus return) before running the command.
             requestAnimationFrame(() => command.run());
           }}
@@ -138,7 +156,7 @@ export function HelpMenu({
         )}
         <MenubarSeparator />
         <MenubarItem onClick={reportIssue}>{_("Report issue…")}</MenubarItem>
-      </MenubarContent>
-    </MenubarMenu>
+      </BarContent>
+    </BarMenu>
   );
 }

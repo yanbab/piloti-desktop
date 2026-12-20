@@ -40,6 +40,7 @@ export interface DesktopSettings {
   dockMagnification: boolean;
   dockMagnificationSize: number;
   dockAutoHide: boolean;
+  dockTooltips: boolean;
   clock24Hour: boolean;
   clockShowSeconds: boolean;
   clockShowDay: boolean;
@@ -162,6 +163,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   dockMagnification: false,
   dockMagnificationSize: 76,
   dockAutoHide: false,
+  dockTooltips: true,
   clock24Hour: true,
   clockShowSeconds: false,
   clockShowDay: false,

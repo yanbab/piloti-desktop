@@ -46,6 +46,8 @@ export type ShellToAppMessage =
   | { type: "piloti:shell-reply"; reply: ShellReply }
   /** Items the shell drags over the frame (`AppDragEvent`). */
   | ({ type: "piloti:drag" } & AppDragEvent)
+  /** Keys typed while the frame started (`app-typeahead.ts`). */
+  | { type: "piloti:typeahead"; text: string }
 ;
 
 export type AppToShellMessage =
@@ -132,6 +134,25 @@ export function applyThemeToDocument(
   }
 }
 
+/** What an app that takes keys typed during its start listens to (`piloti:typeahead`). */
+export const TYPEAHEAD_EVENT = "piloti:typeahead";
+
+/** Hands the app the keys typed while it started. */
+export function deliverTypeahead(text: string): void {
+  if (typeof window === "undefined" || !text) return;
+  window.dispatchEvent(new CustomEvent<string>(TYPEAHEAD_EVENT, { detail: text }));
+}
+
+/**
+ * Gives the keyboard to what the app marked `data-window-autofocus`, when the
+ * window takes the focus. The element may forward it (a terminal to xterm).
+ */
+export function focusWindowAutofocusTarget(): void {
+  if (typeof document === "undefined") return;
+  const target = document.querySelector<HTMLElement>("[data-window-autofocus]");
+  if (target && !target.contains(document.activeElement)) target.focus({ preventScroll: true });
+}
+
 export function postToShell(msg: AppToShellMessage) {
   if (typeof window === "undefined" || window.parent === window) return;
   window.parent.postMessage(msg, "*");
@@ -174,6 +195,8 @@ export function useIsolatedAppBridge(
         applyThemeToDocument(document, data);
       } else if (data.type === "piloti:app-action") {
         onActionRef.current?.(data.actionId);
+      } else if (data.type === "piloti:typeahead") {
+        deliverTypeahead(data.text);
       }
     };
 

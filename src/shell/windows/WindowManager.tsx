@@ -550,7 +550,7 @@ export function WindowManager() {
       const el = windowElementsRef.current.get(targetWin.id);
       if (!el) return;
       const active = document.activeElement;
-      if (el.contains(active)) {
+      if (active !== el && el.contains(active)) {
         // A view can be the active element without passing the keys on: take it again.
         if (asked && active instanceof HTMLElement && active.matches("webview, iframe")) {
           active.blur();

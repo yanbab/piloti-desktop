@@ -16,6 +16,7 @@ import {
 import type { Piloti } from "@/platform/shared/piloti";
 import { shellWindowsKey } from "@/core/ports/shell-host";
 import { toShellWindows } from "@/core/windows/shell-windows";
+import { beginAppTypeahead, cancelAppTypeahead, takeAppTypeahead } from "./app-typeahead";
 import { closePopupSurface, watchPopupLayer } from "@/ui/hooks/popup-layer";
 
 type Resize = (windowId: string, patch: { size: { width: number; height: number } }) => void;
@@ -66,10 +67,14 @@ export function useModuleChannel(
       forgetModule(id);
       sizes.current.delete(id);
       drawn.current.delete(id);
+      cancelAppTypeahead(id);
     }
     // A shell that was reloaded, or a state sent before the window was listed.
     for (const id of modules.keys()) {
-      if (!known.current.has(id) && !moduleState(id)) sendToModule(piloti, { to: id, type: "sync" });
+      if (known.current.has(id)) continue;
+      if (!moduleState(id)) sendToModule(piloti, { to: id, type: "sync" });
+      // Keys typed before it has drawn are kept for it.
+      if (!moduleState(id)?.ready) beginAppTypeahead(id);
     }
     known.current = new Set(modules.keys());
     instancesRef.current = [...modules.keys()];
@@ -81,6 +86,8 @@ export function useModuleChannel(
         const state = moduleState(id);
         if (state?.ready && !drawn.current.has(id)) {
           drawn.current.add(id);
+          const typed = takeAppTypeahead(id);
+          if (typed) sendToModule(piloti, { to: id, type: "typeahead", text: typed });
           const appId = windowsRef.current.find((w) => w.id === windowId)?.appId;
           if (appId) recordAppReady(appId, true);
         }

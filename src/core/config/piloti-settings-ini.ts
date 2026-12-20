@@ -64,6 +64,7 @@ const SETTINGS_INI_SCHEMA: readonly SchemaEntry[] = [
   ["org.piloti.desktop.dock", "magnification", "dockMagnification", "boolean"],
   ["org.piloti.desktop.dock", "magnification-size", "dockMagnificationSize", "number"],
   ["org.piloti.desktop.dock", "auto-hide", "dockAutoHide", "boolean"],
+  ["org.piloti.desktop.dock", "tooltips", "dockTooltips", "boolean"],
   ["org.piloti.desktop.dock", "pinned-apps", "pinnedAppIds", "string[]"],
   ["org.piloti.desktop.dock", "docked-folders", "dockFolders", "string[]"],
 

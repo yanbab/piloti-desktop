@@ -14,6 +14,7 @@ import { cn } from "@/core/util/utils"
 export type DockSide = "bottom" | "left" | "right"
 
 const DockPositionContext = React.createContext<DockSide>("bottom")
+const DockTooltipsContext = React.createContext(true)
 
 // The desktop Dock: a shelf of app icons anchored to the bottom, left, or right
 // edge of the screen like a flush tab. `size` is the tile size; artwork fills ~80%
@@ -30,6 +31,7 @@ function Dock({
   revealed = false,
   hidden = false,
   resizing = false,
+  tooltips = true,
   children,
   onClick,
   onPointerMove,
@@ -43,6 +45,8 @@ function Dock({
   revealed?: boolean
   hidden?: boolean
   resizing?: boolean
+  /** Labels on hover. */
+  tooltips?: boolean
 }) {
   const element = React.useRef<HTMLDivElement | null>(null)
   const centers = React.useRef<number[] | null>(null)
@@ -208,6 +212,7 @@ function Dock({
 
   return (
     <DockPositionContext.Provider value={position}>
+      <DockTooltipsContext.Provider value={tooltips}>
       <TooltipProvider delay={0}>
         {autoHide && !hidden && !resizing && (
           <div
@@ -268,6 +273,7 @@ function Dock({
           {children}
         </div>
       </TooltipProvider>
+      </DockTooltipsContext.Provider>
     </DockPositionContext.Provider>
   )
 }
@@ -303,6 +309,7 @@ function DockItem({
     Record<`data-${string}`, string | undefined>
 }) {
   const position = React.useContext(DockPositionContext)
+  const tooltips = React.useContext(DockTooltipsContext)
   const resolvedCount = runningCount ?? (running ? 1 : 0)
   const dotCount = Math.min(Math.max(0, resolvedCount), 5)
 
@@ -402,7 +409,7 @@ function DockItem({
           {badge}
         </span>
       ) : null}
-      {label ? (
+      {label && tooltips ? (
         <Tooltip>
           <TooltipTrigger render={button} />
           <TooltipContent data-dock-label="" side={tooltipSide} sideOffset={9} className="z-400">
@@ -571,7 +578,7 @@ function DockSeparator({
         aria-hidden="true"
         className={cn(
           isVertical ? "h-px w-full" : "h-full w-px",
-          "bg-black/15 group-hover/sep:bg-black/40 group-data-[resizing]/sep:bg-black/55 dark:bg-white/30 dark:group-hover/sep:bg-white/60 dark:group-data-[resizing]/sep:bg-white/75"
+          "bg-black/15 dark:bg-white/30"
         )}
       />
     </div>

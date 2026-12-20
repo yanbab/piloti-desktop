@@ -148,6 +148,7 @@ describe("vfs-state", () => {
       dockMagnification: true,
       dockMagnificationSize: 72,
       dockAutoHide: false,
+      dockTooltips: true,
       clock24Hour: false,
       clockShowSeconds: true,
       clockShowDay: false,

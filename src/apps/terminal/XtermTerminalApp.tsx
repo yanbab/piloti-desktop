@@ -5,6 +5,8 @@ import * as React from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import "./xterm-overrides.css";
+import { TYPEAHEAD_EVENT } from "@/platform/shared/app-bridge";
 import type { DesktopSettings } from "@/core/config/desktop-settings";
 import type { ShellWindow } from "@/core/ports/shell-host";
 import { setDemoApps } from "@/platform/shared/demo-processes";
@@ -97,16 +99,47 @@ function useDesktop(host: TerminalHost): DesktopSettings {
   return settings;
 }
 
-function useFocused(host: TerminalHost): boolean {
+function useFocused(host: TerminalHost, focusTerminal?: () => void): boolean {
   const [focused, setFocused] = React.useState(false);
-  React.useEffect(() => host.watchFocus(setFocused), [host]);
+  React.useEffect(
+    () =>
+      host.watchFocus((on) => {
+        setFocused(on);
+        // Also when it was already "focused": the keyboard may sit on the page, not on xterm.
+        if (on) requestAnimationFrame(() => focusTerminal?.());
+      }),
+    [host, focusTerminal],
+  );
   return focused;
 }
 
 export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const { system, vfs } = host;
   const settings = useDesktop(host);
-  const focused = useFocused(host);
+  const focusTerminalRef = React.useRef<() => void>(() => {});
+  const focusTerminal = React.useCallback(() => focusTerminalRef.current(), []);
+  const focused = useFocused(host, focusTerminal);
+  // Keys typed before the session is ready (the shell's typeahead, or the user): sent once it is.
+  const pendingInputRef = React.useRef<string[]>([]);
+  const sendInput = React.useCallback((data: string) => {
+    const session = bashRef.current;
+    const repl = replRef.current;
+    if (session) session.write(data);
+    else if (repl) repl.onData(data);
+    else pendingInputRef.current.push(data);
+  }, []);
+  const flushPending = React.useCallback((session: { write(data: string): unknown }) => {
+    for (const data of pendingInputRef.current.splice(0)) session.write(data);
+  }, []);
+  // Keys the shell caught while this window started (`app-typeahead.ts`).
+  React.useEffect(() => {
+    const onTypeahead = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (typeof text === "string" && text) sendInput(text);
+    };
+    window.addEventListener(TYPEAHEAD_EVENT, onTypeahead);
+    return () => window.removeEventListener(TYPEAHEAD_EVENT, onTypeahead);
+  }, [sendInput]);
   // The desktop's windows, for `windows()` and `top`.
   const windowsRef = React.useRef<readonly ShellWindow[]>([]);
   React.useEffect(
@@ -374,23 +407,39 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const scopeRef = React.useRef(scope);
   scopeRef.current = scope;
 
+  const lookRef = React.useRef({ settings, fontDelta });
+  lookRef.current = { settings, fontDelta };
   // One terminal for the window's life.
   React.useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const look = lookRef.current;
+    const family = look.settings.fontMonoFamily.trim();
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace',
-      fontSize: 13,
+      fontFamily: `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace`,
+      fontSize: clampTerminalFontSize(13 * (look.settings.fontScale || 1), look.fontDelta),
+      theme: terminalTheme(),
       cursorBlink: true,
       allowProposedApi: true,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);
-    fit.fit();
     termRef.current = term;
+    focusTerminalRef.current = () => term.focus();
     fitRef.current = fit;
+    // One fit now, and the observer's first callback fits again: skip that one.
+    try {
+      fit.fit();
+    } catch {
+      /* host not laid out yet */
+    }
+    let first = true;
     const observer = new ResizeObserver(() => {
+      if (first) {
+        first = false;
+        return;
+      }
       try {
         fit.fit();
       } catch {
@@ -589,6 +638,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
       });
       replRef.current = repl;
       input = term.onData((d) => repl.onData(d));
+      flushPending({ write: (d) => repl.onData(d) });
       repl.start(async () => {
         const config = parseShellConfig(await readShellConfig(vfs, shellCommands.resolve(SHELL_CONFIG)));
         shellCommands.setAliases(config.aliases);
@@ -605,6 +655,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         }
       });
     } else if (mode === RUN) {
+      input = term.onData(sendInput);
       void startShell(
         system,
         initial.exec ? ["sh", "-c", initial.exec] : [initial.run],
@@ -616,9 +667,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         if (!session) return;
         if (cancelled) return session.stop();
         bashRef.current = session;
-        input = term.onData((d) => session.write(d));
+        flushPending(session);
       });
     } else {
+      input = term.onData(sendInput);
       void startShell(
         system,
         mode,
@@ -630,7 +682,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         if (!session) return;
         if (cancelled) return session.stop();
         bashRef.current = session;
-        input = term.onData((d) => session.write(d));
+        flushPending(session);
       });
     }
     term.focus();
@@ -645,12 +697,18 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     };
     // The session restarts on mode change only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, system, vfs, initial]);
+  }, [mode, system, vfs, initial, sendInput, flushPending]);
 
   return (
     <div
-      className="relative flex h-full min-h-0 flex-col"
+      data-window-autofocus
+      tabIndex={-1}
+      className="relative flex h-full min-h-0 flex-col outline-none"
       style={{ background: "var(--ui-terminal-background)" }}
+      onMouseDown={() => requestAnimationFrame(() => termRef.current?.focus())}
+      onFocus={(e) => {
+        if (e.target === e.currentTarget) termRef.current?.focus();
+      }}
     >
       {/* No toolbar: an empty strip for the window controls, only while the shell
           lays them over the page (not as a tab). The shell is chosen in the

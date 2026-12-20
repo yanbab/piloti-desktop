@@ -183,7 +183,7 @@ export const WindowFrame = React.memo(function WindowFrame({
         "contain-[layout_style] outline-none",
         win.fullscreen && "rounded-none!",
         isWaylandSurface && "bg-transparent",
-        loading && "opacity-0 pointer-events-none",
+        loading && "invisible opacity-0 pointer-events-none",
         (overviewOpen || slideX !== 0) && "pointer-events-none",
         closing && "pointer-events-none",
         !isActiveWorkspace && "invisible pointer-events-none",

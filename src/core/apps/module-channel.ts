@@ -151,7 +151,9 @@ export type ShellMessage =
   /** Items the shell drags over the window (`AppDragEvent`). */
   | ({ to: string; type: "drag" } & AppDragEvent)
   /** A menu or popup opened elsewhere: close the module's own. */
-  | { to: string; type: "close-popups" };
+  | { to: string; type: "close-popups" }
+  /** Keys typed while the app started (`ui/context/windows/app-typeahead.ts`). */
+  | { to: string; type: "typeahead"; text: string };
 
 export const newModuleId = (): string =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -255,6 +257,7 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
   const windowListeners = new Set<(windows: ShellWindow[]) => void>();
   const dragListeners = new Set<(event: AppDragEvent) => void>();
   const closePopupListeners = new Set<() => void>();
+  const typeaheadListeners = new Set<(text: string) => void>();
   const watching = new Set<WatchKey>();
   let opened: ((path: string | null) => void) | null = null;
 
@@ -312,6 +315,9 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     else if (message.type === "action") listeners.forEach((l) => l(message.actionId));
     else if (message.type === "overlay") overlayListeners.forEach((l) => l(message.visible !== false));
     else if (message.type === "close-popups") closePopupListeners.forEach((l) => l());
+    else if (message.type === "typeahead") {
+      if (typeof message.text === "string" && message.text) typeaheadListeners.forEach((l) => l(message.text));
+    }
     else if (message.type === "drag") {
       const event = parseAppDragEvent(message);
       if (event) dragListeners.forEach((l) => l(event));
@@ -388,6 +394,11 @@ export function createModuleChannel({ processes, dbus }: ChannelHost, id: string
     onClosePopups(listener: () => void) {
       closePopupListeners.add(listener);
       return () => void closePopupListeners.delete(listener);
+    },
+    /** Keys the user typed while the app started: the shell hands them over once it has drawn. */
+    onTypeahead(listener: (text: string) => void) {
+      typeaheadListeners.add(listener);
+      return () => void typeaheadListeners.delete(listener);
     },
     /** Asks the shell for something; after the states already sent. */
     request,

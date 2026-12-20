@@ -2,7 +2,9 @@
 import { editMenuItems, type EditMenuCommand } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
 import { MenuShortcutLabel } from "@/ui/components/elements/AppMenuItems";
-import { MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { MenubarItem, MenubarSeparator } from "@/ui/components/ui/menubar";
+import { BarContent, BarMenu, BarTrigger } from "./bar-menu";
+import { BAR_SECTION_ATTRIBUTE } from "./use-menu-overflow";
 
 interface EditMenuProps {
   model: "mac" | "pc";
@@ -11,9 +13,9 @@ interface EditMenuProps {
 
 export function EditMenu({ model, onCommand }: EditMenuProps) {
   return (
-    <MenubarMenu>
-      <MenubarTrigger>{_("Edit")}</MenubarTrigger>
-      <MenubarContent>
+    <BarMenu>
+      <BarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{_("Edit")}</BarTrigger>
+      <BarContent>
         {editMenuItems().map((item, i) =>
           item ? (
             <MenubarItem key={item.action} onClick={() => onCommand(item.action)}>
@@ -24,7 +26,7 @@ export function EditMenu({ model, onCommand }: EditMenuProps) {
             <MenubarSeparator key={i} />
           ),
         )}
-      </MenubarContent>
-    </MenubarMenu>
+      </BarContent>
+    </BarMenu>
   );
 }

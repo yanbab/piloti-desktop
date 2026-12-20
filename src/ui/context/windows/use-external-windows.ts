@@ -136,7 +136,9 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
             continue;
           }
         }
-        markWindowUnready(`browser:${bw.id}`, 180);
+        // Hidden until the page says it has drawn (`ready` of a module, or the
+        // view's load); this timeout is only the fallback for a page that never does.
+        markWindowUnready(`browser:${bw.id}`, 2500);
         const restored = bw.url ? pendingSession.takePage(bw.url) : undefined;
         const remembered = lookupSpatialWindowBounds(settings.savedWindowBounds, {
           appId: bw.appId || "webview",

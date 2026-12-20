@@ -1,4 +1,3 @@
-import { isCloseOnLeft } from "@/ui/components/ui/window";
 import * as React from "react";
 import {
   GroupedForm,
@@ -19,10 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
-import { Segmented } from "@/ui/components/ui/segmented";
 import { StyleThumbnails } from "@/ui/components/ui/style-thumbnails";
-import { Slider } from "@/ui/components/ui/slider";
-import { Switch } from "@/ui/components/ui/switch";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { usePiloti } from "@/platform/shared/piloti";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
@@ -38,45 +34,22 @@ import { cn } from "@/core/util/utils";
 import { useThrottledColor } from "./use-throttled-color";
 
 export function AppearancePane() {
-  const settings = useDesktopSettings(["accentColor", "customAccentHex", "desktopIconAlign", "desktopIconsEnabled", "fileActivationMode", "highContrast", "moreTransparency", "reduceMotion", "animatedIcons", "coloredIcons", "animationSpeed", "showWindowMenu", "themeMode", "windowButtonLayout"]);
+  const settings = useDesktopSettings(["accentColor", "customAccentHex", "debugMode", "themeMode"]);
   const updateSettings = useUpdateSettings();
   const accentColorPicker = useThrottledColor(
     settings.customAccentHex || "#3584e4",
     (hex) => updateSettings({ customAccentHex: hex })
   );
-  const layoutRaw = (settings.windowButtonLayout ?? ":close").trim();
-  // GNOME writes e.g. "appmenu:close": only Close tells the side.
-  const isLeftPlacement = isCloseOnLeft(layoutRaw);
-  const hasMinimize = layoutRaw.toLowerCase().includes("minimize");
-  const hasMaximize = layoutRaw.toLowerCase().includes("maximize");
-
-  const updateButtonLayout = (next: {
-    left?: boolean;
-    minimize?: boolean;
-    maximize?: boolean;
-  }) => {
-    const useLeft = next.left ?? isLeftPlacement;
-    const min = next.minimize ?? hasMinimize;
-    const max = next.maximize ?? hasMaximize;
-    const buttons = useLeft
-      ? ["close", ...(min ? ["minimize"] : []), ...(max ? ["maximize"] : [])]
-      : [...(min ? ["minimize"] : []), ...(max ? ["maximize"] : []), "close"];
-    const joined = buttons.join(",");
-    updateSettings({
-      windowButtonLayout: useLeft ? `${joined}:` : `:${joined}`,
-    });
-  };
-
   return (
     <GroupedForm>
       <GroupedFormSection>
         <GroupedFormGroup>
-          <GroupedFormRow>
+          <GroupedFormRow className="items-start">
             <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Style")}</GroupedFormRowTitle>
+              <GroupedFormRowTitle>{_("Appearance Mode")}</GroupedFormRowTitle>
             </GroupedFormRowLabel>
             <GroupedFormRowControl>
-              <StyleThumbnails value={settings.themeMode} onChange={(themeMode) => updateSettings({ themeMode })} labels={{ system: _("Auto"), light: _("Light"), dark: _("Dark"), group: _("Style") }} />
+              <StyleThumbnails value={settings.themeMode} onChange={(themeMode) => updateSettings({ themeMode })} labels={{ system: _("Auto"), light: _("Light"), dark: _("Dark"), group: _("Appearance Mode") }} />
             </GroupedFormRowControl>
           </GroupedFormRow>
 
@@ -143,157 +116,7 @@ export function AppearancePane() {
           </GroupedFormRow>
 
           <IconThemeRow />
-          <AdvancedSection />
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Window Controls")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Minimize Button")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={hasMinimize}
-                onCheckedChange={(checked) =>
-                  updateButtonLayout({ minimize: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Maximize Button")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={hasMaximize}
-                onCheckedChange={(checked) =>
-                  updateButtonLayout({ maximize: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Window Menu")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.showWindowMenu}
-                onCheckedChange={(checked) =>
-                  updateSettings({ showWindowMenu: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Button Placement")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Segmented
-                value={isLeftPlacement ? "left" : "right"}
-                onChange={(side) => updateButtonLayout({ left: side === "left" })}
-                options={[
-                  { id: "left", label: _("Left") },
-                  { id: "right", label: _("Right") },
-                ]}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Desktop")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Show Desktop Icons")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.desktopIconsEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ desktopIconsEnabled: Boolean(checked) })
-                }
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Icon Alignment")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Segmented
-                value={settings.desktopIconAlign ?? "left"}
-                onChange={(desktopIconAlign) =>
-                  updateSettings({ desktopIconAlign, desktopIconPositions: {} })
-                }
-                options={[
-                  { id: "left", label: _("Left") },
-                  { id: "right", label: _("Right") },
-                ]}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Open Files & Folders")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Segmented
-                value={settings.fileActivationMode}
-                onChange={(fileActivationMode) => updateSettings({ fileActivationMode })}
-                options={[
-                  { id: "single", label: _("Single Click") },
-                  { id: "double", label: _("Double Click") },
-                ]}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-        </GroupedFormGroup>
-      </GroupedFormSection>
-
-      <GroupedFormSection>
-        <GroupedFormSectionTitle>{_("Effects")}</GroupedFormSectionTitle>
-        <GroupedFormGroup>
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Animated Icons")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.animatedIcons}
-                onCheckedChange={(checked) => updateSettings({ animatedIcons: Boolean(checked) })}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <GroupedFormRow>
-            <GroupedFormRowLabel>
-              <GroupedFormRowTitle>{_("Colored Icons")}</GroupedFormRowTitle>
-            </GroupedFormRowLabel>
-            <GroupedFormRowControl>
-              <Switch
-                checked={settings.coloredIcons}
-                onCheckedChange={(checked) => updateSettings({ coloredIcons: Boolean(checked) })}
-              />
-            </GroupedFormRowControl>
-          </GroupedFormRow>
-
-          <AnimationSpeedRow
-            speed={settings.animationSpeed}
-            disabled={settings.reduceMotion}
-          />
+          {settings.debugMode && <AdvancedSection />}
         </GroupedFormGroup>
       </GroupedFormSection>
 
@@ -444,7 +267,7 @@ function IconThemeRow() {
   const icons = useThemeFolderIcons(families);
   return (
     <ThemeRow
-      title={_("Icon Theme")}
+      title={_("Icon Style")}
       value={iconThemeFamily(settings.iconTheme, names)}
       names={families}
       icons={icons}
@@ -534,49 +357,6 @@ function PilotiStyleRow() {
             ))}
           </SelectContent>
         </Select>
-      </GroupedFormRowControl>
-    </GroupedFormRow>
-  );
-}
-
-/** Slow to fast; the middle is normal speed. */
-const ANIMATION_SPEEDS: readonly number[] = [0.5, 0.75, 1, 1.5, 2];
-
-function AnimationSpeedRow({ speed, disabled }: { speed: number; disabled: boolean }) {
-  const updateSettings = useUpdateSettings();
-  const distance = (index: number) => Math.abs((ANIMATION_SPEEDS[index] ?? 1) - speed);
-  const nearest = ANIMATION_SPEEDS.reduce<number>(
-    (best, _value, index) => (distance(index) < distance(best) ? index : best),
-    2,
-  );
-  const [dragged, setDragged] = React.useState<number>();
-  const index = dragged ?? nearest;
-  const first = (value: number | readonly number[]) => (typeof value === "number" ? value : (value[0] ?? 0));
-  return (
-    <GroupedFormRow>
-      <GroupedFormRowLabel>
-        <GroupedFormRowTitle className={cn(disabled && "opacity-45")}>
-          {_("Animation Speed")}
-        </GroupedFormRowTitle>
-      </GroupedFormRowLabel>
-      <GroupedFormRowControl className="gap-2">
-        <GroupedFormRowDescription>{_("Slow")}</GroupedFormRowDescription>
-        <div className="w-32">
-          <Slider
-            aria-label={_("Animation Speed")}
-            disabled={disabled}
-            min={0}
-            max={ANIMATION_SPEEDS.length - 1}
-            step={1}
-            value={[index]}
-            onValueChange={(value) => setDragged(first(value))}
-            onValueCommitted={(value) => {
-              setDragged(undefined);
-              updateSettings({ animationSpeed: ANIMATION_SPEEDS[first(value)] ?? 1 });
-            }}
-          />
-        </div>
-        <GroupedFormRowDescription>{_("Fast")}</GroupedFormRowDescription>
       </GroupedFormRowControl>
     </GroupedFormRow>
   );

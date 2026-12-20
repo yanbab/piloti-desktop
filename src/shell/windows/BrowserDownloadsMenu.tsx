@@ -27,19 +27,19 @@ const NO_DOWNLOADS: readonly Download[] = [];
 /** The downloads list, at most four times a second while bytes come in. */
 export function useDownloads(): readonly Download[] {
   const piloti = usePiloti();
-  const [list, setList] = React.useState(() => piloti.downloads.list ?? NO_DOWNLOADS);
+  const [list, setList] = React.useState(() => piloti.downloads?.list ?? NO_DOWNLOADS);
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const read = () => {
       timer = null;
-      setList(piloti.downloads.list ?? NO_DOWNLOADS);
+      setList(piloti.downloads?.list ?? NO_DOWNLOADS);
     };
-    const off = piloti.downloads.on("change", () => {
+    const off = piloti.downloads?.on?.("change", () => {
       timer ??= setTimeout(read, 250);
     });
     read();
     return () => {
-      off();
+      off?.();
       if (timer) clearTimeout(timer);
     };
   }, [piloti]);
@@ -81,12 +81,12 @@ function ProgressRing({ progress }: { progress: number | null }) {
  * The Browser's downloads: a toolbar button, shown once there is one, with
  * the overall progress around it; the menu opens, shows or cancels each.
  */
-export function BrowserDownloadsMenu() {
+export function BrowserDownloadsMenu({ onShowAll }: { onShowAll?: () => void } = {}) {
   const piloti = usePiloti();
   const { openPath } = useOpenPath();
   const downloads = useDownloads();
-  if (downloads.length === 0) return null;
   const progress = downloadsProgress(downloads);
+  const empty = downloads.length === 0;
   const newestFirst = [...downloads].reverse();
   return (
     <DropdownMenu>
@@ -101,6 +101,9 @@ export function BrowserDownloadsMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel>{_("Downloads")}</DropdownMenuLabel>
+        {empty && (
+          <div className="px-2 py-3 text-center text-ui-small text-ui-label-secondary">{_("No downloads")}</div>
+        )}
         {newestFirst.slice(0, 8).map((d) => {
           const running = d.state === DownloadState.InProgress;
           const fraction = d.totalBytes > 0 ? d.receivedBytes / d.totalBytes : null;
@@ -153,11 +156,12 @@ export function BrowserDownloadsMenu() {
           );
         })}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => openPath(downloadFolder(newestFirst[0]!.path))}>
+        {onShowAll && <DropdownMenuItem onClick={onShowAll}>{_("Show All Downloads")}</DropdownMenuItem>}
+        <DropdownMenuItem disabled={empty} onClick={() => openPath(downloadFolder(newestFirst[0]!.path))}>
           {_("Open Downloads Folder")}
         </DropdownMenuItem>
         <DropdownMenuItem
-          disabled={downloads.every((d) => d.state === DownloadState.InProgress)}
+          disabled={empty || downloads.every((d) => d.state === DownloadState.InProgress)}
           onClick={() => piloti.downloads.clear()}
         >
           {_("Clear List")}

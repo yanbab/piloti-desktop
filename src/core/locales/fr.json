@@ -1914,5 +1914,12 @@
   "Click to copy": "Cliquer pour copier",
   "Show Previous Tab": "Afficher l’onglet précédent",
   "Show Next Tab": "Afficher l’onglet suivant",
-  "Merge All Windows": "Fusionner toutes les fenêtres"
+  "Merge All Windows": "Fusionner toutes les fenêtres",
+  "Appearance Mode": "Mode d’apparence",
+  "Icon Style": "Style d’icônes",
+  "Desktop & Dock": "Bureau et Dock",
+  "Show tooltips": "Afficher les info-bulles",
+  "Show All Downloads": "Afficher tous les téléchargements",
+  "Home Page": "Page d’accueil",
+  "More Options": "Plus d’options"
 }

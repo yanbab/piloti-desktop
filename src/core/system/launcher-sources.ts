@@ -18,7 +18,7 @@ export type LauncherSourceId = (typeof LAUNCHER_SOURCES)[number]["id"];
  */
 export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keywords: string }[] = [
   { id: "appearance", label: "Appearance", keywords: "theme accent color dark light" },
-  { id: "dock", label: "Dock", keywords: "size position magnification" },
+  { id: "dock", label: "Desktop & Dock", keywords: "dock size position magnification tooltips desktop icons" },
   { id: "fonts", label: "Fonts", keywords: "typeface text size rendering" },
   { id: "topbar", label: "Menubar", keywords: "clock date battery launcher" },
   { id: "datetime", label: "Date & Time", keywords: "clock time zone timezone hour 24 12 ntp automatic seconds" },

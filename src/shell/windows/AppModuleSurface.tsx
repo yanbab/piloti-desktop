@@ -152,6 +152,8 @@ export function AppModuleSurface({
   const { focusWindow, markWindowReady } = useWindowActions();
   const setBrowserTitle = useWindowManagerSelector((wm) => wm.setBrowserTitle, Object.is);
   const viewRef = React.useRef<HTMLWebViewElement | null>(null);
+  const instanceRef = React.useRef(moduleInstance(win.browserUrl));
+  instanceRef.current = moduleInstance(win.browserUrl);
   React.useEffect(() => {
     const view = viewRef.current;
     if (!view || !win.browserWindowId) return;
@@ -159,12 +161,17 @@ export function AppModuleSurface({
     const sync = () => {
       const t = view.title?.trim();
       if (t && !t.startsWith("domicile://")) setBrowserTitle(id, t);
-      if (view.url && !view.loading) markWindowReady(win.id);
+      // A module's window stays hidden until the page has drawn (`ready`), not just loaded.
+      const instance = instanceRef.current;
+      const drawn = !instance || Boolean(moduleState(instance)?.ready);
+      if (view.url && !view.loading && drawn) markWindowReady(win.id);
     };
     view.addEventListener(WEBVIEW_PAGE_CHANGE_EVENT, sync);
     view.addEventListener(WEBVIEW_LOADING_CHANGE_EVENT, sync);
     sync();
+    const stopState = onModuleState(sync);
     return () => {
+      stopState();
       view.removeEventListener(WEBVIEW_PAGE_CHANGE_EVENT, sync);
       view.removeEventListener(WEBVIEW_LOADING_CHANGE_EVENT, sync);
     };

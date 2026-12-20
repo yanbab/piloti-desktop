@@ -38,6 +38,8 @@ import {
 } from "@domicile-desktop/sdk/webview-element";
 import {
   ChevronLeftIcon,
+  ChevronRightIcon,
+  RotateCwIcon,
   LockIcon,
   TriangleAlertIcon,
   XIcon,
@@ -132,6 +134,7 @@ import {
 import { BrowserPageMenu, type PageMenuCommands } from "@/shell/windows/BrowserPageMenu";
 import { PageDialog, PermissionBubble } from "@/shell/windows/BrowserPagePrompts";
 import { BrowserDownloadsMenu } from "@/shell/windows/BrowserDownloadsMenu";
+import { BrowserMoreMenu } from "@/shell/windows/BrowserMoreMenu";
 import { BrowserSiteInfo } from "@/shell/windows/BrowserSiteInfo";
 import { BrowserNewTabButton } from "@/shell/windows/BrowserNewTabButton";
 import {
@@ -1304,6 +1307,18 @@ export function WebViewSurface({
                 <SymbolicIcon name="go-previous" fallback={ChevronLeftIcon} className="size-4" />
               </button>
             </BrowserHistoryMenu>
+            <BrowserHistoryMenu source={historySource} direction="forward" onOpenInNewTab={historyNewTab}>
+              <button
+                type="button"
+                title={_("Forward")}
+                aria-label={_("Forward")}
+                disabled={!canGoForward}
+                onClick={handleGoForward}
+                className={toolbarButton}
+              >
+                <SymbolicIcon name="go-next" fallback={ChevronRightIcon} className="size-4" />
+              </button>
+            </BrowserHistoryMenu>
             {isLoading ? (
               <button
                 type="button"
@@ -1315,7 +1330,18 @@ export function WebViewSurface({
               >
                 <SymbolicIcon name="window-close" fallback={XIcon} className="size-4" />
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                data-slot="browser-reload"
+                title={_("Reload")}
+                aria-label={_("Reload")}
+                onClick={handleReload}
+                className={toolbarButton}
+              >
+                <SymbolicIcon name="view-refresh" fallback={RotateCwIcon} className="size-4" />
+              </button>
+            )}
             <AddressBar
               boxed
               field={addressField}
@@ -1411,12 +1437,21 @@ export function WebViewSurface({
               </Button>
             )}
             {isBrowserApp && !tabbed && <BrowserNewTabButton windowId={win.id} />}
-            {compositor && <BrowserDownloadsMenu />}
+            <BrowserDownloadsMenu onShowAll={isBrowserApp ? () => runCommand({ kind: "show-downloads" }) : undefined} />
             <BrowserExtensionsMenu
               items={extensionMenuItems}
               pinnedIds={settings.pinnedExtensionIds ?? []}
               onTogglePin={toggleExtensionPin}
               onManage={() => launchApp("settings", { payload: "extensions" })}
+            />
+            <BrowserMoreMenu
+              run={runCommand}
+              isBrowserApp={isBrowserApp}
+              compositor={compositor}
+              hasUrl={Boolean(currentUrl)}
+              bookmarked={bookmarked}
+              zoom={zoom}
+              onPrint={() => webviewRef.current?.print()}
             />
           </HeaderBar.End>
         </HeaderBar>

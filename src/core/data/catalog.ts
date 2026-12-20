@@ -267,7 +267,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [
         { label: "Appearance", shortcut: "⌘1", actionId: "settings:appearance" },
         { label: "Fonts", shortcut: "⌘2", actionId: "settings:fonts" },
-        { label: "Dock", shortcut: "⌘3", actionId: "settings:dock" },
+        { label: "Desktop & Dock", shortcut: "⌘3", actionId: "settings:dock" },
         { label: "Menubar", actionId: "settings:topbar" },
         { label: "Wallpaper", shortcut: "⌘4", actionId: "settings:wallpaper", separatorAfter: true },
         { label: "Displays", actionId: "settings:displays" },

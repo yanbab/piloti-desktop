@@ -12,14 +12,18 @@ import { installSelectAll } from "@/core/windows/select-all";
 import { onShellEvent } from "@/core/windows/shell-events";
 import { useWindowMenuState } from "@/platform/shared/app-bridge";
 import { usePiloti } from "@/platform/shared/piloti";
-import { Menubar } from "@/ui/components/ui/menubar";
+import { Menubar, MenubarContent, MenubarMenu, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
+import { ChevronsRightIcon } from "lucide-react";
+import { splitMenus } from "@/core/windows/menu-overflow";
 import { useDesktopSettings, useUpdateSettings, useWindowActions, useWindowManagerSelector } from "@/ui/context/DesktopStateContext";
 import { workspaceAt } from "@/core/windows/workspaces";
 import { selectKeymap } from "@/ui/hooks/keyboard";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { AppAboutWindow } from "./AppAboutWindow";
 import { AppNameMenu } from "./AppNameMenu";
-import { CatalogMenus, RemoteMenus } from "./AppSectionMenus";
+import { CatalogSectionMenu, RemoteSectionMenu } from "./AppSectionMenus";
+import { OverflowScope } from "./bar-menu";
 import { CaptureIndicators } from "./CaptureIndicators";
 import { ControlPanelButton } from "./ControlPanelButton";
 import { EditMenu } from "./EditMenu";
@@ -33,7 +37,7 @@ import { PluginStatusItems, TrayItems } from "./StatusItems";
 import { useAppMenus } from "./use-app-menus";
 import { useEditCommand } from "./use-edit-command";
 import { useKeyboardLoan } from "./use-keyboard-loan";
-import { useMenuOverflow } from "./use-menu-overflow";
+import { BAR_OVERFLOW_ATTRIBUTE, useMenuOverflow } from "./use-menu-overflow";
 import { WindowMenu } from "./WindowMenu";
 import { WorkspaceDots } from "./WorkspaceDots";
 
@@ -77,13 +81,24 @@ export const MenuBar = React.memo(function MenuBar() {
   const headerRef = React.useRef<HTMLElement | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
   const catalogMenus = plan.hasAppSections ? [] : activeAppDef.menus;
-  const catalogNonViewMenus = catalogMenus.filter((s) => s.title !== "View");
-  const shownSections = useMenuOverflow(
+  const viewMenus = catalogMenus
+    .filter((x) => x.title === "View")
+    .map((x) => ({ ...x, items: x.items.filter((i) => i.actionId !== "shell:fullscreen" || !compositor) }));
+  // Every menu after the app's name, in order: a bar too narrow loses them from the END.
+  const entries: { id: string; title: string }[] = [
+    ...(remoteMenu && plan.hasAppSections
+      ? plan.sections.map((x, i) => ({ id: `remote:${i}`, title: x.title }))
+      : catalogMenus.filter((x) => x.title !== "View").map((x) => ({ id: `catalog:${x.title}`, title: _(x.title) }))),
+    ...(plan.shellEdit ? [{ id: "edit", title: _("Edit") }] : []),
+    ...viewMenus.map((x) => ({ id: `view:${x.title}`, title: _(x.title) })),
+    ...(plan.discovered ? [] : [{ id: "window", title: _("Window") }, { id: "help", title: _("Help") }]),
+  ];
+  const shownCount = useMenuOverflow(
     barRef,
-    remoteMenu && plan.hasAppSections
-      ? plan.sections.map((s) => s.title)
-      : catalogNonViewMenus.map((s) => _(s.title)),
+    entries.map((e) => e.title),
   );
+  const { visible, hidden } = splitMenus(entries, shownCount);
+  const hiddenIds = new Set(hidden.map((e) => e.id));
 
   // One About window per app (Help ▸ About <App>).
   const [aboutApps, setAboutApps] = React.useState<{ app: AppDefinition; asked: number }[]>([]);
@@ -182,6 +197,53 @@ export const MenuBar = React.memo(function MenuBar() {
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
+  const renderHelp = (placement: "bar" | "floating" | "overflow") => (
+    <HelpMenu
+      key={`help-${placement}`}
+      app={activeAppDef}
+      focusedWindow={focusedWindow}
+      focusedWindowId={focusedWindowId}
+      menus={menus}
+      menuState={menuState}
+      model={model}
+      onEdit={editCommand}
+      onAbout={openAppAbout}
+      open={helpMenuOpen}
+      onOpenChange={setHelpMenuOpen}
+      placement={placement}
+    />
+  );
+  const renderEntry = (id: string, inOverflow = false) => {
+    const [kind, name] = [id.split(":")[0], id.slice(id.indexOf(":") + 1)];
+    switch (kind) {
+      case "remote":
+        return remoteMenu ? (
+          <RemoteSectionMenu key={id} menu={remoteMenu} section={plan.sections[Number(name)]!} model={model} />
+        ) : null;
+      case "catalog":
+        return (
+          <CatalogSectionMenu key={id} section={catalogMenus.find((x) => x.title === name)!} menuState={menuState} model={model} />
+        );
+      case "view":
+        return <CatalogSectionMenu key={id} section={viewMenus.find((x) => x.title === name)!} menuState={menuState} model={model} />;
+      case "edit":
+        return <EditMenu key={id} model={model} onCommand={editCommand} />;
+      case "window":
+        return (
+          <WindowMenu
+            key={id}
+            focusedWindow={focusedWindow}
+            focusedWindowId={focusedWindowId}
+            appWindows={focusedWindowId ? windows.filter((w) => w.appId === activeAppDef.id) : []}
+            appItems={plan.windowItems}
+            model={model}
+          />
+        );
+      default:
+        return renderHelp(inOverflow ? "overflow" : "bar");
+    }
+  };
+
   return (
     <header ref={headerRef} className="relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
       {/* One surface for the bar and the Overview's workspaces strip: it waits above
@@ -197,7 +259,7 @@ export const MenuBar = React.memo(function MenuBar() {
       <div className="flex h-full min-w-0 flex-1 items-stretch overflow-hidden">
         {/* Menus that don't fit wrap onto a hidden second row: they disappear
             whole (last ones first) instead of being cut mid-word. */}
-        <Menubar ref={barRef} modal={false} className="min-w-0 flex-1 flex-wrap content-start overflow-hidden">
+        <Menubar ref={barRef} modal={false} className="relative min-w-0 flex-1 flex-wrap content-start overflow-hidden">
           {/* Flush to the top-left screen corner for Fitt's law. */}
           <PilotiMenu model={model} />
           <AppNameMenu
@@ -208,40 +270,19 @@ export const MenuBar = React.memo(function MenuBar() {
             model={model}
             onAbout={openAppAbout}
           />
-          {remoteMenu && plan.hasAppSections && (
-            <RemoteMenus menu={remoteMenu} sections={plan.sections} shown={shownSections} model={model} />
+          {visible.map((e) => renderEntry(e.id))}
+          {hidden.length > 0 && (
+            <MenubarMenu>
+              <MenubarTrigger aria-label={_("More menus")} {...{ [BAR_OVERFLOW_ATTRIBUTE]: true }}>
+                <SymbolicIcon name="view-more-horizontal" fallback={ChevronsRightIcon} />
+              </MenubarTrigger>
+              <MenubarContent>
+                <OverflowScope>{hidden.map((e) => renderEntry(e.id, true))}</OverflowScope>
+              </MenubarContent>
+            </MenubarMenu>
           )}
-          <CatalogMenus sections={catalogNonViewMenus} shown={remoteMenu && plan.hasAppSections ? undefined : shownSections} menuState={menuState} model={model} />
-          {plan.shellEdit && <EditMenu model={model} onCommand={editCommand} />}
-          {/* View always comes after Edit. The compositor has its own full screen. */}
-          <CatalogMenus
-            sections={catalogMenus
-              .filter((s) => s.title === "View")
-              .map((s) => ({ ...s, items: s.items.filter((i) => i.actionId !== "shell:fullscreen" || !compositor) }))}
-            menuState={menuState}
-            model={model}
-          />
-          {!plan.discovered && (
-            <WindowMenu
-              focusedWindow={focusedWindow}
-              focusedWindowId={focusedWindowId}
-              appWindows={focusedWindowId ? windows.filter((w) => w.appId === activeAppDef.id) : []}
-              appItems={plan.windowItems}
-              model={model}
-            />
-          )}
-          <HelpMenu
-            app={activeAppDef}
-            focusedWindow={focusedWindow}
-            focusedWindowId={focusedWindowId}
-            menus={menus}
-            menuState={menuState}
-            model={model}
-            onEdit={editCommand}
-            onAbout={openAppAbout}
-            open={helpMenuOpen}
-            onOpenChange={setHelpMenuOpen}
-          />
+          {/* Cut from the bar, or discovered: the command search still opens from here. */}
+          {(plan.discovered || hiddenIds.has("help")) && renderHelp("floating")}
         </Menubar>
       </div>
 

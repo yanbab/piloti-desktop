@@ -5,7 +5,7 @@ import * as React from "react";
 import { DROP_SLOT_ATTR } from "@/ui/dnd/list-drop";
 import { useVfsQuery, useVfsRefresh } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
-import { closestCenter, DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { closestCenter, DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { arrayMove, horizontalListSortingStrategy, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { DRAG_THRESHOLD, dragFlyBackAnimation } from "@/ui/fx/drag-feedback";
@@ -28,7 +28,7 @@ import { WEB_VFS_TRASH } from "@/core/files/vfs-paths";
 import { useDrives } from "@/ui/hooks/use-drives";
 import { subscribeStartupTimeouts } from "@/core/apps/startup-notification";
 import { DockMenuFiles } from "@/shell/dock/DockMenuFiles";
-import { DockDrives } from "@/shell/dock/DockDrives";
+import { DOCK_DRIVE_PREFIX, DOCK_TRASH_ID, DockDrives, DockTrashDrop, EjectBadge } from "@/shell/dock/DockDrives";
 import type { DriveInfo } from "@/core/ports/hardware";
 import { _ } from "@/core/util/i18n";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
@@ -45,11 +45,25 @@ import { SortableDockTile } from "./SortableDockTile";
 
 const DOCK_FOLDER_SORT_PREFIX = "dock-folder:";
 
+/** A drive only meets the Trash (to eject); apps and folders only meet each other. */
+const dockCollisionDetection: CollisionDetection = (args) => {
+  if (String(args.active.id).startsWith(DOCK_DRIVE_PREFIX)) {
+    return pointerWithin({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) => c.id === DOCK_TRASH_ID),
+    });
+  }
+  return closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((c) => c.id !== DOCK_TRASH_ID),
+  });
+};
+
 export const Dock = React.memo(function Dock() {
   countRender("Dock");
   const piloti = usePiloti();
   const { realFilesystem } = useCapabilities();
-  const settings = useDesktopSettings(["debugMode", "dockAutoHide", "dockFolders", "dockMagnification", "dockMagnificationSize", "dockPosition", "dockSize", "installedWebApps", "pinnedAppIds"]);
+  const settings = useDesktopSettings(["debugMode", "dockAutoHide", "dockFolders", "dockMagnification", "dockMagnificationSize", "dockPosition", "dockSize", "dockTooltips", "installedWebApps", "pinnedAppIds"]);
   const updateSettings = useUpdateSettings();
   const { pushNotification } = useSystemActions();
   const wmStore = React.useContext(WindowManagerStoreContext);
@@ -168,7 +182,7 @@ export const Dock = React.memo(function Dock() {
       window.removeEventListener("resize", onResize);
     };
   }, []);
-  const totalSlots = Math.max(1, effectivePinnedIds.length + dockFolders.length + 3);
+  const totalSlots = Math.max(1, effectivePinnedIds.length + dockFolders.length + 2);
   const availableSpan = isVerticalDock
     ? viewportSize.height - 96
     : viewportSize.width - 48;
@@ -364,8 +378,15 @@ export const Dock = React.memo(function Dock() {
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_THRESHOLD } }),
   );
   const [dragOverlay, setDragOverlay] = React.useState<{ id: string; size: number } | null>(null);
+  // A drive dropped on the Trash is ejected: its icon goes, it does not fly back.
+  const [droppedOnTrash, setDroppedOnTrash] = React.useState(false);
+  const drivesRef = React.useRef(drives);
+  drivesRef.current = drives;
+  const ejectDriveRef = React.useRef(ejectDrive);
+  ejectDriveRef.current = ejectDrive;
   const onDockDragStart = React.useCallback((e: DragStartEvent) => {
     didReorderRef.current = true;
+    setDroppedOnTrash(false);
     const rect = e.active.rect.current.initial;
     setDraggingAppId(String(e.active.id));
     setDragOverlay({ id: String(e.active.id), size: Math.round(rect?.width ?? 48) });
@@ -375,7 +396,15 @@ export const Dock = React.memo(function Dock() {
     setDragOverlay(null);
     const activeId = String(e.active.id);
     const overId = e.over ? String(e.over.id) : "";
-    if (activeId.startsWith(DOCK_FOLDER_SORT_PREFIX) && overId.startsWith(DOCK_FOLDER_SORT_PREFIX)) {
+    if (activeId.startsWith(DOCK_DRIVE_PREFIX)) {
+      if (overId === DOCK_TRASH_ID) {
+        const drive = drivesRef.current.find((d) => d.id === activeId.slice(DOCK_DRIVE_PREFIX.length));
+        if (drive && !drive.ejecting) {
+          setDroppedOnTrash(true);
+          void ejectDriveRef.current(drive);
+        }
+      }
+    } else if (activeId.startsWith(DOCK_FOLDER_SORT_PREFIX) && overId.startsWith(DOCK_FOLDER_SORT_PREFIX)) {
       const current = dockFoldersRef.current;
       const from = current.indexOf(activeId.slice(DOCK_FOLDER_SORT_PREFIX.length));
       const to = current.indexOf(overId.slice(DOCK_FOLDER_SORT_PREFIX.length));
@@ -528,6 +557,26 @@ export const Dock = React.memo(function Dock() {
         ? "pointer-events-none fixed inset-y-0 right-0 z-100 flex flex-row-reverse items-center"
         : "pointer-events-none fixed inset-x-0 bottom-0 z-100 flex flex-col items-center";
 
+  // Both separators resize the Dock by dragging.
+  const separatorResize = {
+    resizable: true,
+    resizeSize: activeDockSize,
+    minSize: 24,
+    maxSize: maxDockSizeForSpace,
+    onResizingChange: (dragging: boolean) => {
+      setResizingDock(dragging);
+      if (!dragging) setDragDockSize(null);
+    },
+    onResize: (next: number) => setDragDockSize(next),
+    onResizeCommit: (finalSize: number) => {
+      setDragDockSize(null);
+      updateSettings({ dockSize: finalSize });
+    },
+  };
+  const overlayDrive = dragOverlay?.id.startsWith(DOCK_DRIVE_PREFIX)
+    ? drives.find((d) => d.id === dragOverlay.id.slice(DOCK_DRIVE_PREFIX.length))
+    : undefined;
+
   const sortableIds = dockApps
     .filter((a) => settings.pinnedAppIds.includes(a.id))
     .map((a) => a.id);
@@ -536,7 +585,7 @@ export const Dock = React.memo(function Dock() {
   return (
     <DndContext
       sensors={dndSensors}
-      collisionDetection={closestCenter}
+      collisionDetection={dockCollisionDetection}
       onDragStart={onDockDragStart}
       onDragEnd={onDockDragEnd}
       onDragCancel={onDockDragCancel}
@@ -560,6 +609,7 @@ export const Dock = React.memo(function Dock() {
                   : undefined
               }
               autoHide={settings.dockAutoHide}
+              tooltips={settings.dockTooltips}
               // Debug mode shows the Dock at once, with whatever icons arrived.
               hidden={!entered && !settings.debugMode}
               resizing={resizingDock || draggingAppId !== null || placingApp}
@@ -572,26 +622,6 @@ export const Dock = React.memo(function Dock() {
             />
           }
         >
-          {/* Launcher Quick Tile (always the built-in 3x3 App Grid on a white tile, tinted with the accent colors, never XDG-themed) */}
-          <DockItem
-            label={_("Launcher (Super)")}
-            data-launcher-toggle=""
-            onClick={() => setLauncherOpen((open) => !open)}
-          >
-            <svg viewBox="0 0 64 64" aria-hidden="true" className="size-full">
-              <rect x="4" y="4" width="56" height="56" rx="13" fill="#e4e4e4" />
-              <rect x="14.5" y="14.5" width="9" height="9" rx="2.2" fill="#ff383c" />
-              <rect x="27.5" y="14.5" width="9" height="9" rx="2.2" fill="#ff8d28" />
-              <rect x="40.5" y="14.5" width="9" height="9" rx="2.2" fill="#ffcc00" />
-              <rect x="14.5" y="27.5" width="9" height="9" rx="2.2" fill="#34c759" />
-              <rect x="27.5" y="27.5" width="9" height="9" rx="2.2" fill="var(--ui-accent)" />
-              <rect x="40.5" y="27.5" width="9" height="9" rx="2.2" fill="#0088ff" />
-              <rect x="14.5" y="40.5" width="9" height="9" rx="2.2" fill="#cb30e0" />
-              <rect x="27.5" y="40.5" width="9" height="9" rx="2.2" fill="#ff2d55" />
-              <rect x="40.5" y="40.5" width="9" height="9" rx="2.2" fill="#8e8e93" />
-            </svg>
-          </DockItem>
-
           {/* Pinned, Launching & Running Applications */}
           {dockApps.map((app, index) => {
             const appWins = windows.filter((w) => w.appId === app.id);
@@ -720,29 +750,14 @@ export const Dock = React.memo(function Dock() {
             const first = index > 0 && settings.pinnedAppIds.includes(dockApps[index - 1]!.id);
             return (
               <React.Fragment key={app.id}>
-                {first && <DockSeparator />}
+                {first && <DockSeparator {...separatorResize} />}
                 {renderTile(null)}
               </React.Fragment>
             );
           })}
 
           {/* Trash Separator (drag up/down to resize Dock) & XDG Trash Icon */}
-          <DockSeparator
-            data-dock-separator=""
-            resizable
-            resizeSize={activeDockSize}
-            minSize={24}
-            maxSize={maxDockSizeForSpace}
-            onResizingChange={(dragging) => {
-              setResizingDock(dragging);
-              if (!dragging) setDragDockSize(null);
-            }}
-            onResize={(next) => setDragDockSize(next)}
-            onResizeCommit={(finalSize) => {
-              setDragDockSize(null);
-              updateSettings({ dockSize: finalSize });
-            }}
-          />
+          <DockSeparator data-dock-separator="" {...separatorResize} />
 
           <SortableContext
             items={dockFolders.map((p) => `${DOCK_FOLDER_SORT_PREFIX}${p}`)}
@@ -812,29 +827,39 @@ export const Dock = React.memo(function Dock() {
               captureLaunchOriginFromElement(tile);
               handleOpenDrive(drive);
             }}
+            suppressClick={() => didReorderRef.current}
           />
 
-          <DockItem
-            label={_("Trash")}
-            tileProps={{
-              "data-dock-context": "trash",
-              "data-vfs-drop-path": WEB_VFS_TRASH,
-            }}
-            onClick={(e) => {
-              captureLaunchOriginFromElement(e.currentTarget);
-              handleOpenTrash();
-            }}
-          >
-            <AppSquircleIcon
-              iconUrl={getAppIconUrl(
-                trashEmpty ? "__user_trash__" : "__user_trash_full__"
-              )}
-              open={menuOpenOn("trash") || windowOpenOn(WEB_VFS_TRASH)}
-              animateOnHover={false}
-              overflowing
-              className="size-full"
-            />
-          </DockItem>
+          <DockTrashDrop>
+            {({ setNodeRef, ejecting }) => (
+              <DockItem
+                label={_("Trash")}
+                tileRef={setNodeRef}
+                tileProps={{
+                  "data-dock-context": "trash",
+                  "data-vfs-drop-path": WEB_VFS_TRASH,
+                  className: ejecting ? "scale-110 transition-transform" : undefined,
+                }}
+                onClick={(e) => {
+                  captureLaunchOriginFromElement(e.currentTarget);
+                  handleOpenTrash();
+                }}
+              >
+                <AppSquircleIcon
+                  iconUrl={getAppIconUrl(
+                    trashEmpty ? "__user_trash__" : "__user_trash_full__"
+                  )}
+                  open={menuOpenOn("trash") || windowOpenOn(WEB_VFS_TRASH) || ejecting}
+                  animateOnHover={false}
+                  overflowing
+                  className="size-full"
+                />
+                {ejecting && (
+                  <EjectBadge className="pointer-events-none absolute -top-1 -right-1 z-20 size-[40%] ring-1 ring-black/10" />
+                )}
+              </DockItem>
+            )}
+          </DockTrashDrop>
         </ContextMenuTrigger>
 
         <ContextMenuContent
@@ -1069,7 +1094,7 @@ export const Dock = React.memo(function Dock() {
       createPortal(
         <DragOverlay
           zIndex={9999}
-          dropAnimation={dragFlyBackAnimation}
+          dropAnimation={droppedOnTrash ? null : dragFlyBackAnimation}
         >
           {overlayApp && dragOverlay ? (
             <div
@@ -1084,6 +1109,18 @@ export const Dock = React.memo(function Dock() {
                 squircle={overlayApp.isWebApp}
                 className="size-full"
                 glyphClassName="size-[56%]"
+              />
+            </div>
+          ) : overlayDrive && dragOverlay ? (
+            <div
+              data-dnd-kit-overlay=""
+              style={{ width: dragOverlay.size, height: dragOverlay.size }}
+              className="cursor-grabbing"
+            >
+              <AppSquircleIcon
+                iconUrl={getAppIconUrl(overlayDrive.kind === "optical" ? "__optical_drive__" : "__usb_drive__")}
+                animateOnHover={false}
+                className="size-full"
               />
             </div>
           ) : dragOverlay?.id.startsWith(DOCK_FOLDER_SORT_PREFIX) ? (

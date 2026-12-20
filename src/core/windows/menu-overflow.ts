@@ -27,3 +27,12 @@ export function fittingMenus({
   }
   return count;
 }
+
+/**
+ * Splits the bar's menus (in order, after the app name) into those drawn and
+ * those under "»": the overflow always takes the END of the list.
+ */
+export function splitMenus<T>(menus: readonly T[], shown: number): { visible: T[]; hidden: T[] } {
+  const count = Math.max(0, Math.min(shown, menus.length));
+  return { visible: menus.slice(0, count), hidden: menus.slice(count) };
+}

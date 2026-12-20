@@ -158,6 +158,9 @@
     <key name="auto-hide" type="b">
       <default>false</default>
     </key>
+    <key name="tooltips" type="b">
+      <default>true</default>
+    </key>
     <key name="pinned-apps" type="as">
       <default>@as []</default>
     </key>

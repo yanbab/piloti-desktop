@@ -10,7 +10,9 @@ import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 import { usePiloti } from "@/platform/shared/piloti";
 import { toggleWebAppInstall } from "@/platform/shared/web-apps-store";
 import { MenuShortcutLabel } from "@/ui/components/elements/AppMenuItems";
-import { MenubarBadge, MenubarCheckboxItem, MenubarContent, MenubarItem, MenubarMenu, MenubarSeparator, MenubarTrigger } from "@/ui/components/ui/menubar";
+import { MenubarBadge, MenubarCheckboxItem, MenubarItem, MenubarSeparator } from "@/ui/components/ui/menubar";
+import { BarContent, BarMenu, BarTrigger } from "./bar-menu";
+import { BAR_SECTION_ATTRIBUTE } from "./use-menu-overflow";
 import { useDesktopSettings, useUpdateSettings, useWindowActions } from "@/ui/context/DesktopStateContext";
 import type { MenuBarWindow } from "./menubar-state";
 import { renderRemoteMenuItems } from "./remote-menu";
@@ -64,9 +66,9 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
   const items = windowMenuItems(focusedWindow ?? {});
 
   return (
-    <MenubarMenu>
-      <MenubarTrigger>{_("Window")}</MenubarTrigger>
-      <MenubarContent>
+    <BarMenu>
+      <BarTrigger {...{ [BAR_SECTION_ATTRIBUTE]: true }}>{_("Window")}</BarTrigger>
+      <BarContent>
         {items.map(renderItem)}
         {tabbed && (
           <>
@@ -135,8 +137,8 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
             )}
           </>
         )}
-      </MenubarContent>
-    </MenubarMenu>
+      </BarContent>
+    </BarMenu>
   );
 }
 

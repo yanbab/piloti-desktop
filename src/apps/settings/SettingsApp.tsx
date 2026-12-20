@@ -24,7 +24,7 @@ import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
-import { _ } from "@/core/util/i18n";
+import { _, getLocale, subscribeLocale } from "@/core/util/i18n";
 import {
   getCachedPilotiAppIni,
   getPilotiAppIniVfsPath,
@@ -67,117 +67,131 @@ const PANES: {
   label: string;
   subtitle: string;
   icon: React.ReactNode;
-  separatorAfter?: boolean;
+  section: 0 | 1 | 2;
 }[] = [
-  // Group 1: Appearance & Shell (alphabetical)
+  // Sections: 0 Personalization, 1 Hardware, 2 System; sorted by title when shown.
   {
     id: "appearance",
+    section: 0,
     label: "Appearance",
     subtitle: "Theme, accent color, desktop",
     icon: <SymbolicIcon name="preferences-desktop-appearance" fallback={PaletteIcon} />,
   },
   {
     id: "dock",
-    label: "Dock",
+    section: 0,
+    label: "Desktop & Dock",
     subtitle: "Size, position, zoom",
     icon: <LucideDockIcon />,
   },
   {
     id: "fonts",
+    section: 0,
     label: "Fonts",
     subtitle: "Typeface, size, style & rendering",
     icon: <SymbolicIcon name="preferences-desktop-font" fallback={TypeIcon} />,
   },
   {
     id: "topbar",
+    section: 0,
     label: "Menubar",
     subtitle: "Date, battery, launcher",
     icon: <SymbolicIcon name="preferences-system" fallback={SlidersHorizontalIcon} />,
   },
   {
     id: "wallpaper",
+    section: 0,
     label: "Wallpaper",
     subtitle: "Dynamic meshes & custom backgrounds",
     icon: <SymbolicIcon name="image-x-generic" fallback={ImageIcon} />,
-    separatorAfter: true,
   },
-  // Group 2: Hardware & Input (alphabetical)
   {
     id: "displays",
+    section: 1,
     label: "Displays",
     subtitle: "Monitors, virtual cast & workspaces",
     icon: <SymbolicIcon name="video-display" fallback={MonitorIcon} />,
   },
   {
     id: "keyboard",
+    section: 1,
     label: "Keyboard",
     subtitle: "Language & shortcut keys",
     icon: <SymbolicIcon name="input-keyboard" fallback={KeyboardIcon} />,
   },
   {
     id: "sound",
+    section: 1,
     label: "Sound",
     subtitle: "Output, volume & system sounds",
     icon: <SymbolicIcon name="audio-volume-high" fallback={Volume2Icon} />,
-    separatorAfter: true,
   },
-  // Group 3: System (alphabetical)
   {
     id: "default-apps",
+    section: 2,
     label: "Applications",
     subtitle: "Web, mail, files & media",
     icon: <SymbolicIcon name="application-x-executable" fallback={AppWindowIcon} />,
   },
   {
     id: "datetime",
+    section: 2,
     label: "Date & Time",
     subtitle: "Time zone, automatic time",
     icon: <ClockIcon />,
   },
   {
     id: "extensions",
+    section: 2,
     label: "Extensions",
     subtitle: "Web extensions & desktop plugins",
     icon: <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} />,
   },
   {
     id: "network",
+    section: 2,
     label: "Network",
     subtitle: "Wired & VPN",
     icon: <NetworkIcon />,
   },
   {
     id: "accessibility",
+    section: 0,
     label: "Accessibility",
     subtitle: "Text size",
     icon: <AccessibilityIcon />,
   },
   {
     id: "printers",
+    section: 1,
     label: "Printers",
     subtitle: "Add & manage",
     icon: <PrinterIcon />,
   },
   {
     id: "notifications",
+    section: 0,
     label: "Notifications",
     subtitle: "Banners, previews & history",
     icon: <SymbolicIcon name="preferences-system-notifications" fallback={BellIcon} />,
   },
   {
     id: "sharing",
+    section: 2,
     label: "Sharing",
     subtitle: "Files, web, remote login & hostname",
     icon: <Share2Icon />,
   },
   {
     id: "system",
+    section: 2,
     label: "System",
     subtitle: "Language",
     icon: <GlobeIcon />,
   },
   {
     id: "users",
+    section: 2,
     label: "Users",
     subtitle: "Accounts, passwords & pictures",
     icon: <UsersIcon />,
@@ -281,6 +295,14 @@ export function SettingsApp({
     });
   }, [activePane, piloti]);
 
+  const locale = React.useSyncExternalStore(subscribeLocale, getLocale);
+  const sortedPanes = React.useMemo(
+    () =>
+      [...PANES].sort(
+        (a, b) => a.section - b.section || _(a.label).localeCompare(_(b.label), locale),
+      ),
+    [locale],
+  );
   const currentPaneMeta = PANES.find((p) => p.id === activePane);
   useWindowTitle(currentPaneMeta ? _(currentPaneMeta.label) : null);
   const sidebarNavRef = React.useRef<HTMLElement | null>(null);
@@ -291,19 +313,19 @@ export function SettingsApp({
     onSidebarKeyUp,
     onContentKeyDown,
   } = useSidebarKeyboardNav({
-    itemIds: PANES.map((p) => p.id),
+    itemIds: sortedPanes.map((p) => p.id),
     activeId: activePane,
     onActivate: (id) => setActivePane(id),
     sidebarRef: sidebarNavRef,
     contentRef: detailContentRef,
   });
 
-  const sidebarItems: SidebarItem[] = PANES.map((pane) => ({
+  const sidebarItems: SidebarItem[] = sortedPanes.map((pane, i) => ({
     id: pane.id,
     label: _(pane.label),
     icon: pane.icon,
     selected: highlightedPane === pane.id,
-    separatorAfter: pane.separatorAfter,
+    separatorAfter: sortedPanes[i + 1] !== undefined && sortedPanes[i + 1].section !== pane.section,
     onClick: () => setActivePane(pane.id),
   }));
 

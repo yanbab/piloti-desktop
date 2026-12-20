@@ -1,0 +1,4 @@
+/* The page paints the terminal's colour: the viewport must not flash its own. */
+.xterm .xterm-viewport {
+  background-color: transparent !important;
+}

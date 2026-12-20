@@ -1,15 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" version="1">
  <rect style="opacity:0.2" width="56" height="50" x="4" y="8" rx="2.8" ry="2.8"/>
  <path style="fill:#7a7a7a" d="M 4,10 C 4,8.343 5.343,7 7,7 H 57 C 58.657,7 60,8.343 60,10 V 20 H 4 Z"/>
- <path style="fill:#a8a8a8" d="M 4,10 C 4,8.343 5.343,7 7,7 H 21.5 V 16 H 4 Z"/>
+ <path style="fill:#e4e4e4" d="M 4,10 C 4,8.343 5.343,7 7,7 H 21.5 V 16 H 4 Z"/>
+ <rect style="fill:#a8a8a8" width="19" height="9" x="22.5" y="7"/>
+ <path style="fill:#a8a8a8" d="M 42.5,7 H 57 C 58.657,7 60,8.343 60,10 V 16 H 42.5 Z"/>
  <rect style="fill:#5e5e5e" width="1" height="9" x="21.5" y="7"/>
  <rect style="fill:#5e5e5e" width="1" height="9" x="41.5" y="7"/>
  <rect style="opacity:0.2" width="56" height="42" x="4" y="16" rx="2.8" ry="2.8"/>
  <rect style="fill:#e4e4e4" width="56" height="42" x="4" y="15" rx="2.8" ry="2.8"/>
- <circle style="opacity:0.15" cx="32" cy="37" r="12.5"/>
- <circle class="accent" style="fill:#5294e2" cx="32" cy="36" r="12.5"/>
- <circle style="fill:#e4e4e4" cx="32" cy="36" r="9.5"/>
- <path class="accent" style="fill:#5294e2" d="M 39,29 L 29.9,33.9 L 34.1,38.1 Z"/>
- <path style="fill:#8e8e8e" d="M 25,43 L 29.9,33.9 L 34.1,38.1 Z"/>
+ <circle style="opacity:0.15" cx="32" cy="37" r="9"/>
+ <ellipse style="fill:none;stroke:#8e8e8e;stroke-width:2" cx="32" cy="36" rx="17" ry="5.5" transform="rotate(-25 32 36)"/>
+ <circle class="accent" style="fill:#5294e2" cx="32" cy="36" r="9"/>
+ <path class="accent-lighter" style="fill:#8bbcf6" d="M 26,33 A 7.5,7.5 0 0 1 32,28.5 A 9,9 0 0 0 26,33 Z"/>
+ <path style="fill:none;stroke:#8e8e8e;stroke-width:2" d="M 22.6,38.9 A 17,5.5 -25 0 0 41.4,33.1" transform="rotate(0)"/>
  <path style="fill:#ffffff;opacity:0.4" d="M 6.8,15 C 5.25,15 4,16.25 4,17.8 V 18.8 C 4,17.25 5.25,16 6.8,16 H 57.2 C 58.75,16 60,17.25 60,18.8 V 17.8 C 60,16.25 58.75,15 57.2,15 Z"/>
 </svg>

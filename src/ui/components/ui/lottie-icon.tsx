@@ -210,9 +210,10 @@ export function LottieIcon({
   desiredOpenRef.current = Boolean(open) || (open !== undefined && hoveredRef.current);
 
   const lottie = useLottiePlayer();
-  const [loadedData, setLoadedData] = React.useState<Record<string, unknown> | null>(
-    () => decodeLottieDataUrl(src)
-  );
+  const syncData = React.useMemo(() => decodeLottieDataUrl(src), [src]);
+  // Fetched data is tagged with its src: a new src never shows the old one.
+  const [fetched, setFetched] = React.useState<{ src: string; data: Record<string, unknown> } | null>(null);
+  const loadedData = syncData ?? (fetched?.src === src ? fetched.data : null);
   const needsAnimation =
     loop ||
     playing ||
@@ -226,25 +227,21 @@ export function LottieIcon({
   }, [needsAnimation, engaged]);
 
   React.useEffect(() => {
-    const syncData = decodeLottieDataUrl(src);
-    if (syncData) {
-      setLoadedData(syncData);
-      return;
-    }
+    if (syncData) return;
     let cancelled = false;
     fetch(src)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data && typeof data === "object") {
           parsedAnimationCache.set(src, data as Record<string, unknown>);
-          setLoadedData(data as Record<string, unknown>);
+          setFetched({ src, data: data as Record<string, unknown> });
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [src]);
+  }, [src, syncData]);
 
   const syncStatefulAnimation = React.useCallback((shouldBeOpen: boolean) => {
     const anim = animRef.current;
