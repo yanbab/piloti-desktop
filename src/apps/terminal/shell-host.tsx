@@ -47,7 +47,16 @@ function useWatchable<T>(value: T) {
   );
 }
 
-export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: string; initialPath?: string }) => {
+export const ShellTerminalApp = ({
+  windowId = "",
+  initialPath,
+  focused,
+}: {
+  windowId?: string;
+  initialPath?: string;
+  /** Outside a window (the back screen): whether it has the keyboard. */
+  focused?: boolean;
+}) => {
   const piloti = usePiloti();
   const shell = useShellHost();
   const settings = useSettingsSelector((v) => v.settings);
@@ -57,7 +66,8 @@ export const ShellTerminalApp = ({ windowId = "", initialPath }: { windowId?: st
   const { installedXdgApps } = useApps();
   const { openPath } = useOpenPath();
   const desktop = useWatchable<DesktopSettings>(settings);
-  const focus = useWatchable(useWindowManagerSelector((wm) => wm.focusedWindowId === windowId));
+  const windowFocused = useWindowManagerSelector((wm) => Boolean(windowId) && wm.focusedWindowId === windowId);
+  const focus = useWatchable(focused ?? windowFocused);
   // Read through refs: the host stays the same, so the session does not restart.
   const live = React.useRef({ installedXdgApps, openPath, launchApp, openWebUrl, pushNotification, updateSettings });
   live.current = { installedXdgApps, openPath, launchApp, openWebUrl, pushNotification, updateSettings };

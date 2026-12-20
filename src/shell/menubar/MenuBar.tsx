@@ -3,6 +3,7 @@
  * the workspaces, then the icons that open the Launcher and the control panel.
  * What the menus hold is decided in `core/menubar/`.
  */
+import { useMenuBarPull } from "@/shell/back-screen/use-menubar-pull";
 import * as React from "react";
 import type { AppDefinition } from "@/core/data/catalog";
 import { _ } from "@/core/util/i18n";
@@ -79,6 +80,7 @@ export const MenuBar = React.memo(function MenuBar() {
   );
 
   const headerRef = React.useRef<HTMLElement | null>(null);
+  const pull = useMenuBarPull(headerRef);
   const barRef = React.useRef<HTMLDivElement | null>(null);
   const catalogMenus = plan.hasAppSections ? [] : activeAppDef.menus;
   const viewMenus = catalogMenus
@@ -245,7 +247,16 @@ export const MenuBar = React.memo(function MenuBar() {
   };
 
   return (
-    <header ref={headerRef} className="relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white">
+    <header
+      ref={headerRef}
+      onPointerDown={pull.onPointerDown}
+      onDoubleClick={pull.onDoubleClick}
+      className={cn(
+        "relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white",
+        // The bar is the edge of the screen above it.
+        pull.pullable && "cursor-grab",
+      )}
+    >
       {/* One surface for the bar and the Overview's workspaces strip: it waits above
           the screen, and slides down with the windows so the bar seems to grow. */}
       <div

@@ -1,0 +1,7 @@
+{
+  "id": "terminal-screen",
+  "name": "Terminal Screen",
+  "version": "1.0.0",
+  "description": "A fun experiment, after the Amiga and RISC OS: pull the menu bar down and the whole desktop slides down, showing a black screen with a terminal above it. Super+` too.",
+  "script": "index.js"
+}

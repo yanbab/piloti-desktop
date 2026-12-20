@@ -5,6 +5,7 @@ import type {
   WorkArea,
 } from "@/core/windows/window-presentation";
 import type { PilotiNotification } from "@/core/ports/shell-api";
+import type { BackScreenContent } from "@/core/screens/back-screen";
 
 export type { WindowMenuItem, WindowPresentation, WorkArea };
 
@@ -116,6 +117,20 @@ export interface LauncherProvider {
   onSelect: (item: LauncherProviderResult) => void;
 }
 
+export interface BackScreenInput {
+  id: string;
+  /** What it shows: `terminal`, a terminal filling the screen. */
+  content: BackScreenContent;
+}
+
+export interface BackScreenHandle {
+  open: () => void;
+  close: () => void;
+  toggle: () => void;
+  isOpen: () => boolean;
+  remove: () => void;
+}
+
 export interface PilotiPluginContext {
   pluginId: string;
   menubar: {
@@ -137,6 +152,13 @@ export interface PilotiPluginContext {
     getPresentation: (windowId: string) => WindowPresentation | undefined;
     /** Add an entry to the window menus (⋮ button and titlebar right-click). */
     addMenuItem: (item: WindowMenuItem) => () => void;
+  };
+  /**
+   * A screen above the desktop: pulling the menu bar down slides the whole
+   * desktop down and shows it (one at a time, the last one set wins).
+   */
+  screens: {
+    setBackScreen: (screen: BackScreenInput) => BackScreenHandle;
   };
   /** A notification in the plugin's name. */
   notify: (notification: Omit<PilotiNotification, "appName">) => void;

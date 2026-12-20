@@ -51,6 +51,7 @@ import {
   installWebAppDesktopEntry,
   removeWebAppDesktopEntry,
 } from "@/platform/shared/web-apps-store";
+import { BackScreen, backScreenStageRef } from "@/shell/back-screen/BackScreen";
 import { AltTabSwitcher } from "@/shell/overview/AltTabSwitcher";
 import { ClipboardHistory } from "@/shell/clipboard/ClipboardHistory";
 import { DesktopBackgroundLayers } from "./DesktopBackgroundLayers";
@@ -209,7 +210,11 @@ function DesktopSurface() {
   const oskMounted = useSlidePresence(oskOpen);
 
   return (
+    <>
+    {/* Above the desktop: pulling the menu bar down slides the root down to show it. */}
+    <BackScreen />
     <div
+      ref={backScreenStageRef}
       style={{
         filter: brightnessFilter,
       }}
@@ -408,6 +413,7 @@ function DesktopSurface() {
         </div>
       )}
     </div>
+    </>
   );
 }
 

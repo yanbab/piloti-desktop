@@ -141,6 +141,7 @@ export function activate(ctx) {            // deactivate() is optional
 | `menubar`, `launcher` | `addStatusItem`; `registerProvider` |
 | `commands`, `wallpapers` | `register` |
 | `windows` | `setPresentation`, `getPresentation`, `addMenuItem` |
+| `screens` | `setBackScreen` |
 | `storage` | `get`, `set` |
 | `notify`, `pluginId`, `piloti`, `onCleanup` | `notify` is in the plugin's name |
 
@@ -149,6 +150,11 @@ its geometry; `null` restores it. `interactive: false` sends the pointer to `onP
 `onDoubleClick`; `above: true` keeps it on top; `floating: { resizable?, minWidth?, maxWidth? }` lets
 the shell drag, snap and resize it, reported to `onChange`. Example: the bundled
 `picture-in-picture`.
+
+`screens.setBackScreen({ id, content: "terminal" })` puts a screen above the desktop: dragging the
+menu bar's empty parts down (or a double-click) slides the whole desktop down, unscaled, and shows it;
+the bar is the edge between the two. One at a time, the same on every workspace. It returns `open`,
+`close`, `toggle`, `isOpen` and `remove`. Example: the bundled `terminal-screen` (Super+`).
 
 ## Command line
 

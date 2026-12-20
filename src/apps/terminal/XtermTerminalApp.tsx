@@ -66,9 +66,9 @@ const RUN = "run";
 const terminalSettings = defineSettings("org.piloti.terminal", { shell: "" });
 const AUTOEXEC = "~/.config/piloti-shell/autoexec.psh";
 
-/** The terminal colour tokens, as the page resolves them now. */
-function terminalTheme() {
-  const style = getComputedStyle(document.documentElement);
+/** The terminal colour tokens, as the page resolves them now (on `element`, which may set its own). */
+function terminalTheme(element?: Element | null) {
+  const style = getComputedStyle(element ?? document.documentElement);
   const token = (name: string) => style.getPropertyValue(`--ui-terminal-${name}`).trim();
   const foreground = token("label");
   return { background: token("background"), foreground, cursor: foreground, selectionBackground: token("selection") };
@@ -418,7 +418,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     const term = new Terminal({
       fontFamily: `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace`,
       fontSize: clampTerminalFontSize(13 * (look.settings.fontScale || 1), look.fontDelta),
-      theme: terminalTheme(),
+      theme: terminalTheme(hostRef.current),
       cursorBlink: true,
       allowProposedApi: true,
     });
@@ -550,7 +550,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   // Light and dark switch on the root element, also in automatic mode.
   React.useEffect(() => {
     const observer = new MutationObserver(() => {
-      if (termRef.current) termRef.current.options.theme = terminalTheme();
+      if (termRef.current) termRef.current.options.theme = terminalTheme(hostRef.current);
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-interface-theme"] });
     return () => observer.disconnect();
@@ -578,7 +578,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     term.reset();
     setLocation(null);
     const titles = term.onTitleChange((title) => setLocation(title || null));
-    term.options.theme = terminalTheme();
+    term.options.theme = terminalTheme(hostRef.current);
     let cancelled = false;
     let input: { dispose(): void } | null = null;
 

@@ -94,6 +94,12 @@ stage slides (`useWorkspaceSwitch`). The Overview lays out every workspace, not 
 so a switch inside it is a plain slide. Its icons don't travel, they fade in once the windows are there.
 The strip has no background: the menu bar's surface grows by its height.
 
+**Back screen** (`core/screens/back-screen.ts`, `shell/back-screen/`): a plugin's screen above the
+desktop. A pull moves a `transform` on the shell's root, so everything in it (bar, windows, Dock,
+Overview) goes down unscaled and clipped, plus the toast layer, which is outside it; the screen is a
+fixed layer outside the root, as tall as the screen less the bar. Styles are written directly, not
+rendered. Locking closes it at once, since the lock screen is in the root.
+
 ## Built-in apps
 
 - Described by `rootfs/usr/share/applications/piloti-*.desktop` (`X-Piloti-*` keys), read by

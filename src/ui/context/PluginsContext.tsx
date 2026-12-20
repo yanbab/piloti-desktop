@@ -18,6 +18,7 @@ import {
   syncManagedGtkCssFile,
 } from "@/core/plugins/loader";
 import { BUNDLED_PLUGINS } from "@/core/plugins/bundled";
+import { getBackScreen, setBackScreen, setBackScreenOpen } from "@/core/screens/back-screen";
 import { _ } from "@/core/util/i18n";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { parseIniText, serializeIniText } from "@/core/config/ini";
@@ -269,6 +270,21 @@ export function PluginsProvider({ children }: { children: React.ReactNode }) {
             });
             disposables.push(remove);
             return remove;
+          },
+        },
+        screens: {
+          setBackScreen: (input) => {
+            const spec = { id: `${pluginId}:${input.id}`, content: input.content };
+            const remove = setBackScreen(spec);
+            disposables.push(remove);
+            const ours = () => getBackScreen().screen === spec;
+            return {
+              open: () => ours() && setBackScreenOpen(true),
+              close: () => ours() && setBackScreenOpen(false),
+              toggle: () => ours() && setBackScreenOpen("toggle"),
+              isOpen: () => ours() && getBackScreen().open,
+              remove,
+            };
           },
         },
         notify: (notification) =>

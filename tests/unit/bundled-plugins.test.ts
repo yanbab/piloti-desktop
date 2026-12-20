@@ -24,7 +24,7 @@ describe("bundled plugins", () => {
 // The plugin API changed without aliases (0.10.14): the shipped plugins must use
 // only what `PilotiPluginContext` (`core/plugins/types.ts`) still has.
 describe("shipped plugin scripts", () => {
-  const CTX = ["pluginId", "menubar", "launcher", "commands", "wallpapers", "windows", "notify", "storage", "piloti", "onCleanup"];
+  const CTX = ["pluginId", "menubar", "launcher", "commands", "wallpapers", "windows", "notify", "storage", "screens", "piloti", "onCleanup"];
   const CTX_WINDOWS = ["setPresentation", "getPresentation", "addMenuItem"];
   const scripts = ["usr/share/piloti/plugins", "home/user/.config/piloti/plugins"].flatMap((dir) =>
     fs
