@@ -33,11 +33,17 @@ export function scriptLocals({
   vfs,
   resolve,
   columns,
+  icons,
+  image,
 }: {
   builtin: Record<string, unknown>;
   vfs: Vfs;
   resolve: (path: string) => string;
   columns?: () => number;
+  /** The Nerd Font symbols are loaded: file icons will show. */
+  icons?: () => boolean;
+  /** A picture file as sixel text, `columns` wide at most. */
+  image?: (path: string, columns?: number) => Promise<string>;
 }) {
   return {
     builtin,
@@ -56,6 +62,13 @@ export function scriptLocals({
       rows.length ? formatTable(rows, { columns: columns?.(), maxCell: Number.MAX_SAFE_INTEGER, paint }) : "",
     /** Text in an SGR color, e.g. `ansi("01;34", name)`. */
     ansi: (code: unknown, text: unknown) => (code ? `\x1b[${code}m${text}\x1b[0m` : String(text)),
+    /** `true` when Nerd Font icons can be drawn (`ls` shows them); else print plain names. */
+    icons: () => icons?.() ?? false,
+    /** `sixel("pic.png", 40)`: the picture as sixel text (the terminal draws it), 40 columns wide at most. */
+    sixel: (path: unknown, columns?: unknown) => {
+      if (!image) throw new Error("this terminal cannot show pictures");
+      return image(String(path), typeof columns === "number" ? columns : undefined);
+    },
   };
 }
 

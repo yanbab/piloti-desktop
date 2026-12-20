@@ -3,7 +3,7 @@ import type { Vfs } from "@/core/ports/vfs";
 import { createRepl } from "@/apps/terminal/piloti-repl";
 import { createShellCommands } from "@/apps/terminal/piloti-commands";
 import { createBinCommands, isShellScript, scriptLocals } from "@/apps/terminal/piloti-bin";
-import { binScripts, WEBOS_COMMAND_NAMES } from "@/platform/web/webos";
+import { binScripts, TERMINAL_COMMAND_NAMES, WEBOS_COMMAND_NAMES } from "@/platform/web/webos";
 import { topUpBin } from "@/platform/web/vfs-seed";
 
 /** Folders are `null`, files their text. */
@@ -71,7 +71,7 @@ function setup() {
 describe("commands as scripts in /usr/bin", () => {
   test("ship a script for every webos command", () => {
     const scripts = binScripts("0.1");
-    expect(Object.keys(scripts).sort()).toEqual([...WEBOS_COMMAND_NAMES].sort());
+    expect(Object.keys(scripts).sort()).toEqual([...WEBOS_COMMAND_NAMES, ...TERMINAL_COMMAND_NAMES].sort());
     for (const text of Object.values(scripts)) expect(isShellScript(text)).toBe(true);
   });
 

@@ -27,6 +27,8 @@ import {
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import {
   clampTerminalFontSize,
+  NERD_FONT,
+  terminalFontFamily,
   findLinksInLine,
   findTerminalMatches,
   stepTerminalMatch,
@@ -34,6 +36,8 @@ import {
 } from "@/apps/terminal/terminal-utils";
 import { createRepl, formatValue } from "@/apps/terminal/piloti-repl";
 import { createBinCommands, scriptLocals } from "@/apps/terminal/piloti-bin";
+import { imageToSixel } from "@/apps/terminal/terminal-image";
+import { ImageAddon } from "@xterm/addon-image";
 import { createShellCommands, SHELL_COMMAND_HELP } from "@/apps/terminal/piloti-commands";
 import type { TerminalHost } from "@/apps/terminal/host";
 import { complete } from "@/apps/terminal/piloti-completion";
@@ -326,6 +330,16 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
             vfs: appHost.current.vfs,
             resolve: shellCommands.resolve,
             columns: () => termRef.current?.cols ?? 80,
+            icons: () => iconsRef.current,
+            image: async (path, columns) => {
+              const resolved = shellCommands.resolve(path);
+              const bytes = await appHost.current.vfs.read(resolved);
+              if (!bytes) throw new Error(`${path}: no such file`);
+              const term = termRef.current;
+              const cell = term && term.cols ? (term.element?.clientWidth ?? 0) / term.cols : 8;
+              const maxWidth = Math.round((columns ?? Math.min(term?.cols ?? 80, 80)) * (cell || 8));
+              return imageToSixel(bytes, path, maxWidth);
+            },
           }),
     [bashAvailable, shellCommands],
   );
@@ -442,6 +456,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     : (ACCENT_COLORS.find((c) => c.id === settings.accentColor)?.hex ?? "#3584e4");
   const accentRef = React.useRef(accent);
   accentRef.current = accent;
+  const iconsRef = React.useRef(false);
   const scriptNamesRef = React.useRef(scriptNames);
   scriptNamesRef.current = scriptNames;
   const scopeRef = React.useRef(scope);
@@ -456,7 +471,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     const look = lookRef.current;
     const family = look.settings.fontMonoFamily.trim();
     const term = new Terminal({
-      fontFamily: `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace`,
+      fontFamily: terminalFontFamily(family),
       fontSize: clampTerminalFontSize(13 * (look.settings.fontScale || 1), look.fontDelta),
       theme: terminalTheme(hostRef.current),
       cursorBlink: true,
@@ -464,6 +479,16 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // Sixel pictures (`img`, `cat picture.png`).
+    term.loadAddon(new ImageAddon({ sixelSupport: true }));
+    // Nerd Font icons need the symbols loaded before the first `ls`; without them, no icons.
+    void document.fonts
+      ?.load(`13px "${NERD_FONT}"`, "\ue5fa")
+      .then((faces) => {
+        iconsRef.current = faces.length > 0;
+        fitRef.current?.fit();
+      })
+      .catch(() => undefined);
     term.open(host);
     termRef.current = term;
     focusTerminalRef.current = () => term.focus();
@@ -601,7 +626,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     const term = termRef.current;
     if (!term) return;
     const family = settings.fontMonoFamily.trim();
-    term.options.fontFamily = `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace`;
+    term.options.fontFamily = terminalFontFamily(family);
     term.options.fontSize = clampTerminalFontSize(13 * (settings.fontScale || 1), fontDelta);
     fitRef.current?.fit();
   }, [settings.fontScale, settings.fontMonoFamily, fontDelta]);

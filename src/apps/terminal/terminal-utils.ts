@@ -156,3 +156,9 @@ export function findUrlsInLine(lineText: string): LinkRange[] {
     .map((l) => ({ startCol: l.startCol, endCol: l.endCol, url: l.text }));
 }
 
+
+export const NERD_FONT = "Piloti Nerd Symbols";
+
+/** The terminal's font stack: the user's font, then the icon symbols (private-use glyphs only). */
+export const terminalFontFamily = (family: string) =>
+  `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", "${NERD_FONT}", ui-monospace, monospace`;

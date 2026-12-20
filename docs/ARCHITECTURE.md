@@ -44,6 +44,9 @@ points: they pick the platform and mount the shell or the greeter.
 which only the web engine imports (tested), behind `OsPort` (`core/ports/os.ts`). Decided: on Linux
 the real programs win. In the demo `/usr/bin` is in the browser VFS, seeded with piloti-shell
 scripts (`webos/bin.ts`) that the Terminal runs for its file commands (`apps/terminal/piloti-bin.ts`).
+The Terminal draws sixel pictures (`@xterm/addon-image`; encoder in `core/terminal/sixel.ts`) and loads a
+subset of Symbols Nerd Font Mono (`apps/terminal/fonts/`, MIT) as the last font before the fallbacks:
+without it, `icons()` is false and `ls` prints no icons.
 Not there yet: the Terminal still has its own JavaScript `ls`, `rm`, `top`… on
 both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windows`, `trash`…), and
 `platform/shared/demo-processes.ts` should move to `webos/`.

@@ -204,8 +204,9 @@ The Terminal's JavaScript mode; `help` lists its functions, Tab completes. A lin
   read and edit; `ls` runs `/usr/bin/ls`, and any new file there is a command. A file runs only if its
   first line is `#!/usr/bin/env piloti-shell`; without one, the built-in answers. `cd`, `alias`,
   `unalias`, `export` and `unset` stay built-in. A script gets `args`, `vfs`, `resolve(path)`,
-  `getopt(args, "al")` (`{ flags, rest }`), `table(rows, paint?)`, `ansi(code, text)` and `builtin`
-  (the original commands), and prints what it `return`s (`source file arg…` passes `args` too).
+  `getopt(args, "al")` (`{ flags, rest }`), `table(rows, paint?)`, `ansi(code, text)`, `icons()`
+  (the Nerd Font symbols are loaded: `ls` then draws file icons, else plain names), `sixel(path, columns?)`
+  (a picture as sixel text: `img pic.png`, `cat pic.png`) and `builtin` (the original commands), and prints what it `return`s (`source file arg…` passes `args` too).
   Stock scripts not edited are updated with the demo; a deleted one comes back on the next load. On
   Linux `/usr/bin` is the system's: never read as scripts.
 - Loops pause every 50 ms so they cannot freeze the desktop (Ctrl+C stops them); one in a function

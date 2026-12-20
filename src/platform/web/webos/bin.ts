@@ -12,6 +12,9 @@ export const WEBOS_COMMAND_NAMES: readonly string[] = [
   "cat", "cp", "echo", "ln", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "touch", "uname", "which",
 ];
 
+/** Scripts of the Terminal only (they need its screen): no built-in, no webos command. */
+export const TERMINAL_COMMAND_NAMES: readonly string[] = ["img"];
+
 export const inBin = (path: string) => path === BIN_DIR || path.startsWith(`${BIN_DIR}/`);
 
 /** The scripts are kept free of backticks and `${`, so they read as written. */
@@ -46,6 +49,29 @@ const colorOf = (entry) =>
   : /\.(mp3|ogg|oga|opus|flac|wav|m4a|aac)$/i.test(entry.name) ? "00;36"
   : ""
 const printable = (text) => text.replace(/[\x00-\x1f\x7f-\x9f]/g, "?")
+
+// Nerd Font icons: shown only when the terminal has the font (icons() is true).
+// Edit the table to add yours: extension -> glyph.
+const ICON_BY_EXT = {
+  js: "\ue74e", mjs: "\ue74e", cjs: "\ue74e", jsx: "\ue7ba", ts: "\ue628", tsx: "\ue7ba",
+  json: "\ue60b", html: "\ue736", htm: "\ue736", css: "\ue749", scss: "\ue603",
+  md: "\ue73e", py: "\ue73c", rs: "\ue7a8", go: "\ue627", java: "\ue738", c: "\ue61e",
+  h: "\ue61e", cpp: "\ue61d", sh: "\uf489", bash: "\uf489", psh: "\uf489",
+  txt: "\uf15c", log: "\uf15c", pdf: "\uf1c1", ini: "\ue615", toml: "\ue615", yaml: "\ue615",
+  yml: "\ue615", conf: "\ue615", desktop: "\ue615",
+  zip: "\uf1c6", tar: "\uf1c6", gz: "\uf1c6", xz: "\uf1c6", bz2: "\uf1c6", zst: "\uf1c6", "7z": "\uf1c6", deb: "\uf1c6",
+  png: "\uf1c5", jpg: "\uf1c5", jpeg: "\uf1c5", gif: "\uf1c5", webp: "\uf1c5", svg: "\uf1c5", bmp: "\uf1c5", ico: "\uf1c5",
+  mp3: "\uf1c7", ogg: "\uf1c7", flac: "\uf1c7", wav: "\uf1c7", m4a: "\uf1c7", opus: "\uf1c7",
+  mp4: "\uf1c8", mkv: "\uf1c8", webm: "\uf1c8", mov: "\uf1c8", avi: "\uf1c8",
+}
+const iconOf = (entry) => {
+  if (!icons()) return ""
+  const glyph = entry.isSymlink ? "\uf481"
+    : entry.kind === "directory" ? (entry.name.startsWith(".git") ? "\ue702" : "\uf07b")
+    : entry.name.startsWith(".git") ? "\ue702"
+    : ICON_BY_EXT[entry.name.split(".").pop().toLowerCase()] ?? "\uf15b"
+  return glyph + " "
+}
 const slash = (entry) => (entry.kind === "directory" ? "/" : "")
 
 const humanSize = (bytes) => {
@@ -71,7 +97,7 @@ const lsDate = (ms) => {
 }
 
 const show = async (entries) => {
-  if (!flags.has("l")) return entries.map((e) => ansi(colorOf(e), printable(e.name)) + slash(e)).join("\n")
+  if (!flags.has("l")) return entries.map((e) => ansi(colorOf(e), iconOf(e) + printable(e.name)) + slash(e)).join("\n")
   const rows = []
   for (const entry of entries) {
     const stat = await vfs.stat(entry.path).catch(() => null)
@@ -81,7 +107,7 @@ const show = async (entries) => {
       type: entry.isSymlink ? "link" : entry.kind === "directory" ? "dir" : "file",
       size,
       modified: lsDate(stat?.modifiedMs),
-      name: printable(entry.name + slash(entry) + target),
+      name: iconOf(entry) + printable(entry.name + slash(entry) + target),
     })
   }
   return table(rows, (text, row, key) => (key === "name" ? ansi(colorOf(entries[row]), text) : text))
@@ -117,7 +143,10 @@ for (const file of args) {
   const stat = await vfs.stat(resolve(file))
   if (!stat) throw new Error(file + ": no such file or folder")
   if (stat.kind === "directory") throw new Error(file + " is a folder")
-  texts.push((await vfs.readText(resolve(file))) ?? "")
+  // A picture is drawn (sixel) when the terminal can; else its bytes print as text.
+  const picture = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i.test(file)
+  const drawing = picture ? await sixel(file).catch(() => null) : null
+  texts.push(drawing ?? (await vfs.readText(resolve(file))) ?? "")
 }
 return texts.join("")
 `;
@@ -125,6 +154,19 @@ return texts.join("")
 const ECHO = String.raw`
 // Words may be JavaScript values ($x, {...}): objects print as JSON.
 return args.map((word) => (typeof word === "object" ? JSON.stringify(word) : String(word))).join(" ")
+`;
+
+const IMG = String.raw`
+// img [columns] picture...: draw pictures in the terminal (sixel).
+const words = args.map(String)
+const width = /^\d+$/.test(words[0] ?? "") ? Number(words.shift()) : undefined
+if (!words.length) throw new Error("missing operand")
+const drawn = []
+for (const file of words) {
+  if (!(await vfs.stat(resolve(file)))) throw new Error(file + ": no such file")
+  drawn.push(await sixel(file, width))
+}
+return drawn.join("\n")
 `;
 
 const PWD = String.raw`
@@ -191,6 +233,7 @@ export function binScripts(release: string): Record<string, string> {
     echo: script("echo word...: print words", ECHO),
     ln: builtin("ln", "ln -s target link: make a symbolic link"),
     ls: script("ls [-aAlh1] [path...]: list folders", LS),
+    img: script("img [columns] picture...: draw pictures (sixel)", IMG),
     mkdir: script("mkdir [-p] dir...: create folders", MKDIR),
     mv: builtin("mv", "mv source... target: move or rename"),
     pwd: script("pwd: print the current folder", PWD),
