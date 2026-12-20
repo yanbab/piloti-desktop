@@ -2,6 +2,35 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.35.3 — 2026-12-20
+
+Changes since v0.35.2.
+
+- `3e9c6e6a` Window placement: a new window no longer opens over the others
+- `cb16b19b` Tabs: the same chords in every tabbed app, and the Window menu switches, moves and merges them
+- `42b6e2b5` Menus: one Window menu for the bar and the window, New first and Close last in File, Quit in the app's menu
+- `c4c31d52` Global menu: fix appmenu-gtk3-module 25.04 lazy DescribeAll, X11 menubar path, and submenu-action
+- `ba20ed0e` Linux windows: come back where they were, not 8 px lower
+- `7bdbc6aa` Tests for the everyday gestures, and a check of the desktop on the VM
+- `bec678fe` Launcher layout test: use the file's own test function
+- `1deb757b` Launcher: stays where it is dropped, its height no longer depends on its place
+- `0238d895` Files: drop a duplicate effect dependency (CI lint)
+- `72b7ac4a` Toolbars, window menu and Folders: no fill at rest, fewer entries, a truer lasso
+- `53de975f` Control panel: Settings last, a compact calendar, one "Settings…" button
+- `6c8daa6e` Desktop basics: window menu, per-app light/dark, Ethernet switch, About windows, eject state
+- `ab310dcd` Overview and workspaces: compositor-only slides, strip grows out of the menu bar, full keyboard navigation
+- `8f6f1e0e` Fix the shell build: the X11 menu parser apart from xdg-app-menu, so the entry loads no translations before $HOME
+- `c8abafe7` Global menu: add Canonical AppMenu Registrar, GTK/X11/Flatpak discovery, and Electron app-menu
+- `f7079160` Normalize Tailwind v4 classes to canonical syntax across src
+- `8ec1cc08` Use canonical Tailwind v4 class syntax across shell and UI
+- `bf7d4413` Extract images.css (app-styling baseline 59→0)
+- `b7680044` Extract calculator.css (baseline 244→0) and split PortalDialogs.tsx (1702→1029)
+- `252b94b8` IconGrid: preview lasso selection in DOM and commit on release
+- `08b735fc` Re-apply UI polish reverted in b4f6729d
+- `0488d19d` Enable native CSS elastic scroll and log silent write errors
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.35.2 — 2026-12-18
 
 Changes since v0.35.1.
