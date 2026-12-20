@@ -98,6 +98,23 @@ jobs:
           done
           echo "no piloti-desktop .deb in release $RELEASE" >&2; exit 1
 
+      # A manual run with release "latest" builds the .deb of this very commit, so the image
+      # has what was just pushed (a release's .deb is the one of its tag, older than main).
+      - name: Node for the .deb build
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release == 'latest' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build the piloti-desktop .deb of this commit
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release == 'latest' }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:deb
+          mkdir -p packaging/live-iso/custom/debs
+          cp dist/piloti-desktop_*.deb packaging/live-iso/custom/debs/
+          ls -l packaging/live-iso/custom/debs
+
       - name: Get the xwayland-satellite .deb
         uses: actions/download-artifact@v4
         with:
