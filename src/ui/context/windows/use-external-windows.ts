@@ -5,7 +5,8 @@ import { usePiloti } from "@/platform/shared/piloti";
 import { useWindows } from "@domicile-desktop/react/windows";
 import { resolveAppModuleByUrl } from "@/core/data/app-modules";
 import { lookupSpatialWindowBounds } from "@/core/windows/spatial-window-bounds";
-import { placeNewWindow } from "@/core/windows/place-window";
+import { occupiedBy, placeNewWindow } from "@/core/windows/place-window";
+import type { DesktopWindowInstance } from "@/core/windows/types";
 import { mruRaise } from "@/core/windows/mru";
 import { matchXdgEntryForWaylandWindow, resolveWaylandClientFrame } from "xdg-desktop-entry";
 import { otherTabs, type SessionRestore, tabsStillOpen } from "@/core/windows/session-restore";
@@ -49,6 +50,8 @@ export interface UseExternalWindowsHost {
   pendingSession: SessionRestore;
   pendingTabGroupsRef: React.MutableRefObject<string[]>;
   reopenTabsRef: React.MutableRefObject<string[] | null>;
+  /** The windows on screen, which a new one avoids covering (`placeNewWindow`). */
+  openWindowsRef: React.RefObject<readonly DesktopWindowInstance[]>;
 }
 
 export function useExternalWindows(host: UseExternalWindowsHost) {
@@ -81,6 +84,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
     pendingSession,
     pendingTabGroupsRef,
     reopenTabsRef,
+    openWindowsRef,
   } = host;
 
   // Sync Domicile `<webview>` browser windows
@@ -159,6 +163,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           remembered,
           size,
           siblings,
+          occupied: occupiedBy(openWindowsRef.current, settings.activeWorkspace),
           bottomInset: getDockInset(screenHeight),
           limits: {
             minWidth: appModule?.size?.width ?? 420,
@@ -242,6 +247,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
       piloti.windows.focusShell();
     }
   }, [
+    openWindowsRef,
     browserWindows,
     clearLaunchOverlays,
     piloti.windows,
@@ -311,6 +317,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
           remembered,
           size: constraints.defaultSize,
           siblings,
+          occupied: occupiedBy(openWindowsRef.current, settings.activeWorkspace),
           parent: parentMeta,
           bottomInset: dockInset + 8,
           limits: {
@@ -369,6 +376,7 @@ export function useExternalWindows(host: UseExternalWindowsHost) {
       return () => cancelAnimationFrame(frame);
     }
   }, [
+    openWindowsRef,
     clearLaunchOverlays,
     piloti.windows,
     ensureWaylandIcons,

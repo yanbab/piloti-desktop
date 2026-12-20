@@ -1,6 +1,6 @@
 /** Where a window of another program, or a web page, opens. */
-import { computeCenteredOrCascadedPosition } from "@/core/windows/cascade-position";
-import type { WindowPlacement } from "@/core/windows/types";
+import { computeCenteredOrCascadedPosition, type WindowRect } from "@/core/windows/cascade-position";
+import type { DesktopWindowInstance, WindowPlacement } from "@/core/windows/types";
 import { clampWindowBounds, clampWorkspace, type ClampWindowOptions } from "@/core/windows/window-bounds";
 
 type Point = WindowPlacement["position"];
@@ -25,12 +25,21 @@ export interface NewWindow {
   size: Size;
   /** Positions of the app's other open windows, to cascade after the last. */
   siblings: Point[];
+  /** Other apps' windows on the workspace, not to open over (`computeCenteredOrCascadedPosition`). */
+  occupied?: readonly WindowRect[];
   /** A dialog opens over the middle of its window. */
   parent?: { position: Point; size: Size };
   limits: ClampWindowOptions;
   /** Kept free at the bottom by the cascade (the Dock). */
   bottomInset?: number;
   workspaces: { active: number; count: number };
+}
+
+/** The places of the windows shown on `workspace`, for a new one not to cover them. */
+export function occupiedBy(windows: readonly DesktopWindowInstance[] | null | undefined, workspace: number): WindowRect[] {
+  return (windows ?? [])
+    .filter((w) => !w.minimized && !w.transientFor && (w.pinned || w.workspace === workspace))
+    .map((w) => ({ ...w.position, ...w.size }));
 }
 
 export function placeNewWindow(window: NewWindow): Omit<WindowPlacement, "zIndex"> {
@@ -43,7 +52,7 @@ export function placeNewWindow(window: NewWindow): Omit<WindowPlacement, "zIndex
           x: Math.round(parent.position.x + (parent.size.width - size.width) / 2),
           y: Math.round(parent.position.y + (parent.size.height - size.height) / 2),
         }
-      : computeCenteredOrCascadedPosition(window.siblings, size, screen.width, screen.height, remembered?.position, window.bottomInset);
+      : computeCenteredOrCascadedPosition(window.siblings, size, screen.width, screen.height, remembered?.position, window.bottomInset, window.occupied);
   const clamped = clampWindowBounds(position, size, screen.width, screen.height, window.limits);
   return {
     position: clamped.position,

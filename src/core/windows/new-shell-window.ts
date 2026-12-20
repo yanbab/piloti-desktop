@@ -35,8 +35,20 @@ export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
     .filter((other) => other.appId === w.appId && !other.minimized)
     .sort((a, b) => a.zIndex - b.zIndex)
     .map((other) => other.position);
+  const workspace = clampWorkspace(w.workspaces.active, w.workspaces.count);
+  const occupied = w.windows
+    .filter((other) => other.appId !== w.appId && !other.minimized && (other.pinned || other.workspace === workspace))
+    .map((other) => ({ ...other.position, ...other.size }));
   const bounds = clampWindowBounds(
-    computeCenteredOrCascadedPosition(sameApp, size, screen.width, screen.height, remembered?.position, w.bottomInset),
+    computeCenteredOrCascadedPosition(
+      sameApp,
+      size,
+      screen.width,
+      screen.height,
+      remembered?.position,
+      w.bottomInset,
+      occupied,
+    ),
     size,
     screen.width,
     screen.height,
@@ -51,7 +63,7 @@ export function newShellWindow(w: NewShellWindow): DesktopWindowInstance {
     builtinComponent: builtin,
     isolated: w.isolated,
     clientFrame: w.forceCsd ?? builtin !== "terminal",
-    workspace: clampWorkspace(w.workspaces.active, w.workspaces.count),
+    workspace,
     position: bounds.position,
     size: bounds.size,
     minSize,

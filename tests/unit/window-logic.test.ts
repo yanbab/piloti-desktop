@@ -20,6 +20,19 @@ describe("window placement", () => {
     expect(corners.every((p) => p.x + 400 <= 1000 && p.y + 300 <= 700)).toBe(true);
     expect(new Set(corners.map((p) => `${p.x},${p.y}`)).size).toBe(corners.length);
   });
+
+  test("another app's window in the middle: the free place nearest the centre", () => {
+    const size = { width: 400, height: 300 };
+    const middle = { x: 520, y: 285, width: 400, height: 300 };
+    const placed = computeCenteredOrCascadedPosition([], size, 1440, 900, undefined, 70, [middle]);
+    const rect = { ...placed, ...size };
+    expect(rect.x + rect.width <= middle.x || rect.x >= middle.x + middle.width || rect.y + rect.height <= middle.y || rect.y >= middle.y + middle.height).toBe(true);
+    // Free in the middle: centred as before.
+    expect(computeCenteredOrCascadedPosition([], size, 1000, 800, undefined, 70, [{ x: 0, y: 0, width: 100, height: 100 }])).toEqual({ x: 300, y: 235 });
+    // No free place: the one covering least, still on screen.
+    const full = computeCenteredOrCascadedPosition([], size, 1000, 800, undefined, 70, [{ x: 0, y: 0, width: 1000, height: 600 }]);
+    expect(full.y + 300).toBeLessThanOrEqual(700);
+  });
 });
 
 describe("popups", () => {

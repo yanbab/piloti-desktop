@@ -335,7 +335,10 @@ export function useWindowsValue(
       : []
   );
 
+  // Filled once the windows are combined, below.
+  const openWindowsRef = React.useRef<readonly DesktopWindowInstance[]>([]);
   useExternalWindows({
+    openWindowsRef,
     piloti,
     browserWindows,
     waylandWindows,
@@ -450,6 +453,7 @@ export function useWindowsValue(
   );
   const combinedWindowsRef = React.useRef<DesktopWindowInstance[]>(combinedWindows);
   combinedWindowsRef.current = combinedWindows;
+  openWindowsRef.current = combinedWindows;
 
   const waylandPopups = React.useMemo(
     () =>
