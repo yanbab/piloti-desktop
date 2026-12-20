@@ -25,11 +25,7 @@ function withModuleVfs(domicile: AppDomicile, vfs: Vfs) {
   });
 }
 
-/** How long the first drawing waits for a slow folder (a network share). */
-const FOLDER_WAIT_MS = 150;
-
 export const start: AppMain = (root, domicile) => {
-  let folderRead: Promise<void> = Promise.resolve();
   let readFolder = (_path: string | null) => {};
   return (
   // The shell lays the window controls over the sidebar and header (`csd: true`
@@ -43,7 +39,7 @@ export const start: AppMain = (root, domicile) => {
     prepare: (vfs, first) => {
       readFolder = (path) => {
         const folder = startFolder(path ?? undefined);
-        if (folder.startsWith("/")) folderRead = prefetchVfsList(queryClient, withModuleVfs(domicile, vfs) as never, folder);
+        if (folder.startsWith("/")) void prefetchVfsList(queryClient, withModuleVfs(domicile, vfs) as never, folder);
       };
       readFolder(first);
     },
@@ -77,13 +73,11 @@ export const start: AppMain = (root, domicile) => {
       watchFocus: watchDocumentFocus,
     });
     const piloti = withModuleVfs(domicile, app.vfs);
-    const folderThere = () => Promise.race([folderRead, new Promise<void>((resolve) => setTimeout(resolve, FOLDER_WAIT_MS))]);
-    await folderThere();
+    // The window shows once the sidebar and toolbar are drawn; the folder fills in when read.
     // Started in advance, on the home folder: then comes the one to open.
-    const given = module.given?.then(async (next) => {
+    const given = module.given?.then((next) => {
       if (next && next !== startFolder()) {
         readFolder(next);
-        await folderThere();
         return next;
       }
       return null;

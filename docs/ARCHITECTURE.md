@@ -204,6 +204,15 @@ for all). Over the titlebar strip the shell draws on a module, the shell gets th
 `drag` messages (`over`, `leave`, `drop`); while the shell drags anything, a layer covers each module's view, else it would
 take the release.
 
+**First paint and early keys.** A module window stays hidden (`markWindowUnready`, 2.5 s fallback) until the
+module publishes `ready` (its first frame): `AppModuleSurface` marks the window ready only then, not at
+`!view.loading`; the view is `invisible` meanwhile. The module sets `color-scheme: light dark`; the Terminal
+builds xterm with theme and fonts from the start. Keys typed meanwhile go to an offscreen field
+(`ui/context/windows/app-typeahead.ts`, as the Launcher's), begun when the window appears and handed over as a
+`typeahead` message at `ready`; the module dispatches `piloti:typeahead` (`deliverTypeahead`), and the Terminal
+queues them with any input before its session exists. When a window takes the focus, the module focuses its
+`[data-window-autofocus]` element (`focusWindowAutofocusTarget`); the Terminal forwards that to xterm.
+
 **Logs** reads the shell's trace (`core/devlog/`, a ring of 3000 lines) by polling `devlog.read`.
 `debug` lines are only built while the viewer asks for Verbose.
 
