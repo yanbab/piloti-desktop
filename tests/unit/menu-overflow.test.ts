@@ -28,7 +28,7 @@ describe("menu bar overflow order", () => {
 
   test("Help goes first into the overflow, then Window, View and Edit", () => {
     const widths = [40, 40, 40, 40, 40];
-    const counts = [300, 250, 200, 150, 100].map((available) =>
+    const counts = [200, 190, 150, 110, 60].map((available) =>
       fittingMenus({ available, others: 0, widths, overflowWidth: 20, gap: 0 }),
     );
     expect(counts).toEqual([5, 4, 3, 2, 1]);

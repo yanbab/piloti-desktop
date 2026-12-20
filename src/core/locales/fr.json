@@ -1074,7 +1074,7 @@
   "Open in Calculator": "Ouvrir dans la Calculatrice",
   "Recent Files": "Fichiers récents",
   "theme accent color dark light": "thème accent couleur sombre clair",
-  "size position magnification": "taille position agrandissement",
+  "dock size position magnification tooltips desktop icons": "dock taille position agrandissement info-bulles bureau icônes",
   "typeface text size rendering": "police texte taille rendu",
   "clock date battery launcher": "horloge date batterie lanceur",
   "clock time zone timezone hour 24 12 ntp automatic seconds": "horloge fuseau horaire heure automatique secondes",

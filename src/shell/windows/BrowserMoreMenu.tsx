@@ -1,6 +1,5 @@
 import { EllipsisVerticalIcon } from "lucide-react";
 import { headerButtonClass } from "@/ui/components/elements/header-bar";
-import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,7 +43,7 @@ export function BrowserMoreMenu({
         data-slot="browser-more"
         className={headerButtonClass}
       >
-        <SymbolicIcon name="view-more" fallback={EllipsisVerticalIcon} className="size-4" />
+        <EllipsisVerticalIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-52">
         {isBrowserApp && (

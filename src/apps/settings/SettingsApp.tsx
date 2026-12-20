@@ -325,7 +325,7 @@ export function SettingsApp({
     label: _(pane.label),
     icon: pane.icon,
     selected: highlightedPane === pane.id,
-    separatorAfter: sortedPanes[i + 1] !== undefined && sortedPanes[i + 1].section !== pane.section,
+    separatorAfter: (sortedPanes[i + 1]?.section ?? pane.section) !== pane.section,
     onClick: () => setActivePane(pane.id),
   }));
 

@@ -237,7 +237,7 @@ export function AccessibilityPane() {
 
           <AnimationSpeedRow
             speed={settings.animationSpeed}
-            disabled={settings.reduceMotion}
+            disabled={reduceMotion}
           />
         </GroupedFormGroup>
       </GroupedFormSection>

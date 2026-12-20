@@ -280,6 +280,8 @@ export async function createAppModuleHost(
     onDrag: (listener: (event: AppDragEvent) => void) => channel.onDrag(listener),
     /** The shell asks this window to close its open menu or popup (one on screen at a time). */
     onClosePopups: (listener: () => void) => channel.onClosePopups(listener),
+    /** Keys typed while this window started, handed over once it has drawn. */
+    onTypeahead: (listener: (text: string) => void) => channel.onTypeahead(listener),
     /** The desktop's windows, through the shell. */
     shell: createModuleShell(channel),
     /** The app contract: `calls.apps.list()`, `calls.windows.focus(id)`… answered by the shell. */
