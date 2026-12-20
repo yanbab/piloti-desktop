@@ -76,6 +76,16 @@ These run in a VM, from a folder shared with the host or from its own clone.
 | `vm-build.sh run` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are host ones), builds, copies the `.deb` back to `dist/`. |
 | `vm-samba.sh run` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
 
+#### Test the ISO
+
+`scripts/iso-test.sh <iso> [--mode bios|uefi|both]` installs an ISO from
+`packaging/live-iso` to a virtual disk in QEMU, in BIOS and in UEFI mode: it boots the ISO, runs
+`install-disk` over ssh, checks the new disk (first-boot marker, no live user, GRUB, EFI loader…),
+then boots the disk alone and saves a screenshot of the first boot (`<out>/<mode>/first-boot.ppm`).
+Needs `qemu-system-x86_64`, `sshpass`, `python3` and `ovmf`; KVM when there. The *Build image*
+workflow runs it after the trixie build (it never fails the run; its log and screenshots are in the
+`iso-test-trixie` artifact).
+
 #### Test files
 
 `scripts/make-samples.sh <folder>` makes about 370 small files to try icons,

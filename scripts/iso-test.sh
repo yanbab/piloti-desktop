@@ -1,0 +1,154 @@
+#!/bin/bash
+# iso-test.sh: install a Piloti ISO to a virtual disk in QEMU, in BIOS and in UEFI mode, and check it.
+#
+#   scripts/iso-test.sh packaging/live-iso/output/piloti-live_X-trixie.iso [--mode bios|uefi|both]
+#                       [--out DIR] [--keep] [--boot-wait SECONDS]
+#
+# For each mode:
+#   1. boot the ISO (virtual disk 16 GB, ssh forwarded to 127.0.0.1:2222; the live user is user/live);
+#   2. over ssh, run `install-disk --json-progress` on /dev/vda and require the final "done" event;
+#   3. still in the live system, mount the new disk and check it: first-boot marker, no live user,
+#      greetd without initial_session, fstab by UUID, GRUB in the MBR (BIOS) and the EFI removable path;
+#   4. power off, boot the DISK ALONE with the same firmware, wait, take a screenshot of the screen
+#      (OUT/<mode>-first-boot.ppm): the first boot must show something (not a black or empty
+#      screen). The first-boot assistant itself is for a person to look at in that picture.
+# Needs: qemu-system-x86_64, sshpass, python3, and for UEFI the OVMF firmware (apt: ovmf). KVM is used when
+# /dev/kvm is there; without it everything is about 10 times slower (raise --boot-wait).
+# Exit status is 0 only if every mode passed. Not run in CI by default: see .github/workflows/build-image.yml.
+set -euo pipefail
+
+ISO="" MODE=both OUT=iso-test-out KEEP=0 BOOT_WAIT=${BOOT_WAIT:-600} PORT=${PORT:-2222}
+while [ $# -gt 0 ]; do
+  case $1 in
+    --mode) MODE=$2; shift 2 ;;
+    --out) OUT=$2; shift 2 ;;
+    --keep) KEEP=1; shift ;;
+    --boot-wait) BOOT_WAIT=$2; shift 2 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "iso-test: unknown option $1" >&2; exit 2 ;;
+    *) ISO=$1; shift ;;
+  esac
+done
+[ -f "$ISO" ] || { echo "usage: $0 <iso> [--mode bios|uefi|both] [--out DIR]" >&2; exit 2; }
+for tool in qemu-system-x86_64 qemu-img sshpass python3; do
+  command -v "$tool" >/dev/null || { echo "iso-test: $tool is missing" >&2; exit 2; }
+done
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+
+ACCEL=tcg; [ -w /dev/kvm ] && ACCEL=kvm
+CPU=max; [ "$ACCEL" = kvm ] && CPU=host
+SSH=(sshpass -p live ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR user@127.0.0.1)
+FAILED=0
+QEMU_PID=""
+
+ovmf_code() { for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/qemu/OVMF.fd; do [ -f "$f" ] && { echo "$f"; return; }; done; return 1; }
+ovmf_vars() { for f in /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd /usr/share/edk2/ovmf/OVMF_VARS.fd; do [ -f "$f" ] && { echo "$f"; return; }; done; return 1; }
+
+# start_vm <mode> <with-iso: 1|0>
+start_vm() {
+  local mode=$1 with_iso=$2 work=$OUT/$1
+  local args=(-machine "q35,accel=$ACCEL" -cpu "$CPU" -smp 2 -m 3G -display none -no-reboot
+    -drive "file=$work/disk.qcow2,if=virtio,format=qcow2"
+    -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n0
+    -device virtio-vga -serial "file:$work/serial-$with_iso.log"
+    -monitor "unix:$work/monitor.sock,server,nowait")
+  [ "$with_iso" = 1 ] && args+=(-cdrom "$ISO" -boot d)
+  if [ "$mode" = uefi ]; then
+    args+=(-drive "if=pflash,format=raw,readonly=on,file=$(ovmf_code)" -drive "if=pflash,format=raw,file=$work/OVMF_VARS.fd")
+  fi
+  qemu-system-x86_64 "${args[@]}" >"$work/qemu-$with_iso.log" 2>&1 &
+  QEMU_PID=$!
+}
+stop_vm() { [ -n "$QEMU_PID" ] && kill "$QEMU_PID" 2>/dev/null || true; wait "$QEMU_PID" 2>/dev/null || true; QEMU_PID=""; }
+trap stop_vm EXIT
+
+wait_ssh() {
+  local deadline=$((SECONDS + BOOT_WAIT))
+  until "${SSH[@]}" true 2>/dev/null; do
+    kill -0 "$QEMU_PID" 2>/dev/null || { echo "  qemu exited before ssh came up"; return 1; }
+    [ $SECONDS -lt $deadline ] || { echo "  no ssh after ${BOOT_WAIT}s"; return 1; }
+    sleep 5
+  done
+}
+
+screenshot() { # <file.ppm>
+  python3 - "$OUT/$1/monitor.sock" "$2" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.settimeout(5)
+time.sleep(0.5); s.recv(4096)
+s.sendall(("screendump %s\n" % sys.argv[2]).encode()); time.sleep(2)
+PY
+}
+
+# The check on the new disk, run on the live system as root (a here-document over ssh).
+CHECK='
+set -u; ok=1
+fail() { echo "  FAIL: $*"; ok=0; }
+mkdir -p /mnt/t && mount /dev/vda3 /mnt/t && mount /dev/vda2 /mnt/t/boot/efi || { echo "  FAIL: cannot mount the new disk"; exit 1; }
+[ -e /mnt/t/var/lib/piloti/first-boot ] || fail "no first-boot marker"
+grep -q "^user:" /mnt/t/etc/passwd && fail "the live user is in the installed system"
+grep -q "initial_session" /mnt/t/etc/greetd/config.toml && fail "greetd has an initial_session"
+grep -q "piloti-greeter" /mnt/t/etc/greetd/config.toml || fail "greetd does not start the greeter"
+grep -q "^UUID=" /mnt/t/etc/fstab || fail "fstab is not by UUID"
+[ -s /mnt/t/etc/machine-id ] && fail "machine-id is not empty"
+[ -e /mnt/t/boot/grub/grub.cfg ] || fail "no grub.cfg"
+[ -e /mnt/t/boot/efi/EFI/BOOT/BOOTX64.EFI ] || fail "no EFI removable loader"
+[ -e /mnt/t/usr/lib/piloti-image/firstboot ] || fail "no first-boot service"
+[ -e /mnt/t/usr/lib/piloti-image/install-disk ] && fail "install-disk left on the installed system"
+[ -e /mnt/t/usr/lib/systemd/system/piloti-firstboot.socket ] || [ -e /mnt/t/etc/systemd/system/piloti-firstboot.socket ] || fail "no first-boot socket unit"
+[ -e /mnt/t/etc/systemd/system/sockets.target.wants/piloti-firstboot.socket ] || fail "first-boot socket not enabled"
+dd if=/dev/vda bs=512 count=1 2>/dev/null | grep -aq GRUB || fail "no GRUB in the MBR"
+umount -R /mnt/t
+[ $ok = 1 ] && echo "  checks passed"
+[ $ok = 1 ]
+'
+
+run_mode() {
+  local mode=$1 work=$OUT/$1
+  echo "== $mode"
+  rm -rf "$work"; mkdir -p "$work"
+  qemu-img create -q -f qcow2 "$work/disk.qcow2" 16G
+  if [ "$mode" = uefi ]; then cp "$(ovmf_vars)" "$work/OVMF_VARS.fd"; fi
+
+  echo "  boot the ISO"
+  start_vm "$mode" 1
+  wait_ssh || return 1
+  if [ "$mode" = uefi ]; then "${SSH[@]}" 'test -d /sys/firmware/efi' || { echo "  the live system did not boot in UEFI mode"; return 1; }
+  else "${SSH[@]}" '! test -d /sys/firmware/efi' || { echo "  the live system booted in UEFI mode"; return 1; }; fi
+
+  echo "  install-disk"
+  "${SSH[@]}" 'sudo /usr/lib/piloti-image/install-disk --disk /dev/vda --yes --json-progress' | tee "$work/install.jsonl" | tail -n 2
+  tail -n 1 "$work/install.jsonl" | grep -q '"done":true' || { echo "  install-disk did not end with done"; "${SSH[@]}" 'sudo tail -n 40 /var/log/piloti-install.log' || true; return 1; }
+
+  echo "  checks on the new disk"
+  "${SSH[@]}" "sudo bash -c '$CHECK'" || return 1
+  "${SSH[@]}" 'sudo poweroff' || true
+  wait "$QEMU_PID" 2>/dev/null || true; QEMU_PID=""
+
+  echo "  boot the disk alone"
+  start_vm "$mode" 0
+  if [ "$ACCEL" = kvm ]; then sleep 90; else sleep 300; fi
+  kill -0 "$QEMU_PID" 2>/dev/null || { echo "  the installed system stopped (see $work/qemu-0.log)"; return 1; }
+  screenshot "$mode" "$work/first-boot.ppm"
+  # A screen with one colour (black) means no greeter and no firmware: the file is then tiny once compressed.
+  python3 - "$work/first-boot.ppm" <<'PY' || { echo "  the screen is blank: look at $work/first-boot.ppm"; return 1; }
+import sys
+data = open(sys.argv[1], "rb").read()
+pixels = data[data.index(b"\n255\n") + 5:]
+distinct = len(set(pixels[i:i + 3] for i in range(0, len(pixels), 3 * 997)))
+print("  screen: %d distinct colours sampled" % distinct)
+sys.exit(0 if distinct > 8 else 1)
+PY
+  stop_vm
+  echo "  $mode: passed (screenshot $work/first-boot.ppm: the first-boot assistant should be on it)"
+}
+
+for mode in bios uefi; do
+  [ "$MODE" = both ] || [ "$MODE" = "$mode" ] || continue
+  if [ "$mode" = uefi ] && ! ovmf_code >/dev/null; then echo "== uefi: OVMF is missing (apt install ovmf)"; FAILED=1; continue; fi
+  if ! run_mode "$mode"; then echo "  $mode: FAILED (logs in $OUT/$mode)"; FAILED=1; fi
+  stop_vm
+  [ "$KEEP" = 1 ] || rm -f "$OUT/$mode/disk.qcow2"
+done
+exit $FAILED

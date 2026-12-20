@@ -86,3 +86,26 @@ describe("install disks", () => {
     expect(parseInstallEvent("garbage")).toBeNull();
   });
 });
+
+import { checkWifiPassword, parseWifiScan, splitTerse } from "@/core/install/wifi";
+
+describe("first boot Wi-Fi", () => {
+  test("terse lines with escaped colons", () => {
+    expect(splitTerse("*:My\\:Net:80:WPA2")).toEqual(["*", "My:Net", "80", "WPA2"]);
+  });
+  test("one row per network, strongest first, connected on top", () => {
+    const list = parseWifiScan(" :Cafe:40:\n :Home:60:WPA2\n :Home:90:WPA2\n*:Work:30:WPA2 WPA3\n :--hidden:10:WPA2\n::50:WPA2\n");
+    expect(list.map((n) => [n.ssid, n.signal, n.secured, n.connected])).toEqual([
+      ["Work", 30, true, true],
+      ["Home", 90, true, false],
+      ["Cafe", 40, false, false],
+      ["--hidden", 10, true, false],
+    ]);
+  });
+  test("WPA password length", () => {
+    expect(checkWifiPassword("short")).toBe(false);
+    expect(checkWifiPassword("longenough")).toBe(true);
+    expect(checkWifiPassword("g".repeat(64))).toBe(false);
+    expect(checkWifiPassword("f".repeat(64))).toBe(true);
+  });
+});

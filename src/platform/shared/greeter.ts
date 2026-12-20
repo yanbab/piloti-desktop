@@ -8,6 +8,9 @@ export {
   finishGreetdGreeter,
   firstBootPending,
   submitFirstBoot,
+  wifiSetupNeeded,
+  scanWifi,
+  connectWifi,
   runGreeterPowerAction,
 } from "@/platform/native/greeter";
 export type {

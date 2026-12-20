@@ -1,6 +1,7 @@
 import type { Piloti } from "@/platform/shared/piloti";
 import { tokenizeExec } from "@/core/xdg/xdg-desktop-entry";
 import { hostFiles } from "@/core/files/host-files";
+import { parseWifiScan, type WifiNetwork } from "@/core/install/wifi";
 import { FIRST_BOOT_MARKER, type FirstBootRequest } from "@/core/install/first-boot";
 import { runText } from "./exec";
 
@@ -462,5 +463,39 @@ export async function submitFirstBoot(piloti: Piloti, request: FirstBootRequest)
     });
   } catch {
     return { ok: false, error: "unavailable" };
+  }
+}
+
+/** Whether NetworkManager has a Wi-Fi device and is not already online by cable. */
+export async function wifiSetupNeeded(piloti: Piloti): Promise<boolean> {
+  const devices = await runText(piloti, ["nmcli", "-t", "-f", "TYPE,STATE", "device"]);
+  if (!devices) return false;
+  const lines = devices.split("\n");
+  const wifi = lines.some((line) => line.startsWith("wifi:"));
+  const wired = lines.some((line) => line.startsWith("ethernet:connected"));
+  return wifi && !wired;
+}
+
+export async function scanWifi(piloti: Piloti): Promise<WifiNetwork[]> {
+  const out = await runText(piloti, [
+    "nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes",
+  ]);
+  return out ? parseWifiScan(out) : [];
+}
+
+/**
+ * Joins a network; `null` when it worked, else nmcli's message. The password is on
+ * nmcli's command line: at the first boot nobody else has an account to read it.
+ */
+export async function connectWifi(piloti: Piloti, ssid: string, password: string): Promise<string | null> {
+  const argv = ["nmcli", "device", "wifi", "connect", ssid, ...(password ? ["password", password] : [])];
+  try {
+    const res = await piloti.processes.run(argv);
+    return res.match({
+      Ok: (ran) => (ran.code === 0 ? null : ((ran.stderr || ran.stdout || "").trim() || "failed")),
+      Err: (error) => error.message || "failed",
+    });
+  } catch {
+    return "failed";
   }
 }

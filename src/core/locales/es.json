@@ -1991,5 +1991,11 @@
   "Keep trying Piloti": "Seguir probando Piloti",
   "The installation failed": "La instalación falló",
   "The log is in /var/log/piloti-install.log.": "El registro está en /var/log/piloti-install.log.",
-  "Try again": "Reintentar"
+  "Try again": "Reintentar",
+  "A Wi-Fi password has 8 to 63 characters.": "Una contraseña Wi-Fi tiene de 8 a 63 caracteres.",
+  "Choose a network, or skip this step.": "Elija una red u omita este paso.",
+  "Looking for networks…": "Buscando redes…",
+  "No network found.": "No se encontró ninguna red.",
+  "Wi-Fi networks": "Redes Wi-Fi",
+  "Secured": "Protegida"
 }

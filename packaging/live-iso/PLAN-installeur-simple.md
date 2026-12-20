@@ -9,7 +9,7 @@ testé sur machine : `install-disk` de bout en bout et le premier boot restent �
 2. **Pas de chiffrement** pour l'instant.
 3. L'assistant du premier démarrage demande **la langue** du système (en, fr, es : peu de texte à traduire).
 4. Compte administrateur par défaut : oui.
-5. Wi-Fi au premier démarrage : oui (**pas encore fait**, voir README).
+5. Wi-Fi au premier démarrage : oui (page faite, `nmcli`, non testée).
 6. amd64 seulement.
 7. L'installeur s'inspire des vieux installeurs Mac (grande icône ronde, titre léger, un écran par
    question, barre de progression « il reste environ N minutes ») avec le style Adwaita de Piloti

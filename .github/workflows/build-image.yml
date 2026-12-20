@@ -138,6 +138,31 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+      # Installs the ISO to a virtual disk in QEMU (BIOS then UEFI) and checks the result:
+      # scripts/iso-test.sh. New and not proven yet, so it never fails the run; read its log
+      # and the screenshots of the first boot in the artifact.
+      - name: Test the install in QEMU
+        if: ${{ !inputs.check_only && matrix.distribution == 'trixie' }}
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf sshpass
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          sudo chown -R "$(id -u):$(id -g)" packaging/live-iso/output
+          bash scripts/iso-test.sh packaging/live-iso/output/*.iso --out iso-test-out 2>&1 | tee iso-test.log
+
+      - name: Keep the install test results
+        if: ${{ !inputs.check_only && matrix.distribution == 'trixie' && always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-test-${{ env.DISTRIBUTION }}
+          path: |
+            iso-test.log
+            iso-test-out/**
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Attach the ISO to the release
         if: ${{ !inputs.check_only && env.ATTACH == 'true' && env.RELEASE != 'latest' }}
         run: |

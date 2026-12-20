@@ -151,7 +151,8 @@ desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
 With the marker present and no account (UID 1000 and up), `piloti-greeter` shows the setup
 assistant (`src/shell/session/FirstBootSetup.tsx`) instead of the user list: language
 (English, Français, Español), keyboard (applied at once), time zone, then full name, login,
-password, computer name and "administrator". `?firstboot` in the web demo shows it too.
+password, computer name and "administrator". A Wi-Fi page (scan, password, connect, skip) comes
+after the time zone when the machine has Wi-Fi and no cable. `?firstboot` in the web demo shows it too.
 
 The greeter runs as `_greetd` and has no `pkexec`, so the root work is a socket-activated
 service: `piloti-firstboot.socket` listens on `/run/piloti-firstboot.sock` (mode 0600,
@@ -162,7 +163,10 @@ zone and host name, deletes the marker and stops the socket. It refuses anything
 The password only goes over the socket and to `chpasswd`'s stdin. The greeter then signs the
 new account in through greetd as for any login. Journal: `journalctl -u 'piloti-firstboot@*'`.
 
-Not tried on a machine yet: `install-disk` end to end, and the first boot of an installed disk.
+Test it with `scripts/iso-test.sh <iso>` (QEMU, BIOS and UEFI, see `scripts/README.md`); the
+*Build image* workflow runs it after the trixie build, without failing the run. **Not proven yet**:
+`install-disk` end to end, the first boot of an installed disk and the Wi-Fi page (the greeter runs
+`nmcli` as `_greetd`: if NetworkManager's polkit refuses, the page shows the error and can be skipped).
 
 ## Boot splash
 

@@ -1,7 +1,8 @@
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import { listTimeZones } from "@/platform/shared/system-commands";
-import { submitFirstBoot, type FirstBootResult } from "@/platform/shared/greeter";
+import { connectWifi, scanWifi, submitFirstBoot, wifiSetupNeeded, type FirstBootResult } from "@/platform/shared/greeter";
+import { checkWifiPassword, type WifiNetwork } from "@/core/install/wifi";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { saveKeymaps, useKeyboardConfig, useXkbRules } from "@/ui/hooks/use-keyboard-config";
 import { changeKeymap } from "@/core/keyboard/keymaps";
@@ -29,12 +30,14 @@ import {
   AssistantChoices,
   AssistantCard,
   AssistantFooter,
+  AssistantNote,
   AssistantHero,
   AssistantProgress,
 } from "@/ui/components/ui/assistant";
-import { ClockIcon, GlobeIcon, KeyboardIcon, UserIcon } from "@/ui/components/ui/symbols";
+import { WifiSignalIcon } from "@/ui/components/elements/WifiSignalIcon";
+import { ClockIcon, GlobeIcon, KeyboardIcon, LockIcon, UserIcon, WifiIcon } from "@/ui/components/ui/symbols";
 
-type Step = "language" | "keyboard" | "timezone" | "account" | "creating";
+type Step = "language" | "keyboard" | "timezone" | "wifi" | "account" | "creating";
 
 export interface FirstBootSetupProps {
   /** The account exists: sign it in. */
@@ -82,6 +85,13 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
   const [step, setStep] = React.useState<Step>("language");
   const [form, setForm] = React.useState<FirstBootForm>(initialForm);
   const [zones, setZones] = React.useState<string[]>([]);
+  // The Wi-Fi page shows only on a machine with Wi-Fi that is not on a cable.
+  const [wifiNeeded, setWifiNeeded] = React.useState(false);
+  const [networks, setNetworks] = React.useState<WifiNetwork[]>([]);
+  const [ssid, setSsid] = React.useState<string | null>(null);
+  const [wifiPassword, setWifiPassword] = React.useState("");
+  const [wifiBusy, setWifiBusy] = React.useState(false);
+  const [wifiProblem, setWifiProblem] = React.useState<string | null>(null);
   const [touched, setTouched] = React.useState(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   // Once the login or the computer name is typed by hand, it is no longer suggested.
@@ -103,6 +113,50 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
       live = false;
     };
   }, [piloti]);
+
+  React.useEffect(() => {
+    let live = true;
+    void (systemServices ? wifiSetupNeeded(piloti) : Promise.resolve(true)).then((needed) => live && setWifiNeeded(needed));
+    return () => {
+      live = false;
+    };
+  }, [piloti, systemServices]);
+
+  const scan = React.useCallback(async () => {
+    setWifiBusy(true);
+    const found = systemServices
+      ? await scanWifi(piloti)
+      : [
+          { ssid: "Demo Wi-Fi", signal: 82, secured: true, connected: false },
+          { ssid: "Café", signal: 45, secured: false, connected: false },
+        ];
+    setNetworks(found);
+    setWifiBusy(false);
+  }, [piloti, systemServices]);
+
+  React.useEffect(() => {
+    if (step === "wifi") void scan();
+  }, [step, scan]);
+
+  const joinWifi = async () => {
+    const network = networks.find((n) => n.ssid === ssid);
+    if (!network) return;
+    if (network.secured && !checkWifiPassword(wifiPassword)) {
+      setWifiProblem(_("A Wi-Fi password has 8 to 63 characters."));
+      return;
+    }
+    setWifiBusy(true);
+    setWifiProblem(null);
+    const failed = systemServices ? await connectWifi(piloti, network.ssid, wifiPassword) : null;
+    setWifiBusy(false);
+    if (failed) {
+      setWifiProblem(_("Could not connect. Check the password."));
+      return;
+    }
+    setNetworks((list) => list.map((n) => ({ ...n, connected: n.ssid === network.ssid })));
+    setSsid(null);
+    setWifiPassword("");
+  };
 
   // The keyboard follows the chosen layout at once, so the password is typed on what the screen says.
   const applyKeyboard = (layout: string, variant: string) => {
@@ -247,7 +301,54 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
             </AssistantBody>
             <AssistantFooter>
               <Button variant="secondary" onClick={() => setStep("keyboard")}>{_("Back")}</Button>
-              <Button disabled={!form.timezone} onClick={() => setStep("account")}>{_("Continue")}</Button>
+              <Button disabled={!form.timezone} onClick={() => setStep(wifiNeeded ? "wifi" : "account")}>{_("Continue")}</Button>
+            </AssistantFooter>
+          </>
+        )}
+
+        {step === "wifi" && (
+          <>
+            <AssistantHero icon={<WifiIcon />} title={_("Wi-Fi")} subtitle={_("Choose a network, or skip this step.")} />
+            <AssistantBody>
+              {networks.length === 0 ? (
+                <AssistantNote>{wifiBusy ? _("Looking for networks…") : _("No network found.")}</AssistantNote>
+              ) : (
+                <AssistantChoices label={_("Wi-Fi networks")}>
+                  {networks.map((n) => (
+                    <AssistantChoice
+                      key={n.ssid}
+                      selected={ssid === n.ssid}
+                      icon={<WifiSignalIcon signal={n.signal} />}
+                      title={n.ssid}
+                      detail={n.connected ? _("Connected") : n.secured ? _("Secured") : _("Open")}
+                      onSelect={() => {
+                        setSsid(n.ssid);
+                        setWifiProblem(null);
+                      }}
+                    />
+                  ))}
+                </AssistantChoices>
+              )}
+              {ssid && networks.find((n) => n.ssid === ssid)?.secured ? (
+                <label>
+                  <span className={label}>{_("Password")}</span>
+                  <Input type="password" autoFocus value={wifiPassword} onChange={(e) => setWifiPassword(e.target.value)} />
+                </label>
+              ) : null}
+              {wifiProblem ? <AssistantNote tone="danger">{wifiProblem}</AssistantNote> : null}
+            </AssistantBody>
+            <AssistantFooter>
+              <Button variant="secondary" onClick={() => setStep("timezone")}>{_("Back")}</Button>
+              <span className="flex gap-2">
+                <Button variant="secondary" disabled={wifiBusy} onClick={() => void scan()}>{_("Refresh")}</Button>
+                {ssid ? (
+                  <Button disabled={wifiBusy} onClick={() => void joinWifi()}>{_("Connect")}</Button>
+                ) : (
+                  <Button onClick={() => setStep("account")}>
+                    {networks.some((n) => n.connected) ? _("Continue") : _("Skip")}
+                  </Button>
+                )}
+              </span>
             </AssistantFooter>
           </>
         )}
@@ -327,7 +428,7 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
                 {problem ? <p role="alert" className="text-ui-small text-red-500">{problem}</p> : null}
               </AssistantBody>
               <AssistantFooter>
-                <Button type="button" variant="secondary" onClick={() => setStep("timezone")}>{_("Back")}</Button>
+                <Button type="button" variant="secondary" onClick={() => setStep(wifiNeeded ? "wifi" : "timezone")}>{_("Back")}</Button>
                 <Button type="submit">{_("Create account")}</Button>
               </AssistantFooter>
             </form>
