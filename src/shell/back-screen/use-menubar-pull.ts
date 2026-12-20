@@ -19,6 +19,9 @@ export function useHasBackScreen(): boolean {
  * its empty parts pulls the desktop down or pushes it back up; a double-click
  * opens or closes it.
  */
+let pulledAt = 0;
+let closedAt = 0;
+
 export function useMenuBarPull(barRef: React.RefObject<HTMLElement | null>) {
   const pullable = useHasBackScreen();
 
@@ -30,7 +33,17 @@ export function useMenuBarPull(barRef: React.RefObject<HTMLElement | null>) {
   const onPointerDown = React.useCallback(
     (event: React.PointerEvent) => {
       if (!pullable || event.button !== 0 || !event.isPrimary) return;
-      if ((event.target as Element).closest(CONTROLS)) return;
+      const target = event.target as Element;
+      // Open: Piloti's icon, the Launcher and the control panel leave the mode and do their job.
+      if (getBackScreen().open && target.closest("[data-back-keep]")) {
+        settle(false);
+        setBackScreenOpen(false);
+        return;
+      }
+      if (target.closest(CONTROLS) && !getBackScreen().open) return;
+      // The hand closes at the press, not before.
+      const header = event.currentTarget as HTMLElement;
+      header.style.cursor = "grabbing";
       const start = currentOffset();
       const wasOpen = getBackScreen().open;
       let last = { y: event.clientY, t: event.timeStamp };
@@ -43,7 +56,9 @@ export function useMenuBarPull(barRef: React.RefObject<HTMLElement | null>) {
           dragTo(start + dy);
         },
         onEnd: (e, { moved, cancelled }) => {
+          header.style.cursor = "";
           if (!moved) return;
+          pulledAt = performance.now();
           // A pause before the release is no fling.
           if (e.timeStamp - last.t > 80) speed = 0;
           const open = cancelled
@@ -59,13 +74,28 @@ export function useMenuBarPull(barRef: React.RefObject<HTMLElement | null>) {
     [pullable],
   );
 
+  // A click on the bar while the screen is open puts everything back.
+  const onClickCapture = React.useCallback(
+    (event: React.MouseEvent) => {
+      if (!pullable || !getBackScreen().open || performance.now() - pulledAt < 300) return;
+      if ((event.target as Element).closest("[data-back-keep]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      settle(false);
+      setBackScreenOpen(false);
+      closedAt = performance.now();
+    },
+    [pullable],
+  );
+
   const onDoubleClick = React.useCallback(
     (event: React.MouseEvent) => {
-      if (!pullable || (event.target as Element).closest(CONTROLS)) return;
+      // The second click of a double-click that just closed it is not a request to reopen.
+      if (!pullable || (event.target as Element).closest(CONTROLS) || performance.now() - closedAt < 600) return;
       setBackScreenOpen("toggle");
     },
     [pullable],
   );
 
-  return { pullable, onPointerDown, onDoubleClick };
+  return { pullable, onPointerDown, onClickCapture, onDoubleClick };
 }

@@ -187,3 +187,21 @@ app {
     color-mix(in oklab, var(--ui-accent) 20%, transparent)
   );
 }
+
+/* The back screen (shell/back-screen/): bar items fade out as the bar is pulled down, Piloti's icon takes the accent. */
+html[data-back-screen] header [data-slot="menubar"] > :not(:first-child),
+html[data-back-screen] header [data-back-fade] {
+  opacity: calc(1 - var(--back-screen-progress, 0));
+}
+html[data-back-screen] header [data-back-accent] {
+  color: color-mix(in oklab, currentColor, var(--ui-accent) calc(var(--back-screen-progress, 0) * 100%));
+}
+html[data-back-screen="open"] header [data-slot="menubar"] > :not(:first-child),
+html[data-back-screen="open"] header [data-back-fade] {
+  pointer-events: none;
+}
+html[data-back-screen="animating"] header [data-slot="menubar"] > :not(:first-child),
+html[data-back-screen="animating"] header [data-back-fade],
+html[data-back-screen="animating"] header [data-back-accent] {
+  transition: opacity var(--fx-duration-slide) var(--fx-ease-settle), color var(--fx-duration-slide) var(--fx-ease-settle);
+}

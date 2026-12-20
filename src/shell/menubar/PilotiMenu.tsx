@@ -51,6 +51,8 @@ export function PilotiMenu({ model }: { model: "mac" | "pc" }) {
       <MenubarTrigger
         ref={pilotiTriggerRef}
         aria-label={_("Piloti Menu")}
+        data-back-accent
+        data-back-keep
         className="gap-1.5 rounded-none rounded-r-ui-control pl-2.5 pr-2 font-semibold tracking-tight"
       >
         <PilotiLogo className="size-4.5" />

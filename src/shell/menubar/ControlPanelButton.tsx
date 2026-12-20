@@ -37,6 +37,7 @@ export function ControlPanelButton() {
       <DropdownMenuTrigger
         data-menubar-nav="control-panel"
         aria-label={_("Control panel and Notifications")}
+        data-back-keep
         data-control-panel-trigger
         onWheel={(e) => {
           if (e.deltaY === 0) return;

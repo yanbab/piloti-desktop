@@ -250,11 +250,10 @@ export const MenuBar = React.memo(function MenuBar() {
     <header
       ref={headerRef}
       onPointerDown={pull.onPointerDown}
+      onClickCapture={pull.onClickCapture}
       onDoubleClick={pull.onDoubleClick}
       className={cn(
         "relative z-200 flex h-7.5 w-full shrink-0 items-stretch justify-between gap-2 px-0 text-ui-body text-ui-label select-none dark:text-white",
-        // The bar is the edge of the screen above it.
-        pull.pullable && "cursor-grab",
       )}
     >
       {/* One surface for the bar and the Overview's workspaces strip: it waits above

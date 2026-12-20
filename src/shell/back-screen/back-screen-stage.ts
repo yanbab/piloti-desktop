@@ -56,6 +56,11 @@ function apply(animate: boolean): void {
     follower.style.transition = transition;
     follower.style.transform = offset > 0 || animate ? `translate3d(0, ${offset}px, 0)` : "";
   }
+  const root = document.documentElement;
+  root.style.setProperty("--back-screen-progress", String(max > 0 ? Math.min(1, offset / max) : 0));
+  const state = phase === "closed" ? (offset > 0 ? "open" : "") : animate ? "animating" : phase === "open" ? "open" : "dragging";
+  if (state) root.dataset.backScreen = state;
+  else delete root.dataset.backScreen;
   if (screen) {
     screen.style.height = `${max}px`;
     screen.style.transition = transition;
