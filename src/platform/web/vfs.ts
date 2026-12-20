@@ -56,7 +56,7 @@ function requireFree(path: string): void {
 }
 
 /** Binary content is stored as a base64 data URL. */
-function toContent(data: string | Uint8Array): string {
+export function toContent(data: string | Uint8Array): string {
   if (typeof data === "string") return data;
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(data);
@@ -67,7 +67,7 @@ function toContent(data: string | Uint8Array): string {
   }
 }
 
-function toBytes(content: string): Uint8Array {
+export function toBytes(content: string): Uint8Array {
   const base64 = /^data:[^,]*;base64,/.exec(content);
   // Anything else is text, `data:…;utf8,` pictures included.
   if (!base64) return new TextEncoder().encode(content);

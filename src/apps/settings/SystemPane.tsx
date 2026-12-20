@@ -13,6 +13,8 @@ import type { DisplayManagerState } from "@/core/system/display-managers";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { Switch } from "@/ui/components/ui/switch";
 import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
+import { Button } from "@/ui/components/ui/button";
+import { demoFolderSync } from "@/core/ports/demo-folder-sync";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { PILOTI_BUILD, PILOTI_VERSION } from "@/core/util/version";
 import {
@@ -43,6 +45,58 @@ import {
   setLocale,
   subscribeLocale,
 } from "@/core/util/i18n";
+
+function FolderSyncSection() {
+  const sync = demoFolderSync();
+  const status = React.useSyncExternalStore(sync.subscribe, sync.status);
+  if (!status.supported) return null;
+  const linked = status.state !== "off";
+  const conflicts = status.report?.conflicts.length ?? 0;
+  const description = !linked
+    ? _("Mirror this system’s files into a folder of your computer, to explore and edit them there too.")
+    : status.state === "needs-permission"
+      ? _("The browser asks you to allow access to “%s” again.", status.folderName ?? "")
+      : status.state === "error"
+        ? (status.error ?? "")
+        : status.state === "syncing"
+          ? _("Syncing…")
+          : conflicts > 0
+            ? _("Synced with “%s”. %d file(s) changed on both sides: your copy is kept next to the folder’s, named “(conflict)”.", status.folderName ?? "", conflicts)
+            : _("Synced with “%s”, both ways.", status.folderName ?? "");
+  return (
+    <GroupedFormSection>
+      <GroupedFormSectionTitle>{_("Files on this computer")}</GroupedFormSectionTitle>
+      <GroupedFormGroup>
+        <GroupedFormRow>
+          <GroupedFormRowLabel>
+            <GroupedFormRowTitle>{linked ? (status.folderName ?? "") : _("Sync with a Folder")}</GroupedFormRowTitle>
+            <GroupedFormRowDescription>{description}</GroupedFormRowDescription>
+          </GroupedFormRowLabel>
+          <GroupedFormRowControl>
+            {!linked ? (
+              <Button size="sm" variant="secondary" onClick={() => void sync.connect()}>
+                {_("Choose Folder…")}
+              </Button>
+            ) : status.state === "needs-permission" ? (
+              <Button size="sm" variant="secondary" onClick={() => void sync.reconnect()}>
+                {_("Allow Access")}
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" disabled={status.state === "syncing"} onClick={() => void sync.syncNow()}>
+                  {_("Sync Now")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void sync.disconnect()}>
+                  {_("Stop Syncing")}
+                </Button>
+              </div>
+            )}
+          </GroupedFormRowControl>
+        </GroupedFormRow>
+      </GroupedFormGroup>
+    </GroupedFormSection>
+  );
+}
 
 export function SystemPane() {
   const piloti = usePiloti();
@@ -269,6 +323,8 @@ export function SystemPane() {
           </GroupedFormRow>
         </GroupedFormGroup>
       </GroupedFormSection>
+
+      <FolderSyncSection />
 
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("About")}</GroupedFormSectionTitle>

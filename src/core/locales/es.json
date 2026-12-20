@@ -1926,5 +1926,16 @@
   "All apps up to date": "Todas las aplicaciones están al día",
   "Last checked:": "Última comprobación:",
   "Checking for updates…": "Buscando actualizaciones…",
-  "Check for Updates": "Buscar actualizaciones"
+  "Check for Updates": "Buscar actualizaciones",
+  "Files on this computer": "Archivos en este equipo",
+  "Sync with a Folder": "Sincronizar con una carpeta",
+  "Choose Folder…": "Elegir carpeta…",
+  "Allow Access": "Permitir acceso",
+  "Sync Now": "Sincronizar ahora",
+  "Stop Syncing": "Dejar de sincronizar",
+  "Syncing…": "Sincronizando…",
+  "Mirror this system’s files into a folder of your computer, to explore and edit them there too.": "Copia los archivos de este sistema en una carpeta de tu equipo, para explorarlos y editarlos también desde allí.",
+  "The browser asks you to allow access to “%s” again.": "El navegador pide permitir de nuevo el acceso a «%s».",
+  "Synced with “%s”. %d file(s) changed on both sides: your copy is kept next to the folder’s, named “(conflict)”.": "Sincronizado con «%s». %d archivo(s) modificado(s) en ambos lados: tu copia se guarda junto a la de la carpeta, con el nombre «(conflict)».",
+  "Synced with “%s”, both ways.": "Sincronizado con «%s», en ambos sentidos."
 }

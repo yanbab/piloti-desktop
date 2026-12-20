@@ -48,6 +48,17 @@ Not there yet: the Terminal still has its own JavaScript `ls`, `rm`, `top`… on
 both engines; it should ask `OsPort`, keeping only desktop verbs (`open`, `windows`, `trash`…), and
 `platform/shared/demo-processes.ts` should move to `webos/`.
 
+**Folder sync (demo, Chromium).** Settings ▸ System ▸ "Files on this computer" mirrors the browser VFS
+(`~`, `/usr/bin`, `/etc`) into a folder picked with `showDirectoryPicker`, so the files show in the
+Finder and can be edited on both sides (the aim: teenagers tinkering with a mini Unix). The algorithm is
+plain `core/files/folder-sync.ts` (`syncTrees`, two `SyncSide`s and a manifest of the stamps seen at the
+last sync); `platform/web/folder-sync*.ts` are the VFS side, the folder side and the manager, behind
+`core/ports/demo-folder-sync.ts`. The handle and manifest are in IndexedDB; after a reload the browser asks
+again for access (a click). Rules: a path is only deleted on one side if it came from the sync and did
+not change on the other; both sides changed → the folder's file wins and the VFS copy is kept as
+`name (conflict).ext`; only the three roots are looked at, whatever else the folder holds. It syncs 2 s
+after a change, on focus and every 15 s. Not kept by the File System API: execute bits and links.
+
 ## Data
 
 | What | API | Stored in |

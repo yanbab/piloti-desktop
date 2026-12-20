@@ -6,6 +6,8 @@ import { setEmblemStorage } from "@/platform/shared/emblems";
 import { setDefaultStateSource } from "@/core/state/vfs-state";
 import { setDemoFiles } from "@/core/ports/demo-files";
 import { setDemoUsb } from "@/core/ports/demo-usb";
+import { setDemoFolderSync } from "@/core/ports/demo-folder-sync";
+import { createFolderSync } from "./folder-sync";
 import { setVfsInspector } from "@/core/ports/vfs-inspector";
 import { webDemoFiles } from "./demo-files";
 import { browserStateSource } from "./state-source";
@@ -21,6 +23,7 @@ import {
 
 setDemoFiles(webDemoFiles);
 setDemoUsb(webDemoUsb);
+setDemoFolderSync(createFolderSync());
 setEmblemStorage(webEmblemStorage);
 setDefaultStateSource(browserStateSource);
 setVfsInspector({
