@@ -13,6 +13,7 @@ rm -f /etc/systemd/system/piloti-live-autologin.service \
       /etc/xdg/autostart/piloti-install.desktop \
       /usr/lib/piloti-image/live-autologin.sh \
       /usr/lib/piloti-image/launch-installer \
+      /usr/lib/piloti-image/install-disk \
       /usr/lib/piloti-image/follow-input-sources \
       /etc/systemd/system/installer.slice \
       /usr/share/glib-2.0/schemas/90_piloti-live.gschema.override

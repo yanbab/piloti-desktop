@@ -1,0 +1,172 @@
+#!/bin/bash
+# install-disk: copy the running live system to a disk, leave it bootable (BIOS and UEFI).
+#
+#   install-disk --disk /dev/vda --yes [--json-progress] [--dry-run]
+#
+# One fixed layout (GPT): bios_grub 1 MiB, ESP 300 MiB, root ext4 (the rest), no swap (zram).
+# No account is made: the first boot asks for it (piloti-firstboot). Needs root.
+# --json-progress prints one JSON object per line on stdout:
+#   {"step":"copy","percent":42}  ...  {"step":"done","done":true}  or  {"step":"error","error":"…"}
+# Everything else (tools' output) goes to /var/log/piloti-install.log.
+set -euo pipefail
+
+DISK="" YES=0 JSON=0 DRY=0
+SOURCE=${PILOTI_INSTALL_SOURCE:-/run/live/rootfs/filesystem.squashfs}
+MEDIUM_SQUASHFS=/run/live/medium/live/filesystem.squashfs
+TARGET=${PILOTI_INSTALL_TARGET:-/target}
+LOG=${PILOTI_INSTALL_LOG:-/var/log/piloti-install.log}
+MIN_BYTES=$((8 * 1024 * 1024 * 1024))
+
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --disk) DISK=${2:-}; shift 2 ;;
+    --yes) YES=1; shift ;;
+    --json-progress) JSON=1; shift ;;
+    --dry-run) DRY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "install-disk: unknown option $1" >&2; exit 2 ;;
+  esac
+done
+
+emit() { # step [percent] [message]
+  if [ "$JSON" = 1 ]; then
+    if [ -n "${2:-}" ]; then printf '{"step":"%s","percent":%s}\n' "$1" "$2"
+    else printf '{"step":"%s"}\n' "$1"; fi
+  else
+    echo "== $1${2:+ $2%}${3:+ $3}"
+  fi
+}
+fail() {
+  local msg=${1//\\/\\\\}; msg=${msg//\"/\\\"}
+  if [ "$JSON" = 1 ]; then printf '{"step":"error","error":"%s"}\n' "$msg"; else echo "install-disk: $1" >&2; fi
+  exit 1
+}
+run() { if [ "$DRY" = 1 ]; then echo "+ $*" >&2; else "$@" >>"$LOG" 2>&1; fi; }
+
+[ -n "$DISK" ] || { usage >&2; exit 2; }
+[ "$(id -u)" = 0 ] || fail "must run as root"
+mkdir -p "$(dirname "$LOG")"; : >>"$LOG"
+
+# ---- checks -------------------------------------------------------------------------------
+[ -b "$DISK" ] || fail "$DISK is not a block device"
+[ "$(lsblk -dno TYPE "$DISK")" = disk ] || fail "$DISK is not a whole disk"
+size=$(blockdev --getsize64 "$DISK")
+[ "$size" -ge "$MIN_BYTES" ] || fail "$DISK is smaller than 8 GB"
+[ "$(blockdev --getro "$DISK")" = 0 ] || fail "$DISK is read-only"
+# Never the disk the live system runs from, nor one that is mounted.
+medium_src=$(findmnt -no SOURCE /run/live/medium 2>/dev/null || true)
+if [ -n "$medium_src" ]; then
+  medium_disk=$(lsblk -no PKNAME "$medium_src" 2>/dev/null | head -n1 || true)
+  [ -n "$medium_disk" ] && [ "/dev/$medium_disk" = "$DISK" ] && fail "$DISK is the disk Piloti is running from"
+fi
+if lsblk -nlo MOUNTPOINTS "$DISK" | grep -q '[^[:space:]]'; then fail "$DISK is in use (mounted)"; fi
+if [ "$YES" != 1 ]; then
+  [ -t 0 ] || fail "refusing to erase $DISK without --yes"
+  read -r -p "Erase everything on $DISK? Type yes: " answer
+  [ "$answer" = yes ] || fail "cancelled"
+fi
+
+EFI=0; [ -d /sys/firmware/efi ] && EFI=1
+cleanup() {
+  set +e
+  [ "$DRY" = 1 ] && return
+  for m in run sys/firmware/efi/efivars sys proc dev/pts dev; do umount "$TARGET/$m" 2>/dev/null; done
+  umount -R "$TARGET" 2>/dev/null
+  [ -n "${SQUASH_MNT:-}" ] && umount "$SQUASH_MNT" 2>/dev/null && rmdir "$SQUASH_MNT"
+}
+trap cleanup EXIT
+trap 'fail "step failed (see $LOG), line $LINENO"' ERR
+
+part() { case $DISK in *[0-9]) echo "${DISK}p$1" ;; *) echo "${DISK}$1" ;; esac; }
+
+# ---- partition and format ---------------------------------------------------------------
+emit partition 0
+run wipefs -a "$DISK"
+run sgdisk --zap-all "$DISK"
+run sgdisk -n1:1M:+1M -t1:EF02 -c1:bios_grub \
+           -n2:0:+300M -t2:EF00 -c2:ESP \
+           -n3:0:0 -t3:8300 -c3:piloti-root "$DISK"
+run partprobe "$DISK"
+run udevadm settle
+emit format 5
+run mkfs.vfat -F32 -n PILOTIESP "$(part 2)"
+run mkfs.ext4 -F -q -L piloti-root "$(part 3)"
+run udevadm settle
+
+# ---- mount and copy -----------------------------------------------------------------------
+run mkdir -p "$TARGET"
+run mount "$(part 3)" "$TARGET"
+run mkdir -p "$TARGET/boot/efi"
+run mount "$(part 2)" "$TARGET/boot/efi"
+
+if [ "$DRY" != 1 ] && ! mountpoint -q "$SOURCE" 2>/dev/null && [ ! -d "$SOURCE/usr" ]; then
+  [ -f "$MEDIUM_SQUASHFS" ] || fail "cannot find the system image ($SOURCE)"
+  SQUASH_MNT=$(mktemp -d)
+  mount -t squashfs -o ro,loop "$MEDIUM_SQUASHFS" "$SQUASH_MNT"
+  SOURCE=$SQUASH_MNT
+fi
+
+emit copy 10
+if [ "$DRY" = 1 ]; then
+  echo "+ rsync -aHAX --numeric-ids $SOURCE/ $TARGET/" >&2
+else
+  last=-1
+  rsync -aHAX --numeric-ids --no-inc-recursive --info=progress2 "$SOURCE/" "$TARGET/" 2>>"$LOG" |
+    tr '\r' '\n' | while IFS= read -r line; do
+      if [[ $line =~ ([0-9]+)% ]]; then
+        p=${BASH_REMATCH[1]}
+        [ "$p" != "$last" ] && { last=$p; emit copy $((10 + p * 75 / 100)); }
+      fi
+    done
+fi
+
+# ---- configure the new system --------------------------------------------------------------
+emit configure 86
+chroot_run() { run chroot "$TARGET" "$@"; }
+for m in dev dev/pts proc sys run; do run mount --bind "/$m" "$TARGET/$m"; done
+if [ "$EFI" = 1 ] && [ -d /sys/firmware/efi/efivars ]; then run mount --bind /sys/firmware/efi/efivars "$TARGET/sys/firmware/efi/efivars"; fi
+
+if [ "$DRY" != 1 ]; then
+  root_uuid=$(blkid -s UUID -o value "$(part 3)")
+  esp_uuid=$(blkid -s UUID -o value "$(part 2)")
+  cat > "$TARGET/etc/fstab" <<FSTAB
+# /etc/fstab: written by install-disk. No swap on disk: zram.
+UUID=$root_uuid  /          ext4  errors=remount-ro  0  1
+UUID=$esp_uuid   /boot/efi  vfat  umask=0077         0  1
+FSTAB
+  : > "$TARGET/etc/machine-id"
+  rm -f "$TARGET/var/lib/dbus/machine-id"
+  echo piloti > "$TARGET/etc/hostname"
+  printf '127.0.0.1\tlocalhost\n127.0.1.1\tpiloti\n::1\tlocalhost ip6-localhost ip6-loopback\n' > "$TARGET/etc/hosts"
+  # The first boot (piloti-firstboot) waits for this file, then deletes it.
+  mkdir -p "$TARGET/var/lib/piloti"
+  : > "$TARGET/var/lib/piloti/first-boot"
+  # The network of the live system is of no use to the new one.
+  rm -f "$TARGET/etc/resolv.conf"
+  cp -L /etc/resolv.conf "$TARGET/etc/resolv.conf" 2>/dev/null || true
+fi
+# Live-only bits out (autologin, live ssh, live-boot…), greetd without initial_session.
+emit configure 90
+chroot_run /usr/lib/piloti-image/installed-cleanup.sh ""
+
+# ---- boot loader (BIOS and UEFI on the same disk) ---------------------------------------
+emit bootloader 94
+if [ "$DRY" != 1 ]; then
+  mkdir -p "$TARGET/etc/default/grub.d"
+  echo 'GRUB_DISABLE_OS_PROBER=true' > "$TARGET/etc/default/grub.d/30-piloti-no-osprober.cfg"
+fi
+chroot_run grub-install --target=i386-pc --recheck "$DISK"
+if [ "$EFI" = 1 ]; then
+  chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck
+fi
+# The removable path (EFI/BOOT/BOOTX64.EFI) lets the disk boot on any machine, and where NVRAM is not writable.
+chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
+chroot_run update-grub
+
+emit finish 99
+run sync
+cleanup
+trap - EXIT ERR
+if [ "$JSON" = 1 ]; then printf '{"step":"done","percent":100,"done":true}\n'; else echo "== done"; fi

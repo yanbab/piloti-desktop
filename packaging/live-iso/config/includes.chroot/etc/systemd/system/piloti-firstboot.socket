@@ -1,0 +1,15 @@
+[Unit]
+Description=Piloti first boot: account setup socket
+# Only while no account was made: install-disk writes the marker, the service deletes it.
+ConditionPathExists=/var/lib/piloti/first-boot
+Before=greetd.service
+
+[Socket]
+ListenStream=/run/piloti-firstboot.sock
+SocketUser=_greetd
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

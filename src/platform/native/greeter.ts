@@ -1,5 +1,7 @@
 import type { Piloti } from "@/platform/shared/piloti";
 import { tokenizeExec } from "@/core/xdg/xdg-desktop-entry";
+import { hostFiles } from "@/core/files/host-files";
+import { FIRST_BOOT_MARKER, type FirstBootRequest } from "@/core/install/first-boot";
 import { runText } from "./exec";
 
 export interface GreeterUserAccount {
@@ -416,5 +418,49 @@ export async function runGreeterPowerAction(
     });
   } catch {
     return false;
+  }
+}
+
+/** Whether the image waits for its first account (`install-disk` leaves the marker, the service deletes it). */
+export async function firstBootPending(piloti: Piloti): Promise<boolean> {
+  try {
+    return (await hostFiles(piloti).stat(FIRST_BOOT_MARKER)).match({ Ok: () => true, Err: () => false });
+  } catch {
+    return false;
+  }
+}
+
+export interface FirstBootResult {
+  ok: boolean;
+  /** `invalid`, `reserved`, `exists`, `empty`, `done`, `failed`, `unavailable`. */
+  error?: string;
+  /** The request field the error is about. */
+  field?: string;
+}
+
+/**
+ * Sends the form to `piloti-firstboot` (root, over its socket) through the
+ * image's client; the password goes down stdin, never on a command line.
+ */
+export async function submitFirstBoot(piloti: Piloti, request: FirstBootRequest): Promise<FirstBootResult> {
+  try {
+    const spawned = await piloti.processes.spawn(["/usr/lib/piloti-image/firstboot-client"], { stdin: true });
+    return await spawned.match<Promise<FirstBootResult>>({
+      Ok: async (proc) => {
+        proc.write(new TextEncoder().encode(`${JSON.stringify(request)}\n`));
+        proc.closeStdin();
+        const [stdout] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+        try {
+          const parsed = JSON.parse(stdout.trim()) as FirstBootResult;
+          if (typeof parsed.ok === "boolean") return parsed;
+        } catch {
+          // falls through
+        }
+        return { ok: false, error: "failed" };
+      },
+      Err: async () => ({ ok: false, error: "unavailable" }),
+    });
+  } catch {
+    return { ok: false, error: "unavailable" };
   }
 }

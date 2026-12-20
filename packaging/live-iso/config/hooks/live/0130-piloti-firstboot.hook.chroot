@@ -1,0 +1,5 @@
+#!/bin/sh
+# First boot of an installed system: the socket that makes the first account.
+# It only listens while /var/lib/piloti/first-boot exists (written by install-disk), never on the live system.
+set -eu
+systemctl enable piloti-firstboot.socket

@@ -1,0 +1,88 @@
+import { describe, expect, test } from "bun:test";
+import {
+  checkHostname, checkPassword, checkUsername, firstBootErrors, firstBootRequest,
+  needsFirstBoot, suggestHostname, suggestUsername, type FirstBootForm,
+} from "@/core/install/first-boot";
+import { formatDiskSize, parseDisks, parseInstallEvent, planPartitions } from "@/core/install/disks";
+
+const form: FirstBootForm = {
+  language: "fr", keyboardLayout: "fr", keyboardVariant: "", timezone: "Europe/Paris",
+  fullName: "Éloïse Dupont", username: "eloise", password: "s3cret", passwordAgain: "s3cret",
+  hostname: "eloise-pc", admin: true,
+};
+
+describe("first boot fields", () => {
+  test("login names", () => {
+    expect(checkUsername("eloise")).toBeNull();
+    expect(checkUsername("")).toBe("empty");
+    expect(checkUsername("Eloise")).toBe("invalid");
+    expect(checkUsername("1abc")).toBe("invalid");
+    expect(checkUsername("root")).toBe("reserved");
+    expect(checkUsername("user")).toBe("reserved");
+    expect(checkUsername("a".repeat(32))).toBe("invalid");
+  });
+  test("host names", () => {
+    expect(checkHostname("piloti")).toBeNull();
+    expect(checkHostname("-x")).toBe("invalid");
+    expect(checkHostname("a_b")).toBe("invalid");
+  });
+  test("passwords", () => {
+    expect(checkPassword("", "")).toBe("empty");
+    expect(checkPassword("a", "b")).toBe("mismatch");
+    expect(checkPassword("a\nb", "a\nb")).toBe("invalid");
+    expect(checkPassword("a", "a")).toBeNull();
+  });
+  test("suggestions", () => {
+    expect(suggestUsername("Éloïse Dupont")).toBe("eloise");
+    expect(suggestUsername("  42 Bob")).toBe("");
+    expect(suggestHostname("eloise")).toBe("eloise-pc");
+    expect(suggestHostname("")).toBe("piloti");
+  });
+  test("the form and its request", () => {
+    expect(firstBootErrors(form)).toEqual({});
+    expect(firstBootErrors({ ...form, fullName: "a:b", timezone: "" })).toEqual({ fullName: "invalid", timezone: "empty" });
+    const request = firstBootRequest(form);
+    expect(request.locale).toBe("fr_FR.UTF-8");
+    expect(request.full_name).toBe("Éloïse Dupont");
+    expect(request).not.toHaveProperty("passwordAgain");
+  });
+  test("the assistant shows only without an account", () => {
+    expect(needsFirstBoot(true, 0)).toBe(true);
+    expect(needsFirstBoot(true, 1)).toBe(false);
+    expect(needsFirstBoot(false, 0)).toBe(false);
+  });
+});
+
+describe("install disks", () => {
+  const lsblk = JSON.stringify({
+    blockdevices: [
+      { name: "sr0", path: "/dev/sr0", type: "rom", size: 1500000000 },
+      { name: "sda", path: "/dev/sda", type: "disk", size: 4e9, model: "Stick ", rm: "1", mountpoints: [null],
+        children: [{ name: "sda1", type: "part", mountpoints: ["/run/live/medium"] }] },
+      { name: "vdb", path: "/dev/vdb", type: "disk", size: 5e9, model: "tiny", rm: false },
+      { name: "nvme0n1", path: "/dev/nvme0n1", type: "disk", size: 512110190592, model: "Samsung", rm: false, ro: false, mountpoints: [null] },
+    ],
+  });
+  test("whole disks only, usable first", () => {
+    const disks = parseDisks(lsblk);
+    expect(disks.map((d) => d.name)).toEqual(["nvme0n1", "sda", "vdb"]);
+    expect(disks[0]!.blocked).toBeNull();
+    expect(disks[1]!.blocked).toBe("live-medium");
+    expect(disks[1]!.removable).toBe(true);
+    expect(disks[2]!.blocked).toBe("too-small");
+    expect(parseDisks("nope")).toEqual([]);
+  });
+  test("layout", () => {
+    expect(planPartitions(2 * 1024 ** 3)).toBeNull();
+    const plan = planPartitions(100 * 1024 ** 3)!;
+    expect(plan.esp.start).toBe(plan.bios.start + plan.bios.size);
+    expect(plan.root.start).toBe(plan.esp.start + plan.esp.size);
+    expect(plan.root.start + plan.root.size).toBe(100 * 1024 - 1);
+  });
+  test("sizes and events", () => {
+    expect(formatDiskSize(512110190592)).toBe("512 GB");
+    expect(formatDiskSize(2e12)).toBe("2.0 TB");
+    expect(parseInstallEvent('{"step":"copy","percent":42}')).toEqual({ step: "copy", percent: 42 });
+    expect(parseInstallEvent("garbage")).toBeNull();
+  });
+});

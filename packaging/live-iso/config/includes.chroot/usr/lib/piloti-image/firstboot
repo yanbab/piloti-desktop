@@ -1,0 +1,176 @@
+#!/usr/bin/python3 -I
+"""piloti-firstboot: the first boot's only privileged helper.
+
+Started by piloti-firstboot.socket (root, one process per connection, the socket is the
+standard input and output) while /var/lib/piloti/first-boot exists. Reads ONE JSON line:
+
+  {"locale","keyboard_layout","keyboard_variant","timezone","hostname","full_name",
+   "username","password","admin"}
+
+validates every field itself (the greeter that sent it is not trusted), makes the account
+and the machine's settings, deletes the marker (so nothing can be asked again) and answers
+one JSON line: {"ok": true} or {"ok": false, "error": "<code>", "field": "<name>"}.
+The password is only ever on this socket and on chpasswd's standard input.
+Checks mirror src/core/install/first-boot.ts.
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+
+MARKER = "/var/lib/piloti/first-boot"
+LOCK = "/run/piloti-firstboot.lock"
+LOCALES = {"en_US.UTF-8", "fr_FR.UTF-8", "es_ES.UTF-8"}
+RESERVED = {
+    "root", "daemon", "bin", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp", "proxy",
+    "www-data", "backup", "list", "irc", "nobody", "user", "domicile", "greeter", "sudo", "admin",
+}
+GROUPS = (
+    "users adm systemd-journal cdrom floppy audio pipewire dip video render input dialout kvm lp "
+    "lpadmin plugdev netdev scanner bluetooth staff domicile"
+).split()
+USERNAME = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
+HOSTNAME = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+LAYOUT = re.compile(r"^[a-z0-9_]{1,16}$")
+VARIANT = re.compile(r"^[a-z0-9_]{0,32}$")
+ZONE = re.compile(r"^[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+){0,2}$")
+
+
+class Refused(Exception):
+    def __init__(self, code, field=""):
+        super().__init__(code)
+        self.code, self.field = code, field
+
+
+def reply(obj):
+    sys.stdout.write(json.dumps(obj) + "\n")
+    sys.stdout.flush()
+
+
+def real_users():
+    with open("/etc/passwd", encoding="utf-8") as f:
+        return [l for l in f if l.count(":") >= 6 and 1000 <= int(l.split(":")[2] or 0) < 60000]
+
+
+def validate(req):
+    def text(key, limit):
+        value = req.get(key, "")
+        if not isinstance(value, str) or len(value) > limit:
+            raise Refused("invalid", key)
+        return value
+
+    out = {
+        "locale": text("locale", 32),
+        "layout": text("keyboard_layout", 16),
+        "variant": text("keyboard_variant", 32),
+        "timezone": text("timezone", 64),
+        "hostname": text("hostname", 63),
+        "full_name": text("full_name", 100).strip(),
+        "username": text("username", 31),
+        "password": text("password", 256),
+        "admin": bool(req.get("admin")),
+    }
+    if out["locale"] not in LOCALES:
+        raise Refused("invalid", "locale")
+    if not LAYOUT.match(out["layout"]):
+        raise Refused("invalid", "keyboard_layout")
+    if not VARIANT.match(out["variant"]):
+        raise Refused("invalid", "keyboard_variant")
+    if ".." in out["timezone"] or not ZONE.match(out["timezone"]) or not os.path.isfile("/usr/share/zoneinfo/" + out["timezone"]):
+        raise Refused("invalid", "timezone")
+    if not HOSTNAME.match(out["hostname"]):
+        raise Refused("invalid", "hostname")
+    if re.search(r"[:\n\0,]", out["full_name"]):
+        raise Refused("invalid", "full_name")
+    name = out["username"]
+    if not name or name in RESERVED or name.startswith("_"):
+        raise Refused("reserved" if name else "empty", "username")
+    if not USERNAME.match(name):
+        raise Refused("invalid", "username")
+    if subprocess.run(["getent", "passwd", name], capture_output=True).returncode == 0:
+        raise Refused("exists", "username")
+    if not out["password"] or re.search(r"[\n\0]", out["password"]):
+        raise Refused("invalid", "password")
+    return out
+
+
+def run(*argv, stdin=None, check=True):
+    return subprocess.run(argv, input=stdin, capture_output=True, text=True, check=check)
+
+
+def apply_machine(f):
+    loc = f["locale"]
+    run("sed", "-i", f"s/^# *{re.escape(loc)} /{loc} /", "/etc/locale.gen", check=False)
+    run("locale-gen", check=False)
+    with open("/etc/default/locale", "w", encoding="utf-8") as fh:
+        fh.write(f"LANG={loc}\n")
+    os.makedirs("/etc", exist_ok=True)
+    tz = f["timezone"]
+    run("ln", "-sf", "/usr/share/zoneinfo/" + tz, "/etc/localtime")
+    with open("/etc/timezone", "w", encoding="utf-8") as fh:
+        fh.write(tz + "\n")
+    with open("/etc/hostname", "w", encoding="utf-8") as fh:
+        fh.write(f["hostname"] + "\n")
+    with open("/etc/hosts", "w", encoding="utf-8") as fh:
+        fh.write(f"127.0.0.1\tlocalhost\n127.0.1.1\t{f['hostname']}\n::1\tlocalhost ip6-localhost ip6-loopback\n")
+    run("hostname", f["hostname"], check=False)
+    # /etc/default/keyboard keeps its other lines (model, options, backspace).
+    kept = []
+    try:
+        with open("/etc/default/keyboard", encoding="utf-8") as fh:
+            kept = [l.rstrip("\n") for l in fh if not l.startswith(("XKBLAYOUT=", "XKBVARIANT="))]
+    except FileNotFoundError:
+        pass
+    kept += [f'XKBLAYOUT="{f["layout"]}"', f'XKBVARIANT="{f["variant"]}"']
+    with open("/etc/default/keyboard", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(kept) + "\n")
+    run("setupcon", "--save-only", check=False)
+
+
+def create_account(f):
+    groups = [g for g in GROUPS + (["sudo"] if f["admin"] else []) if run("getent", "group", g, check=False).returncode == 0]
+    cmd = ["useradd", "-m", "-s", "/bin/bash", "-c", f["full_name"]]
+    if groups:
+        cmd += ["-G", ",".join(groups)]
+    run(*cmd, f["username"])
+    try:
+        run("chpasswd", stdin=f"{f['username']}:{f['password']}\n")
+    except Exception:
+        run("userdel", "-r", f["username"], check=False)
+        raise
+
+
+def main():
+    lock = open(LOCK, "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        if not os.path.exists(MARKER) or real_users():
+            raise Refused("done")
+        line = sys.stdin.readline(64 * 1024)
+        try:
+            req = json.loads(line)
+        except ValueError:
+            raise Refused("invalid", "request")
+        if not isinstance(req, dict):
+            raise Refused("invalid", "request")
+        fields = validate(req)
+        create_account(fields)
+        try:
+            apply_machine(fields)
+        except Exception:
+            run("userdel", "-r", fields["username"], check=False)
+            raise
+        os.remove(MARKER)
+        reply({"ok": True})
+        # Nothing is accepted any more; the socket goes away with its unit.
+        run("systemctl", "--no-block", "stop", "piloti-firstboot.socket", check=False)
+    except Refused as e:
+        reply({"ok": False, "error": e.code, "field": e.field})
+    except Exception as e:  # a tool failed: the marker stays, the form can be tried again
+        print(f"piloti-firstboot: {e}", file=sys.stderr)
+        reply({"ok": False, "error": "failed", "field": ""})
+
+
+main()

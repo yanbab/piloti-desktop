@@ -1,0 +1,8 @@
+[Unit]
+Description=Piloti first boot: make the first account
+
+[Service]
+ExecStart=/usr/lib/piloti-image/firstboot
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal

@@ -6,9 +6,12 @@ export {
   discoverGreeterSessions,
   discoverGreeterUsers,
   finishGreetdGreeter,
+  firstBootPending,
+  submitFirstBoot,
   runGreeterPowerAction,
 } from "@/platform/native/greeter";
 export type {
+  FirstBootResult,
   GreeterSessionOption,
   GreeterUserAccount,
 } from "@/platform/native/greeter";

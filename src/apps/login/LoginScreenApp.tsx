@@ -30,11 +30,14 @@ import {
   discoverGreeterSessions,
   discoverGreeterUsers,
   finishGreetdGreeter,
+  firstBootPending,
   runGreeterPowerAction,
   type GreeterSessionOption,
   type GreeterUserAccount,
 } from "@/platform/shared/greeter";
 import { _, getLocale } from "@/core/util/i18n";
+import { FirstBootSetup } from "@/shell/session/FirstBootSetup";
+import { needsFirstBoot } from "@/core/install/first-boot";
 import { cn } from "@/core/util/utils";
 import { batteryTone } from "@/ui/components/elements/power-saver";
 import { readVfsStateJson, writeVfsStateJson } from "@/core/state/vfs-state";
@@ -190,6 +193,8 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
   );
   const [manualUsername, setManualUsername] = React.useState("");
   const [view, setView] = React.useState<"password" | "users" | "other-user">("password");
+  // No account yet on a freshly installed image: the setup assistant instead of the user list.
+  const [firstBoot, setFirstBoot] = React.useState(() => mode === "greeter" && new URLSearchParams(window.location.search).has("firstboot"));
   const [succeeded, setSucceeded] = React.useState(false);
   const [fadeVisible, setFadeVisible] = React.useState(false);
   const [keyboardLayout, setKeyboardLayout] = React.useState(
@@ -213,9 +218,11 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
       detectGreeterRuntime(piloti),
       discoverGreeterUsers(piloti),
       discoverGreeterSessions(piloti),
+      mode === "greeter" ? firstBootPending(piloti) : Promise.resolve(false),
     ])
-      .then(([runtime, realUsers, realSessions]) => {
+      .then(([runtime, realUsers, realSessions, pending]) => {
         if (!active) return;
+        if (needsFirstBoot(pending, realUsers.length)) setFirstBoot(true);
         setGreetdAvailable(runtime.greetdAvailable);
         setHardware({ wifi: runtime.hasWifi, sound: runtime.hasSound });
         if (runtime.defaultKeymap) {
@@ -434,6 +441,29 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     }, FX_DURATION.fade + 300);
   };
 
+  /** The first account exists: sign it in, as a normal login. */
+  const handleFirstBootCreated = async (username: string, secret: string) => {
+    if (systemServices && greetdAvailable) {
+      const res = await authenticateAndStartGreetdSession(piloti, { username, password: secret, session: activeSession });
+      if (!res.ok) {
+        // The account is made; the normal login screen takes over.
+        setFirstBoot(false);
+        setUsers(await discoverGreeterUsers(piloti));
+        setAuthError(res.error ?? null);
+        return;
+      }
+      setSucceeded(true);
+      setFadeVisible(false);
+      fadeRoot(false);
+      window.setTimeout(() => {
+        void finishGreetdGreeter(piloti);
+      }, FX_DURATION.fade + 40);
+      return;
+    }
+    // Preview: nothing was made.
+    setFirstBoot(false);
+  };
+
   const handleSelectUser = (userId: string) => {
     setManualUsername("");
     setSelectedUserId(userId);
@@ -457,6 +487,10 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
   );
 
   if (!ready) return <div className="h-full w-full cursor-none bg-black" />;
+
+  if (firstBoot) {
+    return <FirstBootSetup onCreated={(username, secret) => void handleFirstBootCreated(username, secret)} />;
+  }
 
   return (
     <div

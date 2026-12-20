@@ -1,0 +1,17 @@
+#!/usr/bin/python3 -I
+"""Greeter side of piloti-firstboot: stdin (one JSON line) to the socket, the answer to stdout."""
+import socket
+import sys
+
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(120)
+try:
+    s.connect("/run/piloti-firstboot.sock")
+    s.sendall(sys.stdin.readline().encode())
+    s.shutdown(socket.SHUT_WR)
+    out = b""
+    while chunk := s.recv(4096):
+        out += chunk
+    sys.stdout.write(out.decode() or '{"ok":false,"error":"failed"}\n')
+except OSError:
+    sys.stdout.write('{"ok":false,"error":"unavailable"}\n')
