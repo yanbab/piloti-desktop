@@ -1355,10 +1355,6 @@ export const TextsApp: React.FC<TextsAppProps> = ({
       e.preventDefault();
       e.stopPropagation();
       void handleSave();
-    } else if (mod && key === "n") {
-      e.preventDefault();
-      e.stopPropagation();
-      requestNew();
     } else if (mod && key === "o") {
       e.preventDefault();
       e.stopPropagation();

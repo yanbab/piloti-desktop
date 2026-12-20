@@ -15,7 +15,7 @@ import { HelpMenuSearch } from "./HelpMenuSearch";
 import type { MenuBarWindow } from "./menubar-state";
 import { renderRemoteMenuItems } from "./remote-menu";
 import type { AppMenus } from "./use-app-menus";
-import { useWindowMenuAction } from "./use-window-menu-action";
+import { useWindowMenuAction } from "@/ui/hooks/use-window-menu-action";
 
 interface HelpMenuProps {
   app: AppDefinition;
@@ -50,11 +50,13 @@ export function HelpMenu({
   const windowAction = useWindowMenuAction(focusedWindowId);
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
   const maximized = focusedWindow?.maximized;
+  const alwaysOnTop = focusedWindow?.alwaysOnTop;
+  const pinned = focusedWindow?.pinned;
 
   const commands = React.useMemo(
     () =>
       listMenuCommands(
-        { app, remoteMenu, plan, menuState, compositor, window: focusedWindowId ? { maximized } : undefined },
+        { app, remoteMenu, plan, menuState, compositor, window: focusedWindowId ? { maximized, alwaysOnTop, pinned } : undefined },
         {
           appAction: handleMenuAction,
           edit: onEdit,
@@ -75,6 +77,8 @@ export function HelpMenu({
       launchApp,
       lockSession,
       maximized,
+      alwaysOnTop,
+      pinned,
       menuState,
       onAbout,
       onEdit,

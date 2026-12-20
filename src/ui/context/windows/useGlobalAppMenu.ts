@@ -72,6 +72,9 @@ export function useGlobalAppMenu({
         resolveAppModuleByUrl(fwBrowserUrl) &&
         APP_CATALOG.find((a) => a.id === fwAppId);
       if (moduleDef) return moduleDef;
+      // The Browser itself is named as an app, not after the page it shows.
+      const browserDef = fwAppId === "browser" && APP_CATALOG.find((a) => a.id === "browser");
+      if (browserDef) return browserDef;
       if (fwBrowserWindowId) {
         const safeLabel = resolveWebAppTitle({
           rawUrl: fwBrowserUrl,
@@ -192,27 +195,26 @@ export function useGlobalAppMenu({
     if (!APP_MODULES.some((m) => (m.appId ?? m.id) === fwAppId)) return baseAppDef;
     const terminal = fwAppId === "terminal";
     const key = (action: WindowAction) => windowShortcutLabel(action, terminal);
-    const items = [
+    // New first, Close last, as in every File menu; Quit is in the app's own menu.
+    const opening = [
       { label: "New Window", shortcut: key("new-window"), actionId: "app:new-window" },
-      { label: "New Tab", shortcut: key("new-tab"), actionId: "app:new-tab" },
+      { label: "New Tab", shortcut: key("new-tab"), actionId: "app:new-tab", separatorAfter: true },
+    ];
+    const closing = [
       { label: "Close Tab", shortcut: key("close-tab"), actionId: "app:close-tab" },
       // The terminal's Ctrl+Shift+T is its new tab.
       ...(terminal
         ? []
         : [{ label: "Reopen Closed Tab", shortcut: key("reopen-tab"), actionId: "app:reopen-tab" }]),
-      { label: "Quit", shortcut: key("quit"), actionId: "app:quit" },
-      {
-        label: "Force Quit…",
-        shortcut: key("force-quit"),
-        actionId: "app:force-quit",
-        separatorAfter: true,
-      },
     ];
+    type Item = AppDefinition["menus"][number]["items"][number];
+    const fileItems = (own: readonly Item[]): Item[] =>
+      own.length === 0
+        ? [...opening, ...closing]
+        : [...opening, ...own.slice(0, -1), { ...own[own.length - 1]!, separatorAfter: true }, ...closing];
     const menus = baseAppDef.menus.some((m) => m.title === "File")
-      ? baseAppDef.menus.map((m) =>
-          m.title === "File" ? { ...m, items: [...items, ...m.items] } : m,
-        )
-      : [{ title: "File", items }, ...baseAppDef.menus];
+      ? baseAppDef.menus.map((m) => (m.title === "File" ? { ...m, items: fileItems(m.items) } : m))
+      : [{ title: "File", items: fileItems([]) }, ...baseAppDef.menus];
     return { ...baseAppDef, menus };
   }, [baseAppDef, fwAppId]);
 

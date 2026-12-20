@@ -25,6 +25,9 @@ import { APP_MODULES } from "@/core/data/app-modules";
 import { isSingleWindowApp } from "@/core/windows/single-window-apps";
 import { emitShellEvent } from "@/core/windows/shell-events";
 import { windowShortcutLabel } from "@/core/windows/window-shortcuts";
+import { windowMenuItems, type WindowMenuItem } from "@/core/menubar/shell-items";
+import { formatMenuShortcut } from "@/core/windows/menu-shortcuts";
+import { useWindowMenuAction } from "@/ui/hooks/use-window-menu-action";
 import {
   getWindowMenuItems,
   subscribeWindowPresentation,
@@ -133,9 +136,9 @@ export function SymbolicAppIcon({ appId, className }: { appId?: string; classNam
 }
 
 /**
- * The window's own entries: Minimize, Maximize, Tile, plugin entries (after
- * a separator), Close. One list for the ⋮ button and the titlebar
- * right-click menu, so they always match.
+ * The window's own entries: those of the menu bar's Window menu
+ * (`windowMenuItems`), then plugin entries and Force Quit. One list for the
+ * window menu button and the titlebar right-click menu.
  */
 export function WindowMenuItems({
   windowId,
@@ -145,22 +148,14 @@ export function WindowMenuItems({
   /** Called after any entry runs (e.g. to close a controlled menu). */
   onSelect?: () => void;
 }) {
-  const {
-    minimizeWindow,
-    toggleMaximizeWindow,
-    toggleFullscreenWindow,
-    togglePinWindow,
-    toggleAlwaysOnTopWindow,
-    tileWindow,
-    closeWindow,
-  } = useWindowActions();
-  const { maximized, fullscreen, pinned, alwaysOnTop, appId } = useWindowManagerSelector(
+  const windowAction = useWindowMenuAction(windowId);
+  const model = useDesktopSettings(["computerModel"]).computerModel;
+  const { maximized, pinned, alwaysOnTop, appId } = useWindowManagerSelector(
     (wm) => {
       const win = wm.windows.find((w) => w.id === windowId);
       return {
         appId: win?.appId,
         maximized: Boolean(win?.maximized),
-        fullscreen: Boolean(win?.fullscreen),
         pinned: Boolean(win?.pinned),
         alwaysOnTop: Boolean(win?.alwaysOnTop),
       };
@@ -182,43 +177,34 @@ export function WindowMenuItems({
     fn();
     onSelect?.();
   };
+  const items = windowMenuItems({ maximized, pinned, alwaysOnTop });
+  const closeIndex = items.findIndex((item) => item?.action === "close");
+  const renderItem = (item: WindowMenuItem | null, i: number) => {
+    if (!item) return <DropdownMenuSeparator key={`sep-${i}`} />;
+    const shortcut = item.shortcut ? (
+      <DropdownMenuShortcut>{formatMenuShortcut(item.shortcut, model)}</DropdownMenuShortcut>
+    ) : null;
+    return item.checked !== undefined ? (
+      <DropdownMenuCheckboxItem
+        key={item.action}
+        checkAt="end"
+        checked={item.checked}
+        onCheckedChange={run(() => windowAction(item.action))}
+      >
+        {item.label}
+      </DropdownMenuCheckboxItem>
+    ) : (
+      <DropdownMenuItem key={item.action} onClick={run(() => windowAction(item.action))}>
+        {item.label}
+        {shortcut}
+      </DropdownMenuItem>
+    );
+  };
 
   return (
     <>
-      <DropdownMenuItem onClick={run(() => minimizeWindow(windowId))}>
-        {_("Minimize")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={run(() => toggleMaximizeWindow(windowId))}>
-        {maximized ? _("Restore") : _("Maximize")}
-      </DropdownMenuItem>
-      <DropdownMenuCheckboxItem
-        checkAt="end"
-        checked={fullscreen}
-        onCheckedChange={run(() => toggleFullscreenWindow(windowId))}
-      >
-        {_("Fullscreen")}
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuItem onClick={run(() => tileWindow(windowId, "left"))}>
-        {_("Left Side")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={run(() => tileWindow(windowId, "right"))}>
-        {_("Right Side")}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuCheckboxItem
-        checkAt="end"
-        checked={alwaysOnTop}
-        onCheckedChange={run(() => toggleAlwaysOnTopWindow(windowId))}
-      >
-        {_("Always on Top")}
-      </DropdownMenuCheckboxItem>
-      <DropdownMenuCheckboxItem
-        checkAt="end"
-        checked={pinned}
-        onCheckedChange={run(() => togglePinWindow(windowId))}
-      >
-        {_("Always on Visible Workspace")}
-      </DropdownMenuCheckboxItem>
+      {/* Up to the separator before Close. */}
+      {items.slice(0, closeIndex - 1).map(renderItem)}
       {visiblePluginItems.length > 0 && <DropdownMenuSeparator />}
       {visiblePluginItems.map((item) =>
         // Plugins register English labels; known ones are translated.
@@ -237,16 +223,15 @@ export function WindowMenuItems({
           </DropdownMenuItem>
         ),
       )}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={run(() => closeWindow(windowId))}>
-        {_("Close")}
-      </DropdownMenuItem>
+      {items.slice(closeIndex - 1).map((item, i) => renderItem(item, closeIndex - 1 + i))}
       {canForceQuit && (
         <DropdownMenuItem
           onClick={run(() => emitShellEvent("piloti:module-window-action", { instance: "", action: "force-quit" }))}
         >
           {_("Force Quit…")}
-          <DropdownMenuShortcut>{windowShortcutLabel("force-quit", appId === "terminal")}</DropdownMenuShortcut>
+          <DropdownMenuShortcut>
+            {formatMenuShortcut(windowShortcutLabel("force-quit", appId === "terminal") ?? "", model)}
+          </DropdownMenuShortcut>
         </DropdownMenuItem>
       )}
     </>

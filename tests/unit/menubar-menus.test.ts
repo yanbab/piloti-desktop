@@ -128,7 +128,7 @@ describe("planEdit", () => {
 });
 
 test("Maximize becomes Restore", () => {
-  const label = (maximized?: boolean) => windowMenuItems(maximized).find((i) => i.action === "maximize")?.label;
+  const label = (maximized?: boolean) => windowMenuItems({ maximized }).find((i) => i?.action === "maximize")?.label;
   expect(label()).toBe("Maximize");
   expect(label(true)).toBe("Restore");
 });
@@ -173,7 +173,9 @@ describe("listMenuCommands", () => {
   test("Window's entries need a window", () => {
     expect(list().of("Window")).toEqual([]);
     const { of, run, asked } = list({ window: { maximized: true } });
-    expect(of("Window")).toEqual(["Minimize", "Restore", "Left Side", "Right Side", "Close"]);
+    expect(of("Window")).toEqual([
+      "Minimize", "Restore", "Fullscreen", "Left Side", "Right Side", "Always on Top", "Always on Visible Workspace", "Close",
+    ]);
     run("Left Side");
     expect(asked).toEqual([["window", "tile-left"]]);
   });

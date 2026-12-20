@@ -352,7 +352,6 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
     {
       title: "File",
       items: [
-        { label: "New", shortcut: "Ctrl+N", actionId: "texts:new" },
         { label: "Open…", shortcut: "Ctrl+O", actionId: "texts:open" },
         { label: "Save", shortcut: "Ctrl+S", actionId: "texts:save" },
         { label: "Save As…", shortcut: "Ctrl+Shift+S", actionId: "texts:save-as" },

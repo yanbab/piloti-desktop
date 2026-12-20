@@ -2,7 +2,7 @@
 import * as React from "react";
 import { findMatchingWebApp } from "@/core/data/web-apps";
 import { getWindowMenuItems, subscribeWindowPresentation } from "@/core/windows/window-presentation";
-import { windowMenuItems, type ShellMenuItem, type WindowMenuAction } from "@/core/menubar/shell-items";
+import { windowMenuItems, type WindowMenuItem } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
 import type { RemoteMenuEntry } from "@/core/xdg/xdg-app-menu";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -12,7 +12,7 @@ import { MenubarBadge, MenubarCheckboxItem, MenubarContent, MenubarItem, Menubar
 import { useDesktopSettings, useUpdateSettings, useWindowActions } from "@/ui/context/DesktopStateContext";
 import type { MenuBarWindow } from "./menubar-state";
 import { renderRemoteMenuItems } from "./remote-menu";
-import { useWindowMenuAction } from "./use-window-menu-action";
+import { useWindowMenuAction } from "@/ui/hooks/use-window-menu-action";
 
 interface WindowMenuProps {
   focusedWindow: MenuBarWindow | undefined;
@@ -35,27 +35,38 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
   const visiblePluginItems = focusedWindowId
     ? pluginItems.filter((item) => item.visible?.(focusedWindowId) ?? true)
     : [];
-  const renderItem = ({ action, label, shortcut }: ShellMenuItem<WindowMenuAction>) => (
-    <MenubarItem key={action} disabled={!focusedWindowId} onClick={() => windowAction(action)}>
-      {label}
-      <MenuShortcutLabel shortcut={shortcut} model={model} />
-    </MenubarItem>
-  );
-  const items = windowMenuItems(focusedWindow?.maximized);
+  const renderItem = (item: WindowMenuItem | null, i: number) =>
+    !item ? (
+      <MenubarSeparator key={`sep-${i}`} />
+    ) : item.checked !== undefined ? (
+      <MenubarCheckboxItem
+        key={item.action}
+        checkAt="end"
+        disabled={!focusedWindowId}
+        checked={item.checked}
+        onCheckedChange={() => windowAction(item.action)}
+      >
+        {item.label}
+      </MenubarCheckboxItem>
+    ) : (
+      <MenubarItem key={item.action} disabled={!focusedWindowId} onClick={() => windowAction(item.action)}>
+        {item.label}
+        {item.shortcut && <MenuShortcutLabel shortcut={item.shortcut} model={model} />}
+      </MenubarItem>
+    );
+  const items = windowMenuItems(focusedWindow ?? {});
 
   return (
     <MenubarMenu>
       <MenubarTrigger>{_("Window")}</MenubarTrigger>
       <MenubarContent>
-        {items.filter((item) => item.action !== "close").map(renderItem)}
+        {items.map(renderItem)}
         {focusedWindow?.browserUrl && (
           <>
             <MenubarSeparator />
             <WebAppItem page={{ ...focusedWindow, browserUrl: focusedWindow.browserUrl }} />
           </>
         )}
-        <MenubarSeparator />
-        {items.filter((item) => item.action === "close").map(renderItem)}
         {appWindows.length > 0 && (
           <>
             <MenubarSeparator />
@@ -84,6 +95,7 @@ export function WindowMenu({ focusedWindow, focusedWindowId, appWindows, appItem
               item.checked ? (
                 <MenubarCheckboxItem
                   key={item.id}
+                  checkAt="end"
                   checked={item.checked(focusedWindowId)}
                   onCheckedChange={() => item.onSelect(focusedWindowId)}
                 >

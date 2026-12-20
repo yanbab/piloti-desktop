@@ -2,7 +2,7 @@
 import type { AppDefinition } from "@/core/data/catalog";
 import type { MenuBarPlan } from "@/core/menubar/app-menus";
 import { cleanMenuLabel, collectRemoteMenuCommands, type MenuCommand } from "@/core/menubar/menu-commands";
-import { editMenuItems, windowMenuItems, type EditMenuCommand, type WindowMenuAction } from "@/core/menubar/shell-items";
+import { editMenuItems, windowMenuItems, type EditMenuCommand, type WindowMenuAction, type WindowMenuState } from "@/core/menubar/shell-items";
 import { _ } from "@/core/util/i18n";
 import type { RemoteGlobalMenu } from "@/core/xdg/xdg-app-menu";
 
@@ -16,7 +16,7 @@ export interface MenuCommandsContext {
   /** The compositor has its own full screen. */
   compositor: boolean;
   /** The focused window, if any. */
-  window?: { maximized?: boolean };
+  window?: WindowMenuState;
 }
 
 /** What the commands do, lent by the menu bar. */
@@ -70,8 +70,10 @@ export function listMenuCommands(context: MenuCommandsContext, actions: MenuComm
   }
 
   if (context.window) {
-    for (const { action, label, shortcut } of windowMenuItems(context.window.maximized)) {
-      add(_("Window"), label, () => actions.window(action), { shortcut });
+    for (const item of windowMenuItems(context.window)) {
+      if (!item) continue;
+      const { action, label, shortcut } = item;
+      add(_("Window"), label, () => actions.window(action), shortcut ? { shortcut } : {});
     }
   }
 
