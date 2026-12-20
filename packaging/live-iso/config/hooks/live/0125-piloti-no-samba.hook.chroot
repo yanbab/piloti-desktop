@@ -6,7 +6,7 @@ set -u
 pkgs=""
 for p in samba winbind; do dpkg -s "$p" >/dev/null 2>&1 && pkgs="$pkgs $p"; done
 [ -n "$pkgs" ] || exit 0
-if DEBIAN_FRONTEND=noninteractive apt-get -s purge $pkgs | grep -E '^Remv (gvfs|piloti-desktop|calamares|domicile)' >/dev/null; then
+if DEBIAN_FRONTEND=noninteractive apt-get -s purge $pkgs | grep -E '^Remv (gvfs|piloti-desktop|domicile)' >/dev/null; then
   echo "no-samba: purging$pkgs would remove a needed package, left in place" >&2
   exit 0
 fi

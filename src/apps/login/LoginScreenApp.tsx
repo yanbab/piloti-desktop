@@ -194,7 +194,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
   const [manualUsername, setManualUsername] = React.useState("");
   const [view, setView] = React.useState<"password" | "users" | "other-user">("password");
   // No account yet on a freshly installed image: the setup assistant instead of the user list.
-  const [firstBoot, setFirstBoot] = React.useState(() => mode === "greeter" && new URLSearchParams(window.location.search).has("firstboot"));
+  const [firstBoot, setFirstBoot] = React.useState(() => new URLSearchParams(window.location.search).has("firstboot"));
   const [succeeded, setSucceeded] = React.useState(false);
   const [fadeVisible, setFadeVisible] = React.useState(false);
   const [keyboardLayout, setKeyboardLayout] = React.useState(

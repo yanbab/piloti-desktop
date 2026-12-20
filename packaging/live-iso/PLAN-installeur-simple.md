@@ -1,6 +1,19 @@
 # Plan : ISO Piloti simplifiée (style Alpine) et premier démarrage `piloti-login`
 
-Statut : **plan, rien n'est codé.** Demande : une ISO Debian qui démarre en live, propose le choix
+Statut : **décisions prises le 2026-12-20, jalons 1 à 4 écrits** (voir « Décisions » ci-dessous). Non
+testé sur machine : `install-disk` de bout en bout et le premier boot restent à valider en QEMU/VM (§8).
+
+## Décisions de l'utilisateur (2026-12-20)
+
+1. Calamares est **supprimé** (pas d'installeur avancé).
+2. **Pas de chiffrement** pour l'instant.
+3. L'assistant du premier démarrage demande **la langue** du système (en, fr, es : peu de texte à traduire).
+4. Compte administrateur par défaut : oui.
+5. Wi-Fi au premier démarrage : oui (**pas encore fait**, voir README).
+6. amd64 seulement.
+7. L'installeur s'inspire des vieux installeurs Mac (grande icône ronde, titre léger, un écran par
+   question, barre de progression « il reste environ N minutes ») avec le style Adwaita de Piloti
+   (`ui/components/ui/assistant.tsx`). Demande : une ISO Debian qui démarre en live, propose le choix
 du disque, copie le système très vite, puis au premier démarrage de la machine installée un
 `piloti-login` sans aucun utilisateur demande nom, identifiant, mot de passe, fuseau horaire et
 clavier (comme gnome-initial-setup).

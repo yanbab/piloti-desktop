@@ -24,8 +24,9 @@ export function isUtilityEntry(entry: XdgDesktopEntry): boolean {
   if (/^(org\.)?domicile([-._]|$)/i.test(entry.desktopId)) return true;
   if (/^domicile(-|$)/i.test(exec0(entry))) return !moduleOfEntry(entry);
   return (
-    /^piloti-(login|greeter)/i.test(entry.desktopId) ||
-    group(entry)["X-Piloti-AppId"] === "login-screen"
+    /^piloti-(login|greeter|installer)/i.test(entry.desktopId) ||
+    group(entry)["X-Piloti-AppId"] === "login-screen" ||
+    group(entry)["X-Piloti-AppId"] === "installer"
   );
 }
 

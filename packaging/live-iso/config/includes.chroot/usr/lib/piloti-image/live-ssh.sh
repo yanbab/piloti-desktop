@@ -8,7 +8,7 @@
 # Root cannot log in over ssh. Log: journalctl -t piloti-live-ssh
 #
 # SECURITY: the live password is public. Everything this writes goes to the running
-# live system (/etc/ssh, /run), never into the squashfs, so Calamares does not copy it
+# live system (/etc/ssh, /run), never into the squashfs, so install-disk does not copy it
 # to an installed system (installed-cleanup.sh also makes sure of it).
 set -eu
 exec 2>&1

@@ -3,7 +3,7 @@
 #  1. debconf always uses its GNOME (GTK 3) frontend, so `sudo dpkg-reconfigure
 #     keyboard-configuration` (and gdebconf) open a window; debconf falls back to
 #     another frontend by itself where there is no display. Needs libgtk3-perl.
-#  2. Hides launcher entries that are not Piloti's: Domicile's own apps, Calamares' own entry and vim.
+#  2. Hides launcher entries that are not Piloti's: Domicile's own apps and vim.
 #     The entries are diverted (dpkg-divert) and rewritten with NoDisplay=true, so a
 #     package upgrade does not bring them back. The programs themselves stay.
 set -u
@@ -36,8 +36,4 @@ if dpkg -s domicile >/dev/null 2>&1; then
   for f in $(dpkg -L domicile | grep -E '^/usr/share/(applications|wayland-sessions)/.*\.desktop$'); do hide "$f"; done
 fi
 for f in /usr/share/applications/vim.desktop /usr/share/applications/gvim.desktop; do hide "$f"; done
-# Calamares' own "Install System" entry: "Install Piloti" (piloti-install.desktop) is the one.
-if dpkg -s calamares >/dev/null 2>&1; then
-  for f in $(dpkg -L calamares | grep -E '^/usr/share/applications/.*\.desktop$'); do hide "$f"; done
-fi
 exit 0

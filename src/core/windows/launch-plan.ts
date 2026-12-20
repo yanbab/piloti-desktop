@@ -171,6 +171,7 @@ export const BUILTIN_BY_COMMAND: Readonly<Record<string, string>> = {
   "piloti-browser": "browser",
   "piloti-images": "images",
   "piloti-login": "login-screen",
+  "piloti-installer": "installer",
   "piloti-appstore": "applications",
   "piloti-applications": "applications",
   "piloti-app-store": "applications",

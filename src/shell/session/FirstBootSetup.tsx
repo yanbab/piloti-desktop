@@ -19,12 +19,14 @@ import {
   type FieldError,
   type FirstBootForm,
 } from "@/core/install/first-boot";
-import { _, followLocale } from "@/core/util/i18n";
+import { _, setLocale, subscribeLocale } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import {
   AssistantBody,
+  AssistantChoice,
+  AssistantChoices,
   AssistantCard,
   AssistantFooter,
   AssistantHero,
@@ -84,6 +86,9 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
   const [problem, setProblem] = React.useState<string | null>(null);
   // Once the login or the computer name is typed by hand, it is no longer suggested.
   const [typed, setTyped] = React.useState({ username: false, hostname: false });
+  // The words change as soon as a language is picked.
+  const [, setLocaleTick] = React.useState(0);
+  React.useEffect(() => subscribeLocale(() => setLocaleTick((t) => t + 1)), []);
   const set = (patch: Partial<FirstBootForm>) => setForm((f) => ({ ...f, ...patch }));
 
   React.useEffect(() => {
@@ -107,7 +112,7 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
 
   const pickLanguage = (id: string) => {
     const language = languageOf(id);
-    followLocale(language.id);
+    setLocale(language.id);
     set({ language: id, keyboardLayout: language.keyboard, keyboardVariant: "" });
     applyKeyboard(language.keyboard, "");
   };
@@ -154,23 +159,16 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
           <>
             <AssistantHero icon={<GlobeIcon />} title={_("Welcome to Piloti")} subtitle={_("Choose your language.")} />
             <AssistantBody>
-              <div role="radiogroup" className="flex flex-col overflow-hidden rounded-xl border border-ui-separator">
+              <AssistantChoices label={_("Language")}>
                 {FIRST_BOOT_LANGUAGES.map((language) => (
-                  <button
+                  <AssistantChoice
                     key={language.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={form.language === language.id}
-                    onClick={() => pickLanguage(language.id)}
-                    className={cn(
-                      "px-4 py-3 text-left text-ui-body not-last:border-b not-last:border-ui-separator",
-                      form.language === language.id ? "bg-ui-accent text-ui-accent-foreground" : "hover:bg-ui-fill",
-                    )}
-                  >
-                    {language.label}
-                  </button>
+                    selected={form.language === language.id}
+                    title={language.label}
+                    onSelect={() => pickLanguage(language.id)}
+                  />
                 ))}
-              </div>
+              </AssistantChoices>
             </AssistantBody>
             <AssistantFooter>
               <span />

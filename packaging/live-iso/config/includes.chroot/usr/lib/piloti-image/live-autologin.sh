@@ -53,7 +53,7 @@ CONF
 # live system: the installer removes it). Piloti shows the XDG Desktop folder.
 desktop=$(runuser -u "$user" -- sh -c 'xdg-user-dir DESKTOP 2>/dev/null' || true)
 [ -n "$desktop" ] && [ "$desktop" != "/home/$user" ] || desktop="/home/$user/Desktop"
-if [ -x /usr/bin/calamares ] && [ -f /usr/share/applications/piloti-install.desktop ]; then
+if [ -x /usr/bin/piloti-installer ] && [ -f /usr/share/applications/piloti-install.desktop ]; then
   install -d -o "$user" -g "$user" "$desktop"
   # Symlink to /usr/share/applications/piloti-install.desktop (removed on install).
   ln -sfn /usr/share/applications/piloti-install.desktop "$desktop/piloti-install.desktop"

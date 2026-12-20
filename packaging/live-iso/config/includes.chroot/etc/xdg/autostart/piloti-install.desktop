@@ -4,9 +4,9 @@
 # installed-cleanup.sh removes this file from the installed system.
 Type=Application
 Name=Install Piloti
-Icon=calamares
-Exec=/usr/lib/piloti-image/launch-installer
-TryExec=/usr/bin/calamares
+Icon=system-software-install
+Exec=/usr/bin/piloti-installer
+TryExec=/usr/bin/piloti-installer
 OnlyShowIn=Piloti;
 NoDisplay=true
 X-GNOME-Autostart-enabled=true

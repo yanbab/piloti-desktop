@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Install Piloti
+Comment=Install Piloti on a disk
+Exec=piloti-installer
+Icon=system-software-install
+Categories=System;
+OnlyShowIn=Piloti;
+X-Piloti-AppId=installer
+X-Piloti-Component=installer
+X-Piloti-ShortName=Install
+X-Piloti-Category=System
+X-Piloti-Order=130
+X-Piloti-Pinned=false
+X-Piloti-IconName=download
+X-Piloti-XdgIcons=system-software-install;drive-harddisk;
+X-Piloti-Size=720x600
+X-Piloti-MinSize=520x460

@@ -10,6 +10,12 @@
 # Everything else (tools' output) goes to /var/log/piloti-install.log.
 set -euo pipefail
 
+# On the live system, run in installer.slice (low CPU and disk weight, capped page cache) so the
+# desktop stays usable during the copy.
+if [ -z "${PILOTI_IN_SLICE:-}" ] && [ -f /etc/systemd/system/installer.slice ] && command -v systemd-run >/dev/null 2>&1; then
+  PILOTI_IN_SLICE=1 exec systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer "$0" "$@"
+fi
+
 DISK="" YES=0 JSON=0 DRY=0
 SOURCE=${PILOTI_INSTALL_SOURCE:-/run/live/rootfs/filesystem.squashfs}
 MEDIUM_SQUASHFS=/run/live/medium/live/filesystem.squashfs

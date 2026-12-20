@@ -1,10 +1,10 @@
-# Live system only (removed by installed-cleanup.sh). launch-installer starts
-# Calamares in this slice so the install (rsync out of the squashfs, apt,
+# Live system only (removed by installed-cleanup.sh). install-disk runs
+# itself in this slice so the install (rsync out of the squashfs, apt,
 # update-initramfs) gives way to the live desktop.
 # A top-level slice (no dash in the name), so its weights are weighed against
 # user.slice, where the Piloti session runs.
 [Unit]
-Description=Piloti installer (Calamares)
+Description=Piloti installer
 
 [Slice]
 # Under contention the desktop gets 5x the installer's CPU; idle CPU still goes to

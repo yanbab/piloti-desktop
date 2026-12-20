@@ -10,7 +10,7 @@ export function AssistantCard({ className, children }: { className?: string; chi
   return (
     <div
       className={cn(
-        "flex w-[min(640px,94vw)] max-h-[94vh] flex-col items-center overflow-y-auto rounded-2xl border border-ui-separator bg-ui-group px-10 pb-6 pt-9 text-ui-label shadow-2xl",
+        "flex w-[min(640px,94vw)] max-h-full flex-col items-center overflow-y-auto rounded-2xl border border-ui-separator bg-ui-group px-10 pb-6 pt-9 text-ui-label shadow-2xl",
         className,
       )}
     >
@@ -72,4 +72,68 @@ export function AssistantProgress({ percent, label }: { percent?: number; label?
       {label ? <p className="mt-3 text-center text-ui-small text-ui-label-secondary">{label}</p> : null}
     </div>
   );
+}
+
+/** A list of exclusive choices (languages, disks), one row each. */
+export function AssistantChoices({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-col overflow-hidden rounded-xl border border-ui-separator">
+      {children}
+    </div>
+  );
+}
+
+export function AssistantChoice({
+  selected,
+  disabled,
+  icon,
+  title,
+  detail,
+  onSelect,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  icon?: React.ReactNode;
+  title: React.ReactNode;
+  detail?: React.ReactNode;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(
+        "flex items-center gap-3 px-4 py-3 text-left text-ui-body not-last:border-b not-last:border-ui-separator disabled:opacity-50",
+        selected ? "bg-ui-accent text-ui-accent-foreground" : "enabled:hover:bg-ui-fill",
+      )}
+    >
+      {icon ? <span className="flex size-8 shrink-0 items-center justify-center [&_svg]:size-7">{icon}</span> : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{title}</span>
+        {detail ? (
+          <span className={cn("truncate text-ui-small", selected ? "opacity-80" : "text-ui-label-secondary")}>{detail}</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/** A notice in the page: red for what erases or failed. */
+export function AssistantNote({ tone = "info", children }: { tone?: "info" | "danger"; children: React.ReactNode }) {
+  return (
+    <p
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn("text-center text-ui-small", tone === "danger" ? "text-red-500" : "text-ui-label-secondary")}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** The window's page: the card centred on the window's colour. */
+export function AssistantWindow({ children }: { children: React.ReactNode }) {
+  return <div className="flex h-full w-full items-center justify-center overflow-hidden bg-ui-window p-4">{children}</div>;
 }

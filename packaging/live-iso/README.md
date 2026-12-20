@@ -55,7 +55,7 @@ debian/iso/
 ├── README.md                 this file
 ├── config/                   the base: change it only to change every image
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
-│   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, Calamares (installed-system defaults go in data/files)
+│   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, install-disk, first-boot service (installed-system defaults go in data/files)
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
 │   └── hooks/live/0095-piloti-icon-themes.hook.chroot  installs MoreWaita, Adwaita-colors and MoreWaita-colors
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
@@ -123,62 +123,51 @@ d-i preseed/late_command string \
 see Debian's [preseed documentation](https://www.debian.org/releases/stable/amd64/apb.html).
 Not tried here: the installer path is the least tested part of the image.
 
-## Installing Piloti to a disk (Calamares)
+## Installing Piloti to a disk
 
-Every ISO carries [Calamares](https://calamares.io/) (the same installer on trixie
-and sid; the old Debian installer option stays but is no longer needed). The live
-desktop shows an install icon: `piloti-live-autologin.service` writes
-`piloti-install.desktop` on the live user's Desktop folder at each live boot only,
-so an installed system never has it. Its `Exec` is `launch-installer`, which runs as
-the live user (never pkexec: it drops the session environment, so Qt finds no display)
-and starts Calamares with `sudo env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… calamares -d`
-(the live user has passwordless sudo). Log: `/tmp/piloti-installer.log`; to see errors,
-run `/usr/lib/piloti-debian/iso/launch-installer` in a terminal on the live system.
+The live desktop has an **Install Piloti** icon (`piloti-install.desktop`, linked on the live
+user's Desktop folder at each live boot only, and pinned to the Dock). It opens Piloti's own
+installer app (`piloti-installer`, `src/apps/installer/`): Welcome, Select a disk, Erase and
+Install, a progress bar, Restart. No packages are chosen, no account is made.
 
-Calamares runs under `systemd-run --scope --slice=installer.slice`
-(`etc/systemd/system/installer.slice`, live only): CPU and disk weight 20 against the
-session's 100, and `MemoryHigh=30%` so the copy's page cache is reclaimed before the
-desktop's pages. The desktop stays usable during the install; idle CPU still goes to
-the install. Check it on the live system with `systemctl status piloti-installer.scope`.
+The work is done by `usr/lib/piloti-image/install-disk` (root, through `sudo`: the live user has
+it without a password). It can run alone, which is how it is tested:
 
-### Choosing software at install
+```sh
+sudo /usr/lib/piloti-image/install-disk --disk /dev/vda --yes --json-progress   # one JSON line per step
+sudo /usr/lib/piloti-image/install-disk --help
+```
 
-After the user page, Calamares shows a **Software** page (module `packagechooser`,
-method `packages`): Piloti (minimal, default), Piloti (LXQt) or Piloti (GNOME). The chosen set's packages go
-to the `packages` module (apt, inside the new system), run right after `networkcfg`.
-Everything is in `config/includes.chroot/etc/calamares/modules/packagechooser.conf`.
+One fixed layout, GPT: `bios_grub` 1 MiB, ESP 300 MiB, root ext4 (the rest); no swap (zram).
+It refuses the disk Piloti runs from, a mounted or read-only disk, and anything under 8 GB.
+Then it copies the live squashfs with `rsync`, writes `fstab` by UUID, empties `machine-id`,
+runs `installed-cleanup.sh` (live autologin, live ssh and live-boot out, greetd **without**
+`initial_session`), installs GRUB for BIOS, for UEFI and at the removable path, and leaves
+`/var/lib/piloti/first-boot`. It runs in `installer.slice` (low CPU and disk weight) so the live
+desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
 
-**It uses the network.** The ISO only carries the base system, so the chosen packages are
-downloaded from the apt mirrors during the install (the Welcome page already tests the
-internet). Offline, the page shows and the packages step is skipped
-(`skip_if_no_internet`), which gives a Minimal system. To make something available
-offline and on every install, put it in `config/package-lists/piloti.list.chroot` or
-`custom/packages.list` (it then grows the ISO).
+### First boot: the first account
 
-To customize, edit `packagechooser.conf`:
+With the marker present and no account (UID 1000 and up), `piloti-greeter` shows the setup
+assistant (`src/shell/session/FirstBootSetup.tsx`) instead of the user list: language
+(English, Français, Español), keyboard (applied at once), time zone, then full name, login,
+password, computer name and "administrator". `?firstboot` in the web demo shows it too.
 
-- **Add or remove a package**: edit the item's `packages:` list. Use names that exist on
-  both trixie and sid (`apt-cache policy name`): an unknown name fails the install step.
-- **Add an option**: copy an `items:` block (`id`, `name`, `description`, `packages`).
-  Optional `screenshot: /etc/calamares/branding/piloti/x.png` shows an image.
-- **Default**: `default: <id>`. **Selection mode**: `mode: required` (exactly one),
-  `optional` (one or none), `requiredmultiple` / `optionmultiple` (checkboxes).
-- **Remove the page**: delete `- packagechooser`, `- shellprocess@network` and `- packages`
-  from `settings.conf`.
+The greeter runs as `_greetd` and has no `pkexec`, so the root work is a socket-activated
+service: `piloti-firstboot.socket` listens on `/run/piloti-firstboot.sock` (mode 0600,
+`_greetd`) only while the marker exists; each connection runs `usr/lib/piloti-image/firstboot`,
+which reads one JSON line, **validates every field itself** (the mirror of
+`src/core/install/first-boot.ts`), runs `useradd`/`chpasswd` and sets locale, keyboard, time
+zone and host name, deletes the marker and stops the socket. It refuses anything after that.
+The password only goes over the socket and to `chpasswd`'s stdin. The greeter then signs the
+new account in through greetd as for any login. Journal: `journalctl -u 'piloti-firstboot@*'`.
 
-Related files: `modules/packages.conf` (apt options), `modules/shellprocess-network.conf`
-(gives the chroot a `resolv.conf`). `installed-cleanup.sh` runs after `packages` and only
-purges live-only packages, so the selection is kept.
-
-To test on the ISO: the Software page shows the 3 options with minimal selected; install
-LXQt with network and check `dpkg -l lxqt-core`; install GNOME and check `gnome-core`;
-install minimal; install with the network off and check it
-still finishes; check `/etc/resolv.conf` and login still work.
+Not tried on a machine yet: `install-disk` end to end, and the first boot of an installed disk.
 
 ## Boot splash
 
 The image boots with Plymouth, on the installed system too (the theme comes from
-the `.deb`, so the Calamares copy of the live system has it). Its theme `piloti`
+the `.deb`, so the copy of the live system has it). Its theme `piloti`
 lives in `data/files/usr/share/plymouth/themes/piloti/`: static files, edit
 `piloti.plymouth` and `watermark.png` there, then rebuild the `.deb` and the image.
 It is black, with a white logo and "Pilöti" as the watermark, and bgrt's own
@@ -216,7 +205,7 @@ user@piloti.local` (avahi) or `ssh user@<address>`, password `live`; root cannot
 `piloti-live-ssh.service` (only with `boot=live`, so never on an installed system) runs
 `usr/lib/piloti-image/live-ssh.sh` before sshd: it generates the host keys (the build deletes
 them) and writes `/etc/ssh/sshd_config.d/10-piloti-live-debug.conf`, at boot, so nothing of
-it is in the squashfs that Calamares copies; `installed-cleanup.sh` removes the unit and the
+it is in the squashfs that install-disk copies; `installed-cleanup.sh` removes the unit and the
 script from the installed system too, whose ssh is then Debian's. The address is shown above
 the login prompt of the text consoles (Ctrl+Alt+F2), or run `ip -4 a` there.
 **Security:** the live password is public and the live user has passwordless sudo, so anyone
@@ -234,10 +223,9 @@ Untested (no build was run): the binary hook and the Plymouth hand-over to greet
 - Written without access to Debian's mirrors, so the build itself has **not been
   run yet**: the first run may need a fix (a package name, a live-build option).
   `--check` and the workflow's log say where.
-- The autologin user is the live user `user`. A system installed with Calamares logs
-  its own user in (see above); a system installed with the Debian
-  installer shows Piloti's login screen (greetd).
-- The Calamares installer has not been run yet.
+- The autologin user is the live user `user`. A system installed with `install-disk` has no
+  account: it shows the first-boot assistant (see above).
+- `install-disk` and the first boot have not been run on a machine yet.
 
 ## xwayland-satellite and icon themes
 
@@ -252,10 +240,3 @@ Debian packages neither.
   tags, installs MoreWaita, runs Adwaita-colors' `setup -i -g` on the Adwaita
   theme of the image, then its `morewaita.sh`. It never fails the build.
   Yaru comes from Debian (`yaru-theme-icon` in the package list).
-
-### Installer branding
-
-`config/includes.chroot/etc/calamares/branding/piloti/`: `branding.desc` (strings, colours),
-`stylesheet.qss`, `welcome.png`, a four-page QML slideshow (`show.qml` + `Page.qml`; fr/es texts
-are in `show.qml`). The PNG/JPG images (about 150 KB in all) are generated from the repo's
-wallpaper, icons and screenshots by `node scripts/gen-calamares-branding.mjs`.

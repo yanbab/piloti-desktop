@@ -1,0 +1,4 @@
+#!/bin/sh
+# piloti-installer — open the Piloti installer (the live image runs install-disk for it)
+set -eu
+exec /usr/bin/piloti open installer "$@"

@@ -219,7 +219,8 @@ export type BuiltinAppId =
   | "selfies"
   | "monitor"
   | "logs"
-  | "login-screen";
+  | "login-screen"
+  | "installer";
 
 export interface AppMenuSection {
   title: string;

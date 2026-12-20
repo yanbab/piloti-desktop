@@ -32,13 +32,13 @@ test -x /usr/lib/piloti-image/live-ssh.sh
 systemctl enable piloti-live-ssh.service
 # VMware shared folders in /mnt/hgfs; the unit does nothing outside VMware.
 systemctl enable mnt-hgfs.mount
-# The installer is Calamares (config in /etc/calamares): its launcher is copied to the
-# live desktop at boot, and the live user may run it as root.
-test -x /usr/bin/calamares
-# The desktop icon (symlinked at boot by live-autologin.sh) runs
-# /usr/lib/piloti-image/launch-installer as the live user: no pkexec, no polkit.
+# The installer is Piloti's own app (piloti-installer, from the .deb); it runs install-disk
+# as root through sudo (the live user has it without a password): no pkexec, no polkit.
+# Its launcher is symlinked to the live desktop at boot by live-autologin.sh.
+test -x /usr/bin/piloti-installer
 test -f /usr/share/applications/piloti-install.desktop
-test -x /usr/lib/piloti-image/launch-installer
+test -x /usr/lib/piloti-image/install-disk
+test -x /usr/lib/piloti-image/firstboot
 mkdir -p /etc/sudoers.d
 printf 'user ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/live
 chmod 0440 /etc/sudoers.d/live

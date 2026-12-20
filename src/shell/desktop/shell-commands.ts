@@ -44,6 +44,8 @@ const APP_ID_ALIASES: Record<string, string> = {
   "piloti-images": "images",
   "piloti-login": "login-screen",
   "login-screen": "login-screen",
+  "piloti-installer": "installer",
+  installer: "installer",
   "piloti-texts": "texts",
   notepad: "texts",
   "piloti-settings": "settings",

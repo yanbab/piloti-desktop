@@ -72,6 +72,11 @@ const SettingsApp = React.lazy(() =>
   }))
 );
 
+const InstallerApp = React.lazy(() =>
+  import("@/apps/installer/InstallerApp").then((m) => ({
+    default: m.InstallerApp,
+  })),
+);
 const LoginScreenApp = React.lazy(() =>
   import("@/apps/login/LoginScreenApp").then((m) => ({
     default: m.LoginScreenApp,
@@ -91,6 +96,7 @@ const BUILTIN_APPS: Partial<
   files: (win) => <FilesApp initialPath={win.payload} windowId={win.id} />,
   "images": (win) => <ImagesApp initialPath={win.payload} windowId={win.id} />,
   "login-screen": (win) => <LoginScreenApp windowId={win.id} />,
+  installer: () => <InstallerApp />,
   selfies: (win) => <SelfiesApp windowId={win.id} />,
   settings: (win) => <SettingsApp initialPane={win.payload} />,
   "monitor": () => <MonitorApp />,

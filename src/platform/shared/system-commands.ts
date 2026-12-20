@@ -19,6 +19,7 @@ import { commandExists, discardOutput, launchDesktopCommand, x11Environment } fr
 import { getCachedXwaylandDisplay } from "@/platform/native/xwayland";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
+export { listInstallDisks, runInstall } from "@/platform/native/installer";
 export { readStorageUsage } from "@/platform/native/storage-usage";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
 export {

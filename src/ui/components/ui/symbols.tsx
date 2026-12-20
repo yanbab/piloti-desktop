@@ -25,6 +25,7 @@ import {
   ClockIcon as LucideClockIcon,
   Columns2Icon as LucideColumns2Icon,
   DownloadIcon as LucideDownloadIcon,
+  HardDriveIcon as LucideHardDriveIcon,
   DiscIcon as LucideDiscIcon,
   EjectIcon as LucideEjectIcon,
   EyeIcon as LucideEyeIcon,
@@ -95,6 +96,7 @@ function themed(name: SymbolicIconName, fallback: LucideIcon): LucideIcon {
 
 // No symbolic counterpart in the icon themes.
 export const DiscIcon = LucideDiscIcon;
+export const HardDriveIcon = LucideHardDriveIcon;
 
 export const AlertCircleIcon = themed("dialog-error", LucideAlertCircleIcon);
 export const AlertTriangleIcon = themed("dialog-warning", LucideAlertTriangleIcon);
