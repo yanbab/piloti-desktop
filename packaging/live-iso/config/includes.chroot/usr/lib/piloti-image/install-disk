@@ -119,13 +119,19 @@ if [ "$DRY" = 1 ]; then
   echo "+ rsync -aHAX --numeric-ids $SOURCE/ $TARGET/" >&2
 else
   last=-1
-  rsync -aHAX --numeric-ids --no-inc-recursive --info=progress2 "$SOURCE/" "$TARGET/" 2>>"$LOG" |
+  rcfile=$(mktemp)
+  # rsync's own status goes to a file: the loop below ends the pipeline, and a plain
+  # `[ test ] && command` as its last line would fail the whole copy.
+  { rsync -aHAX --numeric-ids --no-inc-recursive --info=progress2 "$SOURCE/" "$TARGET/" 2>>"$LOG" || echo $? >"$rcfile"; } |
     tr '\r' '\n' | while IFS= read -r line; do
       if [[ $line =~ ([0-9]+)% ]]; then
         p=${BASH_REMATCH[1]}
-        [ "$p" != "$last" ] && { last=$p; emit copy $((10 + p * 75 / 100)); }
+        if [ "$p" != "$last" ]; then last=$p; emit copy $((10 + p * 75 / 100)); fi
       fi
-    done
+    done || true
+  rc=$(cat "$rcfile"); rm -f "$rcfile"
+  # 24: files vanished while copying (none can, from a squashfs): not an error.
+  if [ -n "$rc" ] && [ "$rc" != 24 ]; then fail "rsync failed (exit $rc): $(tail -n 3 "$LOG" | tr '\n' ' ')"; fi
 fi
 
 # ---- configure the new system --------------------------------------------------------------
