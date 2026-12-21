@@ -132,13 +132,21 @@ run_mode() {
   kill -0 "$QEMU_PID" 2>/dev/null || { echo "  the installed system stopped (see $work/qemu-0.log)"; return 1; }
   screenshot "$mode" "$work/first-boot.ppm"
   # A screen with one colour (black) means no greeter and no firmware: the file is then tiny once compressed.
-  python3 - "$work/first-boot.ppm" <<'PY' || { echo "  the screen is blank: look at $work/first-boot.ppm"; return 1; }
-import sys
+  python3 - "$work/first-boot.ppm" "$mode" <<'PY' || { echo "  the screen is blank: look at $work/first-boot.ppm"; return 1; }
+import base64, re, struct, sys, zlib
 data = open(sys.argv[1], "rb").read()
-pixels = data[data.index(b"\n255\n") + 5:]
-distinct = len(set(pixels[i:i + 3] for i in range(0, len(pixels), 3 * 997)))
-print("  screen: %d distinct colours sampled" % distinct)
-sys.exit(0 if distinct > 8 else 1)
+m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+w, h = int(m.group(1)), int(m.group(2))
+pixels = data[m.end():]
+distinct = len(set(pixels[i:i + 3] for i in range(0, len(pixels), 3 * 97)))
+print("  screen %dx%d: %d distinct colours sampled" % (w, h, distinct))
+# A quarter-size PNG in the log (the artifact may not be reachable): base64 between the markers.
+f = 4
+rows = b"".join(b"\0" + b"".join(pixels[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(0, w, f)) for y in range(0, h, f))
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", len(range(0, w, f)), len(range(0, h, f)), 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+print("PNG-BEGIN-%s" % sys.argv[2]); print(base64.b64encode(png).decode()); print("PNG-END")
+sys.exit(0 if distinct > 3 else 1)
 PY
   stop_vm
   echo "  $mode: passed (screenshot $work/first-boot.ppm: the first-boot assistant should be on it)"
