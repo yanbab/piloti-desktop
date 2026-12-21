@@ -14,12 +14,22 @@
 # Safe to run again. Test VM only: it relaxes sudo.
 set -euo pipefail
 
+# ---- Configuration: edit the package lists here -------------------------------------------
+BASE_PKGS=(git ca-certificates curl rsync jq build-essential python3 nodejs npm
+  openssh-server open-vm-tools shellcheck unzip xz-utils)
+# Chromium's runtime libraries (Playwright's own browser is installed by npm, not here).
+TEST_PKGS=(libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxkbcommon0
+  libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libasound2t64 xvfb)
+MIN_NODE=20                       # major version; a warning below it
+CLONE_DIR="$HOME/.cache/piloti-try"
+# --------------------------------------------------------------------------------------------
+
 if [ "${1:-}" = ip ]; then
   ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1
   exit 0
 fi
 if [ "${1:-}" != run ]; then
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 shift
@@ -45,13 +55,8 @@ if ! sudo -n true 2>/dev/null || [ ! -f "/etc/sudoers.d/piloti-test-$USER" ]; th
 fi
 
 step "apt packages"
-PKGS=(git ca-certificates curl rsync jq build-essential python3 nodejs npm
-  openssh-server open-vm-tools shellcheck unzip xz-utils)
-if [ "$TEST_DEPS" = 1 ]; then
-  # Chromium's runtime libraries (Playwright's own browser is installed by npm, not here).
-  PKGS+=(libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libxkbcommon0
-    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libasound2t64 xvfb)
-fi
+PKGS=("${BASE_PKGS[@]}")
+if [ "$TEST_DEPS" = 1 ]; then PKGS+=("${TEST_PKGS[@]}"); fi
 sudo apt-get update -qq
 # A package missing on this Debian/Ubuntu release must not stop the rest.
 missing=()
@@ -71,10 +76,13 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "
 step "node"
 node_v=$(node -v 2>/dev/null || echo none)
 echo "node $node_v, npm $(npm -v 2>/dev/null || echo none)"
-case $node_v in
-  v2[0-9].* | v[3-9][0-9].*) ;;
-  *) echo "WARNING: the project needs Node 20 or newer; install one (nodesource, nvm) before try.sh." ;;
+node_major=${node_v#v}; node_major=${node_major%%.*}
+case $node_major in
+  '' | *[!0-9]*) node_major=0 ;;
 esac
+if [ "$node_major" -lt "$MIN_NODE" ]; then
+  echo "WARNING: the project needs Node $MIN_NODE or newer; install one (nodesource, nvm) before try.sh."
+fi
 
 step "ssh and VMware tools"
 sudo systemctl enable --now ssh 2>/dev/null || sudo systemctl enable --now sshd
@@ -87,7 +95,7 @@ if [ -n "$KEY" ]; then
 fi
 
 step "try.sh clone folder"
-mkdir -p "$HOME/.cache/piloti-try"
+mkdir -p "$CLONE_DIR"
 
 if [ "$SAMBA" = 1 ] && [ -f "$HERE/vm-samba.sh" ]; then
   step "samba test shares"

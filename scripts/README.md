@@ -75,6 +75,7 @@ These run in a VM, from a folder shared with the host or from its own clone.
 | `vm-try.sh dev\|deb <branch>` | Called by `try.sh`: fetch the branch into the VM's clone, then build (`dev`: shell and reload; `deb`: `.deb` and install). `--local <N>` builds the files `try.sh` copied over instead. |
 | `vm-build.sh run` | Build the `.deb` from the shared folder: copies the sources to `~/.cache/piloti-deb-build` (the shared `node_modules` are host ones), builds, copies the `.deb` back to `dist/`. |
 | `vm-setup.sh run [--key <pubkey>]` | First thing after installing the ISO in the VMware VM: apt packages (git, node, npm, rsync, ssh, open-vm-tools, Chromium libraries for Playwright…), ssh on, passwordless sudo, Samba shares, then prints the VM's IP and the lines to paste on the Mac (`ssh-copy-id`, `PILOTI_VM_DEFAULT`). `vm-setup.sh ip` prints only the IP. Safe to run again. |
+| `vm-create.sh <iso> [name]` | **On the Mac.** Writes a VMware Fusion VM (blank disk, UEFI or `--bios`, 3D, NAT, ISO in the drive and first in the boot order) in `~/Virtual Machines.localized` and starts it. `--ip <name>` prints its IP. Then install, reboot and run `vm-setup.sh`. |
 | `vm-samba.sh run` | Sets up two Samba shares for trying `network://`: `[public]` (guest) and `[private]` (user `piloti`, password `piloti`). Safe to run again. |
 
 #### Test the ISO
