@@ -159,6 +159,24 @@ export function findUrlsInLine(lineText: string): LinkRange[] {
 
 export const NERD_FONT = "Piloti Nerd Symbols";
 
+/**
+ * Loads the icon symbols (a subset of "Symbols Nerd Font Mono", MIT). The font is
+ * inlined as a data URL: an app module is one file, with no assets beside it.
+ */
+export async function loadNerdFont(): Promise<boolean> {
+  if (typeof document === "undefined" || !document.fonts) return false;
+  try {
+    if (!document.fonts.check(`13px "${NERD_FONT}"`, "\ue5fa") || ![...document.fonts].some((f) => f.family === NERD_FONT)) {
+      const { default: url } = await import("@/apps/terminal/fonts/symbols-nerd-font-mono-subset.woff2?inline");
+      const face = new FontFace(NERD_FONT, `url(${url})`);
+      document.fonts.add(await face.load());
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The terminal's font stack: the user's font, then the icon symbols (private-use glyphs only). */
 export const terminalFontFamily = (family: string) =>
   `${family ? `"${family}", ` : ""}"JetBrains Mono", "DejaVu Sans Mono", "${NERD_FONT}", ui-monospace, monospace`;

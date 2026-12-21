@@ -2,6 +2,7 @@
  * The file commands of piloti-shell (`cd`, `ls`, `mv`...), on `piloti.vfs`.
  * They are plain async functions, usable as `mv a b` or `await mv('a', 'b')`.
  */
+import { fileIcon } from "@/core/terminal/file-icons";
 import { resolveVfsPath, WEB_VFS_HOME } from "@/core/files/vfs-paths";
 import { baseName, joinPath, parentPath, type Vfs } from "@/core/ports/vfs";
 import { DEFAULT_ALIASES } from "@/apps/terminal/piloti-shell-config";
@@ -14,6 +15,8 @@ export interface ShellCommandOptions {
   home?: string;
   /** Colors `ls` as a terminal's does. */
   color?: boolean;
+  /** The Nerd Font symbols are loaded: `ls` shows an icon per file. */
+  icons?: () => boolean;
   /** Terminal width, for `ls -l`. */
   columns?: () => number;
   /** Called after `alias` or `unalias` changed the set, to save it. */
@@ -92,7 +95,7 @@ export function parseFlags(command: string, args: string[], allowed: string) {
   return { flags, rest };
 }
 
-export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, columns, onAliases, onEnv }: ShellCommandOptions) {
+export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, icons, columns, onAliases, onEnv }: ShellCommandOptions) {
   let cwd = home;
   let previous = home;
   const aliases = new Map<string, string>(Object.entries(DEFAULT_ALIASES));
@@ -168,6 +171,7 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
 
   const colored = (text: string, entry: Listed) => {
     const code = color ? colorOf(entry) : undefined;
+    if (icons?.()) text = fileIcon(entry) + text;
     return code ? `\x1b[${code}m${text}\x1b[0m` : text;
   };
 

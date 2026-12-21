@@ -2,10 +2,3 @@
 .xterm .xterm-viewport {
   background-color: transparent !important;
 }
-
-/* Nerd Font icons (files, git, powerline): a subset of "Symbols Nerd Font Mono", MIT. */
-@font-face {
-  font-family: "Piloti Nerd Symbols";
-  src: url("./fonts/symbols-nerd-font-mono-subset.woff2") format("woff2");
-  font-display: block;
-}

@@ -27,7 +27,7 @@ import {
 import { HeaderSearch } from "@/ui/components/ui/header-search";
 import {
   clampTerminalFontSize,
-  NERD_FONT,
+  loadNerdFont,
   terminalFontFamily,
   findLinksInLine,
   findTerminalMatches,
@@ -307,6 +307,7 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const [shellCommands] = React.useState(() =>
     createShellCommands({ vfs: () => appHost.current.vfs, open: (path, kind) => appHost.current.open(path, kind),
       color: true,
+      icons: () => iconsRef.current,
       columns: () => termRef.current?.cols ?? 80,
       onEnv: (env) => {
         void saveEnv(appHost.current.vfs, resolveRef.current(SHELL_CONFIG), env).catch((error: unknown) => console.warn("[Piloti] could not save the shell env", error));
@@ -482,13 +483,10 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     // Sixel pictures (`img`, `cat picture.png`).
     term.loadAddon(new ImageAddon({ sixelSupport: true }));
     // Nerd Font icons need the symbols loaded before the first `ls`; without them, no icons.
-    void document.fonts
-      ?.load(`13px "${NERD_FONT}"`, "\ue5fa")
-      .then((faces) => {
-        iconsRef.current = faces.length > 0;
-        fitRef.current?.fit();
-      })
-      .catch(() => undefined);
+    void loadNerdFont().then((loaded) => {
+      iconsRef.current = loaded;
+      fitRef.current?.fit();
+    });
     term.open(host);
     termRef.current = term;
     focusTerminalRef.current = () => term.focus();
