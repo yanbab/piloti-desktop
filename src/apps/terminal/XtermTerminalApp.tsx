@@ -36,7 +36,7 @@ import {
 } from "@/apps/terminal/terminal-utils";
 import { createRepl, formatValue } from "@/apps/terminal/piloti-repl";
 import { createBinCommands, scriptLocals } from "@/apps/terminal/piloti-bin";
-import { imageToSixel } from "@/apps/terminal/terminal-image";
+import { IMAGE_FILE, imageToSixel } from "@/apps/terminal/terminal-image";
 import { ImageAddon } from "@xterm/addon-image";
 import { createShellCommands, SHELL_COMMAND_HELP } from "@/apps/terminal/piloti-commands";
 import type { TerminalHost } from "@/apps/terminal/host";
@@ -321,6 +321,17 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   const [programIndex] = React.useState(() => (bashAvailable ? createProgramIndex(system) : null));
   const replRef = React.useRef<ReturnType<typeof createRepl> | null>(null);
   // Without programs (the demo), `/usr/bin` holds the commands as scripts.
+  /** A picture file as sixel text, `columns` wide at most. */
+  const showImage = React.useCallback(
+    async (path: string, columns?: number) => {
+      const bytes = await appHost.current.vfs.read(shellCommands.resolve(path));
+      if (!bytes) throw new Error(`${path}: no such file`);
+      const term = termRef.current;
+      const cell = term && term.cols ? (term.element?.clientWidth ?? 0) / term.cols : 8;
+      return imageToSixel(bytes, path, Math.round((columns ?? Math.min(term?.cols ?? 80, 80)) * (cell || 8)));
+    },
+    [shellCommands],
+  );
   /** What a script has in reach besides the shell's names (`help` lists them). */
   const scriptNames = React.useCallback(
     () =>
@@ -332,17 +343,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
             resolve: shellCommands.resolve,
             columns: () => termRef.current?.cols ?? 80,
             icons: () => iconsRef.current,
-            image: async (path, columns) => {
-              const resolved = shellCommands.resolve(path);
-              const bytes = await appHost.current.vfs.read(resolved);
-              if (!bytes) throw new Error(`${path}: no such file`);
-              const term = termRef.current;
-              const cell = term && term.cols ? (term.element?.clientWidth ?? 0) / term.cols : 8;
-              const maxWidth = Math.round((columns ?? Math.min(term?.cols ?? 80, 80)) * (cell || 8));
-              return imageToSixel(bytes, path, maxWidth);
-            },
+            image: showImage,
           }),
-    [bashAvailable, shellCommands],
+    [bashAvailable, shellCommands, showImage],
   );
   const [bin] = React.useState(() =>
     bashAvailable
@@ -357,7 +360,26 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
           },
         }),
   );
-  const fileCommands = React.useMemo(() => (bin ? bin.wrap(shellCommands.commands) : shellCommands.commands), [bin, shellCommands]);
+  const fileCommands = React.useMemo(() => {
+    if (bin) return bin.wrap(shellCommands.commands);
+    // With programs (Linux) there are no scripts: `img` and `cat picture` are built in.
+    const { cat } = shellCommands.commands;
+    return {
+      ...shellCommands.commands,
+      img: async (...words: unknown[]) => {
+        const list = words.map(String);
+        const columns = /^\d+$/.test(list[0] ?? "") ? Number(list.shift()) : undefined;
+        if (!list.length) throw new Error("img: missing operand");
+        const drawn: string[] = [];
+        for (const file of list) drawn.push(await showImage(file, columns));
+        return drawn.join("\n");
+      },
+      cat: async (...paths: string[]) =>
+        paths.length === 1 && IMAGE_FILE.test(paths[0] ?? "")
+          ? ((await showImage(paths[0] ?? "").catch(() => null)) ?? cat(...paths))
+          : cat(...paths),
+    };
+  }, [bin, shellCommands, showImage]);
   const scope = React.useCallback(
     () => ({
       ...fileCommands,
