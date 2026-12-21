@@ -80,7 +80,8 @@ cleanup() {
   [ "$DRY" = 1 ] && return
   for m in run sys/firmware/efi/efivars sys proc dev/pts dev; do umount "$TARGET/$m" 2>/dev/null; done
   umount -R "$TARGET" 2>/dev/null
-  [ -n "${SQUASH_MNT:-}" ] && umount "$SQUASH_MNT" 2>/dev/null && rmdir "$SQUASH_MNT"
+  if [ -n "${SQUASH_MNT:-}" ]; then umount "$SQUASH_MNT" 2>/dev/null && rmdir "$SQUASH_MNT"; fi
+  return 0
 }
 trap cleanup EXIT
 trap 'fail "step failed (see $LOG), line $LINENO"' ERR
