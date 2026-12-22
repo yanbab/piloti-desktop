@@ -27,7 +27,7 @@ export function cpuLiveIcon(history: readonly number[]): string {
 <rect fill="#363358" width="56" height="56" x="4" y="4" rx="4.2"/>
 <path fill="#fff" opacity="0.2" d="M8.2 4C5.9 4 4 5.9 4 8.2v1C4 6.9 5.9 5 8.2 5h47.6C58.1 5 60 6.9 60 9.2v-1C60 5.9 58.1 4 55.8 4z"/>
 <g fill="#fff" opacity="0.08"><rect width="40" height="1" x="12" y="${Y_FULL}"/><rect width="40" height="1" x="12" y="${Y_IDLE}"/></g>
-<text x="12" y="25" font-family="sans-serif" font-weight="700" font-size="14" fill="#fff">${Math.round(now)}%</text>
+<text x="12" y="25" font-family="sans-serif" font-weight="700" font-size="14" fill="#fff" opacity="0.6">${Math.round(now)}<tspan font-size="9" font-weight="400" dx="1">%</tspan></text>
 <path fill="#8bbcf6" opacity="0.22" d="${area}"/>
 <path opacity="0.25" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="${line}" transform="translate(0,1)"/>
 <path fill="none" stroke="#8bbcf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="${line}"/>
