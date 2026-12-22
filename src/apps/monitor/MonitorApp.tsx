@@ -58,6 +58,7 @@ import {
   type WidgetLayout,
   type WidgetSize,
 } from "@/apps/monitor/widget-grid";
+import { cpuLiveIcon } from "@/apps/monitor/live-icon";
 import { StorageCard } from "@/ui/components/ui/storage-card";
 import type { StorageUsage } from "@/core/system/storage-usage";
 import { XIcon } from "@/ui/components/ui/symbols";
@@ -693,6 +694,11 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
     : clientProcesses;
   const info = useAppInfo(host, runningIds);
   const stats = useSystemStats(host, processes, runningAppIds, info);
+  // The Dock shows the CPU while Monitor is open.
+  React.useEffect(() => {
+    if (!stats.loading) host.setDockIcon(cpuLiveIcon(stats.cpuHistory));
+  }, [host, stats.loading, stats.cpuHistory]);
+  React.useEffect(() => () => host.setDockIcon(null), [host]);
   const storage = useStorage(host);
 
   const quitApp = (appId: string) => {

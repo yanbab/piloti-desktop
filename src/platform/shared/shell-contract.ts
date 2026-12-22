@@ -2,6 +2,7 @@
  * The calls an app outside the shell may make (`core/ports/shell-calls.ts`),
  * as the shell runs them: shaped like the contract, from its own `piloti`.
  */
+import { setAppLiveIcon } from "@/core/apps/dock-live-icon";
 import { vfsWatchInfo } from "@/core/devlog/logged-vfs";
 import { readDevlog, setDevlogVerbose } from "@/core/devlog/devlog";
 import { SHELL_API_VERSION } from "@/core/ports/shell-calls";
@@ -21,6 +22,7 @@ export function createShellContract(piloti: Piloti) {
       setBadgeCount: (appId: string, count: number) => setXdgAppBadgeCount(appId, count),
       setProgress: (appId: string, progress: number | null) =>
         setXdgAppProgress(appId, progress === null ? null : progress < 0 ? undefined : progress),
+      setIcon: (appId: string, svg: string | null) => setAppLiveIcon(appId, svg),
     },
     windows: {
       focus: windows.focus,

@@ -97,6 +97,7 @@ after a change, on focus and every 15 s. Not kept by the File System API: execut
   window keeps its React state.
 - Apps with one window and no tabs are listed in `core/windows/single-window-apps.ts`.
 - New web-view windows stay hidden until ready (2.5 s at most).
+- **Live icons** (`core/apps/dock-live-icon.ts`): an app replaces its Dock icon with an SVG document it redraws (`apps.setIcon`, ≤ 16 KB, shown as an `<img>`); `null` restores it. Monitor draws the CPU history (`apps/monitor/live-icon.ts`) and clears it on close.
 - **Startup notification** (the Dock's bounce): `launchDesktopCommand({ startup })` starts it,
   `use-startup-notifications.ts` ends it. Launches by other GIO programs are heard on D-Bus
   (`core/xdg/gio-launch.ts`); a terminal command, a Qt launcher or D-Bus activation sends nothing.

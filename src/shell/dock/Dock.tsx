@@ -34,6 +34,7 @@ import { _ } from "@/core/util/i18n";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { cn } from "@/core/util/utils";
 import { setXdgAppUrgent } from "@/core/xdg/xdg-badge-count";
+import { getLiveIcons, subscribeLiveIcons } from "@/core/apps/dock-live-icon";
 import { useXdgAppBadgeCounts, useXdgAppProgress, useXdgAppUrgent } from "@/ui/hooks/use-xdg-badges";
 import { dockFolderLabel } from "@/shell/dock/dock-folders";
 import { DockFolderStack } from "./DockFolderStack";
@@ -158,6 +159,7 @@ export const Dock = React.memo(function Dock() {
   const xdgBadgeCounts = useXdgAppBadgeCounts();
   const xdgProgress = useXdgAppProgress();
   const xdgUrgent = useXdgAppUrgent();
+  const liveIcons = React.useSyncExternalStore(subscribeLiveIcons, getLiveIcons, getLiveIcons);
   const didReorderRef = React.useRef(false);
   const dockTilesRef = React.useRef<Map<string, HTMLElement>>(new Map());
   const dockPosition = settings.dockPosition ?? "bottom";
@@ -703,7 +705,7 @@ export const Dock = React.memo(function Dock() {
                 <div className="relative size-full">
                   <AppSquircleIcon
                     iconName={app.iconName}
-                    iconUrl={app.iconUrl ?? getAppIconUrl(app.id)}
+                    iconUrl={liveIcons[app.id.toLowerCase()] ?? app.iconUrl ?? getAppIconUrl(app.id)}
                     fallbackIconUrl={
                       app.isWebApp ? getAppIconUrl("browser") : undefined
                     }

@@ -3,6 +3,7 @@
  * The shell runs a call only if its path is here: the rest of its object is
  * not reachable from a module or an iframe. Arguments and results are JSON.
  */
+import { MAX_LIVE_ICON_BYTES } from "@/core/apps/dock-live-icon";
 import type { DevlogRead } from "@/core/devlog/devlog";
 import type { PilotiShellApi } from "@/core/ports/shell-api";
 
@@ -21,6 +22,7 @@ export const SHELL_CALLS = [
   "apps.setSetting",
   "apps.setBadgeCount",
   "apps.setProgress",
+  "apps.setIcon",
   "windows.focus",
   "windows.close",
   "windows.minimize",
@@ -41,6 +43,8 @@ export interface ShellCalls {
   } & {
     setBadgeCount(appId: string, count: number): Promise<void>;
     setProgress(appId: string, progress: number | null): Promise<void>;
+    /** Replaces the Dock icon with an SVG document; `null` gives the app's own back. */
+    setIcon(appId: string, svg: string | null): Promise<void>;
   };
   windows: {
     [K in "focus" | "close" | "minimize" | "toggleMaximize"]: Async<PilotiShellApi["desktop"]["windows"][K]>;
@@ -119,6 +123,8 @@ export function checkArgs(path: ShellCallPath, args: readonly unknown[]): unknow
       return isString(a) && isNumber(b) ? [a, b] : null;
     case "apps.setProgress":
       return isString(a) && (b === null || isNumber(b)) ? [a, b] : null;
+    case "apps.setIcon":
+      return isString(a) && (b === null || (isString(b) && b.length <= MAX_LIVE_ICON_BYTES)) ? [a, b] : null;
     case "windows.focus":
     case "windows.close":
     case "windows.minimize":

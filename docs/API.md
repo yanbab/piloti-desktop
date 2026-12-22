@@ -93,6 +93,7 @@ An app outside the shell (app module, demo iframe) does not get the object above
 apiVersion()
 apps.list  apps.launch  apps.getSetting  apps.setSetting
 apps.setBadgeCount(appId, n)  apps.setProgress(appId, 0..1 | null)
+apps.setIcon(appId, svg | null)     a live Dock icon: an SVG document (≤ 16 KB) redrawn as often as needed
 windows.focus  windows.close  windows.minimize  windows.toggleMaximize
 openUrl  notify
 devlog.read(after?, limit?)  devlog.setVerbose(on)      the shell's trace, for the Logs app

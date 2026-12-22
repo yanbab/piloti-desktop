@@ -20,6 +20,7 @@ export const main = mountModuleApp(
         readSystemSample({ vfs: module.host.vfs, processes: module.processes }, options),
       readStorage: (onUsage) => readStorageUsage({ processes: module.processes }, onUsage),
       describeApps,
+      setDockIcon: (svg) => void module.calls.apps.setIcon("monitor", svg).catch(() => undefined),
       simulatedProcesses: false,
     };
     return () => <MonitorApp host={host} />;

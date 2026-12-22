@@ -19,6 +19,8 @@ export interface MonitorHost {
   describeApps(appIds: readonly string[]): Promise<Record<string, MonitorAppInfo>>;
   /** For a host that learns names and icons as it goes: ask again then. */
   onAppsChanged?(listener: () => void): () => void;
+  /** Replaces the Dock icon with this SVG document while Monitor runs; `null` restores it. */
+  setDockIcon(svg: string | null): void;
   /** The demo has no processes: its apps are given made-up ones. */
   simulatedProcesses: boolean;
 }

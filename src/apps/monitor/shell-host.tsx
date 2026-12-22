@@ -9,7 +9,9 @@ import { DEFAULT_SETTINGS } from "@/core/config/desktop-settings";
 import { parseDesktopSettingsRaw } from "@/core/config/piloti-settings-ini";
 import { SHELL_SETTINGS_PATH } from "@/core/state/settings";
 import { readVfsStateText } from "@/core/state/vfs-state";
+import { setAppLiveIcon } from "@/core/apps/dock-live-icon";
 import { createShellAppHost } from "@/platform/shared/app-shell-host";
+import { createFrameShellCalls } from "@/platform/shared/app-frame-calls";
 import { createFrameShellHost } from "@/platform/shared/app-frame-shell";
 import { useIsolatedAppBridge } from "@/platform/shared/app-bridge";
 import { usePiloti, type Piloti } from "@/platform/shared/piloti";
@@ -26,12 +28,15 @@ const DEMO_STORAGE: StorageUsage = {
   categories: { documents: 74e9, packages: 11e9, flatpak: 24e9, appData: 9e9, var: 14e9, cache: 6e9, trash: 2e9, other: 28e9 },
 };
 
+const setShellDockIcon = (svg: string | null) => setAppLiveIcon("monitor", svg);
+
 type Describe = MonitorHost["describeApps"];
 
 function createHost(
   piloti: Piloti,
   shell: ShellHost,
   apps: Pick<MonitorHost, "describeApps" | "onAppsChanged">,
+  setDockIcon: MonitorHost["setDockIcon"],
 ): MonitorHost {
   return {
     shell,
@@ -40,6 +45,7 @@ function createHost(
       ? (onUsage) => readStorageUsage(piloti, onUsage)
       : async (onUsage) => onUsage(DEMO_STORAGE),
     ...apps,
+    setDockIcon,
     simulatedProcesses: !getEngine().capabilities.systemServices,
   };
 }
@@ -75,7 +81,7 @@ export const ShellMonitorApp = () => {
           changed.current.add(listener);
           return () => void changed.current.delete(listener);
         },
-      }),
+      }, setShellDockIcon),
     [piloti, shell, describeApps],
   );
   return <MonitorApp host={host} />;
@@ -97,7 +103,7 @@ export const FrameMonitorApp = ({ windowId }: { windowId: string }) => {
     const files = hostFiles(piloti);
     return createHost(piloti, createFrameShellHost(windowId), {
       describeApps: createAppDescriber({ files }, apps, appIconThemes(readDesktopLook())),
-    });
+    }, (svg) => void createFrameShellCalls(windowId).apps.setIcon("monitor", svg).catch(() => undefined));
   }, [piloti, windowId]);
   return <MonitorApp host={host} />;
 };
