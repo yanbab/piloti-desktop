@@ -5,17 +5,25 @@
 #   scripts/vm-create.sh packaging/live-iso/output/piloti-live_X-trixie.iso
 #   scripts/vm-create.sh piloti.iso "Piloti test" --cpus 4 --ram 8192 --disk 40 --bios --no-start
 #
-#   --cpus N (4)  --ram MB (4096)  --disk GB (32)  --vram MB (512)  --dir FOLDER (Virtual Machines.localized)
+#   --cpus N (2)  --ram MB (2048)  --disk GB (20)  --vram MB (512)  --dir FOLDER (Virtual Machines.localized)
 #   --bios        legacy BIOS instead of UEFI       --no-start   write the files, do not power on
 #   --force       replace a VM of the same name
 # Then, in the VM: install, reboot, and run scripts/vm-setup.sh (it prints the IP for try.conf).
 # `vm-create.sh --ip <name>` prints the IP of a running VM made by this script.
+
+# ---- Configuration (defaults; each can be overridden with the options above) ----
+CPUS=2          # virtual CPUs
+RAM=2048        # memory in MB
+DISK=20         # disk size in GB
+VRAM=512        # video memory in MB
+FIRMWARE=efi    # efi or bios
+DIR="$HOME/Virtual Machines.localized"
+# ----------------------------------------------------------------------------------
 set -euo pipefail
 
 FUSION="/Applications/VMware Fusion.app/Contents/Library"
 VMRUN="$FUSION/vmrun"
 VDISK="$FUSION/vmware-vdiskmanager"
-DIR="$HOME/Virtual Machines.localized"
 
 if [ "${1:-}" = --ip ]; then
   vmx="$DIR/${2:?name}.vmwarevm/${2}.vmx"
@@ -28,7 +36,7 @@ fi
 ISO=$1; shift
 NAME="Piloti $(date +%Y-%m-%d)"
 if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then NAME=$1; shift; fi
-CPUS=4 RAM=4096 DISK=32 VRAM=512 FIRMWARE=efi START=1 FORCE=0
+START=1 FORCE=0
 while [ $# -gt 0 ]; do
   case $1 in
     --cpus) CPUS=$2; shift 2 ;;
@@ -57,7 +65,7 @@ if [ -e "$BUNDLE" ]; then
 fi
 mkdir -p "$BUNDLE"
 
-"$VDISK" -c -s "${DISK}GB" -a nvme -t 0 "$BUNDLE/disk.vmdk" >/dev/null
+"$VDISK" -c -s "${DISK}GB" -a lsilogic -t 0 "$BUNDLE/disk.vmdk" >/dev/null
 
 cat > "$VMX" <<VMX
 .encoding = "UTF-8"
@@ -68,31 +76,23 @@ guestOS = "arm-debian12-64"
 firmware = "$FIRMWARE"
 numvcpus = "$CPUS"
 memsize = "$RAM"
-nvme0.present = "TRUE"
-nvme0.pciSlotNumber = "224"
-nvme0:0.present = "TRUE"
-nvme0:0.fileName = "disk.vmdk"
 sata0.present = "TRUE"
-sata0.pciSlotNumber = "35"
 sata0:0.present = "TRUE"
-sata0:0.deviceType = "cdrom-image"
-sata0:0.fileName = "$ISO"
-sata0:0.startConnected = "TRUE"
+sata0:0.fileName = "disk.vmdk"
+sata0:1.present = "TRUE"
+sata0:1.deviceType = "cdrom-image"
+sata0:1.fileName = "$ISO"
+sata0:1.startConnected = "TRUE"
 bios.bootOrder = "cdrom,hdd"
 ethernet0.present = "TRUE"
 ethernet0.connectionType = "nat"
 ethernet0.virtualDev = "e1000e"
-ethernet0.pciSlotNumber = "160"
 ethernet0.addressType = "generated"
 mks.enable3d = "TRUE"
 svga.graphicsMemoryKB = "$((VRAM * 1024))"
 svga.autodetect = "TRUE"
 usb.present = "TRUE"
 usb_xhci.present = "TRUE"
-usb_xhci.pciSlotNumber = "192"
-sound.present = "TRUE"
-sound.pciSlotNumber = "36"
-sound.autoDetect = "TRUE"
 tools.syncTime = "TRUE"
 isolation.tools.copy.disable = "FALSE"
 isolation.tools.paste.disable = "FALSE"
