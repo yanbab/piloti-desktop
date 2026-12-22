@@ -63,14 +63,16 @@ if [ -e "$BUNDLE" ]; then
   "$VMRUN" stop "$VMX" hard 2>/dev/null || true
   rm -rf "$BUNDLE"
 fi
+# A VM left open or locked in Fusion (stale .lck, stuck vmware-vmx) gives VMDB "pipe broken" errors.
 mkdir -p "$BUNDLE"
 
 "$VDISK" -c -s "${DISK}GB" -a lsilogic -t 0 "$BUNDLE/disk.vmdk" >/dev/null
 
+# Minimal .vmx on purpose: no PCI slot numbers, no USB/sound/tools keys (Fusion adds its own defaults).
 cat > "$VMX" <<VMX
 .encoding = "UTF-8"
 config.version = "8"
-virtualHW.version = "21"
+virtualHW.version = "20"
 displayName = "$NAME"
 guestOS = "arm-debian12-64"
 firmware = "$FIRMWARE"
@@ -83,20 +85,12 @@ sata0:1.present = "TRUE"
 sata0:1.deviceType = "cdrom-image"
 sata0:1.fileName = "$ISO"
 sata0:1.startConnected = "TRUE"
-bios.bootOrder = "cdrom,hdd"
 ethernet0.present = "TRUE"
 ethernet0.connectionType = "nat"
 ethernet0.virtualDev = "e1000e"
 ethernet0.addressType = "generated"
 mks.enable3d = "TRUE"
 svga.graphicsMemoryKB = "$((VRAM * 1024))"
-svga.autodetect = "TRUE"
-usb.present = "TRUE"
-usb_xhci.present = "TRUE"
-tools.syncTime = "TRUE"
-isolation.tools.copy.disable = "FALSE"
-isolation.tools.paste.disable = "FALSE"
-hgfs.mapRootShare = "FALSE"
 VMX
 
 # amd64 ISO: pick the guest type that matches the host.
