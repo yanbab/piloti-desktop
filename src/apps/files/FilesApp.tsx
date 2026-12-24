@@ -19,6 +19,7 @@ import { useArchiveActions } from "@/ui/hooks/use-archive-actions";
 import { groupTemplates } from "@/core/files/templates";
 import { useTemplatesDirPath } from "@/ui/hooks/use-desktop-dir";
 import { useLauncherItems } from "@/ui/hooks/use-launcher-items";
+import { useLocalizedNames } from "@/ui/hooks/use-localized-names";
 import { useInfoPane } from "@/ui/components/ui/info-pane";
 import { formatListColumns, parseListColumns, withLocationColumn } from "@/core/files/list-columns";
 import { readDirAccessFlags, type DirEntryAccess } from "@/platform/shared/system-commands";
@@ -418,10 +419,8 @@ export function FilesApp({
     treeSearches,
     vfsEntries,
   ]);
-  const items = useLauncherItems(
-    listedItems,
-    { getAppIconUrl, ensureWaylandIcons, installedXdgApps },
-    isDesktopView,
+  const items = useLocalizedNames(
+    useLauncherItems(listedItems, { getAppIconUrl, ensureWaylandIcons, installedXdgApps }, isDesktopView),
   );
 
   React.useEffect(() => {
