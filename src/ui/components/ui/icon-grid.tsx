@@ -1408,7 +1408,7 @@ export function IconGrid({
                     "block line-clamp-2 break-words pb-[1px]",
                   )}
                 >
-                  {item.name}
+                  {item.displayName ?? item.name}
                 </span>
               </span>
             )}

@@ -21,6 +21,7 @@ import { useDesktopDirPath } from "@/ui/hooks/use-desktop-dir";
 import { useExternalFileDrop } from "@/ui/hooks/use-external-file-drop";
 import { useFolderOps } from "@/ui/hooks/use-folder-ops";
 import { useLauncherItems } from "@/ui/hooks/use-launcher-items";
+import { useLocalizedNames } from "@/ui/hooks/use-localized-names";
 import { useOpenPath } from "@/ui/hooks/use-open-path";
 import { useVfsList, useVfsRefresh } from "@/ui/hooks/use-vfs";
 import { vfsKeys } from "@/platform/shared/vfs-query";
@@ -143,7 +144,9 @@ export const DesktopIconsApp = React.memo(function DesktopIconsApp({
     if (candidates.length > 0) ensureWaylandIcons(Array.from(new Set(candidates)));
   }, [ensureWaylandIcons, entries]);
 
-  const items = useLauncherItems(fileItems, { getAppIconUrl, ensureWaylandIcons, installedXdgApps });
+  const items = useLocalizedNames(
+    useLauncherItems(fileItems, { getAppIconUrl, ensureWaylandIcons, installedXdgApps }),
+  );
   const ops = useFolderOps({ dirPath: desktopDirPath, reload, setSelectedIds });
   const externalDrop = useExternalFileDrop(desktopDirPath, true, reload);
 

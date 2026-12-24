@@ -699,7 +699,7 @@ export function FolderTreeView({
               onKeyDone={refocus}
             />
           ) : (
-            <span className="truncate">{item.name}</span>
+            <span className="truncate">{item.displayName ?? item.name}</span>
           )}
           {emblems.map((id) => {
             const Icon =

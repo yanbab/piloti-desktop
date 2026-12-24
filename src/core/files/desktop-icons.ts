@@ -33,6 +33,8 @@ export interface GridMetrics {
 export interface IconGridItem {
   id: string;
   name: string;
+  /** What to show instead of `name` (a macOS `.localized` folder); `name` stays the file's. */
+  displayName?: string;
   /** Key in saved layouts when it isn't `name` (launchers keep their file name). */
   layoutKey?: string;
   kind: DesktopIconKind;
