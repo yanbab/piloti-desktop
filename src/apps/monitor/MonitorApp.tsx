@@ -75,6 +75,16 @@ import { PilotiBrandIllustration } from "@/ui/components/elements/PilotiLogo";
 
 const TICK_MS = 1000;
 const HISTORY = 60;
+
+/** The accent as the UI draws it (a resolved `rgb()`), for the Dock icon's SVG. */
+function accentColor(): string | undefined {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--ui-accent)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color || undefined;
+}
 /** Proportional memory is read every this many samples. */
 const PSS_EVERY = 10;
 
@@ -696,7 +706,7 @@ export const MonitorApp: React.FC<MonitorAppProps> = ({ host }) => {
   const stats = useSystemStats(host, processes, runningAppIds, info);
   // The Dock shows the CPU while Monitor is open.
   React.useEffect(() => {
-    if (!stats.loading) host.setDockIcon(cpuLiveIcon(stats.cpuHistory));
+    if (!stats.loading) host.setDockIcon(cpuLiveIcon(stats.cpuHistory, accentColor()));
   }, [host, stats.loading, stats.cpuHistory]);
   React.useEffect(() => () => host.setDockIcon(null), [host]);
   const storage = useStorage(host);
