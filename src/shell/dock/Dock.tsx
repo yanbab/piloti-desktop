@@ -34,7 +34,7 @@ import { _ } from "@/core/util/i18n";
 import { captureLaunchOriginFromElement } from "@/core/windows/launch-origin";
 import { cn } from "@/core/util/utils";
 import { setXdgAppUrgent } from "@/core/xdg/xdg-badge-count";
-import { getLiveIcons, subscribeLiveIcons } from "@/core/apps/dock-live-icon";
+import { getLiveIcons, setAppLiveIcon, subscribeLiveIcons } from "@/core/apps/dock-live-icon";
 import { useXdgAppBadgeCounts, useXdgAppProgress, useXdgAppUrgent } from "@/ui/hooks/use-xdg-badges";
 import { dockFolderLabel } from "@/shell/dock/dock-folders";
 import { DockFolderStack } from "./DockFolderStack";
@@ -160,6 +160,12 @@ export const Dock = React.memo(function Dock() {
   const xdgProgress = useXdgAppProgress();
   const xdgUrgent = useXdgAppUrgent();
   const liveIcons = React.useSyncExternalStore(subscribeLiveIcons, getLiveIcons, getLiveIcons);
+  // An app that closes cannot always say so (its frame or process is gone): no window, no live icon.
+  const windowAppIds = windows.map((w) => w.appId.toLowerCase()).join(",");
+  React.useEffect(() => {
+    const open = new Set(windowAppIds.split(","));
+    for (const key of Object.keys(liveIcons)) if (!open.has(key)) setAppLiveIcon(key, null);
+  }, [liveIcons, windowAppIds]);
   const didReorderRef = React.useRef(false);
   const dockTilesRef = React.useRef<Map<string, HTMLElement>>(new Map());
   const dockPosition = settings.dockPosition ?? "bottom";
