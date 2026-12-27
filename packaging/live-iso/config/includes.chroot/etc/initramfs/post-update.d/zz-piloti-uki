@@ -1,0 +1,4 @@
+#!/bin/sh
+# update-initramfs just wrote /boot/initrd.img-$1: rebuild that kernel's UKI (see build-uki).
+[ -e /etc/piloti/uki ] || exit 0
+exec /usr/lib/piloti-image/build-uki "$1"

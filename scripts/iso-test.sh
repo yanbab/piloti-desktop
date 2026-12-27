@@ -94,6 +94,12 @@ grep -q "^UUID=" /mnt/t/etc/fstab || fail "fstab is not by UUID"
 [ -s /mnt/t/etc/machine-id ] && fail "machine-id is not empty"
 [ -e /mnt/t/boot/grub/grub.cfg ] || fail "no grub.cfg"
 [ -e /mnt/t/boot/efi/EFI/BOOT/BOOTX64.EFI ] || fail "no EFI removable loader"
+if [ -e /mnt/t/etc/piloti/uki ]; then  # systemd-boot + UKI (UEFI, Secure Boot off)
+  [ -e /mnt/t/boot/efi/EFI/systemd/systemd-bootx64.efi ] || fail "no systemd-boot"
+  ls /mnt/t/boot/efi/EFI/Linux/piloti-*.efi >/dev/null 2>&1 || fail "no UKI in EFI/Linux"
+  grep -q "^root=UUID=" /mnt/t/etc/kernel/cmdline || fail "no kernel command line"
+fi
+[ -e /mnt/t/usr/bin/fwupdmgr ] || fail "no fwupd"
 [ -e /mnt/t/usr/lib/piloti-image/firstboot ] || fail "no first-boot service"
 [ -e /mnt/t/usr/lib/piloti-image/install-disk ] && fail "install-disk left on the installed system"
 [ -e /mnt/t/usr/lib/systemd/system/piloti-firstboot.socket ] || [ -e /mnt/t/etc/systemd/system/piloti-firstboot.socket ] || fail "no first-boot socket unit"

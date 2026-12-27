@@ -4,6 +4,9 @@
 #   install-disk --disk /dev/vda --yes [--json-progress] [--dry-run]
 #
 # One fixed layout (GPT): bios_grub 1 MiB, ESP 300 MiB, root ext4 (the rest), no swap (zram).
+# Boot: UEFI with Secure Boot off -> systemd-boot + one Unified Kernel Image per kernel
+# (EFI/Linux/piloti-<version>.efi, see build-uki); UEFI with Secure Boot on -> Debian's signed
+# shim + GRUB (our UKIs are not signed); BIOS -> GRUB. GRUB for BIOS is always installed too.
 # No account is made: the first boot asks for it (piloti-firstboot). Needs root.
 # --json-progress prints one JSON object per line on stdout:
 #   {"step":"copy","percent":42}  ...  {"step":"done","done":true}  or  {"step":"error","error":"…"}
@@ -23,7 +26,7 @@ TARGET=${PILOTI_INSTALL_TARGET:-/target}
 LOG=${PILOTI_INSTALL_LOG:-/var/log/piloti-install.log}
 MIN_BYTES=$((8 * 1024 * 1024 * 1024))
 
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -164,18 +167,43 @@ fi
 emit configure 90
 chroot_run /usr/lib/piloti-image/installed-cleanup.sh ""
 
-# ---- boot loader (BIOS and UEFI on the same disk) ---------------------------------------
+# ---- boot loader --------------------------------------------------------------------------
 emit bootloader 94
+secure_boot() { # 0 when UEFI Secure Boot is on (the SecureBoot variable's data byte is 1)
+  local v; v=$(ls /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | head -n1) || return 1
+  [ -n "$v" ] && [ "$(od -An -t u1 -j4 -N1 "$v" 2>/dev/null | tr -d ' ')" = 1 ]
+}
+UKI=0
+if [ "$EFI" = 1 ] && ! secure_boot; then
+  if [ "$DRY" = 1 ] || { [ -x "$TARGET/usr/bin/bootctl" ] && { [ -x "$TARGET/usr/bin/ukify" ] || [ -x "$TARGET/usr/lib/systemd/ukify" ]; }; }; then UKI=1; fi
+fi
 if [ "$DRY" != 1 ]; then
   mkdir -p "$TARGET/etc/default/grub.d"
   echo 'GRUB_DISABLE_OS_PROBER=true' > "$TARGET/etc/default/grub.d/30-piloti-no-osprober.cfg"
 fi
+# BIOS: GRUB in the MBR (also lets the disk move to a BIOS machine).
 chroot_run grub-install --target=i386-pc --recheck "$DISK"
-if [ "$EFI" = 1 ]; then
-  chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck
+if [ "$UKI" = 1 ]; then
+  if [ "$DRY" != 1 ]; then
+    # The kernel command line is the same quiet one as GRUB's, with the root by UUID.
+    mkdir -p "$TARGET/etc/kernel" "$TARGET/etc/piloti"
+    printf 'root=UUID=%s rw quiet splash loglevel=0 vt.global_cursor_default=0 consoleblank=0 systemd.show_status=true rd.systemd.show_status=true systemd.log_level=emerg rd.udev.log_level=0 udev.log_level=0 fsck.mode=skip plymouth.ignore-serial-consoles\n' "$root_uuid" > "$TARGET/etc/kernel/cmdline"
+    : > "$TARGET/etc/piloti/uki"
+    mkdir -p "$TARGET/boot/efi/loader"
+    # Hidden menu (hold Space at boot to get it), no editor: the command line is in the UKI.
+    printf 'timeout 0\neditor no\nconsole-mode keep\n' > "$TARGET/boot/efi/loader/loader.conf"
+  fi
+  # Also puts the loader at the removable path (EFI/BOOT/BOOTX64.EFI): boots on any machine.
+  chroot_run bootctl install --esp-path=/boot/efi --no-variables
+  chroot_run /usr/lib/piloti-image/build-uki
+  chroot_run systemctl enable systemd-boot-update.service
+else
+  if [ "$EFI" = 1 ]; then
+    chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck
+  fi
+  # The removable path (EFI/BOOT/BOOTX64.EFI) lets the disk boot on any machine, and where NVRAM is not writable.
+  chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
 fi
-# The removable path (EFI/BOOT/BOOTX64.EFI) lets the disk boot on any machine, and where NVRAM is not writable.
-chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
 chroot_run update-grub
 
 emit finish 99

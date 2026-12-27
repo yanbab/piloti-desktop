@@ -142,9 +142,27 @@ One fixed layout, GPT: `bios_grub` 1 MiB, ESP 300 MiB, root ext4 (the rest); no 
 It refuses the disk Piloti runs from, a mounted or read-only disk, and anything under 8 GB.
 Then it copies the live squashfs with `rsync`, writes `fstab` by UUID, empties `machine-id`,
 runs `installed-cleanup.sh` (live autologin, live ssh and live-boot out, greetd **without**
-`initial_session`), installs GRUB for BIOS, for UEFI and at the removable path, and leaves
+`initial_session`), installs the boot loader (below) and leaves
 `/var/lib/piloti/first-boot`. It runs in `installer.slice` (low CPU and disk weight) so the live
 desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
+
+### Boot loader, UKI and firmware updates
+
+- **UEFI, Secure Boot off**: systemd-boot (`bootctl install`, also at `EFI/BOOT/BOOTX64.EFI`) and one
+  Unified Kernel Image per kernel in `EFI/Linux/piloti-<version>.efi`, which systemd-boot lists by
+  itself (no entries to write). `usr/lib/piloti-image/build-uki` builds them with `ukify` (kernel,
+  initramfs with microcode and Plymouth, the command line of `/etc/kernel/cmdline`, os-release); the
+  hook `etc/initramfs/post-update.d/zz-piloti-uki` rebuilds one after every `update-initramfs`, and
+  `etc/kernel/postrm.d/zz-piloti-uki` removes those of removed kernels. Both only act when
+  `/etc/piloti/uki` exists (made by `install-disk`, so the live image is untouched). Menu hidden
+  (`timeout 0`: hold Space), no editor. `systemd-boot-update.service` keeps the loader current.
+- **UEFI, Secure Boot on**: Debian's signed shim + GRUB as before: our UKIs are not signed, so
+  shim would refuse them. Signing with our own key (MOK) is the way to lift this.
+- **BIOS**: GRUB in the MBR (it is installed in every case, so the disk also boots on a BIOS machine).
+- **fwupd** (LVFS) is in the image, with `fwupd-signed`; it finds the ESP at `/boot/efi`, so UEFI
+  capsule updates work with both loaders. `fwupdmgr get-updates` / `update`.
+- The live ISO itself keeps live-build's GRUB. **Untested on a machine** (no QEMU in the cloud sandbox):
+  `scripts/iso-test.sh` now checks the UKI, systemd-boot and fwupd; run it.
 
 ### First boot: the first account
 

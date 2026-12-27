@@ -57,6 +57,10 @@ grub-pc-bin
 grub-common
 grub2-common
 efibootmgr
+# systemd-boot + Unified Kernel Images on UEFI machines with Secure Boot off (install-disk,
+# usr/lib/piloti-image/build-uki); GRUB stays for BIOS and for Secure Boot (signed shim+GRUB).
+systemd-boot
+systemd-ukify
 dosfstools
 e2fsprogs
 rsync
@@ -145,6 +149,10 @@ firmware-intel-misc
 firmware-sof-signed
 firmware-intel-sound
 firmware-cirrus
+# Firmware updates (LVFS): UEFI capsules, SSDs, docks, peripherals. fwupd-signed is the
+# Secure Boot-signed EFI binary that applies capsules.
+fwupd
+fwupd-signed
 # CPU microcode.
 intel-microcode
 amd64-microcode

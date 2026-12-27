@@ -1,0 +1,4 @@
+#!/bin/sh
+# A kernel was removed: remove its UKI (build-uki without argument also rebuilds the others).
+[ -e /etc/piloti/uki ] || exit 0
+exec /usr/lib/piloti-image/build-uki
