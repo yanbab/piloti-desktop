@@ -175,7 +175,7 @@ secure_boot() { # 0 when UEFI Secure Boot is on (the SecureBoot variable's data 
 }
 UKI=0
 if [ "$EFI" = 1 ] && ! secure_boot; then
-  if [ "$DRY" = 1 ] || { [ -x "$TARGET/usr/bin/bootctl" ] && { [ -x "$TARGET/usr/bin/ukify" ] || [ -x "$TARGET/usr/lib/systemd/ukify" ]; }; }; then UKI=1; fi
+  if [ "$DRY" = 1 ] || { [ -e "$TARGET/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ] && { [ -x "$TARGET/usr/bin/ukify" ] || [ -x "$TARGET/usr/lib/systemd/ukify" ]; }; }; then UKI=1; fi
 fi
 if [ "$DRY" != 1 ]; then
   mkdir -p "$TARGET/etc/default/grub.d"
@@ -193,10 +193,12 @@ if [ "$UKI" = 1 ]; then
     # Hidden menu (hold Space at boot to get it), no editor: the command line is in the UKI.
     printf 'timeout 0\neditor no\nconsole-mode keep\n' > "$TARGET/boot/efi/loader/loader.conf"
   fi
-  # Also puts the loader at the removable path (EFI/BOOT/BOOTX64.EFI): boots on any machine.
-  chroot_run bootctl install --esp-path=/boot/efi --no-variables
+  # No bootctl: the loader is copied (build-uki keeps it current) to its own folder and to the
+  # removable path (EFI/BOOT/BOOTX64.EFI), so the disk boots on any machine; NVRAM entry when writable.
   chroot_run /usr/lib/piloti-image/build-uki
-  chroot_run systemctl enable systemd-boot-update.service
+  if [ -w /sys/firmware/efi/efivars ] || [ "$DRY" = 1 ]; then
+    chroot_run efibootmgr --create --disk "$DISK" --part 2 --label Piloti --loader '\EFI\systemd\systemd-bootx64.efi' || true
+  fi
 else
   if [ "$EFI" = 1 ]; then
     chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck

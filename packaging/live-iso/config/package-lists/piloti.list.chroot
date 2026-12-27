@@ -59,7 +59,9 @@ grub2-common
 efibootmgr
 # systemd-boot + Unified Kernel Images on UEFI machines with Secure Boot off (install-disk,
 # usr/lib/piloti-image/build-uki); GRUB stays for BIOS and for Secure Boot (signed shim+GRUB).
-systemd-boot
+# Only the EFI binaries: the full systemd-boot package's postinst runs bootctl and fails in the
+# image's chroot ("Errors were encountered while processing: systemd-boot"). install-disk copies them.
+systemd-boot-efi
 systemd-ukify
 dosfstools
 e2fsprogs

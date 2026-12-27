@@ -148,14 +148,14 @@ desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
 
 ### Boot loader, UKI and firmware updates
 
-- **UEFI, Secure Boot off**: systemd-boot (`bootctl install`, also at `EFI/BOOT/BOOTX64.EFI`) and one
+- **UEFI, Secure Boot off**: systemd-boot (the `systemd-boot-efi` binary copied by `build-uki` to `EFI/systemd/` and `EFI/BOOT/BOOTX64.EFI`, an `efibootmgr` entry; no `bootctl`: the full package's postinst fails in the image chroot) and one
   Unified Kernel Image per kernel in `EFI/Linux/piloti-<version>.efi`, which systemd-boot lists by
   itself (no entries to write). `usr/lib/piloti-image/build-uki` builds them with `ukify` (kernel,
   initramfs with microcode and Plymouth, the command line of `/etc/kernel/cmdline`, os-release); the
   hook `etc/initramfs/post-update.d/zz-piloti-uki` rebuilds one after every `update-initramfs`, and
   `etc/kernel/postrm.d/zz-piloti-uki` removes those of removed kernels. Both only act when
   `/etc/piloti/uki` exists (made by `install-disk`, so the live image is untouched). Menu hidden
-  (`timeout 0`: hold Space), no editor. `systemd-boot-update.service` keeps the loader current.
+  (`timeout 0`: hold Space), no editor. `build-uki` also refreshes the loader copy.
 - **UEFI, Secure Boot on**: Debian's signed shim + GRUB as before: our UKIs are not signed, so
   shim would refuse them. Signing with our own key (MOK) is the way to lift this.
 - **BIOS**: GRUB in the MBR (it is installed in every case, so the disk also boots on a BIOS machine).
