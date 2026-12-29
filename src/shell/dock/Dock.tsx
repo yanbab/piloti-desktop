@@ -524,7 +524,7 @@ export const Dock = React.memo(function Dock() {
   const quicklist = useQuicklist(
     contextApp ? [contextApp.id, contextEntry?.desktopId ?? contextApp.id] : undefined,
   );
-  // The id the App Store knows this app by, when it lists it: built-in apps,
+  // The id the App Market knows this app by, when it lists it: built-in apps,
   // installed web apps and Flatpaks (not the system's packages).
   const storeId = !contextApp
     ? undefined

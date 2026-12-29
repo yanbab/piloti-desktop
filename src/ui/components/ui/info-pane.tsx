@@ -11,7 +11,7 @@ import { cn } from "@/core/util/utils"
 import { PanelResizeHandle, usePanelWidth } from "@/ui/components/ui/resizable-panel"
 
 /**
- * The right-hand info pane (Folders' "Get Info", App Store details): a
+ * The right-hand info pane (Folders' "Get Info", App Market details): a
  * resizable side panel using the sidebar's resize code, and its toggle.
  * Dragging it narrower than `collapseBelow` closes it.
  *

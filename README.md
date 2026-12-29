@@ -40,13 +40,13 @@ domicile ./desktop.tsx
 ## Apps
 
 - <img src="./docs/assets/icons/system-file-manager.svg" width="20" align="top" alt="" /> **Folders** — Grid/list views, emblems, zoom, GIO metadata
-- <img src="./docs/assets/icons/utilities-terminal.svg" width="20" align="top" alt="" /> **Terminal** — Pipes, `Ctrl+R` history, `piloti` CLI
+- <img src="./docs/assets/icons/utilities-terminal.svg" width="20" align="top" alt="" /> **Terminal** — Pipes, `Ctrl+R` history, pictures and icons in `ls`, `piloti` CLI
 - <img src="./docs/assets/icons/accessories-text-editor.svg" width="20" align="top" alt="" /> **Editor** — Plain text & Markdown with preview
 - <img src="./docs/assets/icons/internet-web-browser.svg" width="20" align="top" alt="" /> **Browser** — Web apps, tabs, Chrome extensions
 - <img src="./docs/assets/icons/accessories-calculator.svg" width="20" align="top" alt="" /> **Calculator** — Standard and scientific modes
 - <img src="./docs/assets/icons/org.gnome.Loupe.svg" width="20" align="top" alt="" /> **Viewer** — Image viewer with crop & rotate
 - <img src="./docs/assets/icons/org.gnome.Snapshot.svg" width="20" align="top" alt="" /> **Selfies** — Camera photos, video and audio
-- <img src="./docs/assets/icons/system-software-install.svg" width="20" align="top" alt="" /> **App Store** — Browse and install apps & web apps
+- <img src="./docs/assets/icons/system-software-install.svg" width="20" align="top" alt="" /> **App Market** — Flatpak, Debian packages and web apps in one place
 - <img src="./docs/assets/icons/preferences-desktop.svg" width="20" align="top" alt="" /> **Settings** — Themes, fonts, dock and wallpaper
 - <img src="./docs/assets/icons/piloti-monitor.svg" width="20" align="top" alt="" /> **Monitor** — CPU, memory and running processes
 - <img src="./docs/assets/icons/piloti-devtools.svg" width="20" align="top" alt="" /> **DevTools** — Logs, REPL, inspector and VFS
@@ -55,13 +55,22 @@ domicile ./desktop.tsx
 
 ### One engine
 
-- Shared Chromium renderer for Wayland compositing, desktop shell, browser & web apps
+- One Chromium for the desktop, the windows, the browser and web apps
 - One GPU pipeline instead of per-app Electron runtimes; native web APIs & extensions
 
-### Open, modern linux standards
+### Desktop details
+
+- One global menu at the top, also for GTK, X11, Flatpak and Electron apps
+- Animated Dock icons: Monitor shows the CPU live
+- The same tabs and shortcuts in every app; detach or merge tabs
+- Windows and folders reopen where you left them
+- Updates install at restart
+
+### Open, modern Linux standards
 
 - Open and scriptable: JS/CSS plugins, `piloti` CLI, documented shell API
-- Modern Linux & FreeDesktop standards: Wayland, D-Bus, GSettings, XDG, `xwayland-satellite`
+- Debian base; Wayland, D-Bus, GSettings, XDG, `xwayland-satellite`
+- A browser demo that can sync a real folder of your computer (Chromium)
 
 ### Docs
 
