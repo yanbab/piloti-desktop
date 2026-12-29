@@ -10,6 +10,30 @@ UI (React)  ─►  piloti: Domicile's desktop + vfs, apps, desktop, settings, p
                   └─ web engine     →  fake host, browser storage (demo)
 ```
 
+## Install
+
+```bash
+# APT repository (piloti-desktop, morewaita-icon-theme, adwaita-colors-icon-theme)
+curl -fsSL https://yanbab.github.io/piloti-desktop/apt/piloti.gpg | sudo tee /usr/share/keyrings/piloti-archive-keyring.gpg >/dev/null
+sudo tee /etc/apt/sources.list.d/piloti.sources <<'EOF'
+Types: deb
+URIs: https://yanbab.github.io/piloti-desktop/apt
+Suites: current
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/piloti-archive-keyring.gpg
+EOF
+sudo apt update && sudo apt install piloti-desktop morewaita-icon-theme adwaita-colors-icon-theme
+
+# Browser demo
+npm install && npm run dev
+
+# Native session (Linux + Domicile)
+domicile ./desktop.tsx
+```
+
+The live ISO and the `.deb` are on the [latest release](https://github.com/yanbab/piloti-desktop/releases/latest).
+
 ## Layers
 
 | Layer | Holds | May import |
@@ -419,6 +443,6 @@ of an inherited theme are listed in `InheritedIcons`, in the `[X-Piloti Accent]`
 
 ## Website
 
-A Jekyll page in `docs/`: content in `index.md`, layout in `_layouts/home.html`, style in
-`assets/site.css`, plus the UI gallery `ui.html`. `README.md` has the same sections: keep both in step.
+A Jekyll page in `docs/`: content from `README.md`, header in `index.md`, layout in `_layouts/home.html`, style in
+`assets/site.css`, plus the UI gallery `ui.html`. The Apps, Learn more and Docs sections are `README.md`'s (plugin `_plugins/readme_content.rb`): edit the README. The Install links and the download rows in the hero are not.
 Preview: `sh scripts/try.sh . website` (`npm run build` first for `/demo/`). A push to `main` deploys it.

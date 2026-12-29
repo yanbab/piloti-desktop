@@ -162,13 +162,13 @@ code { font-family: var(--mono); font-size: .88em; }
 #apps + ul img { width: 38px; height: 38px; margin-bottom: 8px; }
 #apps + ul strong { color: var(--fg); font-size: 14.5px; }
 
-/* Learn more: Adwaita mini-cards, two per row */
+/* Learn more: Adwaita mini-cards, three per row */
 .three-col {
   display: grid; gap: 12px;
   grid-template-columns: 1fr;
 }
 @media (min-width: 720px) {
-  .three-col { grid-template-columns: repeat(2, 1fr); }
+  .three-col { grid-template-columns: repeat(3, 1fr); }
 }
 .mini-card { padding: 16px 18px; }
 

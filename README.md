@@ -17,25 +17,9 @@ A Linux desktop. Built with the web. Runs on Wayland.
 
 ## Install
 
-```bash
-# APT repository (piloti-desktop, morewaita-icon-theme, adwaita-colors-icon-theme)
-curl -fsSL https://yanbab.github.io/piloti-desktop/apt/piloti.gpg | sudo tee /usr/share/keyrings/piloti-archive-keyring.gpg >/dev/null
-sudo tee /etc/apt/sources.list.d/piloti.sources <<'EOF'
-Types: deb
-URIs: https://yanbab.github.io/piloti-desktop/apt
-Suites: current
-Components: main
-Architectures: amd64
-Signed-By: /usr/share/keyrings/piloti-archive-keyring.gpg
-EOF
-sudo apt update && sudo apt install piloti-desktop morewaita-icon-theme adwaita-colors-icon-theme
-
-# Browser demo
-npm install && npm run dev
-
-# Native session (Linux + Domicile)
-domicile ./desktop.tsx
-```
+- **Live ISO**: boot it to try Piloti or install it. [Download](https://github.com/yanbab/piloti-desktop/releases/latest)
+- **Debian**: the `.deb` is on the same page; the APT repository is in [Install](./docs/ARCHITECTURE.md#install).
+- **Browser**: the [live demo](https://yanbab.github.io/piloti-desktop/demo/), or `npm install && npm run dev`.
 
 ## Apps
 
@@ -55,25 +39,20 @@ domicile ./desktop.tsx
 
 ### One engine
 
-- One Chromium for the desktop, the windows, the browser and web apps
-- One GPU pipeline instead of per-app Electron runtimes; native web APIs & extensions
+- One Chromium for the desktop, windows, browser and web apps
+- No per-app Electron runtimes
 
 ### Desktop details
 
-- One global menu at the top, also for GTK, X11, Flatpak and Electron apps
+- One global menu, even for GTK, X11, Flatpak and Electron apps
 - Animated Dock icons: Monitor shows the CPU live
-- The same tabs and shortcuts in every app; detach or merge tabs
-- Windows and folders reopen where you left them
-- Updates install at restart
+- Windows, tabs and folders reopen where you left them
 
-### Open, modern Linux standards
+### Open standards
 
-- Open and scriptable: JS/CSS plugins, `piloti` CLI, documented shell API
-- Debian base; Wayland, D-Bus, GSettings, XDG, `xwayland-satellite`
-- A browser demo that can sync a real folder of your computer (Chromium)
+- JS/CSS plugins and a `piloti` CLI
+- Debian base; Wayland, D-Bus, GSettings, XDG
 
-### Docs
+## Docs
 
-- [Architecture](./docs/ARCHITECTURE.md) — engines, windows, modules, code map
-- [API](./docs/API.md) — shell API, plugins, CLI
-- [UI elements](./docs/ui.html) — colours, controls, icons
+[Architecture](./docs/ARCHITECTURE.md) · [API](./docs/API.md) · [UI elements](./docs/ui.html)

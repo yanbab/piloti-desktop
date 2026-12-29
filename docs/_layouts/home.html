@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ page.title }}</title>
   <meta name="description" content="{{ page.description }}" />
+  <meta property="og:title" content="{{ page.title }}" />
+  <meta property="og:description" content="{{ page.tagline }}" />
+  <meta property="og:image" content="https://yanbab.github.io/piloti-desktop/assets/screenshot-light.png" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/piloti-icon.svg" />
   <script>
     try {
@@ -91,7 +95,7 @@
     <div class="wrap sections">
       {% assign parts = content | split: '<h2' %}
       {% for part in parts offset: 1 %}
-        {% if part contains 'id="apps"' %}
+        {% if part contains 'id="apps"' or part contains 'id="docs"' %}
         <section class="section-plain">
           <h2{{ part }}
         </section>
@@ -103,18 +107,6 @@
             {% for sub in subparts offset: 1 %}
             <div class="card mini-card"><h3{{ sub }}</div>
             {% endfor %}
-          </div>
-        </section>
-        {% else %}
-        {% assign heading_parts = part | split: '</h2>' %}
-        <section id="install" class="section-plain">
-          <div class="win term-win">
-            <div class="win-tb">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><polyline points="4.5 6 7 8 4.5 10"/><line x1="8.5" y1="10" x2="11.5" y2="10"/></svg>
-              <span>Install</span>
-              <span class="win-ctl" aria-hidden="true"><span>–</span><span>□</span><span class="win-close">✕</span></span>
-            </div>
-            <div class="term-body">{{ heading_parts[1] }}</div>
           </div>
         </section>
         {% endif %}
