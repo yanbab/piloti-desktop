@@ -93,6 +93,9 @@ libgtk-3-bin
 # Yaru icon theme (Ubuntu's), from Debian.
 yaru-theme-icon
 cups
+# Driverless printing and scanning (IPP Everywhere, eSCL) over the network and USB (ipp-usb).
+# Not cups-browsed: it listens for remote printers and had a remote code execution flaw in 2024.
+ipp-usb sane-airscan sane-utils
 
 # Qt (the list is installed without recommends, so every Qt piece is named):
 # qt6-wayland: Wayland platform plugin (without it any Qt 6 app cannot start in the session);
