@@ -134,6 +134,43 @@ def unmark_offline():
     return 0
 
 
+# The splash's messages, in the system language (this runs before any session, so no
+# gettext catalogue): the same wording as src/core/locales/{fr,es}.json.
+SPLASH_TEXT = {
+    "fr": {
+        "installing": "Installation des mises à jour. N’éteignez pas l’ordinateur.",
+        "restarting": "Redémarrage…",
+        "failed": "Les mises à jour n’ont pas pu être installées. Redémarrage…",
+    },
+    "es": {
+        "installing": "Instalando actualizaciones. No apague el equipo.",
+        "restarting": "Reiniciando…",
+        "failed": "No se pudieron instalar las actualizaciones. Reiniciando…",
+    },
+    "en": {
+        "installing": "Installing updates. Do not turn off the computer.",
+        "restarting": "Restarting…",
+        "failed": "Updates could not be installed. Restarting…",
+    },
+}
+
+
+def splash_text(key):
+    """`key` in the language of /etc/default/locale (or /etc/locale.conf), English by default."""
+    lang = ""
+    for path in ("/etc/default/locale", "/etc/locale.conf"):
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("LANG="):
+                        lang = line.split("=", 1)[1].strip().strip("\"'")
+        except OSError:
+            continue
+        if lang:
+            break
+    return SPLASH_TEXT.get(lang[:2].lower(), SPLASH_TEXT["en"])[key]
+
+
 def plymouth(*args):
     """Best effort: there may be no splash (no `splash` on the command line)."""
     try:
@@ -154,7 +191,7 @@ def offline_run():
     if prepared:
         plymouth("change-mode", "--updates")
         plymouth("system-update", "--progress=0")
-        plymouth("display-message", "--text=Installing updates. Do not turn off the computer.")
+        plymouth("display-message", "--text=" + splash_text("installing"))
         runner = Runner(on_status=offline_progress)
         code = runner.run(["/usr/bin/dpkg", "--configure", "-a", "--force-confdef", "--force-confold"], False)
         if not code:
@@ -166,7 +203,7 @@ def offline_run():
         except OSError:
             pass
         plymouth("system-update", "--progress=100")
-        plymouth("display-message", "--text=Restarting…" if not code else "--text=Updates could not be installed. Restarting…")
+        plymouth("display-message", "--text=" + splash_text("restarting" if not code else "failed"))
     sys.stdout.flush()
     subprocess.run(["/usr/bin/systemctl", "reboot"], env=ENV)
     return 1 if code else 0

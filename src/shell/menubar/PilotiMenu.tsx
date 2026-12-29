@@ -83,9 +83,6 @@ export function PilotiMenu({ model }: { model: "mac" | "pc" }) {
           {_("App Market…")}
         </MenubarItem>
         <MenubarSeparator />
-        <MenubarItem onClick={(e) => handlePowerMenuClick("suspend", e)}>
-          {altHeld ? _("Suspend") : _("Suspend…")}
-        </MenubarItem>
         <MenubarItem onClick={(e) => handlePowerMenuClick("restart", e)}>
           {altHeld ? _("Restart") : _("Restart…")}
         </MenubarItem>

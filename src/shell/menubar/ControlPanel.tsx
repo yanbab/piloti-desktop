@@ -1,4 +1,5 @@
 import * as React from "react";
+import { warnIfFailed } from "@/core/files/host-result";
 import { usePiloti } from "@/platform/shared/piloti";
 import { setWiredActive, type NetworkState } from "@/platform/shared/system-commands";
 import { refreshNetworkState, useNetworkState } from "@/ui/hooks/use-network-state";
@@ -219,7 +220,6 @@ function WiredPill({
           void setActive(network.wired.filter((d) => (connected ? d.connected : d.available)), !connected)
         }
         onToggleExpand={onToggle}
-        className="col-span-2"
       >
         <CableIcon aria-hidden className="size-4.5 shrink-0" />
         <span className="truncate text-ui-body font-medium">{_("Wired")}</span>
@@ -282,10 +282,24 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
       ),
     [portalRequests]
   );
-  const { systemServices } = useCapabilities();
+  const { systemServices, compositor } = useCapabilities();
   const settings = useDesktopSettings(["bluetoothEnabled", "brightness", "connectedWifi", "doNotDisturb", "muted", "nightLight", "notificationsEnabled", "powerMode", "soundOverAmplification", "volume", "wifiEnabled"]);
   const resolvedTheme = useSettingsSelector((v) => v.resolvedTheme);
   const updateSettings = useUpdateSettings();
+  // The demo simulates it; a real desktop says whether the compositor can tint the screens.
+  const piloti = usePiloti();
+  const [nightLightAvailable, setNightLightAvailable] = React.useState(!compositor);
+  React.useEffect(() => {
+    if (!compositor) return;
+    let live = true;
+    void warnIfFailed(piloti.displays.setColorTemperature(settings.nightLight ? 4200 : 6500), "night light unavailable").then(
+      (ok) => live && setNightLightAvailable(ok),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one probe; the current state is only what it sets
+  }, [compositor, piloti]);
   const {
     liveWifiNetworks,
     wifiPresent,
@@ -786,7 +800,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
         </button>
 
         {/* Night Light Pill */}
-        <button
+        {nightLightAvailable && <button
           type="button"
           aria-pressed={settings.nightLight}
           onClick={() => {
@@ -808,7 +822,7 @@ export const ControlPanel = React.memo(function ControlPanel({ open = true }: { 
           <span className="truncate text-ui-body font-medium">
             {_("Night Light")}
           </span>
-        </button>
+        </button>}
 
         {/* Power Saver Pill */}
         <button
