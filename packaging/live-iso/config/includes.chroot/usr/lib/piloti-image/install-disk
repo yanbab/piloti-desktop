@@ -20,7 +20,10 @@ set -euo pipefail
 # On the live system, run in installer.slice (low CPU and disk weight, capped page cache) so the
 # desktop stays usable during the copy.
 if [ -z "${PILOTI_IN_SLICE:-}" ] && [ -f /etc/systemd/system/installer.slice ] && command -v systemd-run >/dev/null 2>&1; then
-  PILOTI_IN_SLICE=1 exec systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer "$0" "$@"
+  # Nice 19 and the lowest best-effort disk priority on top of the slice weights: the weights only
+  # act under contention, the priorities also decide who is served first in each queue.
+  PILOTI_IN_SLICE=1 exec systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer \
+    nice -n 19 ionice -c2 -n7 "$0" "$@"
 fi
 
 DISK="" YES=0 JSON=0 DRY=0 CONFIG_STDIN=0

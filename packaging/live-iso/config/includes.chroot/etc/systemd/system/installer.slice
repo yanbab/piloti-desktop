@@ -7,11 +7,11 @@
 Description=Piloti installer
 
 [Slice]
-# Under contention the desktop gets 5x the installer's CPU; idle CPU still goes to
+# Under contention the desktop gets 20x the installer's CPU; idle CPU still goes to
 # the install, so on a quiet desktop it is not slower.
-CPUWeight=20
+CPUWeight=5
 # Same for disk reads and writes (needs the BFQ scheduler or io.cost to apply).
-IOWeight=20
+IOWeight=5
 # The page cache that the copy fills is charged here: past this, the kernel
 # reclaims the installer's own cache first instead of the desktop's pages
 # (the shell's code is on the slow live medium). Throttles, never kills.

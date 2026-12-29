@@ -1664,5 +1664,6 @@
   "Skip the login screen when the computer starts.": "Omitir la pantalla de inicio de sesión al arrancar el equipo.",
   "The automatic login could not be changed.": "No se pudo cambiar el inicio de sesión automático.",
   "Shared Folders": "Carpetas compartidas",
-  "Chinese (Simplified)": "Chino (simplificado)"
+  "Chinese (Simplified)": "Chino (simplificado)",
+  "Maybe later": "Quizás más tarde"
 }

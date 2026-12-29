@@ -2,6 +2,8 @@ import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import { listInstallDisks, startInstall, type RunningInstall } from "@/platform/shared/system-commands";
 import { runGreeterPowerAction } from "@/platform/shared/greeter";
+import { useWindowActions } from "@/ui/context/WindowsContext";
+import { WindowIdContext } from "@/ui/hooks/use-window-title";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import { firstBootRequest, type FirstBootForm } from "@/core/install/first-boot";
@@ -74,6 +76,8 @@ export function InstallerApp() {
   const [outcome, setOutcome] = React.useState<InstallEvent | null>(null);
   const startedAt = React.useRef(0);
   const running = React.useRef<RunningInstall | null>(null);
+  const { closeWindow } = useWindowActions();
+  const windowId = React.useContext(WindowIdContext);
   useLocaleTick();
 
   useWindowTitle(_("Install Piloti"));
@@ -154,7 +158,7 @@ export function InstallerApp() {
     <AssistantWindow>
       <AssistantCard flat>
         {step === "language" && (
-          <LanguagePage form={form} onPick={pickLanguage} onNext={() => setStep("keyboard")} title={_("Install Piloti")} />
+          <LanguagePage form={form} onPick={pickLanguage} onNext={() => setStep("keyboard")} title={_("Install Piloti")} onCancel={windowId ? () => closeWindow(windowId) : undefined} />
         )}
 
         {step === "keyboard" && (

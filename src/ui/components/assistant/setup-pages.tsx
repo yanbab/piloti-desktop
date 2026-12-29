@@ -111,7 +111,8 @@ export function LanguagePage({
   onPick,
   onNext,
   title,
-}: { form: FirstBootForm; onPick: (id: string) => void; onNext: () => void; title?: string }) {
+  onCancel,
+}: { form: FirstBootForm; onPick: (id: string) => void; onNext: () => void; title?: string; onCancel?: () => void }) {
   useLocaleTick();
   return (
     <>
@@ -129,7 +130,11 @@ export function LanguagePage({
         </AssistantChoices>
       </AssistantBody>
       <AssistantFooter>
-        <span />
+        {onCancel ? (
+          <Button variant="secondary" onClick={onCancel}>{_("Maybe later")}</Button>
+        ) : (
+          <span />
+        )}
         <Button onClick={onNext}>{_("Continue")}</Button>
       </AssistantFooter>
     </>

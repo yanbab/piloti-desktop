@@ -146,7 +146,7 @@ It refuses the disk Piloti runs from, a mounted or read-only disk, and anything 
 Then it copies the live squashfs with `rsync`, writes `fstab` by UUID, empties `machine-id`,
 runs `installed-cleanup.sh` (live autologin, live ssh and live-boot out, greetd **without**
 `initial_session`), installs the boot loader (below) and leaves
-`/var/lib/piloti/first-boot`. It runs in `installer.slice` (low CPU and disk weight) so the live
+`/var/lib/piloti/first-boot`. It runs in `installer.slice` (low CPU and disk weight, nice 19, lowest I/O priority) so the live
 desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
 
 With `--config-stdin` (what the app passes) `install-disk` emits `{"step":"config"}` once the disk is
