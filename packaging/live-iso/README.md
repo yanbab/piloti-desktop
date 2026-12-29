@@ -154,6 +154,8 @@ bootable and reads one JSON line from stdin (the first-boot request: locale, key
 host name, account). It applies it in the new system's chroot with `firstboot --apply` and the
 marker is gone, so the first start goes straight to the login screen. No line (the app was closed) or
 a refused one: the marker stays and the first-boot assistant asks, as before. The app writes the
+"Log in automatically" (ticked by default, also in Settings ▸ Users) is greetd's `[initial_session]`,
+written by `/usr/libexec/piloti-desktop/set-autologin` (also run by `firstboot`). The app writes the
 keyboard to the live system too (`set-keyboard` through `sudo -n`, then `pkexec`).
 
 ### Boot loader, UKI and firmware updates

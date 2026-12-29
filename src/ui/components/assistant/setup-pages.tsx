@@ -54,6 +54,7 @@ export const initialSetupForm = (): FirstBootForm => ({
   passwordAgain: "",
   hostname: "piloti",
   admin: true,
+  autologin: true,
 });
 
 /** Re-renders when the language changes: the words follow a picked language at once. */
@@ -354,6 +355,10 @@ export function AccountPage({
           <label className="flex items-center gap-2 text-ui-body">
             <input type="checkbox" checked={form.admin} onChange={(e) => set({ admin: e.target.checked })} />
             {_("This account is an administrator")}
+          </label>
+          <label className="flex items-center gap-2 text-ui-body">
+            <input type="checkbox" checked={form.autologin} onChange={(e) => set({ autologin: e.target.checked })} />
+            {_("Log in automatically")}
           </label>
           {problem ? <p role="alert" className="text-ui-small text-red-500">{problem}</p> : null}
         </AssistantBody>

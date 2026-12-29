@@ -3,12 +3,13 @@ import {
   checkHostname, checkPassword, checkUsername, firstBootErrors, firstBootRequest,
   needsFirstBoot, suggestHostname, suggestUsername, type FirstBootForm,
 } from "@/core/install/first-boot";
+import { readAutologin } from "@/core/install/autologin";
 import { formatDiskSize, parseDisks, parseInstallEvent, planPartitions } from "@/core/install/disks";
 
 const form: FirstBootForm = {
   language: "fr", keyboardLayout: "fr", keyboardVariant: "", timezone: "Europe/Paris",
   fullName: "Éloïse Dupont", username: "eloise", password: "s3cret", passwordAgain: "s3cret",
-  hostname: "eloise-pc", admin: true,
+  hostname: "eloise-pc", admin: true, autologin: true,
 };
 
 describe("first boot fields", () => {
@@ -44,6 +45,7 @@ describe("first boot fields", () => {
     const request = firstBootRequest(form);
     expect(request.locale).toBe("fr_FR.UTF-8");
     expect(request.full_name).toBe("Éloïse Dupont");
+    expect(request.autologin).toBe(true);
     expect(request).not.toHaveProperty("passwordAgain");
   });
   test("the assistant shows only without an account", () => {
@@ -109,5 +111,36 @@ describe("first boot Wi-Fi", () => {
     expect(checkWifiPassword("longenough")).toBe(true);
     expect(checkWifiPassword("g".repeat(64))).toBe(false);
     expect(checkWifiPassword("f".repeat(64))).toBe(true);
+  });
+});
+
+describe("automatic login", () => {
+  const toml = '[terminal]\nvt = 1\n\n[default_session]\ncommand = "/usr/bin/piloti-greeter"\nuser = "_greetd"\n';
+  test("reads the initial session only", () => {
+    expect(readAutologin(toml)).toBeNull();
+    expect(readAutologin(`${toml}\n[initial_session]\ncommand = "/usr/bin/piloti-session"\nuser = "eloise"\n`)).toBe("eloise");
+  });
+  test("set-autologin replaces or removes the initial session and keeps the rest", () => {
+    const fs = require("node:fs");
+    const os = require("node:os");
+    const path = require("node:path");
+    const { spawnSync } = require("node:child_process");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-al-"));
+    const file = path.join(dir, "config.toml");
+    fs.writeFileSync(file, toml);
+    const script = path.resolve(import.meta.dir, "../../rootfs/usr/libexec/piloti-desktop/set-autologin");
+    const run = (arg: string) =>
+      spawnSync("python3", ["-I", script, arg], { env: { ...process.env, PILOTI_GREETD_CONFIG: file } }).status;
+    expect(run("eloise")).toBe(0);
+    expect(readAutologin(fs.readFileSync(file, "utf8"))).toBe("eloise");
+    expect(run("bob")).toBe(0);
+    const bob = fs.readFileSync(file, "utf8");
+    expect(readAutologin(bob)).toBe("bob");
+    expect(bob.match(/\[initial_session\]/g)).toHaveLength(1);
+    expect(bob.startsWith(toml.trimEnd())).toBe(true);
+    expect(run("-")).toBe(0);
+    expect(fs.readFileSync(file, "utf8")).toBe(toml);
+    expect(run('x"; rm')).toBe(2);
+    fs.rmSync(dir, { recursive: true });
   });
 });

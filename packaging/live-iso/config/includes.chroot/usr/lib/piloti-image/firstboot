@@ -5,7 +5,7 @@ Started by piloti-firstboot.socket (root, one process per connection, the socket
 standard input and output) while /var/lib/piloti/first-boot exists. Reads ONE JSON line:
 
   {"locale","keyboard_layout","keyboard_variant","timezone","hostname","full_name",
-   "username","password","admin"}
+   "username","password","admin","autologin"}
 
 validates every field itself (the greeter that sent it is not trusted), makes the account
 and the machine's settings, deletes the marker (so nothing can be asked again) and answers
@@ -75,6 +75,7 @@ def validate(req):
         "username": text("username", 31),
         "password": text("password", 256),
         "admin": bool(req.get("admin")),
+        "autologin": bool(req.get("autologin")),
     }
     if out["locale"] not in LOCALES:
         raise Refused("invalid", "locale")
@@ -134,6 +135,11 @@ def apply_machine(f, live=True):
     run("setupcon", "--save-only", check=False)
 
 
+def set_autologin(f):
+    """greetd's [initial_session] for the new account (the helper Settings uses too)."""
+    run("/usr/libexec/piloti-desktop/set-autologin", f["username"] if f["autologin"] else "-", check=False)
+
+
 def create_account(f):
     groups = [g for g in GROUPS + (["sudo"] if f["admin"] else []) if run("getent", "group", g, check=False).returncode == 0]
     cmd = ["useradd", "-m", "-s", "/bin/bash", "-c", f["full_name"]]
@@ -157,6 +163,7 @@ def apply_main():
         create_account(fields)
         try:
             apply_machine(fields, live=False)
+            set_autologin(fields)
         except Exception:
             run("userdel", "-r", fields["username"], check=False)
             raise
@@ -187,6 +194,7 @@ def main():
         create_account(fields)
         try:
             apply_machine(fields)
+            set_autologin(fields)
         except Exception:
             run("userdel", "-r", fields["username"], check=False)
             raise

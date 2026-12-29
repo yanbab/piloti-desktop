@@ -1997,5 +1997,8 @@
   "Secured": "Protegida",
   "Setting up your account…": "Configurando su cuenta…",
   "Installing Piloti in the background…": "Instalando Piloti en segundo plano…",
-  "Restart the computer and remove the installation disk.": "Reinicie el equipo y retire el medio de instalación."
+  "Restart the computer and remove the installation disk.": "Reinicie el equipo y retire el medio de instalación.",
+  "Log in automatically": "Inicio de sesión automático",
+  "Skip the login screen when the computer starts.": "Omitir la pantalla de inicio de sesión al arrancar el equipo.",
+  "The automatic login could not be changed.": "No se pudo cambiar el inicio de sesión automático."
 }

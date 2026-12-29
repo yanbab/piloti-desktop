@@ -160,6 +160,16 @@ export function showKeyboardLayout(piloti: Piloti, layout: string, variant = "")
   ]);
 }
 
+/** Turns the automatic login on for `userName`, or off with `null`; false when it was not written. */
+export async function setAutologin(piloti: Host, userName: string | null): Promise<boolean> {
+  const helper = ["/usr/libexec/piloti-desktop/set-autologin", userName ?? "-"];
+  for (const elevate of [["sudo", "-n"], ["pkexec"]]) {
+    const res = await piloti.processes.run([...elevate, ...helper]);
+    if (res.match({ Ok: (ran) => ran.code === 0, Err: () => false })) return true;
+  }
+  return false;
+}
+
 /**
  * Writes the system keyboard. `sudo -n` first (the live session's user has it
  * without a password, and no polkit agent runs there), then `pkexec`, which

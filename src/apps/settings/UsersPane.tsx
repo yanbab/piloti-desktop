@@ -19,6 +19,7 @@ import { FilePathDialog } from "@/ui/components/ui/file-path-dialog";
 import { pictureUrl, UserAvatar } from "@/ui/components/ui/user-avatar";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
+  setAutologin,
   createUserAccount,
   listUserAccounts,
   setUserPassword,
@@ -26,6 +27,9 @@ import {
   type AccountResult,
   type UserAccount,
 } from "@/platform/shared/system-commands";
+import { hostFiles } from "@/core/files/host-files";
+import { GREETD_CONFIG, readAutologin } from "@/core/install/autologin";
+import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { _ } from "@/core/util/i18n";
 
@@ -75,15 +79,25 @@ export function UsersPane() {
   const [userName, setUserName] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [administrator, setAdministrator] = React.useState(false);
+  const { systemServices } = useCapabilities();
+  // greetd's automatic login: `undefined` where there is no greetd (not offered), `null` for nobody.
+  const [autologin, setAutologinUser] = React.useState<string | null | undefined>();
+
+  const readAutologinUser = React.useCallback(async () => {
+    if (!systemServices) return setAutologinUser(undefined);
+    const read = await hostFiles(piloti).readText(GREETD_CONFIG).catch(() => null);
+    setAutologinUser(read ? read.match({ Ok: (text) => readAutologin(text), Err: () => undefined }) : undefined);
+  }, [piloti, systemServices]);
 
   const reload = React.useCallback(async () => {
+    void readAutologinUser();
     const found = await listUserAccounts(piloti, VFS_HOME.slice(VFS_HOME.lastIndexOf("/") + 1));
     setUsers(found);
     const read = await Promise.all(
       (found ?? []).map(async (user) => [user.path, pictureUrl(await piloti.vfs.read(user.iconFile).catch(() => null))] as const),
     );
     setPictures(Object.fromEntries(read.filter((entry): entry is [string, string] => Boolean(entry[1]))));
-  }, [piloti]);
+  }, [piloti, readAutologinUser]);
   React.useEffect(() => void reload(), [reload]);
   React.useEffect(() => () => Object.values(pictures).forEach((url) => URL.revokeObjectURL(url)), [pictures]);
 
@@ -142,6 +156,30 @@ export function UsersPane() {
                   </Button>
                 </GroupedFormRowControl>
               </GroupedFormRow>
+              {autologin !== undefined && (
+                <GroupedFormRow>
+                  <GroupedFormRowLabel>
+                    <GroupedFormRowTitle>{_("Log in automatically")}</GroupedFormRowTitle>
+                    <GroupedFormRowDescription>{_("Skip the login screen when the computer starts.")}</GroupedFormRowDescription>
+                  </GroupedFormRowLabel>
+                  <GroupedFormRowControl>
+                    <Switch
+                      aria-label={_("Log in automatically")}
+                      checked={autologin === user.userName}
+                      disabled={busy}
+                      onCheckedChange={async (on) => {
+                        setBusy(true);
+                        setError("");
+                        if (!(await setAutologin(piloti, on ? user.userName : null))) {
+                          setError(_("The automatic login could not be changed."));
+                        }
+                        await readAutologinUser();
+                        setBusy(false);
+                      }}
+                    />
+                  </GroupedFormRowControl>
+                </GroupedFormRow>
+              )}
               {passwordFor === user.path && (
                 <>
                   <Field title={_("New password")} value={password} onChange={setPassword} secret />

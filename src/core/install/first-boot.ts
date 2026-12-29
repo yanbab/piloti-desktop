@@ -77,6 +77,8 @@ export interface FirstBootForm {
   passwordAgain: string;
   hostname: string;
   admin: boolean;
+  /** greetd signs this account in at boot. */
+  autologin: boolean;
 }
 
 export function languageOf(id: string): FirstBootLanguage {
@@ -109,6 +111,7 @@ export interface FirstBootRequest {
   username: string;
   password: string;
   admin: boolean;
+  autologin: boolean;
 }
 
 export function firstBootRequest(form: FirstBootForm): FirstBootRequest {
@@ -122,6 +125,7 @@ export function firstBootRequest(form: FirstBootForm): FirstBootRequest {
     username: form.username,
     password: form.password,
     admin: form.admin,
+    autologin: form.autologin,
   };
 }
 

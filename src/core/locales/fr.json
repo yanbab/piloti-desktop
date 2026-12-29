@@ -1999,5 +1999,8 @@
   "Secured": "Protégé",
   "Setting up your account…": "Configuration de votre compte…",
   "Installing Piloti in the background…": "Installation de Piloti en arrière-plan…",
-  "Restart the computer and remove the installation disk.": "Redémarrez l’ordinateur et retirez le support d’installation."
+  "Restart the computer and remove the installation disk.": "Redémarrez l’ordinateur et retirez le support d’installation.",
+  "Log in automatically": "Connexion automatique",
+  "Skip the login screen when the computer starts.": "Passer l’écran de connexion au démarrage de l’ordinateur.",
+  "The automatic login could not be changed.": "La connexion automatique n’a pas pu être modifiée."
 }
