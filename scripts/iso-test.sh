@@ -155,7 +155,7 @@ snapshot_scenario() { # <mode>
   local mode=$1
   echo "  snapshot: make a restore point, add the marker, write the boot menu"
   { echo "$MOUNT_DISK"; echo "$MARKER_ON"; cat <<EOF
-PILOTI_SNAP_ROOT=/mnt/t bash $SNAP create root --kind pre-update
+PILOTI_SNAP_ROOT=/mnt/t bash $SNAP create root --kind manual
 chroot /mnt/t update-grub >/tmp/update-grub.log 2>&1 || { cat /tmp/update-grub.log; echo "  FAIL: update-grub"; exit 1; }
 grep -q "piloti-snapshot-1" /mnt/t/boot/grub/grub.cfg || { echo "  FAIL: no snapshot entry in grub.cfg"; grep -n "submenu\|menuentry" /mnt/t/boot/grub/grub.cfg | head -20; exit 1; }
 chroot /mnt/t grub-reboot "piloti-snapshots>piloti-snapshot-1"

@@ -75,6 +75,8 @@ do_create() {
   case $kind in pre-update|timeline|manual|pre-rollback) ;; *) die "unknown kind $kind" ;; esac
   need_root
   usable "$scope" || quiet_exit
+  # While the system is being installed (apt runs in the new system's chroot) there is nothing to go back to.
+  if [ "$kind" = pre-update ] && [ -e "${SNAP_ROOT}/var/lib/piloti/first-boot" ]; then quiet_exit; fi
   local src snaps now id last
   src=$(src_of "$scope"); snaps=$(snaps_of "$scope"); now=$(date +%s)
   last=$(ids "$scope" | head -n1 || true)
