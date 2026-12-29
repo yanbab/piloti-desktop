@@ -7,6 +7,7 @@
 #   piloti-snapshot mark ok|failed        the newest "pending" pre-update snapshot
 #   piloti-snapshot rollback N            make root snapshot N the system, at the next boot
 #   piloti-snapshot status [--json]       free space, counts
+#   piloti-snapshot current               N when the system booted from root snapshot N
 #
 # Layout (written by install-disk): subvolume @ is /, @home is /home, @snapshots is /.snapshots and
 # @home-snapshots is /home/.snapshots. A snapshot N is <snapshots>/N/snapshot plus <snapshots>/N/info
@@ -30,7 +31,7 @@ die() { echo "piloti-snapshot: $*" >&2; exit 1; }
 quiet_exit() { exit 0; }
 is_btrfs() { [ "$(findmnt -no FSTYPE -T "$1" 2>/dev/null || true)" = btrfs ]; }
 
-[ $# -ge 1 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 cmd=$1; shift
 
 need_root() { [ "$(id -u)" = 0 ] || die "must run as root"; }
@@ -58,6 +59,10 @@ delete_snap() { # scope id
   local d; d="$(snaps_of "$1")/$2"
   btrfs subvolume delete -c "$d/snapshot" >/dev/null 2>&1 || true
   rm -rf "$d"
+}
+regen_grub() { # the boot menu lists the root snapshots: rewrite it (not in tests)
+  [ -z "$SNAP_ROOT" ] && command -v update-grub >/dev/null 2>&1 || return 0
+  update-grub >/dev/null 2>&1 || true
 }
 json_str() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; printf '"%s"' "$s"; }
 
@@ -101,6 +106,7 @@ do_create() {
     echo "gen=$(gen_of "$src")"
     echo "desc=${desc//$'\n'/ }"
   } >"$snaps/$id/info"
+  [ "$scope" = root ] && regen_grub
   echo "$id"
 }
 
@@ -167,7 +173,7 @@ do_prune() {
   local scope=${1:-}; need_root
   if [ -z "$scope" ]; then do_prune root; do_prune home; return 0; fi
   usable "$scope" || quiet_exit
-  if [ "$scope" = root ]; then prune_root "$(snaps_of root)"; else prune_home "$(snaps_of home)"; fi
+  if [ "$scope" = root ]; then prune_root "$(snaps_of root)"; regen_grub; else prune_home "$(snaps_of home)"; fi
 }
 
 do_mark() {
@@ -176,9 +182,15 @@ do_mark() {
   local snaps id; snaps=$(snaps_of root)
   for id in $(ids root); do
     if [ "$(info_get "$snaps/$id" kind)" = pre-update ] && [ "$(info_get "$snaps/$id" status)" = pending ]; then
-      info_set "$snaps/$id" status "$st"; break
+      info_set "$snaps/$id" status "$st"; regen_grub; break
     fi
   done
+}
+
+do_current() { # the root snapshot the system booted from, or nothing (normal boot)
+  local src; src=$(findmnt -no SOURCE "$(src_of root)" 2>/dev/null || true)
+  [[ $src =~ \[/?@snapshots/([0-9]+)/snapshot\] ]] && echo "${BASH_REMATCH[1]}"
+  return 0
 }
 
 do_rollback() {
@@ -199,6 +211,15 @@ do_rollback() {
   sv_id=$(btrfs subvolume list "$top" | awk '$NF=="@"{print $2}')
   [ -n "$sv_id" ] || die "cannot find the new @"
   btrfs subvolume set-default "$sv_id" "$top"
+  # The boot menu of the new system must list the snapshots as they are now.
+  if [ -z "$SNAP_ROOT" ] && command -v update-grub >/dev/null 2>&1; then
+    local nr; nr=$(mktemp -d /run/piloti-new.XXXXXX)
+    if mount -o subvol=@ "$dev" "$nr" && mount -o subvol=@snapshots "$dev" "$nr/.snapshots"; then
+      for b in dev proc sys run; do mount --bind "/$b" "$nr/$b"; done
+      chroot "$nr" update-grub >/dev/null 2>&1 || true
+    fi
+    umount -R "$nr" 2>/dev/null || true; rmdir "$nr" 2>/dev/null || true
+  fi
   echo "State $n is the system at the next boot (the previous one is kept as state $m). Restart the computer."
 }
 
@@ -219,5 +240,6 @@ case $cmd in
   mark) do_mark "$@" ;;
   rollback) do_rollback "$@" ;;
   status) do_status "$@" ;;
+  current) do_current ;;
   *) die "unknown command $cmd" ;;
 esac

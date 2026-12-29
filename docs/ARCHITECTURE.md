@@ -319,6 +319,11 @@ always holds the matching kernel), `@home`, `@snapshots` (`/.snapshots`), `@home
   /home 12 hourly, 7 daily, 4 weekly, 3 monthly, then the oldest go when free space falls under
   15 % or 10 GiB, and no new one under 5 %. `rollback N` keeps the current `@` as a "before return"
   snapshot, clones N as the new `@` and makes it the default; `/home` is never rolled back with it.
+- Boot menu: `/etc/grub.d/42_piloti_snapshots` adds the submenu "Piloti: previous states" (the ten newest
+  root snapshots, each with its own kernel and `rootflags=subvol=@snapshots/N/snapshot`); `piloti-snapshot`
+  runs `update-grub` after changing the list. Booted from one, `piloti-snapshot current` says which, and
+  `rollback N` makes it permanent. **Untested on a machine**: GRUB reading `@snapshots` (the entries reset
+  `btrfs_relative_path`), `rollback` in the VM, and the ESP stub's prefix on a default subvolume.
 - `tests/functional/piloti-snapshot.test.ts` runs it on a loop-mounted Btrfs image (root only, else skipped).
 
 ## Themes

@@ -1,0 +1,50 @@
+#!/bin/sh
+# GRUB submenu "Piloti: previous states": one entry per system restore point (the newest ten),
+# booting the snapshot with its own kernel (the kernels are in /boot inside @, so they match).
+# Written by piloti-snapshot's apt hook run (update-grub). Does nothing off Btrfs, or with no snapshot.
+set -eu
+SNAPS=${PILOTI_SNAPSHOTS_DIR:-/.snapshots}
+[ -d "$SNAPS" ] || exit 0
+[ "$(findmnt -no FSTYPE / 2>/dev/null || true)" = btrfs ] || exit 0
+uuid=$(findmnt -no UUID / 2>/dev/null || true)
+[ -n "$uuid" ] || exit 0
+cmdline="${GRUB_CMDLINE_LINUX:-} ${GRUB_CMDLINE_LINUX_DEFAULT:-}"
+
+entries=""
+count=0
+for id in $(find "$SNAPS" -mindepth 1 -maxdepth 1 -type d -regex '.*/[0-9]+' -printf '%f\n' | sort -rn); do
+  d=$SNAPS/$id
+  [ -d "$d/snapshot/boot" ] || continue
+  kind=$(sed -n 's/^kind=//p' "$d/info" 2>/dev/null | head -n1)
+  status=$(sed -n 's/^status=//p' "$d/info" 2>/dev/null | head -n1)
+  [ "$kind" = pre-update ] || [ "$kind" = pre-rollback ] || [ "$kind" = manual ] || continue
+  [ "$status" = failed ] && label_extra=" (update failed)" || label_extra=""
+  # The newest kernel of that snapshot.
+  k=$(ls -1 "$d/snapshot/boot"/vmlinuz-* 2>/dev/null | sort -V | tail -n1 || true)
+  [ -n "$k" ] || continue
+  v=${k##*/vmlinuz-}
+  [ -e "$d/snapshot/boot/initrd.img-$v" ] || continue
+  t=$(sed -n 's/^time=//p' "$d/info" 2>/dev/null | head -n1)
+  when=$(date -d "@${t:-0}" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "#$id")
+  case $kind in
+    pre-update) what="before an update" ;;
+    pre-rollback) what="before a return" ;;
+    *) what="saved state" ;;
+  esac
+  entries="$entries
+  menuentry 'Piloti, $what, $when$label_extra' --class piloti --id piloti-snapshot-$id {
+    insmod part_gpt
+    insmod btrfs
+    search --no-floppy --fs-uuid --set=root $uuid
+    set btrfs_relative_path=\"no\"
+    linux /@snapshots/$id/snapshot/boot/vmlinuz-$v root=UUID=$uuid rootflags=subvol=@snapshots/$id/snapshot rw $cmdline
+    initrd /@snapshots/$id/snapshot/boot/initrd.img-$v
+  }"
+  count=$((count + 1))
+  [ "$count" -lt 10 ] || break
+done
+[ "$count" -gt 0 ] || exit 0
+cat <<MENU
+submenu 'Piloti: previous states' --id piloti-snapshots {$entries
+}
+MENU
