@@ -155,6 +155,16 @@ start_session() {
     *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--disable-features=OptimizationGuideOnDeviceModel,OptimizationGuideModelExecution" ;;
   esac
 
+  # Live session: the profile is in RAM (overlay). Chromium's component updater would fill it with
+  # ~500 MB at boot (speech models, crx cache). Measured on the 0.36 ISO. Installed systems keep it
+  # (it also carries certificate revocation lists).
+  if [ -d /run/live/overlay ]; then
+    case " ${DOMICILE_ENGINE_ARGS:-} " in
+      *" --disable-component-update "*) ;;
+      *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--disable-component-update" ;;
+    esac
+  fi
+
   # VMware SVGA3D (vmwgfx) is blocklisted by Chromium and blocked by its GPU sandbox.
   if grep -ql '^DRIVER=vmwgfx$' /sys/class/drm/card*/device/uevent 2>/dev/null; then
     for flag in --ignore-gpu-blocklist --disable-gpu-sandbox; do

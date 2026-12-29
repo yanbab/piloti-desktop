@@ -28,6 +28,18 @@ if [ ! -d "/home/$user/.local/share/flatpak" ] && [ -d /etc/skel/.local/share/fl
   chown -R "$user:$user" "/home/$user/.local/share/flatpak"
 fi
 
+# The live system's root is a RAM overlay: apt's background update (package lists, then the
+# upgradeable packages downloaded by 10piloti-periodic) would fill it with hundreds of MB
+# of RAM within minutes of booting. Written at boot into the overlay only, so the installed
+# system (copied from the squashfs) keeps its updates.
+cat > /etc/apt/apt.conf.d/99piloti-live-no-periodic <<'CONF'
+APT::Periodic::Update-Package-Lists "0";
+APT::Periodic::Download-Upgradeable-Packages "0";
+APT::Periodic::Unattended-Upgrade "0";
+APT::Periodic::AutocleanInterval "0";
+CONF
+systemctl mask --runtime apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+
 # greetd runs initial_session once, at the first start: that is the autologin.
 # Log Out ends the session and greetd falls back to default_session, Piloti's
 # own login screen (piloti-greeter).
