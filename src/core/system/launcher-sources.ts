@@ -1,7 +1,7 @@
 /** What the launcher searches besides apps and folders; Settings ▸ Menubar switches each off. */
 export const LAUNCHER_SOURCES = [
   { id: "settings", label: "Settings panels" },
-  { id: "recent-files", label: "Recent files" },
+  { id: "recent-files", label: "Recent Files" },
   { id: "files", label: "Files in your home folder" },
   { id: "actions", label: "Actions" },
   { id: "pages", label: "Bookmarks and history" },

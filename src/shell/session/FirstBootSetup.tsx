@@ -140,7 +140,7 @@ export function FirstBootSetup({ onCreated }: FirstBootSetupProps) {
               {networks.length === 0 ? (
                 <AssistantNote>{wifiBusy ? _("Looking for networks…") : _("No network found.")}</AssistantNote>
               ) : (
-                <AssistantChoices label={_("Wi-Fi networks")}>
+                <AssistantChoices label={_("Wi-Fi Networks")}>
                   {networks.map((n) => (
                     <AssistantChoice
                       key={n.ssid}

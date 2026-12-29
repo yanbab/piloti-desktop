@@ -132,7 +132,7 @@ export function launcherActions(input: LauncherActionsInput, host: LauncherHost)
       "appearance-dark",
       () => host.updateSettings({ nightLight: !settings.nightLight }),
     ),
-    byKeywords("terminal", "New Terminal", "shell console", "terminal", () => host.launchApp("terminal", { forceNew: true })),
+    byKeywords("terminal", "New terminal", "shell console", "terminal", () => host.launchApp("terminal", { forceNew: true })),
     byKeywords("clipboard", "Clipboard History", "copy paste copied", "clipboard", () => host.openClipboardHistory()),
     byKeywords("logs", "Open Logs", "journal boot errors", "file", () => host.launchApp("logs")),
     ...(focused

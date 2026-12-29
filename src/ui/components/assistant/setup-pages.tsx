@@ -236,9 +236,9 @@ export function TimezonePage({
 
   return (
     <>
-      <AssistantHero icon={<ClockIcon />} title={_("Time zone")} subtitle={_("Where are you?")} />
+      <AssistantHero icon={<ClockIcon />} title={_("Time Zone")} subtitle={_("Where are you?")} />
       <AssistantBody>
-        <select className={selectClass} aria-label={_("Time zone")} value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
+        <select className={selectClass} aria-label={_("Time Zone")} value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
           {zoneGroups.map(([area, list]) =>
             area ? (
               <optgroup key={area} label={area}>

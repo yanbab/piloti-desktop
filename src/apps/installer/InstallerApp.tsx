@@ -40,7 +40,7 @@ const BLOCKED_TEXT: Record<NonNullable<InstallDisk["blocked"]>, () => string> = 
   "too-small": () => _("Too small (8 GB needed)"),
   "live-medium": () => _("Piloti is running from this disk"),
   "in-use": () => _("In use"),
-  "read-only": () => _("Read-only"),
+  "read-only": () => _("Read-Only"),
 };
 
 /** "About 3 minutes remaining", from the time spent and the share done. */
@@ -268,7 +268,7 @@ export function InstallerApp() {
                   setStep("disk");
                 }}
               >
-                {_("Try again")}
+                {_("Try Again")}
               </Button>
             </AssistantFooter>
           </>

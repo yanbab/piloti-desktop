@@ -420,7 +420,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Open Location…", shortcut: "Ctrl+L", actionId: "browser:focus-address", separatorAfter: true },
         { label: "Duplicate Tab", actionId: "browser:duplicate-tab" },
         { label: "Close Tab", shortcut: "Ctrl+W", actionId: "browser:close-tab" },
-        { label: "Close Window", actionId: "window:close" },
+        { label: "Close window", actionId: "window:close" },
         { label: "Reopen Closed Tab", shortcut: "Ctrl+Shift+T", actionId: "browser:reopen-tab", separatorAfter: true },
         { label: "Find…", shortcut: "Ctrl+F", actionId: "browser:find", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },

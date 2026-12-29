@@ -69,7 +69,7 @@ export function BookmarksPage({ host }: { host: BrowserPagesHost }) {
               subtitle={siteOf(bookmark.url)}
               onOpen={() => host.go(bookmark.url)}
               actions={
-                <Button variant="ghost" size="icon-sm" aria-label={_("Remove bookmark")} onClick={() => host.removeBookmark(bookmark.url)}>
+                <Button variant="ghost" size="icon-sm" aria-label={_("Remove Bookmark")} onClick={() => host.removeBookmark(bookmark.url)}>
                   <XIcon />
                 </Button>
               }

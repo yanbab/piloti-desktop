@@ -5,7 +5,7 @@ import { StackedBar, StackedBarLegend, type StackedBarTone } from "@/ui/componen
 
 const CATEGORIES: Record<StorageCategory, { label: string; tone: StackedBarTone; note: string }> = {
   documents: { label: "Documents", tone: "red", note: "Your home folder" },
-  packages: { label: "System packages", tone: "orange", note: "Programs installed with apt" },
+  packages: { label: "System Packages", tone: "orange", note: "Programs installed with apt" },
   flatpak: { label: "Flatpak", tone: "yellow", note: "Flatpak apps and runtimes" },
   appData: { label: "App data", tone: "green", note: "Data of Flatpak apps" },
   var: { label: "System data", tone: "teal", note: "Logs, package cache and databases in /var" },

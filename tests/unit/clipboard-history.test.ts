@@ -73,8 +73,8 @@ describe("clipboard history", () => {
   });
 
   test("the shortcut is listed in Settings", () => {
-    expect(GLOBAL_SHORTCUTS.flatMap((g) => g.items).find(([label]) => label === "Clipboard history")).toEqual([
-      "Clipboard history",
+    expect(GLOBAL_SHORTCUTS.flatMap((g) => g.items).find(([label]) => label === "Clipboard History")).toEqual([
+      "Clipboard History",
       "Meta+Shift+V",
     ]);
   });

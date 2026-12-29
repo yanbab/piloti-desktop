@@ -301,7 +301,7 @@ export function SharingPane() {
           <GroupedFormRow>
             <GroupedFormRowLabel>
               <GroupedFormRowTitle>
-                {_("Local hostname")}
+                {_("Local Hostname")}
               </GroupedFormRowTitle>
               <GroupedFormRowDescription>
                 {_(
