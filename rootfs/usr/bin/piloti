@@ -148,6 +148,13 @@ start_session() {
     esac
   fi
 
+  # Chromium's local AI model service (on_device_model) is of no use to the shell and
+  # costs memory and a download; the apps loaded in it never ask for it.
+  case " ${DOMICILE_ENGINE_ARGS:-} " in
+    *" --disable-features"*) ;;
+    *) export DOMICILE_ENGINE_ARGS="${DOMICILE_ENGINE_ARGS:+${DOMICILE_ENGINE_ARGS} }--disable-features=OptimizationGuideOnDeviceModel,OptimizationGuideModelExecution" ;;
+  esac
+
   # VMware SVGA3D (vmwgfx) is blocklisted by Chromium and blocked by its GPU sandbox.
   if grep -ql '^DRIVER=vmwgfx$' /sys/class/drm/card*/device/uevent 2>/dev/null; then
     for flag in --ignore-gpu-blocklist --disable-gpu-sandbox; do
