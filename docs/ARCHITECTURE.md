@@ -324,6 +324,13 @@ always holds the matching kernel), `@home`, `@snapshots` (`/.snapshots`), `@home
   runs `update-grub` after changing the list. Booted from one, `piloti-snapshot current` says which, and
   `rollback N` makes it permanent. **Untested on a machine**: GRUB reading `@snapshots` (the entries reset
   `btrfs_relative_path`), `rollback` in the VM, and the ESP stub's prefix on a default subvolume.
+- Files: "Previous Versions…" (context menu, single item under `/home`) opens `VersionsDialog`: versions come
+  from `core/versions/snapshot-versions.ts` (read-only paths in `/home/.snapshots/N/snapshot`, no root; the
+  menu item exists only when snapshots do). "Restore a Copy" copies next to the original as
+  "name (version of date).ext"; "Replace Current" trashes the original (undoable) and copies the old one in.
+  Settings ▸ System Protection (`ProtectionPane`) lists the root restore points and runs
+  `piloti-snapshot create|rollback` through `sudo -n` then `pkexec` (policy `org.piloti.desktop.snapshot`).
+  Neither shows in the web demo (no snapshots there): simulating them is not done.
 - `tests/functional/piloti-snapshot.test.ts` runs it on a loop-mounted Btrfs image (root only, else skipped).
 
 ## Themes

@@ -1,4 +1,4 @@
-import { AccessibilityIcon, ClockIcon } from "lucide-react";
+import { AccessibilityIcon, ClockIcon, HistoryIcon } from "lucide-react";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
@@ -48,6 +48,7 @@ type SettingsPaneId =
   | "dock"
   | "topbar"
   | "datetime"
+  | "protection"
   | "displays"
   | "sound"
   | "notifications"
@@ -141,6 +142,13 @@ const PANES: {
     icon: <ClockIcon />,
   },
   {
+    id: "protection",
+    section: 2,
+    label: "System Protection",
+    subtitle: "Restore points & previous versions",
+    icon: <HistoryIcon />,
+  },
+  {
     id: "extensions",
     section: 2,
     label: "Extensions",
@@ -201,6 +209,7 @@ const PANES: {
 // Each pane is a chunk of its own: only the one shown is loaded.
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
+const ProtectionPane = React.lazy(() => import("./ProtectionPane").then((m) => ({ default: m.ProtectionPane })));
 const DateTimePane = React.lazy(() => import("./DateTimePane").then((m) => ({ default: m.DateTimePane })));
 const DefaultAppsPane = React.lazy(() => import("./DefaultAppsPane").then((m) => ({ default: m.DefaultAppsPane })));
 const PrintersPane = React.lazy(() => import("./PrintersPane").then((m) => ({ default: m.PrintersPane })));
@@ -367,6 +376,7 @@ export function SettingsApp({
             {activePane === "dock" && <DockPane />}
             {activePane === "topbar" && <TopBarPane />}
             {activePane === "datetime" && <DateTimePane />}
+            {activePane === "protection" && <ProtectionPane />}
             {activePane === "displays" && <DisplaysPane />}
             {activePane === "keyboard" && <KeyboardPane />}
             {activePane === "sound" && <SoundPane />}

@@ -11,11 +11,17 @@ import { inAppScope } from "@/core/apps/app-scope";
 import { getEngine } from "@/core/ports/engine";
 import { baseName } from "@/core/ports/vfs";
 import { MIN_CONTENT_QUERY, walkSearch, type FileHit } from "@/core/files/file-search";
+import {
+  parseProtectionStatus,
+  parseRestorePoints,
+  type ProtectionStatus,
+  type RestorePoint,
+} from "@/core/versions/restore-points";
 import { parseX11WindowMenuProps, type X11WindowMenuInfo } from "@/core/xdg/xdg-x11-window-menu";
 import type { Piloti } from "@/platform/shared/piloti";
 
 export { launchDesktopCommand, runText } from "@/platform/native/exec";
-import { commandExists, discardOutput, launchDesktopCommand, x11Environment } from "@/platform/native/exec";
+import { commandExists, discardOutput, launchDesktopCommand, runText, x11Environment } from "@/platform/native/exec";
 import { getCachedXwaylandDisplay } from "@/platform/native/xwayland";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
@@ -169,6 +175,30 @@ export async function setAutologin(piloti: Host, userName: string | null): Promi
   }
   return false;
 }
+
+const SNAPSHOT_TOOL = "/usr/libexec/piloti-desktop/piloti-snapshot";
+
+/** The system restore points (Btrfs), newest first; none where the system has no snapshots. */
+export async function readRestorePoints(piloti: Host): Promise<RestorePoint[]> {
+  return parseRestorePoints(await runText(piloti, [SNAPSHOT_TOOL, "list", "root", "--json"]));
+}
+
+export async function readProtectionStatus(piloti: Host): Promise<ProtectionStatus> {
+  return parseProtectionStatus(await runText(piloti, [SNAPSHOT_TOOL, "status", "--json"]));
+}
+
+/** Runs one `piloti-snapshot` verb as root: `sudo -n` (live session), then `pkexec`. */
+async function snapshotAsRoot(piloti: Host, args: readonly string[]): Promise<boolean> {
+  for (const elevate of [["sudo", "-n"], ["pkexec"]]) {
+    const res = await piloti.processes.run([...elevate, SNAPSHOT_TOOL, ...args]);
+    if (res.match({ Ok: (ran) => ran.code === 0, Err: () => false })) return true;
+  }
+  return false;
+}
+
+export const createRestorePoint = (piloti: Host) => snapshotAsRoot(piloti, ["create", "root", "--kind", "manual", "--desc", "Saved by hand"]);
+/** Makes restore point `id` the system at the next start. */
+export const restoreSystemState = (piloti: Host, id: number) => snapshotAsRoot(piloti, ["rollback", String(id)]);
 
 /**
  * Writes the system keyboard. `sudo -n` first (the live session's user has it
