@@ -126,6 +126,12 @@ custom_packages() {
   [ -f "$here/custom/packages.list" ] && sed 's/#.*//; /^[[:space:]]*$/d' "$here/custom/packages.list" || true
 }
 
+# kmscon is not in Debian 13 (trixie): it is installed from trixie-backports, pinned
+# so that only kmscon and libtsm come from there. sid has it in main.
+kmscon_pin() {
+  printf 'Package: kmscon libtsm*\nPin: release n=trixie-backports\nPin-Priority: 990\n'
+}
+
 # --- --check: does it install on this suite? -----------------------------------
 if [ "$MODE" = check ]; then
   need debootstrap gnupg curl zstd
@@ -137,6 +143,10 @@ if [ "$MODE" = check ]; then
   log "Bootstrapping a minimal $DISTRIBUTION"
   debootstrap --variant=minbase --include=ca-certificates,gnupg "$DISTRIBUTION" "$work/root" "$MIRROR"
   sed -i 's/[[:space:]]main$/ main contrib non-free-firmware/' "$work/root/etc/apt/sources.list"
+  if [ "$DISTRIBUTION" = trixie ]; then   # kmscon comes from trixie-backports (see kmscon_pin)
+    echo "deb $MIRROR trixie-backports main" > "$work/root/etc/apt/sources.list.d/backports.list"
+    kmscon_pin > "$work/root/etc/apt/preferences.d/piloti-kmscon.pref"
+  fi
   curl -fsSL "$DOMICILE_KEY" | gpg --dearmor > "$work/root/etc/apt/trusted.gpg.d/domicile.gpg"
   echo "deb $DOMICILE_APT $DOMICILE_SUITE main" > "$work/root/etc/apt/sources.list.d/domicile.list"
   cp "$work/debs/"*.deb "$work/root/tmp/"
@@ -187,6 +197,12 @@ cp "$build/config/archives/domicile.key.chroot" "$build/config/archives/domicile
 echo "deb $DOMICILE_APT $DOMICILE_SUITE main" > "$build/config/archives/domicile.list.chroot"
 cp "$build/config/archives/domicile.list.chroot" "$build/config/archives/domicile.list.binary"
 
+# trixie: kmscon from trixie-backports (the live-build suite switch below adds the source).
+if [ "$DISTRIBUTION" = trixie ]; then
+  kmscon_pin > "$build/config/archives/piloti-kmscon.pref.chroot"
+  cp "$build/config/archives/piloti-kmscon.pref.chroot" "$build/config/archives/piloti-kmscon.pref.binary"
+fi
+
 # The .deb files: piloti-desktop, then yours (packaging/live-iso/custom/debs).
 fetch_piloti_deb "$build/config/packages.chroot"
 find "$here/custom/debs" -name '*.deb' -exec cp {} "$build/config/packages.chroot/" \;
@@ -208,7 +224,8 @@ lb_args=(
   --bootappend-live "boot=live components quiet splash loglevel=0 vt.global_cursor_default=0 consoleblank=0 systemd.show_status=true rd.systemd.show_status=true systemd.log_level=emerg rd.udev.log_level=0 udev.log_level=0 fsck.mode=skip zswap.enabled=0 plymouth.ignore-serial-consoles locales=$LOCALE keyboard-layouts=$KB_LAYOUT keyboard-variants=$KB_VARIANT timezone=$TIMEZONE hostname=$HOSTNAME"
 )
 # sid has no security or updates suites.
-[ "$DISTRIBUTION" = sid ] && lb_args+=(--security false --updates false --backports false)
+if [ "$DISTRIBUTION" = sid ]; then lb_args+=(--security false --updates false --backports false)
+else lb_args+=(--backports true); fi
 
 # Smaller squashfs: 1 MiB blocks with xz (live-build adds the x86 BCJ filter itself).
 # Passed through the environment; ignored by live-build versions that do not read it.

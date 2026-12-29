@@ -35,6 +35,7 @@ Needs Docker, or Debian 13 / sid with root. About 15 GB of free disk.
 
 ```sh
 debian/iso/build-image.sh --docker --check          # quick: do the packages install?
+# kmscon (VT console) is not in trixie: the build installs it from trixie-backports (pinned); --check does too.
 debian/iso/build-image.sh --docker                  # the ISO, in debian/iso/output/
 debian/iso/build-image.sh --docker --distribution sid --installer live
 ```
