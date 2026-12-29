@@ -147,5 +147,11 @@ export function AssistantNote({ tone = "info", children }: { tone?: "info" | "da
 
 /** The window's page: the card fills it. */
 export function AssistantWindow({ children }: { children: React.ReactNode }) {
-  return <div className="h-full w-full overflow-hidden bg-ui-group">{children}</div>;
+  // The window has no title bar of its own: the top strip moves it (data-window-drag-region).
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-ui-group">
+      <div data-window-drag-region="" aria-hidden className="absolute inset-x-0 top-0 z-10 h-10" />
+      {children}
+    </div>
+  );
 }
