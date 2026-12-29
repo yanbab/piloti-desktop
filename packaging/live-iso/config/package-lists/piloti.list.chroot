@@ -71,10 +71,7 @@ dosfstools
 e2fsprogs
 rsync
 
-# Ejects the live medium at the end of the install (finished.conf).
-# eject # FIXME : Crash after install
 squashfs-tools
-os-prober
 xdg-user-dirs
 sudo
 
@@ -196,7 +193,6 @@ command-not-found
 bash-completion
 git
 wget
-man-db
 openssh-client
 
 # Security: firewall (ufw: incoming dropped, see hooks/live/0135) and AppArmor profiles.

@@ -404,7 +404,7 @@ of an inherited theme are listed in `InheritedIcons`, in the `[X-Piloti Accent]`
 | Browser | `shell/windows/{WebViewSurface,BrowserTabsSurface,BrowserTabBar}.tsx`, `ui/context/windows/use-browser-tabs.ts`; a tab is a Domicile browser window |
 | Plugins' windows | `core/windows/{window-presentation,floating-window}.ts`, `shell/windows/PresentationOverlay.tsx` |
 | Settings | `ui/context/SettingsContext.tsx`, `core/config/piloti-settings-ini.ts`, `apps/settings/` |
-| Clock, date | `shell/menubar/{ClockMenu,CalendarMonth}.tsx`, `core/system/{clock,calendar,time-zones}.ts`, `platform/native/date-time.ts` |
+| Clock, date | `shell/menubar/CalendarMonth.tsx`, `core/system/{clock,calendar,time-zones}.ts`, `platform/native/date-time.ts` |
 | Clipboard history, on-screen keyboard | `shell/clipboard/`, `core/clipboard/`; `shell/osk/`, `core/osk/` |
 
 ## Checking in the demo

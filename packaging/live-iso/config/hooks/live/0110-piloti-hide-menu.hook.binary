@@ -15,6 +15,7 @@ TIMEOUT=2
 
 # Rewrites a kernel command line: drops the silent options, adds $1 (a string).
 # Used as: awk -v extra="..." -f <this file's awk program>.
+# Keep this list in step with usr/lib/piloti-image/quiet-cmdline.
 strip_awk='
 function debugline(line,    n, i, out, drop) {
   n = split(line, f, /[ \t]+/)
