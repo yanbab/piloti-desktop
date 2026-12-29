@@ -2,6 +2,36 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.37.0 — 2026-12-29
+
+Changes since v0.36.0.
+
+- `a3f789c0` iso-test: UEFI boots the CD first by bootindex once the disk has its own boot entry
+- `3ba50073` Installer: the window can be moved by its top strip
+- `a62bf206` piloti-snapshot: no restore point while the system is being installed; iso-test makes a manual one
+- `01d77a41` Live session: no Chromium component updates into the RAM overlay
+- `0367a58c` Live image: no background apt update or download into the RAM overlay
+- `b951e323` iso-test: boot a previous state from the GRUB menu and go back to it; GRUB snapshot entries work in a chroot
+- `b393cdb1` Shell launcher: switch off Chromium's local AI model service
+- `7fd45263` Settings: System Protection pane (restore points, go back to an earlier state), polkit policy
+- `ae988358` Files: Previous Versions of a file or folder under /home from the Btrfs snapshots
+- `df2c9190` GRUB submenu of previous system states, rollback regenerates the menu, piloti-snapshot current
+- `b5c9b474` piloti-snapshot: system restore points (apt hook), hourly /home points, retention and rollback on Btrfs
+- `b2798ec6` Installer: Btrfs only (subvolumes, GRUB on BIOS and UEFI), drop ext4, systemd-boot and UKI; 20 GB minimum
+- `98dd4bf0` Installer: Maybe later in German and Chinese
+- `197ff3f9` Installer: Maybe later button on the first page; install-disk runs at nice 19 and lowest I/O priority, lighter slice weights
+- `3c6150b9` postinst: remove the old quiet system.conf.d file that had ShowStatus=no
+- `1f0e94d8` Audit cleanup: dead code, one quiet kernel line, redundant boot settings, unused image packages
+- `72c1bb02` Boot: drop ShowStatus=no so Esc in Plymouth shows the text log again
+- `c454387f` Ellipsis only where the action opens a window
+- `d395ce7b` Add German and Simplified Chinese; one entry for "X" and "X…"; Réglages everywhere in French
+- `8511b61e` Merge 14 translation keys that differed only by case
+- `01f416ed` Move locales to locales/, drop 299 dead translation keys, test that none stay dead
+- `44c01171` Automatic login also for GDM (gdm3 daemon.conf, gdm custom.conf), kept in step with greetd
+- `4e80401f` Automatic login: ticked by default in the installer and the first-boot assistant, switch in Settings > Users
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.36.0 — 2026-12-29
 
 Changes since v0.35.3.
