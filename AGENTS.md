@@ -73,8 +73,8 @@ After changing:
 - **Performance:** throttle or debounce drags, colour pickers and sliders so VFS
   writes, `.desktop` scans and subprocesses don't run at frame rate. Check
   re-renders in Console ▸ Infos ▸ Performance.
-- **Text:** wrap in `_()` (`core/util/i18n.ts`) and update `src/core/locales/fr.json`
-  and `es.json`.
+- **Text:** wrap in `_()` (`core/util/i18n.ts`) and update `locales/fr.json`
+  and `es.json` (`locales/` at the root; a test fails on keys no longer in the code).
 - **Icons:** don't redraw app icons, use Papirus. Piloti's animated Lottie icons
   are only for stateful targets (folders, trash).
 

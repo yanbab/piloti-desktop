@@ -14,8 +14,8 @@ export type LocalePreference = "default" | SupportedLocale;
 // module carries only the one in use (`ensureLocale` before the first drawing).
 const DICTIONARIES: Partial<Record<SupportedLocale, Record<string, string>>> = { en: {} };
 const LOADERS: Record<Exclude<SupportedLocale, "en">, () => Promise<{ default: Record<string, string> }>> = {
-  fr: () => import("@/core/locales/fr.json"),
-  es: () => import("@/core/locales/es.json"),
+  fr: () => import("../../../locales/fr.json"),
+  es: () => import("../../../locales/es.json"),
 };
 const loading = new Map<SupportedLocale, Promise<void>>();
 
@@ -239,7 +239,7 @@ function formatTemplate(
 
 /**
  * Translates an English-indexed string key using the active locale JSON
- * (falling back to the English key when `en.json` is empty) and formats
+ * (falling back to the English key with no English file) and formats
  * positional `%s` / `%d` placeholders.
  */
 export function _(key: string, ...args: (string | number)[]): string {

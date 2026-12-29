@@ -12,7 +12,7 @@ test("the launcher finds every Settings panel", () => {
 });
 
 test.each(["fr", "es"])("a panel's name and keywords are translated (%s)", (language) => {
-  const strings = JSON.parse(read(`core/locales/${language}.json`)) as Record<string, string>;
+  const strings = JSON.parse(readFileSync(new URL(`../../locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>;
   const missing = LAUNCHER_SETTINGS_PANES.flatMap((pane) => [pane.label, pane.keywords]).filter((text) => !strings[text]);
   expect(missing).toEqual([]);
 });

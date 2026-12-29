@@ -9,8 +9,8 @@ import {
 } from "@/core/util/i18n";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import es from "@/core/locales/es.json";
-import fr from "@/core/locales/fr.json";
+import es from "../../locales/es.json";
+import fr from "../../locales/fr.json";
 
 /** Literal `_("…")` keys under src/. */
 function sourceKeys(): string[] {
@@ -38,7 +38,24 @@ describe("i18n translation helper", () => {
     expect(keys.filter((key) => !(key in es))).toEqual([]);
   });
 
-  test("falls back to English key when en.json is empty and formats %s/%d", () => {
+  test("locale files hold no dead key and the same keys in fr and es", () => {
+    // Keys the tests themselves use count as alive.
+    const code = ["../../src", "."]
+      .flatMap((dir) => {
+        const root = join(import.meta.dir, dir);
+        return readdirSync(root, { recursive: true, encoding: "utf8" })
+          .filter((file) => /\.tsx?$|\.json$/.test(file))
+          .map((file) => readFileSync(join(root, file), "utf8"));
+      })
+      .join("\n");
+    const dead = Object.keys(fr).filter(
+      (key) => !code.includes(key) && !code.includes(JSON.stringify(key).slice(1, -1)),
+    );
+    expect(dead).toEqual([]);
+    expect(Object.keys(fr).sort()).toEqual(Object.keys(es).sort());
+  });
+
+  test("falls back to English key when English needs no file and formats %s/%d", () => {
     setLocale("en");
     expect(getLocale()).toBe("en");
     expect(getLocalePreference()).toBe("en");
