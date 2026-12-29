@@ -162,7 +162,7 @@ export function UsersPane() {
                       setPasswordFor(passwordFor === user.path ? undefined : user.path);
                     }}
                   >
-                    {_("Password…")}
+                    {_("Password")}
                   </Button>
                 </GroupedFormRowControl>
               </GroupedFormRow>
@@ -221,8 +221,8 @@ export function UsersPane() {
           size="sm"
           variant="ghost"
           className="size-7 p-0"
-          title={_("Add user…")}
-          aria-label={_("Add user…")}
+          title={_("Add user")}
+          aria-label={_("Add user")}
           aria-pressed={adding}
           onClick={() => setAdding(true)}
         >

@@ -325,7 +325,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Duplicate", shortcut: "Ctrl+D", actionId: "files:duplicate" },
         { label: "Select All", shortcut: "Ctrl+A", actionId: "edit:select-all", separatorAfter: true },
         { label: "Compress", actionId: "files:compress" },
-        { label: "Rename…", shortcut: "Ctrl+Enter", actionId: "files:rename" },
+        { label: "Rename", shortcut: "Ctrl+Enter", actionId: "files:rename" },
       ],
     },
     {
@@ -357,7 +357,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Save", shortcut: "Ctrl+S", actionId: "texts:save" },
         { label: "Save As…", shortcut: "Ctrl+Shift+S", actionId: "texts:save-as" },
         { label: "Discard Changes", actionId: "texts:discard", separatorAfter: true },
-        { label: "Find & Replace…", shortcut: "Ctrl+H", actionId: "texts:find-replace", separatorAfter: true },
+        { label: "Find & Replace", shortcut: "Ctrl+H", actionId: "texts:find-replace", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },
       ],
     },
@@ -397,7 +397,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
   terminal: [
     {
       title: "File",
-      items: [{ label: "Find…", shortcut: "Ctrl+Shift+H", actionId: "terminal:find" }],
+      items: [{ label: "Find", shortcut: "Ctrl+Shift+H", actionId: "terminal:find" }],
     },
   ],
   "images": [
@@ -417,12 +417,12 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
       items: [
         { label: "New Window", shortcut: "Ctrl+N", actionId: "browser:new-window" },
         { label: "New Tab", shortcut: "Ctrl+T", actionId: "browser:new-tab" },
-        { label: "Open Location…", shortcut: "Ctrl+L", actionId: "browser:focus-address", separatorAfter: true },
+        { label: "Open Location", shortcut: "Ctrl+L", actionId: "browser:focus-address", separatorAfter: true },
         { label: "Duplicate Tab", actionId: "browser:duplicate-tab" },
         { label: "Close Tab", shortcut: "Ctrl+W", actionId: "browser:close-tab" },
         { label: "Close window", actionId: "window:close" },
         { label: "Reopen Closed Tab", shortcut: "Ctrl+Shift+T", actionId: "browser:reopen-tab", separatorAfter: true },
-        { label: "Find…", shortcut: "Ctrl+F", actionId: "browser:find", separatorAfter: true },
+        { label: "Find", shortcut: "Ctrl+F", actionId: "browser:find", separatorAfter: true },
         { label: "Print…", shortcut: "Ctrl+P", actionId: "file:print" },
       ],
     },

@@ -1522,7 +1522,7 @@ export const TextsApp: React.FC<TextsAppProps> = ({
                 <DropdownMenuShortcut>Ctrl+Shift+S</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={openFindReplace}>
-                {_("Find & Replace…")}
+                {_("Find & Replace")}
                 <DropdownMenuShortcut>Ctrl+H</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSeparator />

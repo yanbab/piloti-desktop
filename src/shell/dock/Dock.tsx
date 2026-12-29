@@ -1037,7 +1037,7 @@ export const Dock = React.memo(function Dock() {
                 disabled={trashEmpty}
                 onClick={() => setConfirmEmptyTrash(true)}
               >
-                {_("Empty Trash")}
+                {_("Empty Trash…")}
               </ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem onClick={handleOpenTrash}>

@@ -569,7 +569,7 @@ export function FileItemContextMenu({
               }}
               className={itemBtnClass}
             >
-              {_("Rename…")}
+              {_("Rename")}
             </button>
 
             {/* With Rename, no separator between them. */}

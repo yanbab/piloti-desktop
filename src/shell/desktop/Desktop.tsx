@@ -256,7 +256,7 @@ function DesktopSurface() {
             {_("New Folder")}
           </ContextMenuItem>
           <ContextMenuSub>
-            <ContextMenuSubTrigger>{_("New…")}</ContextMenuSubTrigger>
+            <ContextMenuSubTrigger>{_("New")}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-44">
               <ContextMenuItem
                 onClick={() =>
@@ -315,7 +315,7 @@ function DesktopSurface() {
           <ContextMenuItem
             onClick={() => launchApp("settings", { payload: "wallpaper" })}
           >
-            {_("Change Wallpaper")}
+            {_("Change Wallpaper…")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>

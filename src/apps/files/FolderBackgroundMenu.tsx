@@ -44,7 +44,7 @@ export function FolderBackgroundMenu({
         >
           {_("New Folder")}
         </button>
-        <PointSubmenu label={_("New…")}>
+        <PointSubmenu label={_("New")}>
               <button
                 type="button"
                 role="menuitem"

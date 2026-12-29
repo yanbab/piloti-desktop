@@ -65,7 +65,7 @@ export function BrowserMoreMenu({
         {item(_("Zoom Out"), { kind: "zoom-out" })}
         {item(`${_("Reset Zoom")} (${formatBrowserZoom(zoom)})`, { kind: "zoom-reset" }, Math.abs(zoom - 1) < 0.001)}
         <DropdownMenuSeparator />
-        {compositor && item(_("Find…"), { kind: "find" })}
+        {compositor && item(_("Find"), { kind: "find" })}
         {compositor && <DropdownMenuItem onClick={onPrint}>{_("Print…")}</DropdownMenuItem>}
         {isBrowserApp && item(_("View Source"), { kind: "view-source" }, !hasUrl)}
       </DropdownMenuContent>

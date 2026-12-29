@@ -87,8 +87,8 @@ export function BrowserNewTabButton({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={_("New Tab With…")}
-          title={_("New Tab With…")}
+          aria-label={_("New Tab With")}
+          title={_("New Tab With")}
           data-window-no-drag
           className={buttonClass}
         >
