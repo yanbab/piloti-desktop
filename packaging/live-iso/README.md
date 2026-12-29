@@ -230,7 +230,7 @@ Silent boot: the kernel line (`build-image.sh`, `--bootappend-live`) has `quiet
 splash loglevel=0 consoleblank=0 vt.global_cursor_default=0 systemd.show_status=true
 fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
 (`etc/default/grub.d/20-piloti-quiet.cfg`), `kernel.printk=0` and systemd
-`ShowStatus=no` (the kernel line wins: the splash hides the messages, Esc shows
+`LogLevel=emerg` (no `ShowStatus=no`: it would silence the status lines Esc shows; the splash hides the messages, Esc shows
 them). `getty@tty1` is masked, greetd logs to the journal, and
 `piloti-greeter` and `piloti-session` send Domicile's output to the journal too
 (`journalctl -t piloti-greeter`). The ISO boot menu is hidden: Esc or Shift (GRUB),
