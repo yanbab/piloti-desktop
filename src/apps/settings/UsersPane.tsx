@@ -28,7 +28,7 @@ import {
   type UserAccount,
 } from "@/platform/shared/system-commands";
 import { hostFiles } from "@/core/files/host-files";
-import { GREETD_CONFIG, readAutologin } from "@/core/install/autologin";
+import { GDM_CONFIGS, GREETD_CONFIG, readAutologin, readGdmAutologin } from "@/core/install/autologin";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { _ } from "@/core/util/i18n";
@@ -85,8 +85,18 @@ export function UsersPane() {
 
   const readAutologinUser = React.useCallback(async () => {
     if (!systemServices) return setAutologinUser(undefined);
-    const read = await hostFiles(piloti).readText(GREETD_CONFIG).catch(() => null);
-    setAutologinUser(read ? read.match({ Ok: (text) => readAutologin(text), Err: () => undefined }) : undefined);
+    const read = async (path: string) => {
+      const result = await hostFiles(piloti).readText(path).catch(() => null);
+      return result ? result.match<string | undefined>({ Ok: (text) => text, Err: () => undefined }) : undefined;
+    };
+    // greetd or GDM: offered when either config is there, shown from whichever has a user.
+    const [greetd, ...gdm] = await Promise.all([GREETD_CONFIG, ...GDM_CONFIGS].map(read));
+    if (greetd === undefined && gdm.every((text) => text === undefined)) return setAutologinUser(undefined);
+    const user =
+      (greetd === undefined ? null : readAutologin(greetd)) ??
+      gdm.map((text) => (text === undefined ? null : readGdmAutologin(text))).find(Boolean) ??
+      null;
+    setAutologinUser(user);
   }, [piloti, systemServices]);
 
   const reload = React.useCallback(async () => {

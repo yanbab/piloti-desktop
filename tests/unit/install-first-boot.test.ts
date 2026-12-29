@@ -3,7 +3,7 @@ import {
   checkHostname, checkPassword, checkUsername, firstBootErrors, firstBootRequest,
   needsFirstBoot, suggestHostname, suggestUsername, type FirstBootForm,
 } from "@/core/install/first-boot";
-import { readAutologin } from "@/core/install/autologin";
+import { readAutologin, readGdmAutologin } from "@/core/install/autologin";
 import { formatDiskSize, parseDisks, parseInstallEvent, planPartitions } from "@/core/install/disks";
 
 const form: FirstBootForm = {
@@ -141,6 +141,33 @@ describe("automatic login", () => {
     expect(run("-")).toBe(0);
     expect(fs.readFileSync(file, "utf8")).toBe(toml);
     expect(run('x"; rm')).toBe(2);
+    fs.rmSync(dir, { recursive: true });
+  });
+  test("GDM: the keys are replaced in [daemon], comments and other sections stay", () => {
+    const fs = require("node:fs");
+    const os = require("node:os");
+    const path = require("node:path");
+    const { spawnSync } = require("node:child_process");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "piloti-gdm-"));
+    const file = path.join(dir, "daemon.conf");
+    const original = "[daemon]\n#AutomaticLoginEnable = true\n#AutomaticLogin = user1\nWaylandEnable=true\n\n[security]\n";
+    fs.writeFileSync(file, original);
+    const script = path.resolve(import.meta.dir, "../../rootfs/usr/libexec/piloti-desktop/set-autologin");
+    const run = (arg: string) =>
+      spawnSync("python3", ["-I", script, arg], { env: { ...process.env, PILOTI_GDM_CONFIG: file, PILOTI_GREETD_CONFIG: path.join(dir, "none") } }).status;
+    expect(readGdmAutologin(original)).toBeNull();
+    expect(run("eloise")).toBe(0);
+    const on = fs.readFileSync(file, "utf8");
+    expect(readGdmAutologin(on)).toBe("eloise");
+    expect(on).toContain("WaylandEnable=true");
+    expect(on).toContain("[security]");
+    expect(run("bob")).toBe(0);
+    expect(readGdmAutologin(fs.readFileSync(file, "utf8"))).toBe("bob");
+    expect(fs.readFileSync(file, "utf8").match(/AutomaticLogin=/g)).toHaveLength(1);
+    expect(run("-")).toBe(0);
+    const off = fs.readFileSync(file, "utf8");
+    expect(readGdmAutologin(off)).toBeNull();
+    expect(off).toContain("#AutomaticLoginEnable = true");
     fs.rmSync(dir, { recursive: true });
   });
 });

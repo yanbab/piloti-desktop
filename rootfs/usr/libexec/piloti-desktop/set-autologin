@@ -1,9 +1,13 @@
 #!/usr/bin/python3 -I
 """set-autologin USER | set-autologin -
 
-Turns the automatic login on for USER (a real account, UID 1000 and up), or off with "-": the
-[initial_session] table of greetd's config (/etc/greetd/config.toml) is replaced or removed and
-the rest is kept. greetd runs it once per boot; Log Out then shows the login screen.
+Turns the automatic login on for USER (a real account, UID 1000 and up), or off with "-", in the
+config of every display manager that is installed, so a later switch keeps it:
+  greetd: the [initial_session] table of /etc/greetd/config.toml (it runs once per boot; Log Out
+          then shows the login screen);
+  GDM:    AutomaticLoginEnable and AutomaticLogin in [daemon] of /etc/gdm3/daemon.conf (Debian)
+          or /etc/gdm/custom.conf.
+The rest of each file is kept.
 Settings runs this with pkexec (or sudo -n on the live system); the first-boot helper runs it too.
 """
 import os
@@ -12,7 +16,13 @@ import re
 import sys
 
 # pkexec and sudo clear the environment: only the tests set these.
-CONFIG = os.environ.get("PILOTI_GREETD_CONFIG", "/etc/greetd/config.toml")
+GREETD = os.environ.get("PILOTI_GREETD_CONFIG", "/etc/greetd/config.toml")
+if "PILOTI_GDM_CONFIG" in os.environ:
+    GDM = [os.environ["PILOTI_GDM_CONFIG"]]
+elif "PILOTI_GREETD_CONFIG" in os.environ:
+    GDM = []
+else:
+    GDM = ["/etc/gdm3/daemon.conf", "/etc/gdm/custom.conf"]
 SESSION = "/usr/bin/piloti-session"
 NAME = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 
@@ -29,18 +39,38 @@ def main(argv):
     if user != "-":
         if not NAME.match(user):
             fail(f"invalid user name: {user}")
-        if "PILOTI_GREETD_CONFIG" not in os.environ:
+        if "PILOTI_GREETD_CONFIG" not in os.environ and "PILOTI_GDM_CONFIG" not in os.environ:
             try:
                 uid = pwd.getpwnam(user).pw_uid
             except KeyError:
                 fail(f"no such user: {user}")
             if not 1000 <= uid < 60000:
                 fail(f"not a regular account: {user}")
+    done = [edit(path, user, greetd) for path, greetd in [(GREETD, True)] + [(p, False) for p in GDM]]
+    if not any(done):
+        fail("no display manager configuration to change", 3)
+
+
+def write(path, body):
+    tmp = path + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(body + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def edit(path, user, greetd):
+    """Changes one file; False when it does not exist."""
     try:
-        with open(CONFIG, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             text = f.read()
     except FileNotFoundError:
-        fail("this system does not use greetd", 3)
+        return False
+    write(path, edit_greetd(text, user) if greetd else edit_gdm(text, user))
+    return True
+
+
+def edit_greetd(text, user):
     kept, skipping = [], False
     for line in text.split("\n"):
         stripped = line.strip()
@@ -51,11 +81,30 @@ def main(argv):
     body = "\n".join(kept).rstrip("\n")
     if user != "-":
         body += f'\n\n[initial_session]\ncommand = "{SESSION}"\nuser = "{user}"'
-    tmp = CONFIG + ".new"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(body + "\n")
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, CONFIG)
+    return body
+
+
+def edit_gdm(text, user):
+    """[daemon] without its AutomaticLogin* keys (comments stay), then the two lines when on."""
+    keys = re.compile(r"^\s*AutomaticLogin(Enable)?\s*=", re.I)
+    lines, section, at = [], "", None
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            section = stripped.lower()
+            if section == "[daemon]":
+                at = len(lines) + 1
+        if section == "[daemon]" and keys.match(line):
+            continue
+        lines.append(line)
+    if user != "-":
+        new = ["AutomaticLoginEnable=True", f"AutomaticLogin={user}"]
+        if at is None:
+            lines = lines[:-1] if lines and lines[-1] == "" else lines
+            lines += ["", "[daemon]"] + new
+        else:
+            lines[at:at] = new
+    return "\n".join(lines).rstrip("\n")
 
 
 main(sys.argv[1:])
