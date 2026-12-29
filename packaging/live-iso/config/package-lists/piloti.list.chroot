@@ -192,6 +192,9 @@ wget
 man-db
 openssh-client
 
+# Security: default-deny incoming firewall (etc/nftables.conf) and AppArmor profiles.
+nftables apparmor apparmor-utils apparmor-profiles
+
 # Services
 openssh-server
 #apache2

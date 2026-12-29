@@ -186,6 +186,13 @@ Test it with `scripts/iso-test.sh <iso>` (QEMU, BIOS and UEFI, see `scripts/READ
 `install-disk` end to end, the first boot of an installed disk and the Wi-Fi page (the greeter runs
 `nmcli` as `_greetd`: if NetworkManager's polkit refuses, the page shows the error and can be skipped).
 
+## Firewall and AppArmor
+
+`/etc/nftables.conf` (table `inet piloti`) drops incoming traffic except replies, ping, DHCP, ssh (22) and
+mDNS (5353); outgoing is free. `0135-piloti-firewall.hook.chroot` enables `nftables` and `apparmor`
+(Debian's kernel loads AppArmor by default once the package is there). Untested on a machine: check
+`sudo nft list ruleset` and `aa-status`, and that `piloti.local` and ssh still answer.
+
 ## Boot splash
 
 The image boots with Plymouth, on the installed system too (the theme comes from
