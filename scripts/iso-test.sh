@@ -53,7 +53,14 @@ start_vm() {
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$PORT-:22" -device virtio-net-pci,netdev=n0
     -device virtio-vga -serial "file:$work/serial-$with_iso.log"
     -monitor "unix:$work/monitor.sock,server,nowait")
-  [ "$with_iso" = 1 ] && args+=(-cdrom "$ISO" -boot d)
+  if [ "$with_iso" = 1 ]; then
+    if [ "$mode" = uefi ]; then
+      # Once the disk is installed, its own boot entry (NVRAM) would win over -boot d: the CD goes first by bootindex.
+      args+=(-drive "file=$ISO,media=cdrom,if=none,id=cd0,readonly=on" -device ide-cd,drive=cd0,bootindex=0)
+    else
+      args+=(-cdrom "$ISO" -boot d)
+    fi
+  fi
   if [ "$mode" = uefi ]; then
     args+=(-drive "if=pflash,format=raw,readonly=on,file=$(ovmf_code)" -drive "if=pflash,format=raw,file=$work/OVMF_VARS.fd")
   fi
