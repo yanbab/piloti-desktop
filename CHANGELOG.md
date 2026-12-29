@@ -2,6 +2,52 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.36.0 — 2026-12-29
+
+Changes since v0.35.3.
+
+- `9b9d0100` Installer: language first, install in the background while the account is asked
+- `5cad4b88` Control panel: normal Ethernet pill, Night Light only when available; menu: no Suspend; Plymouth update messages localized
+- `52908afe` ISO: kmscon on all VTs (autovt@ -> kmsconvt@)
+- `8133b3ab` ISO: install kmscon (trixie-backports on trixie, main on sid)
+- `c854aa31` Image: driverless printing and scanning (ipp-usb, sane-airscan)
+- `cabb4445` Image: systemd-resolved with DoT, random Wi-Fi MAC, fstrim timer, zswap off
+- `4299f6d0` Image: ufw instead of a hand-written nftables ruleset
+- `6b2db1a2` Image: default-deny nftables firewall and AppArmor
+- `1a0db43b` ISO: systemd-boot-efi only (full package's postinst fails in the chroot), loader copied without bootctl
+- `bc3fcf2e` ISO: systemd-boot + one UKI per kernel on UEFI, fwupd in the image
+- `b2544aee` Monitor live icon: curve in the CPU widget's style (accent, thin line, light fill)
+- `f87f3bcc` Live icon: cleared when the app has no window, full-width curve under a lighter value
+- `2699a501` Folders: show macOS .localized folders under their translated name (#132)
+- `ff8c0da9` Monitor live icon: dimmer value, smaller % sign
+- `1dfba798` Live Dock icons: apps.setIcon, Monitor shows the CPU in its Dock icon
+- `0606976a` vm-create: minimal .vmx (virtualHW 20, no USB/sound/slots)
+- `f169c102` vm-create: config block at top (2 CPU, 2 GB, 20 GB), SATA disk, no sound, no fixed PCI slots
+- `5afd1c27` vm-create: explicit PCI slots, e1000e NIC, no EHCI (Fusion 'no PCIe slot for Ethernet0')
+- `c8481798` vm-setup.sh: package config at the top; add vm-create.sh to make the VMware VM from an ISO
+- `f70b0b3e` Add vm-setup.sh: set up the VMware test VM after an ISO install
+- `3caacaf8` iso-test: print the first-boot screen as a small PNG in the log, lower the blank-screen threshold
+- `19519b80` install-disk: cleanup returns 0 (its last test failed the whole install after GRUB)
+- `228d726b` install-disk: the copy loop's last test no longer fails the pipeline; rsync status checked on its own
+- `b46e80cf` Terminal: img and cat picture are built in where programs exist (Linux)
+- `c8df351c` Terminal: inline the icon font and show icons in the built-in ls
+- `0587c1a5` Build image: a manual run builds the .deb of this commit (the release's .deb lacked piloti-installer)
+- `6a72191a` Install: Wi-Fi page at first boot, QEMU install test (BIOS and UEFI) and its CI step
+- `75ecf853` Terminal Screen: grab cursor only while pressing, bar items fade, click leaves the mode
+- `42cfd4fb` Install: Piloti installer app (Mac-style, Adwaita), Calamares removed, first-boot account from the greeter
+- `88b29aa9` Install: first-boot setup assistant, firstboot service, install-disk engine, disk and field checks
+- `a86418d8` Folders: the window shows once sidebar and toolbar are drawn, not after the folder is read
+- `af737694` Plan: simplified Debian install ISO and first-boot piloti-login setup
+- `11e67901` Terminal: sixel pictures (img, cat) and Nerd Font icons in ls
+- `7fcfd3ca` Demo: sync the browser files with a real folder (File System Access API)
+- `8c515b3b` Piloti shell (demo): commands are editable scripts in /usr/bin
+- `185c876f` Terminal Screen: pull the menu bar down for a screen above the desktop
+- `020830d8` App Market: search in the sidebar, Discover like AppFinder, cards everywhere
+- `f949f741` fix: main builds again after the papercuts merge
+- `dedc2af5` fix: papercuts 0.39.2
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.35.3 — 2026-12-20
 
 Changes since v0.35.2.
