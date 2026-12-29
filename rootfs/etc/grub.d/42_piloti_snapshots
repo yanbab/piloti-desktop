@@ -5,8 +5,14 @@
 set -eu
 SNAPS=${PILOTI_SNAPSHOTS_DIR:-/.snapshots}
 [ -d "$SNAPS" ] || exit 0
-[ "$(findmnt -no FSTYPE / 2>/dev/null || true)" = btrfs ] || exit 0
-uuid=$(findmnt -no UUID / 2>/dev/null || true)
+# grub-mkconfig gives the grub-probe it found (it also works in a chroot, where findmnt does not).
+if [ -n "${grub_probe:-}" ]; then
+  [ "$("$grub_probe" --target=fs / 2>/dev/null || true)" = btrfs ] || exit 0
+  uuid=$("$grub_probe" --target=fs_uuid / 2>/dev/null || true)
+else
+  [ "$(findmnt -no FSTYPE / 2>/dev/null || true)" = btrfs ] || exit 0
+  uuid=$(findmnt -no UUID / 2>/dev/null || true)
+fi
 [ -n "$uuid" ] || exit 0
 cmdline="${GRUB_CMDLINE_LINUX:-} ${GRUB_CMDLINE_LINUX_DEFAULT:-}"
 

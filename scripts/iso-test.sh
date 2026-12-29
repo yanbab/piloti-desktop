@@ -39,7 +39,7 @@ OUT=$(cd "$OUT" && pwd)
 ACCEL=tcg; [ -w /dev/kvm ] && ACCEL=kvm
 CPU=max; [ "$ACCEL" = kvm ] && CPU=host
 SSH=(sshpass -p live ssh -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR user@127.0.0.1)
-FAILED=0
+FAILED=0 SNAP_FAIL=0
 QEMU_PID=""
 
 ovmf_code() { for f in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/qemu/OVMF.fd; do [ -f "$f" ] && { echo "$f"; return; }; done; return 1; }
@@ -100,7 +100,6 @@ btrfs subvolume get-default /mnt/t | grep -q "path @\$" || fail "@ is not the de
 grep -E "[[:space:]]/[[:space:]]" /mnt/t/etc/fstab | grep -q "subvol=" && fail "fstab: / has a subvol= option"
 [ -e /mnt/t/etc/piloti/uki ] && fail "UKI marker on the installed system"
 ls /mnt/t/boot/vmlinuz-* >/dev/null 2>&1 || fail "no kernel in /boot of @"
-grep -q "rootflags=subvol=" /mnt/t/boot/grub/grub.cfg && fail "grub.cfg has rootflags=subvol= (booting a snapshot would fail)"
 [ -x /mnt/t/etc/grub.d/42_piloti_snapshots ] || fail "no snapshot entries script for GRUB"
 [ -x /mnt/t/usr/libexec/piloti-desktop/piloti-snapshot ] || fail "no piloti-snapshot"
 [ -e /mnt/t/usr/bin/fwupdmgr ] || fail "no fwupd"
@@ -113,6 +112,89 @@ umount -R /mnt/t
 [ $ok = 1 ] && echo "  checks passed"
 [ $ok = 1 ]
 '
+
+
+live_up() { start_vm "$1" 1; wait_ssh; }
+live_down() { "${SSH[@]}" 'sudo poweroff' || true; wait "$QEMU_PID" 2>/dev/null || true; QEMU_PID=""; }
+# Boot the installed disk until it powers itself off (the marker unit), or give up.
+disk_until_poweroff() {
+  start_vm "$1" 0
+  local deadline=$((SECONDS + BOOT_WAIT))
+  while kill -0 "$QEMU_PID" 2>/dev/null; do
+    [ $SECONDS -lt $deadline ] || { echo "  the installed system did not power off in ${BOOT_WAIT}s"; stop_vm; return 1; }
+    sleep 5
+  done
+  wait "$QEMU_PID" 2>/dev/null || true; QEMU_PID=""
+}
+# On the live system: the new disk at /mnt/t as the installed system sees itself (chroot-ready).
+MOUNT_DISK='
+set -eu
+mkdir -p /mnt/t; mount /dev/vda3 /mnt/t; mkdir -p /mnt/t/.snapshots
+mount -o subvol=@snapshots /dev/vda3 /mnt/t/.snapshots; mount /dev/vda2 /mnt/t/boot/efi
+for m in dev dev/pts proc sys run; do mount --bind /$m /mnt/t/$m; done
+'
+# A unit that records which root the system booted from and powers off: it tells a snapshot boot from a normal one.
+MARKER_ON='
+cat > /mnt/t/etc/systemd/system/piloti-test-marker.service <<UNIT
+[Unit]
+Description=iso-test marker
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "findmnt -no SOURCE / > /piloti-test-source; sync; systemctl poweroff"
+[Install]
+WantedBy=multi-user.target
+UNIT
+mkdir -p /mnt/t/etc/systemd/system/multi-user.target.wants
+ln -sf ../piloti-test-marker.service /mnt/t/etc/systemd/system/multi-user.target.wants/piloti-test-marker.service
+'
+SNAP=/mnt/t/usr/libexec/piloti-desktop/piloti-snapshot
+
+# Boot a previous state from the GRUB menu, then go back to it for good. Scripts go over ssh on stdin.
+snapshot_scenario() { # <mode>
+  local mode=$1
+  echo "  snapshot: make a restore point, add the marker, write the boot menu"
+  { echo "$MOUNT_DISK"; echo "$MARKER_ON"; cat <<EOF
+PILOTI_SNAP_ROOT=/mnt/t bash $SNAP create root --kind pre-update
+chroot /mnt/t update-grub >/tmp/update-grub.log 2>&1 || { cat /tmp/update-grub.log; echo "  FAIL: update-grub"; exit 1; }
+grep -q "piloti-snapshot-1" /mnt/t/boot/grub/grub.cfg || { echo "  FAIL: no snapshot entry in grub.cfg"; grep -n "submenu\|menuentry" /mnt/t/boot/grub/grub.cfg | head -20; exit 1; }
+chroot /mnt/t grub-reboot "piloti-snapshots>piloti-snapshot-1"
+sync; umount -R /mnt/t
+EOF
+  } | "${SSH[@]}" 'sudo bash -s' || return 1
+  live_down
+
+  echo "  snapshot: boot the previous state from the menu"
+  disk_until_poweroff "$mode" || return 1
+  live_up "$mode" || return 1
+  { echo "$MOUNT_DISK"; cat <<EOF
+src=\$(cat /mnt/t/.snapshots/1/snapshot/piloti-test-source 2>/dev/null || true)
+echo "  booted from: \$src"
+case "\$src" in *@snapshots/1/snapshot*) ;; *) echo "  FAIL: the previous state did not boot from its snapshot"; exit 1 ;; esac
+[ ! -e /mnt/t/piloti-test-source ] || { echo "  FAIL: the normal system ran too"; exit 1; }
+echo "  snapshot: go back to it for good"
+rm -f /mnt/t/.snapshots/1/snapshot/piloti-test-source
+PILOTI_SNAP_ROOT=/mnt/t bash $SNAP rollback 1
+sync; umount -R /mnt/t
+EOF
+  } | "${SSH[@]}" 'sudo bash -s' || return 1
+  live_down
+
+  echo "  snapshot: boot the restored system"
+  disk_until_poweroff "$mode" || return 1
+  live_up "$mode" || return 1
+  { echo "$MOUNT_DISK"; cat <<EOF
+src=\$(cat /mnt/t/piloti-test-source 2>/dev/null || true)
+echo "  booted from: \$src"
+[ -n "\$src" ] || { echo "  FAIL: the restored system did not boot"; exit 1; }
+case "\$src" in *@snapshots*) echo "  FAIL: still booted from a snapshot"; exit 1 ;; esac
+[ -d /mnt/t/.snapshots/2/snapshot ] || { echo "  FAIL: the system before the return was not kept"; exit 1; }
+rm -f /mnt/t/etc/systemd/system/piloti-test-marker.service /mnt/t/etc/systemd/system/multi-user.target.wants/piloti-test-marker.service /mnt/t/piloti-test-source
+sync; umount -R /mnt/t
+echo "  snapshot scenario passed"
+EOF
+  } | "${SSH[@]}" 'sudo bash -s'
+}
 
 run_mode() {
   local mode=$1 work=$OUT/$1
@@ -133,8 +215,9 @@ run_mode() {
 
   echo "  checks on the new disk"
   "${SSH[@]}" "sudo bash -c '$CHECK'" || return 1
-  "${SSH[@]}" 'sudo poweroff' || true
-  wait "$QEMU_PID" 2>/dev/null || true; QEMU_PID=""
+  if snapshot_scenario "$mode"; then :; else echo "  snapshot scenario FAILED"; SNAP_FAIL=1; fi
+  # The scenario ends with the live system up; after a failure it may be down.
+  if [ -n "$QEMU_PID" ] && kill -0 "$QEMU_PID" 2>/dev/null; then live_down; else QEMU_PID=""; fi
 
   echo "  boot the disk alone"
   start_vm "$mode" 0
@@ -159,6 +242,7 @@ print("PNG-BEGIN-%s" % sys.argv[2]); print(base64.b64encode(png).decode()); prin
 sys.exit(0 if distinct > 3 else 1)
 PY
   stop_vm
+  [ "$SNAP_FAIL" = 0 ] || return 1
   echo "  $mode: passed (screenshot $work/first-boot.ppm: the first-boot assistant should be on it)"
 }
 
