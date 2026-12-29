@@ -1666,5 +1666,12 @@
   "Skip the login screen when the computer starts.": "Den Anmeldebildschirm beim Start des Computers überspringen.",
   "The automatic login could not be changed.": "Die automatische Anmeldung konnte nicht geändert werden.",
   "Chinese (Simplified)": "Chinesisch (vereinfacht)",
-  "Maybe later": "Vielleicht später"
+  "Maybe later": "Vielleicht später",
+  "Previous Versions": "Frühere Versionen",
+  "Previous Versions of \"%s\"": "Frühere Versionen von „%s“",
+  "Piloti keeps earlier states of your files automatically. Restoring a copy changes nothing else.": "Piloti bewahrt frühere Stände Ihrer Dateien automatisch auf. Das Wiederherstellen einer Kopie ändert sonst nichts.",
+  "No earlier versions of this item.": "Keine früheren Versionen dieses Objekts.",
+  "Restore a Copy": "Kopie wiederherstellen",
+  "Replace Current": "Aktuelle ersetzen",
+  "%s (version of %s)": "%s (Version vom %s)"
 }

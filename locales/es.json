@@ -1665,5 +1665,12 @@
   "The automatic login could not be changed.": "No se pudo cambiar el inicio de sesión automático.",
   "Shared Folders": "Carpetas compartidas",
   "Chinese (Simplified)": "Chino (simplificado)",
-  "Maybe later": "Quizás más tarde"
+  "Maybe later": "Quizás más tarde",
+  "Previous Versions": "Versiones anteriores",
+  "Previous Versions of \"%s\"": "Versiones anteriores de «%s»",
+  "Piloti keeps earlier states of your files automatically. Restoring a copy changes nothing else.": "Piloti guarda automáticamente los estados anteriores de tus archivos. Restaurar una copia no cambia nada más.",
+  "No earlier versions of this item.": "No hay versiones anteriores de este elemento.",
+  "Restore a Copy": "Restaurar una copia",
+  "Replace Current": "Reemplazar el actual",
+  "%s (version of %s)": "%s (versión del %s)"
 }

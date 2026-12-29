@@ -52,6 +52,8 @@ import { playEventSound } from "@/platform/shared/event-sounds";
 import { useFilesMenuBar, useFilesShortcuts, type FilesActions } from "./use-files-commands";
 import { ColumnsMenu } from "./ColumnsMenu";
 import { FilesBottomBar } from "./FilesBottomBar";
+import { VersionsDialog } from "./VersionsDialog";
+import { isVersionedPath, listHomeSnapshots } from "@/core/versions/snapshot-versions";
 import { FilesConfirmDialog, type FilesConfirmation } from "./FilesConfirmDialog";
 import { FilesHeader } from "./FilesHeader";
 import { useFilesLocation, useFolderHistory } from "./use-files-location";
@@ -85,6 +87,15 @@ export function FilesApp({
   const { drives, mount: mountDrive, eject: ejectDrive } = useDrives(notify);
   const { openPath, openPathWith } = host.useOpenPath();
 
+  const [versionsFor, setVersionsFor] = React.useState<string | null>(null);
+  const [hasVersions, setHasVersions] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    void listHomeSnapshots(piloti.vfs).then((s) => !cancelled && setHasVersions(s.length > 0));
+    return () => {
+      cancelled = true;
+    };
+  }, [piloti]);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -1098,6 +1109,7 @@ export function FilesApp({
           archive.available ? (list) => archive.compress(topmostItems(list).map((i) => i.path)) : undefined
         }
         onExtract={archive.available ? (target) => archive.extract(target.path) : undefined}
+        onVersions={hasVersions ? (target) => isVersionedPath(target.path) && setVersionsFor(target.path) : undefined}
         onDownload={
           !realFilesystem ? (target) => demoFiles().download(target.path) : undefined
         }
@@ -1135,6 +1147,14 @@ export function FilesApp({
           action={ops.pendingConflict.action}
           onResolve={ops.resolveConflict}
           onCancel={ops.cancelConflict}
+        />
+      )}
+      {versionsFor && (
+        <VersionsDialog
+          path={versionsFor}
+          onOpen={(p) => void openPath(p)}
+          onClose={() => setVersionsFor(null)}
+          onChanged={reloadDir}
         />
       )}
       {confirmAction && (

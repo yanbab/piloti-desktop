@@ -1666,5 +1666,12 @@
   "Skip the login screen when the computer starts.": "Passer l’écran de connexion au démarrage de l’ordinateur.",
   "The automatic login could not be changed.": "La connexion automatique n’a pas pu être modifiée.",
   "Chinese (Simplified)": "Chinois (simplifié)",
-  "Maybe later": "Peut-être plus tard"
+  "Maybe later": "Peut-être plus tard",
+  "Previous Versions": "Versions précédentes",
+  "Previous Versions of \"%s\"": "Versions précédentes de « %s »",
+  "Piloti keeps earlier states of your files automatically. Restoring a copy changes nothing else.": "Piloti garde automatiquement les états précédents de vos fichiers. Restaurer une copie ne change rien d’autre.",
+  "No earlier versions of this item.": "Aucune version précédente de cet élément.",
+  "Restore a Copy": "Restaurer une copie",
+  "Replace Current": "Remplacer l’actuel",
+  "%s (version of %s)": "%s (version du %s)"
 }

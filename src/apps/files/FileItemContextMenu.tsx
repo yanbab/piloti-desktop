@@ -65,6 +65,7 @@ export function FileItemContextMenu({
   onCopyItems,
   onDuplicate,
   onCompress,
+  onVersions,
   onExtract,
   onDownload,
   onPaste,
@@ -103,6 +104,8 @@ export function FileItemContextMenu({
   onCopyItems?: (items: IconGridItem[]) => void;
   onDuplicate?: (items: IconGridItem[]) => void;
   onCompress?: (items: IconGridItem[]) => void;
+  /** Earlier versions (Btrfs snapshots of /home); given only where there are some. */
+  onVersions?: (item: IconGridItem) => void;
   onExtract?: (item: IconGridItem) => void;
   onDownload?: (item: IconGridItem) => void;
   onPaste?: () => void;
@@ -571,6 +574,20 @@ export function FileItemContextMenu({
             >
               {_("Rename")}
             </button>
+
+            {onVersions && targetItems.length === 1 && !isVirtualView && !inTrash && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onClose();
+                  onVersions(targetItems[0]!);
+                }}
+                className={itemBtnClass}
+              >
+                {_("Previous Versions")}…
+              </button>
+            )}
 
             {/* With Rename, no separator between them. */}
             {(showCompress || showExtract || showDownload) && (
