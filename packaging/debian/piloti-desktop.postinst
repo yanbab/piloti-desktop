@@ -31,6 +31,14 @@ if [ "$1" = "configure" ]; then
     systemctl try-restart accounts-daemon.service >/dev/null 2>&1 || true
   fi
 
+  # Images before 0.36 shipped /etc/systemd/system.conf.d/20-piloti-quiet.conf with
+  # ShowStatus=no, which hid the boot text that Esc in the splash should show. The kernel
+  # line now carries the setting: drop the old file (only ours, only with that line).
+  quiet_conf=/etc/systemd/system.conf.d/20-piloti-quiet.conf
+  if [ -f "$quiet_conf" ] && grep -q '^ShowStatus=no' "$quiet_conf"; then
+    rm -f "$quiet_conf"
+  fi
+
   # Up to 0.12.1 new users got a French Mac keyboard from this file, whatever
   # the installer chose. Remove it unless the admin edited it.
   skel_keyboard=/etc/skel/.config/piloti/domicile.json
