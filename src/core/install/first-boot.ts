@@ -12,6 +12,8 @@ export const FIRST_BOOT_LANGUAGES = [
   { id: "en", locale: "en_US.UTF-8", label: "English", keyboard: "us" },
   { id: "fr", locale: "fr_FR.UTF-8", label: "Français", keyboard: "fr" },
   { id: "es", locale: "es_ES.UTF-8", label: "Español", keyboard: "es" },
+  { id: "de", locale: "de_DE.UTF-8", label: "Deutsch", keyboard: "de" },
+  { id: "zh", locale: "zh_CN.UTF-8", label: "简体中文", keyboard: "us" },
 ] as const;
 
 export type FirstBootLanguage = (typeof FIRST_BOOT_LANGUAGES)[number];

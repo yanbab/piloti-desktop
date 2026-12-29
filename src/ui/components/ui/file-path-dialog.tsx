@@ -185,7 +185,7 @@ export function FilePathDialog({
             className="ui-file-dialog-list"
           >
             {loading ? (
-              <div className="ui-file-dialog-empty">{_("Loading...")}</div>
+              <div className="ui-file-dialog-empty">{_("Loading…")}</div>
             ) : entries.length === 0 ? (
               <div className="ui-file-dialog-empty">{_("Folder is Empty")}</div>
             ) : (

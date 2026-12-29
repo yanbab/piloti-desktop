@@ -73,8 +73,10 @@ After changing:
 - **Performance:** throttle or debounce drags, colour pickers and sliders so VFS
   writes, `.desktop` scans and subprocesses don't run at frame rate. Check
   re-renders in Console ▸ Infos ▸ Performance.
-- **Text:** wrap in `_()` (`core/util/i18n.ts`) and update `locales/fr.json`
-  and `es.json` (`locales/` at the root; a test fails on keys no longer in the code).
+- **Text:** wrap in `_()` (`core/util/i18n.ts`) and add the key to `locales/`
+  `fr`, `es`, `de` and `zh` `.json` (a test fails on a missing key or one no longer in
+  the code). Write "…" only when the action opens a window; `_("Open…")` reuses the
+  entry "Open" plus "…", so add no second key unless a language words them differently.
 - **Icons:** don't redraw app icons, use Papirus. Piloti's animated Lottie icons
   are only for stateful targets (folders, trash).
 

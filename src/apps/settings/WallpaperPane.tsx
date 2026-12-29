@@ -1171,7 +1171,7 @@ export function WallpaperPane() {
             <div className="max-h-64 min-h-40 overflow-y-auto rounded-ui-control border border-ui-separator bg-ui-group p-1.5">
               {pickerLoading ? (
                 <div className="flex h-36 items-center justify-center text-ui-body text-ui-label-secondary">
-                  {_("Loading...")}
+                  {_("Loading…")}
                 </div>
               ) : pickerEntries.length === 0 ? (
                 <div className="flex h-36 items-center justify-center text-ui-body text-ui-label-secondary">

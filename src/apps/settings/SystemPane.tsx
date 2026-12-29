@@ -44,6 +44,7 @@ import {
   type LocalePreference,
   setLocale,
   subscribeLocale,
+  SUPPORTED_LOCALES,
 } from "@/core/util/i18n";
 
 function FolderSyncSection() {
@@ -155,11 +156,7 @@ export function SystemPane() {
 
   const systemLocale = getSystemLocale();
   const systemLanguageName =
-    systemLocale === "fr"
-      ? "Français"
-      : systemLocale === "es"
-        ? "Español"
-        : "English";
+    { en: "English", fr: "Français", es: "Español", de: "Deutsch", zh: "简体中文" }[systemLocale];
   const defaultLabel = `${_("Default")} (${systemLanguageName})`;
 
   const languageItems = [
@@ -167,6 +164,8 @@ export function SystemPane() {
     { value: "en" as const, label: _("English") },
     { value: "fr" as const, label: _("French") },
     { value: "es" as const, label: _("Spanish") },
+    { value: "de" as const, label: _("German") },
+    { value: "zh" as const, label: _("Chinese (Simplified)") },
   ];
 
   const infoRows: { label: string; value: string }[] = [
@@ -198,7 +197,7 @@ export function SystemPane() {
                 value={preference}
                 items={languageItems}
                 onValueChange={(val) => {
-                  if (val === "default" || val === "en" || val === "fr" || val === "es") {
+                  if (val === "default" || (SUPPORTED_LOCALES as readonly string[]).includes(val)) {
                     setLocale(val);
                     setPreference(getLocalePreference());
                   }
@@ -213,6 +212,8 @@ export function SystemPane() {
                   <SelectItem value="en">{_("English")}</SelectItem>
                   <SelectItem value="fr">{_("French")}</SelectItem>
                   <SelectItem value="es">{_("Spanish")}</SelectItem>
+                  <SelectItem value="de">{_("German")}</SelectItem>
+                  <SelectItem value="zh">{_("Chinese (Simplified)")}</SelectItem>
                 </SelectContent>
               </Select>
             </GroupedFormRowControl>

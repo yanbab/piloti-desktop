@@ -7,7 +7,8 @@ import {
   writeVfsStateText,
 } from "@/core/state/vfs-state";
 
-export type SupportedLocale = "en" | "fr" | "es";
+export const SUPPORTED_LOCALES = ["en", "fr", "es", "de", "zh"] as const;
+export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 export type LocalePreference = "default" | SupportedLocale;
 
 // English is the keys themselves. The other languages load on demand: an app
@@ -16,6 +17,8 @@ const DICTIONARIES: Partial<Record<SupportedLocale, Record<string, string>>> = {
 const LOADERS: Record<Exclude<SupportedLocale, "en">, () => Promise<{ default: Record<string, string> }>> = {
   fr: () => import("../../../locales/fr.json"),
   es: () => import("../../../locales/es.json"),
+  de: () => import("../../../locales/de.json"),
+  zh: () => import("../../../locales/zh.json"),
 };
 const loading = new Map<SupportedLocale, Promise<void>>();
 
@@ -55,10 +58,8 @@ export const LOCALE_CHANGED_EVENT = "piloti:locale-changed";
 
 function normalizeLocale(raw: string | null | undefined): SupportedLocale {
   if (!raw) return "en";
-  const base = raw.trim().toLowerCase().split(/[-_]/)[0];
-  if (base === "fr") return "fr";
-  if (base === "es") return "es";
-  return "en";
+  const base = raw.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+  return (SUPPORTED_LOCALES as readonly string[]).includes(base) ? (base as SupportedLocale) : "en";
 }
 
 export function getSystemLocale(): SupportedLocale {
@@ -72,10 +73,8 @@ export function getSystemLocale(): SupportedLocale {
           ? [navigator.language]
           : [];
     for (const lang of langs) {
-      const base = lang.trim().toLowerCase().split(/[-_]/)[0];
-      if (base === "fr") return "fr";
-      if (base === "es") return "es";
-      if (base === "en") return "en";
+      const base = lang.trim().toLowerCase().split(/[-_]/)[0] ?? "";
+      if ((SUPPORTED_LOCALES as readonly string[]).includes(base)) return base as SupportedLocale;
     }
     if (navigator.language) {
       return normalizeLocale(navigator.language);
@@ -114,8 +113,8 @@ function detectInitialState(): {
   try {
     const raw = readVfsStateText(VFS_STATE_PATHS.locale);
     const saved = parseLocaleIniValue(raw)?.trim();
-    if (saved === "en" || saved === "fr" || saved === "es") {
-      return { preference: saved, locale: saved };
+    if ((SUPPORTED_LOCALES as readonly string[]).includes(saved ?? "")) {
+      return { preference: saved as SupportedLocale, locale: saved as SupportedLocale };
     }
     if (saved && saved !== "default") {
       const norm = normalizeLocale(saved);
@@ -178,6 +177,11 @@ export function getContentLocale(): string {
   return follows ? system : activeLocale;
 }
 
+/** The BCP 47 tag for dates and numbers in the active language. */
+export function getDateLocale(): string {
+  return { en: "en-US", fr: "fr-FR", es: "es-ES", de: "de-DE", zh: "zh-CN" }[activeLocale];
+}
+
 export function getLocalePreference(): LocalePreference {
   return activePreference;
 }
@@ -238,13 +242,27 @@ function formatTemplate(
 }
 
 /**
+ * One entry serves "Open" and "Open…": a key ending in "…" (an action that
+ * opens a window) falls back to its plain entry plus "…". An entry of its own
+ * wins, for a language that words the two differently.
+ */
+export function translate(dict: Record<string, string> | undefined, key: string): string {
+  const own = dict?.[key];
+  if (own !== undefined) return own;
+  if (key.endsWith("…")) {
+    const plain = dict?.[key.slice(0, -1)];
+    if (plain !== undefined) return `${plain}…`;
+  }
+  return key;
+}
+
+/**
  * Translates an English-indexed string key using the active locale JSON
  * (falling back to the English key with no English file) and formats
  * positional `%s` / `%d` placeholders.
  */
 export function _(key: string, ...args: (string | number)[]): string {
   const dict = DICTIONARIES[activeLocale];
-  const template = dict?.[key] ?? key;
-  return formatTemplate(template, args);
+  return formatTemplate(translate(dict, key), args);
 }
 

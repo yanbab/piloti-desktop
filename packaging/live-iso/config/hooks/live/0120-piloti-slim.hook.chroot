@@ -1,5 +1,5 @@
 #!/bin/sh
-# Slim the image: drop man pages, docs, info and locales other than en/fr/es.
+# Slim the image: drop man pages, docs, info and locales other than en/fr/es/de/zh.
 # Copyright files stay (licence requirement). Locale data (/usr/lib/locale) and
 # Qt/Calamares/Chromium resources are kept: only gettext catalogs and Chromium
 # language packs are pruned.
@@ -10,15 +10,15 @@ find /usr/share/doc -type f ! -name copyright -delete 2>/dev/null || true
 find /usr/share/doc -type l -delete 2>/dev/null || true
 find /usr/share/doc -type d -empty -delete 2>/dev/null || true
 
-# gettext catalogs: keep en, fr, es (and variants).
+# gettext catalogs: keep en, fr, es, de, zh (and variants).
 if [ -d /usr/share/locale ]; then
   find /usr/share/locale -mindepth 1 -maxdepth 1 \
-    ! -name 'en*' ! -name 'fr*' ! -name 'es*' ! -name 'locale.alias' \
+    ! -name 'en*' ! -name 'fr*' ! -name 'es*' ! -name 'de*' ! -name 'zh*' ! -name 'locale.alias' \
     -exec rm -rf {} +
 fi
 
 # Chromium language packs: it falls back to en-US for the others.
 for d in /usr/lib/chromium/locales /usr/share/chromium/locales; do
   [ -d "$d" ] || continue
-  find "$d" -type f ! -name 'en-US.*' ! -name 'en-GB.*' ! -name 'fr.*' ! -name 'es.*' ! -name 'es-419.*' -delete
+  find "$d" -type f ! -name 'en-US.*' ! -name 'en-GB.*' ! -name 'fr.*' ! -name 'es.*' ! -name 'es-419.*' ! -name 'de.*' ! -name 'zh-CN.*' -delete
 done

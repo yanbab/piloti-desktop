@@ -36,7 +36,7 @@ import {
 import type { VfsEntryDetails } from "@/core/ports/vfs";
 import type { FolderTree } from "@/ui/hooks/use-folder-tree";
 import { VFS_EMBLEM_META, type VfsEmblemId } from "@/core/files/emblems";
-import { _, getLocale } from "@/core/util/i18n";
+import { _, getDateLocale } from "@/core/util/i18n";
 import { cn } from "@/core/util/utils";
 import { parentPath } from "@/core/ports/vfs";
 import type { IconGridItem } from "@/core/files/desktop-icons";
@@ -105,7 +105,7 @@ const sizeLabel = (item: IconGridItem): string =>
 const dateLabel = (ms: number | undefined): string =>
   ms
     ? new Date(ms).toLocaleDateString(
-      getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+      getDateLocale(),
     )
     : "—";
 

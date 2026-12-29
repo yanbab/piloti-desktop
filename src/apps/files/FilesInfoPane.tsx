@@ -17,7 +17,7 @@ import { hasPermission } from "@/core/files/permissions";
 import { formatFileSize } from "@/core/files/file-size";
 import { computeFolderSize } from "@/core/files/folder-size";
 import { type IconGridItem } from "@/core/files/desktop-icons";
-import { _, getLocale } from "@/core/util/i18n";
+import { _, getDateLocale } from "@/core/util/i18n";
 import { ThemeFolderIcon } from "@/ui/components/ui/folder-icon";
 import { DynamicFileIcon } from "@/ui/components/folder-icons";
 import { cn } from "@/core/util/utils";
@@ -199,7 +199,7 @@ export function FilesInfoPane({
   const dateLabel = (ms: number | undefined) =>
     ms
       ? new Date(ms).toLocaleString(
-          getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US",
+          getDateLocale(),
           { dateStyle: "medium", timeStyle: "short" },
         )
       : "—";

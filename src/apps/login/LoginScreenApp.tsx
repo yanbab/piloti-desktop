@@ -35,7 +35,7 @@ import {
   type GreeterSessionOption,
   type GreeterUserAccount,
 } from "@/platform/shared/greeter";
-import { _, getLocale } from "@/core/util/i18n";
+import { _, getDateLocale, getLocale } from "@/core/util/i18n";
 import { FirstBootSetup } from "@/shell/session/FirstBootSetup";
 import { needsFirstBoot } from "@/core/install/first-boot";
 import { cn } from "@/core/util/utils";
@@ -141,11 +141,9 @@ function loadGreeterState(): SavedGreeterState {
   );
   const validKb = KEYBOARD_LAYOUTS.some((k) => k.id === saved?.keyboardLayout)
     ? (saved!.keyboardLayout as string)
-    : getLocale() === "fr"
-      ? "fr"
-      : getLocale() === "es"
-        ? "es"
-        : "us";
+    : (["fr", "es", "de"] as string[]).includes(getLocale())
+      ? getLocale()
+      : "us";
   return {
     lastLoggedUserId:
       typeof saved?.lastLoggedUserId === "string" && saved.lastLoggedUserId
@@ -331,7 +329,7 @@ export const LoginScreenApp: React.FC<LoginScreenAppProps> = ({
     DEMO_SESSION_OPTIONS[0]!;
 
   const localeTag =
-    getLocale() === "fr" ? "fr-FR" : getLocale() === "es" ? "es-ES" : "en-US";
+    getDateLocale();
   const formattedClock = React.useMemo(() => {
     const datePart = now.toLocaleDateString(localeTag, {
       weekday: "short",
