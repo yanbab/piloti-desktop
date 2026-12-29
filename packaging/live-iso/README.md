@@ -141,8 +141,8 @@ sudo /usr/lib/piloti-image/install-disk --disk /dev/vda --yes --json-progress   
 sudo /usr/lib/piloti-image/install-disk --help
 ```
 
-One fixed layout, GPT: `bios_grub` 1 MiB, ESP 300 MiB, root ext4 (the rest); no swap (zram).
-It refuses the disk Piloti runs from, a mounted or read-only disk, and anything under 8 GB.
+One fixed layout, GPT: `bios_grub` 1 MiB, ESP 300 MiB, root Btrfs (the rest), subvolumes `@` (`/`, with `/boot`), `@home`, `@snapshots`, `@home-snapshots`, `@log`, `@cache`, `@tmp`; `@` is the default subvolume; no swap (zram).
+It refuses the disk Piloti runs from, a mounted or read-only disk, and anything under 20 GB.
 Then it copies the live squashfs with `rsync`, writes `fstab` by UUID, empties `machine-id`,
 runs `installed-cleanup.sh` (live autologin, live ssh and live-boot out, greetd **without**
 `initial_session`), installs the boot loader (below) and leaves
@@ -158,23 +158,18 @@ a refused one: the marker stays and the first-boot assistant asks, as before. Th
 written by `/usr/libexec/piloti-desktop/set-autologin` (also run by `firstboot`). The app writes the
 keyboard to the live system too (`set-keyboard` through `sudo -n`, then `pkexec`).
 
-### Boot loader, UKI and firmware updates
+### Boot loader and firmware updates
 
-- **UEFI, Secure Boot off**: systemd-boot (the `systemd-boot-efi` binary copied by `build-uki` to `EFI/systemd/` and `EFI/BOOT/BOOTX64.EFI`, an `efibootmgr` entry; no `bootctl`: the full package's postinst fails in the image chroot) and one
-  Unified Kernel Image per kernel in `EFI/Linux/piloti-<version>.efi`, which systemd-boot lists by
-  itself (no entries to write). `usr/lib/piloti-image/build-uki` builds them with `ukify` (kernel,
-  initramfs with microcode and Plymouth, the command line of `/etc/kernel/cmdline`, os-release); the
-  hook `etc/initramfs/post-update.d/zz-piloti-uki` rebuilds one after every `update-initramfs`, and
-  `etc/kernel/postrm.d/zz-piloti-uki` removes those of removed kernels. Both only act when
-  `/etc/piloti/uki` exists (made by `install-disk`, so the live image is untouched). Menu hidden
-  (`timeout 0`: hold Space), no editor. `build-uki` also refreshes the loader copy.
-- **UEFI, Secure Boot on**: Debian's signed shim + GRUB as before: our UKIs are not signed, so
-  shim would refuse them. Signing with our own key (MOK) is the way to lift this.
-- **BIOS**: GRUB in the MBR (it is installed in every case, so the disk also boots on a BIOS machine).
+- **GRUB, always**: in the MBR for BIOS, and on the ESP for UEFI (Debian's signed shim + GRUB, so Secure
+  Boot works; plus the removable path `EFI/BOOT/BOOTX64.EFI`). There is no systemd-boot and no
+  Unified Kernel Image: the kernels live in `/boot` inside the `@` subvolume, so a snapshot of `@`
+  always holds the kernel that goes with it. `/` has no `subvol=` in `fstab` (`@` is the default
+  subvolume) so that a snapshot can be booted. **Untested**: that `grub-mkconfig` writes no
+  `rootflags=subvol=@` on this layout.
 - **fwupd** (LVFS) is in the image, with `fwupd-signed`; it finds the ESP at `/boot/efi`, so UEFI
   capsule updates work with both loaders. `fwupdmgr get-updates` / `update`.
 - The live ISO itself keeps live-build's GRUB. **Untested on a machine** (no QEMU in the cloud sandbox):
-  `scripts/iso-test.sh` now checks the UKI, systemd-boot and fwupd; run it.
+  `scripts/iso-test.sh` checks the Btrfs layout, GRUB and fwupd; run it.
 
 ### First boot: the first account
 
@@ -212,7 +207,7 @@ DNS goes through `systemd-resolved` (NetworkManager `dns=systemd-resolved`, `/et
 stub by `tmpfiles.d/piloti-resolv.conf`), with opportunistic DNS over TLS and DNSSEC with downgrade
 (`resolved.conf.d/10-piloti.conf`). Wi-Fi uses random scan MACs and a stable random MAC per network
 (`NetworkManager/conf.d/30-piloti-privacy.conf`). `fstrim.timer` is enabled (hook 0140). `zswap.enabled=0`
-is on every kernel command line (live, GRUB, UKI): zram is the swap, so zswap would compress twice.
+is on every kernel command line (live, GRUB): zram is the swap, so zswap would compress twice.
 Boot time: the loader menu is already hidden (`timeout 0`); a smaller initramfs (`MODULES=dep`) is not
 done on purpose, the image must boot on any machine. Untested on a machine.
 
@@ -226,7 +221,7 @@ It is black, with a white logo and "Pilöti" as the watermark, and bgrt's own
 spinner (Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the
 firmware logo stays). The hook copies bgrt's spinner frames and fallback image
 into the theme folder at build time.
-Silent boot: the kernel line (one file, `usr/lib/piloti-image/quiet-cmdline`, read by `build-image.sh`, GRUB's drop-in and `install-disk`'s UKI) has `quiet
+Silent boot: the kernel line (one file, `usr/lib/piloti-image/quiet-cmdline`, read by `build-image.sh` and GRUB's drop-in) has `quiet
 splash loglevel=0 consoleblank=0 vt.global_cursor_default=0 systemd.show_status=true
 fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
 (`etc/default/grub.d/20-piloti-quiet.cfg`). `loglevel=0` and `systemd.log_level=emerg` are on that line only (no sysctl, no `system.conf.d`), and there is no `ShowStatus=no`: it would silence the status lines Esc shows; the splash hides the messages, Esc shows

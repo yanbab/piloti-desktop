@@ -3,7 +3,7 @@
  * `install-disk` writes. Pure: the machine is read by the caller.
  */
 
-export const MIN_DISK_BYTES = 8 * 1024 ** 3;
+export const MIN_DISK_BYTES = 20 * 1024 ** 3;
 export const MIB = 1024 ** 2;
 
 export interface InstallDisk {

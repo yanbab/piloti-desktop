@@ -39,7 +39,7 @@ const DEMO_DISKS: InstallDisk[] = [
 ];
 
 const BLOCKED_TEXT: Record<NonNullable<InstallDisk["blocked"]>, () => string> = {
-  "too-small": () => _("Too small (8 GB needed)"),
+  "too-small": () => _("Too small (20 GB needed)"),
   "live-medium": () => _("Piloti is running from this disk"),
   "in-use": () => _("In use"),
   "read-only": () => _("Read-Only"),

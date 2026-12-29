@@ -3,10 +3,12 @@
 #
 #   install-disk --disk /dev/vda --yes [--json-progress] [--config-stdin] [--dry-run]
 #
-# One fixed layout (GPT): bios_grub 1 MiB, ESP 300 MiB, root ext4 (the rest), no swap (zram).
-# Boot: UEFI with Secure Boot off -> systemd-boot + one Unified Kernel Image per kernel
-# (EFI/Linux/piloti-<version>.efi, see build-uki); UEFI with Secure Boot on -> Debian's signed
-# shim + GRUB (our UKIs are not signed); BIOS -> GRUB. GRUB for BIOS is always installed too.
+# One fixed layout (GPT): bios_grub 1 MiB, ESP 300 MiB, root Btrfs (the rest), no swap (zram).
+# Btrfs subvolumes: @ (/, with /boot and the kernels, so a snapshot of @ always holds the kernel that
+# goes with it), @home, @snapshots, @home-snapshots, and @log @cache @tmp (never snapshotted).
+# @ is the default subvolume: fstab has no subvol= for / (booting a snapshot needs that).
+# Boot: GRUB, always: in the MBR for BIOS, and on the ESP for UEFI (Debian's signed shim + GRUB, so
+# Secure Boot works; also the removable path EFI/BOOT/BOOTX64.EFI for machines with no writable NVRAM).
 # --config-stdin: the installer app collects the language, keyboard, time zone and account WHILE this
 # runs; the one JSON line (the first-boot request, see `firstboot`) is read from stdin once the disk is
 # bootable ({"step":"config"} says it is waited for) and applied to the new system, so its first start
@@ -31,7 +33,7 @@ SOURCE=${PILOTI_INSTALL_SOURCE:-/run/live/rootfs/filesystem.squashfs}
 MEDIUM_SQUASHFS=/run/live/medium/live/filesystem.squashfs
 TARGET=${PILOTI_INSTALL_TARGET:-/target}
 LOG=${PILOTI_INSTALL_LOG:-/var/log/piloti-install.log}
-MIN_BYTES=$((8 * 1024 * 1024 * 1024))
+MIN_BYTES=$((20 * 1024 * 1024 * 1024))
 
 usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -70,7 +72,7 @@ mkdir -p "$(dirname "$LOG")"; : >>"$LOG"
 [ -b "$DISK" ] || fail "$DISK is not a block device"
 [ "$(lsblk -dno TYPE "$DISK")" = disk ] || fail "$DISK is not a whole disk"
 size=$(blockdev --getsize64 "$DISK")
-[ "$size" -ge "$MIN_BYTES" ] || fail "$DISK is smaller than 8 GB"
+[ "$size" -ge "$MIN_BYTES" ] || fail "$DISK is smaller than 20 GB"
 [ "$(blockdev --getro "$DISK")" = 0 ] || fail "$DISK is read-only"
 # Never the disk the live system runs from, nor one that is mounted.
 medium_src=$(findmnt -no SOURCE /run/live/medium 2>/dev/null || true)
@@ -110,13 +112,32 @@ run partprobe "$DISK"
 run udevadm settle
 emit format 5
 run mkfs.vfat -F32 -n PILOTIESP "$(part 2)"
-run mkfs.ext4 -F -q -L piloti-root "$(part 3)"
+run mkfs.btrfs -f -q -L piloti-root "$(part 3)"
 run udevadm settle
 
 # ---- mount and copy -----------------------------------------------------------------------
+BTRFS_OPTS=compress=zstd:1,noatime,discard=async
 run mkdir -p "$TARGET"
-run mount "$(part 3)" "$TARGET"
-run mkdir -p "$TARGET/boot/efi"
+# Subvolumes are made from the top level, then @ becomes the default one: mounting the partition
+# with no subvol= gives @, whatever it is renamed or replaced by later (rollback).
+run mount -o "$BTRFS_OPTS" "$(part 3)" "$TARGET"
+for sv in @ @home @snapshots @home-snapshots @log @cache @tmp; do run btrfs subvolume create "$TARGET/$sv"; done
+if [ "$DRY" = 1 ]; then echo "+ btrfs subvolume set-default <id of @> $TARGET" >&2
+else
+  sv_id=$(btrfs subvolume list "$TARGET" | awk '$NF=="@"{print $2}')
+  [ -n "$sv_id" ] || fail "cannot find the @ subvolume"
+  run btrfs subvolume set-default "$sv_id" "$TARGET"
+fi
+run umount "$TARGET"
+run mount -o "$BTRFS_OPTS" "$(part 3)" "$TARGET"
+run mkdir -p "$TARGET/home" "$TARGET/.snapshots" "$TARGET/var/log" "$TARGET/var/cache" "$TARGET/var/tmp" "$TARGET/boot/efi"
+run mount -o "$BTRFS_OPTS,subvol=@home" "$(part 3)" "$TARGET/home"
+run mkdir -p "$TARGET/home/.snapshots"
+run mount -o "$BTRFS_OPTS,subvol=@snapshots" "$(part 3)" "$TARGET/.snapshots"
+run mount -o "$BTRFS_OPTS,subvol=@home-snapshots" "$(part 3)" "$TARGET/home/.snapshots"
+run mount -o "$BTRFS_OPTS,subvol=@log" "$(part 3)" "$TARGET/var/log"
+run mount -o "$BTRFS_OPTS,subvol=@cache" "$(part 3)" "$TARGET/var/cache"
+run mount -o "$BTRFS_OPTS,subvol=@tmp" "$(part 3)" "$TARGET/var/tmp"
 run mount "$(part 2)" "$TARGET/boot/efi"
 
 if [ "$DRY" != 1 ] && ! mountpoint -q "$SOURCE" 2>/dev/null && [ ! -d "$SOURCE/usr" ]; then
@@ -157,8 +178,14 @@ if [ "$DRY" != 1 ]; then
   esp_uuid=$(blkid -s UUID -o value "$(part 2)")
   cat > "$TARGET/etc/fstab" <<FSTAB
 # /etc/fstab: written by install-disk. No swap on disk: zram.
-UUID=$root_uuid  /          ext4  errors=remount-ro  0  1
-UUID=$esp_uuid   /boot/efi  vfat  umask=0077         0  1
+UUID=$root_uuid  /                 btrfs  $BTRFS_OPTS                       0  0
+UUID=$root_uuid  /home             btrfs  $BTRFS_OPTS,subvol=@home           0  0
+UUID=$root_uuid  /.snapshots       btrfs  $BTRFS_OPTS,subvol=@snapshots      0  0
+UUID=$root_uuid  /home/.snapshots  btrfs  $BTRFS_OPTS,subvol=@home-snapshots 0  0
+UUID=$root_uuid  /var/log          btrfs  $BTRFS_OPTS,subvol=@log            0  0
+UUID=$root_uuid  /var/cache        btrfs  $BTRFS_OPTS,subvol=@cache          0  0
+UUID=$root_uuid  /var/tmp          btrfs  $BTRFS_OPTS,subvol=@tmp            0  0
+UUID=$esp_uuid   /boot/efi         vfat   umask=0077                         0  2
 FSTAB
   : > "$TARGET/etc/machine-id"
   rm -f "$TARGET/var/lib/dbus/machine-id"
@@ -177,43 +204,17 @@ chroot_run /usr/lib/piloti-image/installed-cleanup.sh ""
 
 # ---- boot loader --------------------------------------------------------------------------
 emit bootloader 94
-secure_boot() { # 0 when UEFI Secure Boot is on (the SecureBoot variable's data byte is 1)
-  local v; v=$(ls /sys/firmware/efi/efivars/SecureBoot-* 2>/dev/null | head -n1) || return 1
-  [ -n "$v" ] && [ "$(od -An -t u1 -j4 -N1 "$v" 2>/dev/null | tr -d ' ')" = 1 ]
-}
-UKI=0
-if [ "$EFI" = 1 ] && ! secure_boot; then
-  if [ "$DRY" = 1 ] || { [ -e "$TARGET/usr/lib/systemd/boot/efi/systemd-bootx64.efi" ] && { [ -x "$TARGET/usr/bin/ukify" ] || [ -x "$TARGET/usr/lib/systemd/ukify" ]; }; }; then UKI=1; fi
-fi
 if [ "$DRY" != 1 ]; then
   mkdir -p "$TARGET/etc/default/grub.d"
   echo 'GRUB_DISABLE_OS_PROBER=true' > "$TARGET/etc/default/grub.d/30-piloti-no-osprober.cfg"
 fi
 # BIOS: GRUB in the MBR (also lets the disk move to a BIOS machine).
 chroot_run grub-install --target=i386-pc --recheck "$DISK"
-if [ "$UKI" = 1 ]; then
-  if [ "$DRY" != 1 ]; then
-    # The kernel command line is the same quiet one as GRUB's (usr/lib/piloti-image/quiet-cmdline), with the root by UUID.
-    mkdir -p "$TARGET/etc/kernel" "$TARGET/etc/piloti"
-    printf 'root=UUID=%s rw %s\n' "$root_uuid" "$(cat /usr/lib/piloti-image/quiet-cmdline)" > "$TARGET/etc/kernel/cmdline"
-    : > "$TARGET/etc/piloti/uki"
-    mkdir -p "$TARGET/boot/efi/loader"
-    # Hidden menu (hold Space at boot to get it), no editor: the command line is in the UKI.
-    printf 'timeout 0\neditor no\nconsole-mode keep\n' > "$TARGET/boot/efi/loader/loader.conf"
-  fi
-  # No bootctl: the loader is copied (build-uki keeps it current) to its own folder and to the
-  # removable path (EFI/BOOT/BOOTX64.EFI), so the disk boots on any machine; NVRAM entry when writable.
-  chroot_run /usr/lib/piloti-image/build-uki
-  if [ -w /sys/firmware/efi/efivars ] || [ "$DRY" = 1 ]; then
-    chroot_run efibootmgr --create --disk "$DISK" --part 2 --label Piloti --loader '\EFI\systemd\systemd-bootx64.efi' || true
-  fi
-else
-  if [ "$EFI" = 1 ]; then
-    chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck
-  fi
-  # The removable path (EFI/BOOT/BOOTX64.EFI) lets the disk boot on any machine, and where NVRAM is not writable.
-  chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
+if [ "$EFI" = 1 ]; then
+  chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Piloti --recheck
 fi
+# The removable path (EFI/BOOT/BOOTX64.EFI) lets the disk boot on any machine, and where NVRAM is not writable.
+chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
 chroot_run update-grub
 
 # ---- the user's choices, from the installer app ---------------------------------------------

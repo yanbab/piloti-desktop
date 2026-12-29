@@ -5,7 +5,7 @@
 #                       [--out DIR] [--keep] [--boot-wait SECONDS]
 #
 # For each mode:
-#   1. boot the ISO (virtual disk 16 GB, ssh forwarded to 127.0.0.1:2222; the live user is user/live);
+#   1. boot the ISO (virtual disk 24 GB, ssh forwarded to 127.0.0.1:2222; the live user is user/live);
 #   2. over ssh, run `install-disk --json-progress` on /dev/vda and require the final "done" event;
 #   3. still in the live system, mount the new disk and check it: first-boot marker, no live user,
 #      greetd without initial_session, fstab by UUID, GRUB in the MBR (BIOS) and the EFI removable path;
@@ -94,11 +94,13 @@ grep -q "^UUID=" /mnt/t/etc/fstab || fail "fstab is not by UUID"
 [ -s /mnt/t/etc/machine-id ] && fail "machine-id is not empty"
 [ -e /mnt/t/boot/grub/grub.cfg ] || fail "no grub.cfg"
 [ -e /mnt/t/boot/efi/EFI/BOOT/BOOTX64.EFI ] || fail "no EFI removable loader"
-if [ -e /mnt/t/etc/piloti/uki ]; then  # systemd-boot + UKI (UEFI, Secure Boot off)
-  [ -e /mnt/t/boot/efi/EFI/systemd/systemd-bootx64.efi ] || fail "no systemd-boot"
-  ls /mnt/t/boot/efi/EFI/Linux/piloti-*.efi >/dev/null 2>&1 || fail "no UKI in EFI/Linux"
-  grep -q "^root=UUID=" /mnt/t/etc/kernel/cmdline || fail "no kernel command line"
-fi
+[ "$(findmnt -no FSTYPE /mnt/t)" = btrfs ] || fail "root is not Btrfs"
+for sv in @ @home @snapshots @home-snapshots @log @cache @tmp; do btrfs subvolume list /mnt/t | grep -q " path $sv\$" || fail "no subvolume $sv"; done
+btrfs subvolume get-default /mnt/t | grep -q "path @\$" || fail "@ is not the default subvolume"
+grep -E "[[:space:]]/[[:space:]]" /mnt/t/etc/fstab | grep -q "subvol=" && fail "fstab: / has a subvol= option"
+[ -e /mnt/t/etc/piloti/uki ] && fail "UKI marker on the installed system"
+ls /mnt/t/boot/vmlinuz-* >/dev/null 2>&1 || fail "no kernel in /boot of @"
+grep -q "rootflags=subvol=" /mnt/t/boot/grub/grub.cfg && fail "grub.cfg has rootflags=subvol= (booting a snapshot would fail)"
 [ -e /mnt/t/usr/bin/fwupdmgr ] || fail "no fwupd"
 [ -e /mnt/t/usr/lib/piloti-image/firstboot ] || fail "no first-boot service"
 [ -e /mnt/t/usr/lib/piloti-image/install-disk ] && fail "install-disk left on the installed system"
@@ -114,7 +116,7 @@ run_mode() {
   local mode=$1 work=$OUT/$1
   echo "== $mode"
   rm -rf "$work"; mkdir -p "$work"
-  qemu-img create -q -f qcow2 "$work/disk.qcow2" 16G
+  qemu-img create -q -f qcow2 "$work/disk.qcow2" 24G
   if [ "$mode" = uefi ]; then cp "$(ovmf_vars)" "$work/OVMF_VARS.fd"; fi
 
   echo "  boot the ISO"
