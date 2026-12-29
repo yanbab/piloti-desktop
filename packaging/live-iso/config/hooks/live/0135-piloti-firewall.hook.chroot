@@ -1,7 +1,11 @@
 #!/bin/sh
-# Firewall (nftables, /etc/nftables.conf) and AppArmor on from the first boot.
+# Firewall (ufw) and AppArmor on from the first boot.
+# ufw's defaults already drop incoming traffic, allow outgoing, and let replies, ping, DHCP and
+# mDNS through (/etc/ufw/before.rules). Only ssh is added (on in every image, see README).
 # Debian's kernel loads AppArmor by default once the apparmor package is there.
 set -u
-systemctl enable nftables.service || true
+ufw allow 22/tcp || true
+sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf || true
+systemctl enable ufw.service || true
 systemctl enable apparmor.service || true
 exit 0

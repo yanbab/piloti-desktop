@@ -188,10 +188,11 @@ Test it with `scripts/iso-test.sh <iso>` (QEMU, BIOS and UEFI, see `scripts/READ
 
 ## Firewall and AppArmor
 
-`/etc/nftables.conf` (table `inet piloti`) drops incoming traffic except replies, ping, DHCP, ssh (22) and
-mDNS (5353); outgoing is free. `0135-piloti-firewall.hook.chroot` enables `nftables` and `apparmor`
-(Debian's kernel loads AppArmor by default once the package is there). Untested on a machine: check
-`sudo nft list ruleset` and `aa-status`, and that `piloti.local` and ssh still answer.
+`ufw` is on from the first boot: incoming traffic dropped (its default), outgoing free, ssh (22) allowed
+by `0135-piloti-firewall.hook.chroot`; replies, ping, DHCP and mDNS (`piloti.local`) come from ufw's
+`before.rules`. The hook also enables `apparmor` (Debian's kernel loads it by default once the package
+is there). Untested on a machine: check `sudo ufw status verbose` and `aa-status`, and that ssh and
+`piloti.local` still answer.
 
 ## Boot splash
 

@@ -192,8 +192,8 @@ wget
 man-db
 openssh-client
 
-# Security: default-deny incoming firewall (etc/nftables.conf) and AppArmor profiles.
-nftables apparmor apparmor-utils apparmor-profiles
+# Security: firewall (ufw: incoming dropped, see hooks/live/0135) and AppArmor profiles.
+ufw apparmor apparmor-utils apparmor-profiles
 
 # Services
 openssh-server
