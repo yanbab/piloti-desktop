@@ -30,6 +30,7 @@ Depends:
  xfonts-terminus,
  ${misc:Depends}
 Recommends:
+ btrfs-progs,
  python3,
  cups,
  xwayland-satellite,

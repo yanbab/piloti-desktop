@@ -1,0 +1,223 @@
+#!/bin/bash
+# piloti-snapshot: restore points of the system and of /home (Btrfs).
+#
+#   piloti-snapshot create root|home [--kind pre-update|timeline|manual] [--desc TEXT]
+#   piloti-snapshot list [root|home] [--json]
+#   piloti-snapshot prune [root|home]
+#   piloti-snapshot mark ok|failed        the newest "pending" pre-update snapshot
+#   piloti-snapshot rollback N            make root snapshot N the system, at the next boot
+#   piloti-snapshot status [--json]       free space, counts
+#
+# Layout (written by install-disk): subvolume @ is /, @home is /home, @snapshots is /.snapshots and
+# @home-snapshots is /home/.snapshots. A snapshot N is <snapshots>/N/snapshot plus <snapshots>/N/info
+# (key=value lines: kind, status, time, desc, gen). Root snapshots are writable so that the system
+# can boot from them (GRUB entry); home ones are read-only, and readable by their owner through the
+# plain file permissions. Needs root, except `list` and `status`. Does nothing, quietly, where the
+# root is not Btrfs (the live system), so the apt hook and the timer can always call it.
+set -euo pipefail
+
+# Retention (see docs/ARCHITECTURE.md "Snapshots").
+KEEP_ROOT=5 ROOT_MAX_DAYS=30 ROOT_MIN_KEPT=2
+KEEP_HOURLY=12 KEEP_DAILY=7 KEEP_WEEKLY=4 KEEP_MONTHLY=3
+LOW_PCT=15 LOW_BYTES=$((10 * 1024 * 1024 * 1024)) STOP_PCT=5
+DEBOUNCE=600
+
+SNAP_ROOT=${PILOTI_SNAP_ROOT:-}   # tests: prefix of every path (a mounted loop image)
+src_of() { case $1 in root) echo "${SNAP_ROOT:-/}" ;; home) echo "${SNAP_ROOT}/home" ;; *) die "scope must be root or home" ;; esac; }
+snaps_of() { case $1 in root) echo "${SNAP_ROOT}/.snapshots" ;; home) echo "${SNAP_ROOT}/home/.snapshots" ;; *) die "scope must be root or home" ;; esac; }
+
+die() { echo "piloti-snapshot: $*" >&2; exit 1; }
+quiet_exit() { exit 0; }
+is_btrfs() { [ "$(findmnt -no FSTYPE -T "$1" 2>/dev/null || true)" = btrfs ]; }
+
+[ $# -ge 1 ] || { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+cmd=$1; shift
+
+need_root() { [ "$(id -u)" = 0 ] || die "must run as root"; }
+usable() { # scope: Btrfs here, and its snapshots folder exists
+  local s; s=$(src_of "$1")
+  command -v btrfs >/dev/null 2>&1 && is_btrfs "$s" && [ -d "$(snaps_of "$1")" ]
+}
+info_get() { sed -n "s/^$2=//p" "$1/info" 2>/dev/null | head -n1; }
+info_set() { # dir key value
+  local f=$1/info
+  if grep -q "^$2=" "$f" 2>/dev/null; then sed -i "s|^$2=.*|$2=${3//|/ }|" "$f"; else echo "$2=${3//|/ }" >>"$f"; fi
+}
+ids() { # scope: numeric snapshot ids, newest first
+  local d; d=$(snaps_of "$1")
+  find "$d" -mindepth 1 -maxdepth 1 -type d -regex '.*/[0-9]+' -printf '%f\n' 2>/dev/null | sort -rn
+}
+next_id() { local m; m=$(ids "$1" | head -n1); echo $(( ${m:-0} + 1 )); }
+gen_of() { # the transaction id now: files changed later have a higher generation
+  btrfs subvolume find-new "$1" 99999999999 2>/dev/null | awk '/^transid marker was/{print $4; exit}'
+}
+free_info() { # scope -> "avail_bytes size_bytes"
+  df -B1 --output=avail,size "$(src_of "$1")" | tail -n1
+}
+delete_snap() { # scope id
+  local d; d="$(snaps_of "$1")/$2"
+  btrfs subvolume delete -c "$d/snapshot" >/dev/null 2>&1 || true
+  rm -rf "$d"
+}
+json_str() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; printf '"%s"' "$s"; }
+
+do_create() {
+  local scope=${1:-}; shift || true
+  local kind=manual desc=""
+  while [ $# -gt 0 ]; do
+    case $1 in --kind) kind=${2:-}; shift 2 ;; --desc) desc=${2:-}; shift 2 ;; --quiet) shift ;; *) die "unknown option $1" ;; esac
+  done
+  case $kind in pre-update|timeline|manual|pre-rollback) ;; *) die "unknown kind $kind" ;; esac
+  need_root
+  usable "$scope" || quiet_exit
+  local src snaps now id last
+  src=$(src_of "$scope"); snaps=$(snaps_of "$scope"); now=$(date +%s)
+  last=$(ids "$scope" | head -n1 || true)
+
+  if [ "$kind" = pre-update ] && [ -n "$last" ] && [ "$(info_get "$snaps/$last" kind)" = pre-update ] &&
+     [ $(( now - $(info_get "$snaps/$last" time) )) -lt "$DEBOUNCE" ]; then
+    echo "piloti-snapshot: root snapshot $last is recent, reused"; exit 0
+  fi
+  if [ "$kind" = timeline ]; then
+    read -r avail size < <(free_info "$scope")
+    if [ $(( avail * 100 / size )) -lt "$STOP_PCT" ]; then echo "piloti-snapshot: disk almost full, no snapshot" >&2; exit 3; fi
+    # Nothing changed since the last snapshot: nothing to keep.
+    local lg
+    lg=$([ -n "$last" ] && info_get "$snaps/$last" gen || true)
+    if [ -n "$lg" ] && [ "$(btrfs subvolume find-new "$src" "$((lg + 1))" 2>/dev/null | grep -vc '^transid marker')" = 0 ]; then
+      echo "piloti-snapshot: no change in $scope"; exit 0
+    fi
+  fi
+
+  id=$(next_id "$scope")
+  sync -f "$src" 2>/dev/null || sync
+  mkdir "$snaps/$id"
+  if [ "$scope" = home ]; then btrfs subvolume snapshot -r "$src" "$snaps/$id/snapshot" >/dev/null
+  else btrfs subvolume snapshot "$src" "$snaps/$id/snapshot" >/dev/null; fi
+  {
+    echo "kind=$kind"
+    echo "status=$([ "$kind" = pre-update ] && echo pending || echo ok)"
+    echo "time=$now"
+    echo "gen=$(gen_of "$src")"
+    echo "desc=${desc//$'\n'/ }"
+  } >"$snaps/$id/info"
+  echo "$id"
+}
+
+do_list() {
+  local scope=root json=0 a
+  for a in "$@"; do case $a in --json) json=1 ;; root|home) scope=$a ;; *) die "unknown option $a" ;; esac; done
+  usable "$scope" || { [ $json = 1 ] && echo '[]'; exit 0; }
+  local snaps id first=1; snaps=$(snaps_of "$scope")
+  [ $json = 1 ] && printf '['
+  for id in $(ids "$scope"); do
+    local d=$snaps/$id
+    [ -d "$d/snapshot" ] || continue
+    if [ $json = 1 ]; then
+      [ $first = 1 ] || printf ','; first=0
+      printf '{"id":%s,"kind":%s,"status":%s,"time":%s,"desc":%s}' "$id" \
+        "$(json_str "$(info_get "$d" kind)")" "$(json_str "$(info_get "$d" status)")" \
+        "$(info_get "$d" time | grep -E '^[0-9]+$' || echo 0)" "$(json_str "$(info_get "$d" desc)")"
+    else
+      printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$(date -d "@$(info_get "$d" time)" '+%F %T' 2>/dev/null || echo ?)" \
+        "$(info_get "$d" kind)" "$(info_get "$d" status)" "$(info_get "$d" desc)"
+    fi
+  done
+  [ $json = 1 ] && printf ']\n'
+  return 0
+}
+
+prune_root() {
+  local snaps=$1 n=0 id now age; now=$(date +%s)
+  for id in $(ids root); do
+    case $(info_get "$snaps/$id" kind) in pre-update|pre-rollback) ;; *) continue ;; esac
+    age=$(( (now - $(info_get "$snaps/$id" time)) / 86400 ))
+    if [ "$n" -lt "$ROOT_MIN_KEPT" ] || { [ "$n" -lt "$KEEP_ROOT" ] && [ "$age" -le "$ROOT_MAX_DAYS" ]; }; then :
+    else delete_snap root "$id"; fi
+    n=$((n + 1))
+  done
+}
+
+prune_home() {
+  local snaps=$1 id t; declare -A seen=()
+  local -a hours=() days=() weeks=() months=()
+  for id in $(ids home); do
+    [ "$(info_get "$snaps/$id" kind)" = timeline ] || continue
+    t=$(info_get "$snaps/$id" time)
+    local kh kd kw km keep=0
+    kh=$(date -d "@$t" +%Y%m%d%H); kd=$(date -d "@$t" +%Y%m%d); kw=$(date -d "@$t" +%G%V); km=$(date -d "@$t" +%Y%m)
+    if [ -z "${seen[h$kh]:-}" ] && [ "${#hours[@]}" -lt "$KEEP_HOURLY" ]; then seen[h$kh]=1; hours+=("$id"); keep=1; fi
+    if [ -z "${seen[d$kd]:-}" ] && [ "${#days[@]}" -lt "$KEEP_DAILY" ]; then seen[d$kd]=1; days+=("$id"); keep=1; fi
+    if [ -z "${seen[w$kw]:-}" ] && [ "${#weeks[@]}" -lt "$KEEP_WEEKLY" ]; then seen[w$kw]=1; weeks+=("$id"); keep=1; fi
+    if [ -z "${seen[m$km]:-}" ] && [ "${#months[@]}" -lt "$KEEP_MONTHLY" ]; then seen[m$km]=1; months+=("$id"); keep=1; fi
+    [ "$keep" = 1 ] || delete_snap home "$id"
+  done
+  # Short of space: the oldest go first, never below two.
+  local avail size left
+  while :; do
+    read -r avail size < <(free_info home)
+    if [ $(( avail * 100 / size )) -ge "$LOW_PCT" ] && [ "$avail" -ge "$LOW_BYTES" ]; then break; fi
+    left=$(for id in $(ids home); do [ "$(info_get "$snaps/$id" kind)" = timeline ] && echo "$id"; done)
+    [ "$(echo "$left" | grep -c .)" -gt 2 ] || break
+    delete_snap home "$(echo "$left" | tail -n1)"
+  done
+}
+
+do_prune() {
+  local scope=${1:-}; need_root
+  if [ -z "$scope" ]; then do_prune root; do_prune home; return 0; fi
+  usable "$scope" || quiet_exit
+  if [ "$scope" = root ]; then prune_root "$(snaps_of root)"; else prune_home "$(snaps_of home)"; fi
+}
+
+do_mark() {
+  local st=${1:-}; case $st in ok|failed) ;; *) die "mark ok|failed" ;; esac
+  need_root; usable root || quiet_exit
+  local snaps id; snaps=$(snaps_of root)
+  for id in $(ids root); do
+    if [ "$(info_get "$snaps/$id" kind)" = pre-update ] && [ "$(info_get "$snaps/$id" status)" = pending ]; then
+      info_set "$snaps/$id" status "$st"; break
+    fi
+  done
+}
+
+do_rollback() {
+  local n=${1:-}; [[ $n =~ ^[0-9]+$ ]] || die "rollback N"
+  need_root; usable root || die "the root is not Btrfs"
+  local dev m sv_id
+  dev=$(findmnt -no SOURCE "$(src_of root)" | sed 's/\[.*//')
+  local top; top=$(mktemp -d /run/piloti-top.XXXXXX)
+  TOP_MNT=$top; trap 'umount "$TOP_MNT" 2>/dev/null; rmdir "$TOP_MNT" 2>/dev/null' EXIT
+  mount -o subvolid=5 "$dev" "$top"
+  [ -d "$top/@snapshots/$n/snapshot" ] || die "no root snapshot $n"
+  # The system as it is now is kept as a snapshot ("before return"), so nothing is lost.
+  m=$(( $(find "$top/@snapshots" -mindepth 1 -maxdepth 1 -type d -regex '.*/[0-9]+' -printf '%f\n' | sort -rn | head -n1) + 1 ))
+  mkdir "$top/@snapshots/$m"
+  mv "$top/@" "$top/@snapshots/$m/snapshot"
+  printf 'kind=pre-rollback\nstatus=ok\ntime=%s\ngen=0\ndesc=Before returning to state %s\n' "$(date +%s)" "$n" >"$top/@snapshots/$m/info"
+  btrfs subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/@" >/dev/null
+  sv_id=$(btrfs subvolume list "$top" | awk '$NF=="@"{print $2}')
+  [ -n "$sv_id" ] || die "cannot find the new @"
+  btrfs subvolume set-default "$sv_id" "$top"
+  echo "State $n is the system at the next boot (the previous one is kept as state $m). Restart the computer."
+}
+
+do_status() {
+  local json=0; [ "${1:-}" = --json ] && json=1
+  local on=false avail=0 size=0
+  if usable root; then on=true; read -r avail size < <(free_info root); fi
+  if [ $json = 1 ]; then
+    printf '{"enabled":%s,"availBytes":%s,"sizeBytes":%s,"root":%s,"home":%s}\n' "$on" "$avail" "$size" \
+      "$(ids root | grep -c . || true)" "$(usable home && ids home | grep -c . || echo 0)"
+  else echo "enabled=$on avail=$avail size=$size"; fi
+}
+
+case $cmd in
+  create) do_create "$@" ;;
+  list) do_list "$@" ;;
+  prune) do_prune "$@" ;;
+  mark) do_mark "$@" ;;
+  rollback) do_rollback "$@" ;;
+  status) do_status "$@" ;;
+  *) die "unknown command $cmd" ;;
+esac

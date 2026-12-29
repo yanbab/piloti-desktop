@@ -1,0 +1,12 @@
+# A restore point of /home when something changed in it, then the clean-up of old ones.
+[Unit]
+Description=Restore point of /home
+ConditionPathExists=/.snapshots
+ConditionPathExists=/home/.snapshots
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+ExecStart=/usr/libexec/piloti-desktop/piloti-snapshot create home --kind timeline --quiet
+ExecStart=/usr/libexec/piloti-desktop/piloti-snapshot prune

@@ -304,6 +304,23 @@ the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autost
 - Root's X apps (Synaptic) are allowed on Xwayland with `xhost +si:localuser:root`, once it runs:
   connecting would start it.
 
+### Disk, restore points and versions
+
+Piloti installs on Btrfs only, with GRUB on BIOS and UEFI (no ext4, no systemd-boot, no UKI).
+`install-disk` makes the subvolumes `@` (`/`, with `/boot` and the kernels, so a snapshot of `@`
+always holds the matching kernel), `@home`, `@snapshots` (`/.snapshots`), `@home-snapshots`
+(`/home/.snapshots`) and `@log` `@cache` `@tmp` (never snapshotted). `@` is the default subvolume and
+`fstab` has no `subvol=` for `/`: that is what lets a snapshot be booted and `rollback` swap `@`.
+- `/usr/libexec/piloti-desktop/piloti-snapshot` (root, does nothing off Btrfs) makes, lists, prunes and
+  rolls back snapshots; every snapshot is `<snapshots>/N/snapshot` plus `<snapshots>/N/info`. Root ones
+  are writable (GRUB boots them) and made by the apt hook `80piloti-snapshot` before packages change
+  (one per ten minutes, marked `ok` after); `/home` ones are read-only, hourly and only when something
+  changed (`piloti-snapshot.timer`). Retention: 5 system points of at most 30 days (never fewer than 2);
+  /home 12 hourly, 7 daily, 4 weekly, 3 monthly, then the oldest go when free space falls under
+  15 % or 10 GiB, and no new one under 5 %. `rollback N` keeps the current `@` as a "before return"
+  snapshot, clones N as the new `@` and makes it the default; `/home` is never rolled back with it.
+- `tests/functional/piloti-snapshot.test.ts` runs it on a loop-mounted Btrfs image (root only, else skipped).
+
 ## Themes
 
 Three interface themes, set by `data-interface-theme`: Piloti (`piloti.css`: compact, solid, no

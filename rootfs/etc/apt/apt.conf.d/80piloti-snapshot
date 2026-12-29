@@ -1,0 +1,5 @@
+// Piloti: a restore point of the system before packages change (Btrfs only; the tool does
+// nothing, quietly, anywhere else). Pre-Invoke makes it (one per ten minutes at most),
+// Post-Invoke marks it as a finished update. See piloti-snapshot.
+DPkg::Pre-Invoke { "if [ -x /usr/libexec/piloti-desktop/piloti-snapshot ]; then /usr/libexec/piloti-desktop/piloti-snapshot create root --kind pre-update --quiet >/dev/null 2>&1 || true; fi"; };
+DPkg::Post-Invoke { "if [ -x /usr/libexec/piloti-desktop/piloti-snapshot ]; then /usr/libexec/piloti-desktop/piloti-snapshot mark ok >/dev/null 2>&1 || true; /usr/libexec/piloti-desktop/piloti-snapshot prune root >/dev/null 2>&1 || true; fi"; };

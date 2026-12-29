@@ -25,6 +25,11 @@ if [ "$1" = "configure" ]; then
     fi
   done
 
+  # Hourly restore points of /home (the service itself does nothing off Btrfs).
+  if [ -d /run/systemd/system ]; then
+    systemctl enable piloti-snapshot.timer >/dev/null 2>&1 || true
+  fi
+
   # The account service reads our drop-in (creating accounts) once restarted.
   if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
