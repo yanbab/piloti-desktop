@@ -1,9 +1,10 @@
 import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
-import { listInstallDisks, runInstall } from "@/platform/shared/system-commands";
+import { listInstallDisks, startInstall, type RunningInstall } from "@/platform/shared/system-commands";
 import { runGreeterPowerAction } from "@/platform/shared/greeter";
 import { useCapabilities } from "@/ui/hooks/use-capabilities";
 import { useWindowTitle } from "@/ui/hooks/use-window-title";
+import { firstBootRequest, type FirstBootForm } from "@/core/install/first-boot";
 import { formatDiskSize, type InstallDisk, type InstallEvent } from "@/core/install/disks";
 import { _ } from "@/core/util/i18n";
 import { Button } from "@/ui/components/ui/button";
@@ -18,9 +19,16 @@ import {
   AssistantProgress,
   AssistantWindow,
 } from "@/ui/components/ui/assistant";
+import { AccountPage, KeyboardPage, LanguagePage, TimezonePage, useLocaleTick, useSetupForm } from "@/ui/components/assistant/setup-pages";
 import { DownloadIcon, HardDriveIcon, UsbIcon } from "@/ui/components/ui/symbols";
 
-type Step = "intro" | "disk" | "confirm" | "installing" | "done" | "failed";
+/**
+ * Language and keyboard first, then the disk. The copy starts in the background
+ * as soon as the disk is confirmed; the time zone and the account are asked while
+ * it runs, and `install-disk` sets them on the new system before it finishes, so
+ * the first start goes straight to the login screen.
+ */
+type Step = "language" | "keyboard" | "disk" | "confirm" | "timezone" | "account" | "installing" | "done" | "failed";
 
 /** The disks of the web demo: nothing is written there. */
 const DEMO_DISKS: InstallDisk[] = [
@@ -48,6 +56,7 @@ const STEP_TEXT: Record<string, () => string> = {
   format: () => _("Preparing the disk…"),
   copy: () => _("Copying the system…"),
   configure: () => _("Setting up the system…"),
+  config: () => _("Setting up your account…"),
   bootloader: () => _("Making the disk bootable…"),
   finish: () => _("Finishing…"),
 };
@@ -55,12 +64,17 @@ const STEP_TEXT: Record<string, () => string> = {
 export function InstallerApp() {
   const piloti = usePiloti();
   const { systemServices } = useCapabilities();
-  const [step, setStep] = React.useState<Step>("intro");
+  // The keyboard is also written to the live system's console.
+  const { form, set, applyKeyboard, pickLanguage } = useSetupForm({ system: true });
+  const [step, setStep] = React.useState<Step>("language");
   const [disks, setDisks] = React.useState<InstallDisk[]>([]);
   const [chosen, setChosen] = React.useState<string | null>(null);
   const [event, setEvent] = React.useState<InstallEvent>({ step: "partition", percent: 0 });
   const [error, setError] = React.useState("");
+  const [outcome, setOutcome] = React.useState<InstallEvent | null>(null);
   const startedAt = React.useRef(0);
+  const running = React.useRef<RunningInstall | null>(null);
+  useLocaleTick();
 
   useWindowTitle(_("Install Piloti"));
 
@@ -80,47 +94,71 @@ export function InstallerApp() {
   const disk = disks.find((d) => d.path === chosen);
   const diskName = disk ? `${disk.model || disk.name} (${formatDiskSize(disk.sizeBytes)})` : "";
 
+  // The copy ended: the last page, or what went wrong (even while the account is being typed).
+  React.useEffect(() => {
+    if (!outcome) return;
+    if (outcome.done) {
+      if (step === "installing") setStep("done");
+    } else {
+      setError(outcome.error ?? "");
+      setStep("failed");
+    }
+  }, [outcome, step]);
+
   const install = async () => {
     if (!disk) return;
     startedAt.current = Date.now();
     setEvent({ step: "partition", percent: 0 });
-    setStep("installing");
-    let last: InstallEvent;
+    setOutcome(null);
+    setStep("timezone");
+    let handle: RunningInstall;
     if (systemServices) {
-      last = await runInstall(piloti, disk.path, setEvent);
+      handle = await startInstall(piloti, disk.path, setEvent);
     } else {
-      // The demo only shows the pages.
-      for (let percent = 0; percent <= 100; percent += 5) {
-        setEvent({ step: "copy", percent });
-        await new Promise((resolve) => window.setTimeout(resolve, 150));
-      }
-      last = { step: "done", percent: 100, done: true };
+      // The demo only shows the pages; the last 3% wait for the account like the real thing.
+      let sent = false;
+      handle = {
+        sendConfig: () => {
+          sent = true;
+        },
+        finished: (async () => {
+          for (let percent = 0; percent <= 96; percent += 4) {
+            setEvent({ step: "copy", percent });
+            await new Promise((resolve) => window.setTimeout(resolve, 250));
+          }
+          setEvent({ step: "config", percent: 97 });
+          while (!sent) await new Promise((resolve) => window.setTimeout(resolve, 200));
+          return { step: "done", percent: 100, done: true };
+        })(),
+      };
     }
-    if (last.done) {
-      setStep("done");
-    } else {
-      setError(last.error ?? "");
-      setStep("failed");
-    }
+    running.current = handle;
+    void handle.finished.then(setOutcome);
+  };
+
+  const send = (current: FirstBootForm) => {
+    running.current?.sendConfig(firstBootRequest(current));
+    setStep("installing");
   };
 
   const percent = event.percent ?? 0;
+  const eta = remaining(percent, startedAt.current) ?? (STEP_TEXT[event.step]?.() ?? _("Installing…"));
+  const background =
+    step === "timezone" || step === "account" ? (
+      <div className="mb-6 w-full max-w-md">
+        <AssistantProgress percent={percent} label={_("Installing Piloti in the background…")} />
+      </div>
+    ) : null;
 
   return (
     <AssistantWindow>
-      <AssistantCard>
-        {step === "intro" && (
-          <>
-            <AssistantHero
-              icon={<DownloadIcon />}
-              title={_("Install Piloti")}
-              subtitle={_("Piloti will be installed on this computer. It takes a few minutes. You will set up your account when it starts.")}
-            />
-            <AssistantFooter>
-              <span />
-              <Button onClick={() => setStep("disk")}>{_("Continue")}</Button>
-            </AssistantFooter>
-          </>
+      <AssistantCard flat>
+        {step === "language" && (
+          <LanguagePage form={form} onPick={pickLanguage} onNext={() => setStep("keyboard")} title={_("Install Piloti")} />
+        )}
+
+        {step === "keyboard" && (
+          <KeyboardPage form={form} set={set} applyKeyboard={applyKeyboard} onBack={() => setStep("language")} onNext={() => setStep("disk")} />
         )}
 
         {step === "disk" && (
@@ -146,7 +184,7 @@ export function InstallerApp() {
               )}
             </AssistantBody>
             <AssistantFooter>
-              <Button variant="secondary" onClick={() => setStep("intro")}>{_("Back")}</Button>
+              <Button variant="secondary" onClick={() => setStep("keyboard")}>{_("Back")}</Button>
               <Button disabled={!disk} onClick={() => setStep("confirm")}>{_("Continue")}</Button>
             </AssistantFooter>
           </>
@@ -166,6 +204,27 @@ export function InstallerApp() {
           </>
         )}
 
+        {step === "timezone" && (
+          <>
+            {background}
+            <TimezonePage form={form} set={set} onNext={() => setStep("account")} />
+          </>
+        )}
+
+        {step === "account" && (
+          <>
+            {background}
+            <AccountPage
+              form={form}
+              set={set}
+              problem={null}
+              submitLabel={_("Continue")}
+              onBack={() => setStep("timezone")}
+              onSubmit={() => send(form)}
+            />
+          </>
+        )}
+
         {step === "installing" && (
           <>
             <AssistantHero
@@ -174,10 +233,7 @@ export function InstallerApp() {
               subtitle={_("Piloti will be installed on the disk “%s”.", diskName)}
             />
             <AssistantBody className="items-center">
-              <AssistantProgress
-                percent={percent}
-                label={remaining(percent, startedAt.current) ?? (STEP_TEXT[event.step]?.() ?? _("Installing…"))}
-              />
+              <AssistantProgress percent={percent} label={eta} />
               <AssistantNote>{_("Do not turn off the computer.")}</AssistantNote>
             </AssistantBody>
           </>
@@ -188,10 +244,10 @@ export function InstallerApp() {
             <AssistantHero
               icon={<DownloadIcon />}
               title={_("Piloti is installed")}
-              subtitle={_("Restart the computer and remove the installation disk. You will create your account at the first start.")}
+              subtitle={_("Restart the computer and remove the installation disk.")}
             />
             <AssistantFooter>
-              <Button variant="secondary" onClick={() => setStep("intro")}>{_("Keep trying Piloti")}</Button>
+              <span />
               <Button onClick={() => void runGreeterPowerAction(piloti, "reboot")}>{_("Restart")}</Button>
             </AssistantFooter>
           </>
@@ -206,7 +262,14 @@ export function InstallerApp() {
             </AssistantBody>
             <AssistantFooter>
               <span />
-              <Button onClick={() => setStep("disk")}>{_("Try again")}</Button>
+              <Button
+                onClick={() => {
+                  setOutcome(null);
+                  setStep("disk");
+                }}
+              >
+                {_("Try again")}
+              </Button>
             </AssistantFooter>
           </>
         )}

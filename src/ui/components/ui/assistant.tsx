@@ -6,11 +6,23 @@ import { cn } from "@/core/util/utils";
  * rounded card on the backdrop, a round picture, a big light title, the page,
  * then the buttons. After the old Mac installers, in Adwaita colours.
  */
-export function AssistantCard({ className, children }: { className?: string; children: React.ReactNode }) {
+export function AssistantCard({
+  className,
+  flat,
+  children,
+}: {
+  className?: string;
+  /** The card is the whole window (an app window): no frame, no backdrop. */
+  flat?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
       className={cn(
-        "flex w-[min(640px,94vw)] max-h-full flex-col items-center overflow-y-auto rounded-2xl border border-ui-separator bg-ui-group px-10 pb-6 pt-9 text-ui-label shadow-2xl",
+        "flex flex-col items-center overflow-y-auto bg-ui-group px-10 pb-6 pt-9 text-ui-label",
+        flat
+          ? "h-full w-full justify-center"
+          : "max-h-full w-[min(640px,94vw)] rounded-2xl border border-ui-separator shadow-2xl",
         className,
       )}
     >
@@ -133,7 +145,7 @@ export function AssistantNote({ tone = "info", children }: { tone?: "info" | "da
   );
 }
 
-/** The window's page: the card centred on the window's colour. */
+/** The window's page: the card fills it. */
 export function AssistantWindow({ children }: { children: React.ReactNode }) {
-  return <div className="flex h-full w-full items-center justify-center overflow-hidden bg-ui-window p-4">{children}</div>;
+  return <div className="h-full w-full overflow-hidden bg-ui-group">{children}</div>;
 }

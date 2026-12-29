@@ -1977,7 +1977,6 @@
   "Making the disk bootable…": "Le disque devient amorçable…",
   "Finishing…": "Finalisation…",
   "Install Piloti": "Installer Piloti",
-  "Piloti will be installed on this computer. It takes a few minutes. You will set up your account when it starts.": "Piloti va être installé sur cet ordinateur. Cela prend quelques minutes. Vous créerez votre compte au démarrage.",
   "Select a disk": "Choisissez un disque",
   "Piloti will be installed on this disk.": "Piloti sera installé sur ce disque.",
   "No disk was found.": "Aucun disque trouvé.",
@@ -1989,8 +1988,6 @@
   "Piloti will be installed on the disk “%s”.": "Piloti sera installé sur le disque « %s ».",
   "Do not turn off the computer.": "N’éteignez pas l’ordinateur.",
   "Piloti is installed": "Piloti est installé",
-  "Restart the computer and remove the installation disk. You will create your account at the first start.": "Redémarrez l’ordinateur et retirez le support d’installation. Vous créerez votre compte au premier démarrage.",
-  "Keep trying Piloti": "Continuer d’essayer Piloti",
   "The installation failed": "L’installation a échoué",
   "The log is in /var/log/piloti-install.log.": "Le journal est dans /var/log/piloti-install.log.",
   "Try again": "Réessayer",
@@ -1999,5 +1996,8 @@
   "Looking for networks…": "Recherche de réseaux…",
   "No network found.": "Aucun réseau trouvé.",
   "Wi-Fi networks": "Réseaux Wi-Fi",
-  "Secured": "Protégé"
+  "Secured": "Protégé",
+  "Setting up your account…": "Configuration de votre compte…",
+  "Installing Piloti in the background…": "Installation de Piloti en arrière-plan…",
+  "Restart the computer and remove the installation disk.": "Redémarrez l’ordinateur et retirez le support d’installation."
 }

@@ -60,6 +60,8 @@ describe("install disks", () => {
       { name: "sda", path: "/dev/sda", type: "disk", size: 4e9, model: "Stick ", rm: "1", mountpoints: [null],
         children: [{ name: "sda1", type: "part", mountpoints: ["/run/live/medium"] }] },
       { name: "vdb", path: "/dev/vdb", type: "disk", size: 5e9, model: "tiny", rm: false },
+      { name: "zram0", path: "/dev/zram0", type: "disk", size: 16e9, mountpoints: ["[SWAP]"] },
+      { name: "loop0", path: "/dev/loop0", type: "loop", size: 1e9 },
       { name: "nvme0n1", path: "/dev/nvme0n1", type: "disk", size: 512110190592, model: "Samsung", rm: false, ro: false, mountpoints: [null] },
     ],
   });

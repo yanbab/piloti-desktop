@@ -12,6 +12,10 @@ and the machine's settings, deletes the marker (so nothing can be asked again) a
 one JSON line: {"ok": true} or {"ok": false, "error": "<code>", "field": "<name>"}.
 The password is only ever on this socket and on chpasswd's standard input.
 Checks mirror src/core/install/first-boot.ts.
+
+`firstboot --apply`: run by install-disk inside the new system's chroot, with the same JSON line on
+standard input (the installer app collected it while the copy ran); no socket, no marker check, the
+live system's host name is left alone. Exit 0 when applied, 1 when refused (the marker stays).
 """
 import fcntl
 import json
@@ -100,7 +104,7 @@ def run(*argv, stdin=None, check=True):
     return subprocess.run(argv, input=stdin, capture_output=True, text=True, check=check)
 
 
-def apply_machine(f):
+def apply_machine(f, live=True):
     loc = f["locale"]
     run("sed", "-i", f"s/^# *{re.escape(loc)} /{loc} /", "/etc/locale.gen", check=False)
     run("locale-gen", check=False)
@@ -115,7 +119,8 @@ def apply_machine(f):
         fh.write(f["hostname"] + "\n")
     with open("/etc/hosts", "w", encoding="utf-8") as fh:
         fh.write(f"127.0.0.1\tlocalhost\n127.0.1.1\t{f['hostname']}\n::1\tlocalhost ip6-localhost ip6-loopback\n")
-    run("hostname", f["hostname"], check=False)
+    if live:
+        run("hostname", f["hostname"], check=False)
     # /etc/default/keyboard keeps its other lines (model, options, backspace).
     kept = []
     try:
@@ -140,6 +145,29 @@ def create_account(f):
     except Exception:
         run("userdel", "-r", f["username"], check=False)
         raise
+
+
+def apply_main():
+    """Chroot mode: read the request, make the account and the settings, drop the marker."""
+    try:
+        req = json.loads(sys.stdin.readline(64 * 1024))
+        if not isinstance(req, dict):
+            raise Refused("invalid", "request")
+        fields = validate(req)
+        create_account(fields)
+        try:
+            apply_machine(fields, live=False)
+        except Exception:
+            run("userdel", "-r", fields["username"], check=False)
+            raise
+        if os.path.exists(MARKER):
+            os.remove(MARKER)
+    except Refused as e:
+        print(f"piloti-firstboot: refused {e.code} {e.field}", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        print(f"piloti-firstboot: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 def main():
@@ -173,4 +201,7 @@ def main():
         reply({"ok": False, "error": "failed", "field": ""})
 
 
-main()
+if "--apply" in sys.argv[1:]:
+    apply_main()
+else:
+    main()

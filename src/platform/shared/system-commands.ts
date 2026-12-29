@@ -19,7 +19,7 @@ import { commandExists, discardOutput, launchDesktopCommand, x11Environment } fr
 import { getCachedXwaylandDisplay } from "@/platform/native/xwayland";
 export { runPortalRequest } from "@/platform/native/portal-request";
 export { readSystemSample } from "@/platform/native/system-stats";
-export { listInstallDisks, runInstall } from "@/platform/native/installer";
+export { listInstallDisks, startInstall, type RunningInstall } from "@/platform/native/installer";
 export { readStorageUsage } from "@/platform/native/storage-usage";
 export { listInstalledFontFamilies } from "@/platform/native/gsettings";
 export {
@@ -160,18 +160,19 @@ export function showKeyboardLayout(piloti: Piloti, layout: string, variant = "")
   ]);
 }
 
-/** Writes the system keyboard, asking for an administrator's password. */
+/**
+ * Writes the system keyboard. `sudo -n` first (the live session's user has it
+ * without a password, and no polkit agent runs there), then `pkexec`, which
+ * asks an administrator's password.
+ */
 export async function writeSystemKeyboard(piloti: Host, keyboard: SystemKeyboard): Promise<boolean> {
   const { layouts, variants, model, options } = keyboard;
-  const res = await piloti.processes.run([
-    "pkexec",
-    "/usr/libexec/piloti-desktop/set-keyboard",
-    layouts,
-    variants,
-    model,
-    options,
-  ]);
-  return res.match({ Ok: (ran) => ran.code === 0, Err: () => false });
+  const helper = ["/usr/libexec/piloti-desktop/set-keyboard", layouts, variants, model, options];
+  for (const elevate of [["sudo", "-n"], ["pkexec"]]) {
+    const res = await piloti.processes.run([...elevate, ...helper]);
+    if (res.match({ Ok: (ran) => ran.code === 0, Err: () => false })) return true;
+  }
+  return false;
 }
 
 /**

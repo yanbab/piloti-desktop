@@ -29,6 +29,9 @@ interface LsblkNode {
   children?: LsblkNode[];
 }
 
+/** Block devices that are not disks to install on: compressed RAM, RAM disks, loop devices, floppies. */
+const VIRTUAL_DISK = /^(zram|ram|loop|fd|nbd|md)\d+$/;
+
 const truthy = (value: unknown): boolean => value === true || value === 1 || value === "1" || value === "true";
 
 function mountedAnywhere(node: LsblkNode): string[] {
@@ -49,7 +52,7 @@ export function parseDisks(json: string): InstallDisk[] {
   }
   const disks: InstallDisk[] = [];
   for (const node of parsed.blockdevices ?? []) {
-    if (node.type !== "disk" || !node.name) continue;
+    if (node.type !== "disk" || !node.name || VIRTUAL_DISK.test(node.name)) continue;
     const sizeBytes = Number(node.size ?? 0);
     const mounts = mountedAnywhere(node);
     let blocked: InstallDisk["blocked"] = null;

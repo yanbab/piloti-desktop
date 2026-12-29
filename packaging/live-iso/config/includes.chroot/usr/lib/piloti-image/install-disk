@@ -1,13 +1,17 @@
 #!/bin/bash
 # install-disk: copy the running live system to a disk, leave it bootable (BIOS and UEFI).
 #
-#   install-disk --disk /dev/vda --yes [--json-progress] [--dry-run]
+#   install-disk --disk /dev/vda --yes [--json-progress] [--config-stdin] [--dry-run]
 #
 # One fixed layout (GPT): bios_grub 1 MiB, ESP 300 MiB, root ext4 (the rest), no swap (zram).
 # Boot: UEFI with Secure Boot off -> systemd-boot + one Unified Kernel Image per kernel
 # (EFI/Linux/piloti-<version>.efi, see build-uki); UEFI with Secure Boot on -> Debian's signed
 # shim + GRUB (our UKIs are not signed); BIOS -> GRUB. GRUB for BIOS is always installed too.
-# No account is made: the first boot asks for it (piloti-firstboot). Needs root.
+# --config-stdin: the installer app collects the language, keyboard, time zone and account WHILE this
+# runs; the one JSON line (the first-boot request, see `firstboot`) is read from stdin once the disk is
+# bootable ({"step":"config"} says it is waited for) and applied to the new system, so its first start
+# goes straight to the login screen. No line (stdin closed) or a refused one: the first-boot assistant
+# asks instead (piloti-firstboot). Without --config-stdin no account is made. Needs root.
 # --json-progress prints one JSON object per line on stdout:
 #   {"step":"copy","percent":42}  ...  {"step":"done","done":true}  or  {"step":"error","error":"…"}
 # Everything else (tools' output) goes to /var/log/piloti-install.log.
@@ -19,20 +23,21 @@ if [ -z "${PILOTI_IN_SLICE:-}" ] && [ -f /etc/systemd/system/installer.slice ] &
   PILOTI_IN_SLICE=1 exec systemd-run --scope --quiet --collect --slice=installer.slice --unit=piloti-installer "$0" "$@"
 fi
 
-DISK="" YES=0 JSON=0 DRY=0
+DISK="" YES=0 JSON=0 DRY=0 CONFIG_STDIN=0
 SOURCE=${PILOTI_INSTALL_SOURCE:-/run/live/rootfs/filesystem.squashfs}
 MEDIUM_SQUASHFS=/run/live/medium/live/filesystem.squashfs
 TARGET=${PILOTI_INSTALL_TARGET:-/target}
 LOG=${PILOTI_INSTALL_LOG:-/var/log/piloti-install.log}
 MIN_BYTES=$((8 * 1024 * 1024 * 1024))
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case $1 in
     --disk) DISK=${2:-}; shift 2 ;;
     --yes) YES=1; shift ;;
     --json-progress) JSON=1; shift ;;
+    --config-stdin) CONFIG_STDIN=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "install-disk: unknown option $1" >&2; exit 2 ;;
@@ -207,6 +212,25 @@ else
   chroot_run grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram --recheck
 fi
 chroot_run update-grub
+
+# ---- the user's choices, from the installer app ---------------------------------------------
+if [ "$CONFIG_STDIN" = 1 ] && [ "$DRY" != 1 ]; then
+  emit config 97
+  config=""
+  IFS= read -r config || true
+  if [ -n "$config" ]; then
+    # The password goes down the pipe to the helper's stdin, never to a file or the log.
+    if printf '%s\n' "$config" | chroot "$TARGET" /usr/lib/piloti-image/firstboot --apply 2>>"$LOG"; then
+      echo "configuration applied" >>"$LOG"
+    else
+      # The marker stays: the first boot asks for the account.
+      echo "configuration refused: the first boot will ask for it" >>"$LOG"
+    fi
+  else
+    echo "no configuration received: the first boot will ask for it" >>"$LOG"
+  fi
+  unset config
+fi
 
 emit finish 99
 run sync

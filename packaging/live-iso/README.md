@@ -127,8 +127,10 @@ Not tried here: the installer path is the least tested part of the image.
 
 The live desktop has an **Install Piloti** icon (`piloti-install.desktop`, linked on the live
 user's Desktop folder at each live boot only, and pinned to the Dock). It opens Piloti's own
-installer app (`piloti-installer`, `src/apps/installer/`): Welcome, Select a disk, Erase and
-Install, a progress bar, Restart. No packages are chosen, no account is made.
+installer app (`piloti-installer`, `src/apps/installer/`): language, keyboard, Select a disk, Erase
+and Install. The copy then runs **in the background** while the app asks the time zone and the
+account (the same pages as the first-boot assistant, `src/ui/components/assistant/setup-pages.tsx`),
+then shows the remaining time and Restart. No packages are chosen.
 
 The work is done by `usr/lib/piloti-image/install-disk` (root, through `sudo`: the live user has
 it without a password). It can run alone, which is how it is tested:
@@ -145,6 +147,13 @@ runs `installed-cleanup.sh` (live autologin, live ssh and live-boot out, greetd 
 `initial_session`), installs the boot loader (below) and leaves
 `/var/lib/piloti/first-boot`. It runs in `installer.slice` (low CPU and disk weight) so the live
 desktop stays usable. Log: `/var/log/piloti-install.log` (live system).
+
+With `--config-stdin` (what the app passes) `install-disk` emits `{"step":"config"}` once the disk is
+bootable and reads one JSON line from stdin (the first-boot request: locale, keyboard, time zone,
+host name, account). It applies it in the new system's chroot with `firstboot --apply` and the
+marker is gone, so the first start goes straight to the login screen. No line (the app was closed) or
+a refused one: the marker stays and the first-boot assistant asks, as before. The app writes the
+keyboard to the live system too (`set-keyboard` through `sudo -n`, then `pkexec`).
 
 ### Boot loader, UKI and firmware updates
 
