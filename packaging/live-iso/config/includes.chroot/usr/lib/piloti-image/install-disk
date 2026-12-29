@@ -190,9 +190,9 @@ fi
 chroot_run grub-install --target=i386-pc --recheck "$DISK"
 if [ "$UKI" = 1 ]; then
   if [ "$DRY" != 1 ]; then
-    # The kernel command line is the same quiet one as GRUB's, with the root by UUID.
+    # The kernel command line is the same quiet one as GRUB's (usr/lib/piloti-image/quiet-cmdline), with the root by UUID.
     mkdir -p "$TARGET/etc/kernel" "$TARGET/etc/piloti"
-    printf 'root=UUID=%s rw quiet splash loglevel=0 vt.global_cursor_default=0 consoleblank=0 systemd.show_status=true rd.systemd.show_status=true systemd.log_level=emerg rd.udev.log_level=0 udev.log_level=0 fsck.mode=skip zswap.enabled=0 plymouth.ignore-serial-consoles\n' "$root_uuid" > "$TARGET/etc/kernel/cmdline"
+    printf 'root=UUID=%s rw %s\n' "$root_uuid" "$(cat /usr/lib/piloti-image/quiet-cmdline)" > "$TARGET/etc/kernel/cmdline"
     : > "$TARGET/etc/piloti/uki"
     mkdir -p "$TARGET/boot/efi/loader"
     # Hidden menu (hold Space at boot to get it), no editor: the command line is in the UKI.

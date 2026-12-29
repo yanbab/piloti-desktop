@@ -226,12 +226,11 @@ It is black, with a white logo and "Pilöti" as the watermark, and bgrt's own
 spinner (Plymouth's `two-step` module with `UseFirmwareBackground=true`, so the
 firmware logo stays). The hook copies bgrt's spinner frames and fallback image
 into the theme folder at build time.
-Silent boot: the kernel line (`build-image.sh`, `--bootappend-live`) has `quiet
+Silent boot: the kernel line (one file, `usr/lib/piloti-image/quiet-cmdline`, read by `build-image.sh`, GRUB's drop-in and `install-disk`'s UKI) has `quiet
 splash loglevel=0 consoleblank=0 vt.global_cursor_default=0 systemd.show_status=true
 fsck.mode=skip` and more; the installed system gets the same line, a hidden GRUB
-(`etc/default/grub.d/20-piloti-quiet.cfg`), `kernel.printk=0` and systemd
-`LogLevel=emerg` (no `ShowStatus=no`: it would silence the status lines Esc shows; the splash hides the messages, Esc shows
-them). `getty@tty1` is masked, greetd logs to the journal, and
+(`etc/default/grub.d/20-piloti-quiet.cfg`). `loglevel=0` and `systemd.log_level=emerg` are on that line only (no sysctl, no `system.conf.d`), and there is no `ShowStatus=no`: it would silence the status lines Esc shows; the splash hides the messages, Esc shows
+them. `getty@tty1` is masked, greetd logs to the journal, and
 `piloti-greeter` and `piloti-session` send Domicile's output to the journal too
 (`journalctl -t piloti-greeter`). The ISO boot menu is hidden: Esc or Shift (GRUB),
 any key (isolinux) within 2 seconds shows it, else the silent entry boots; `hooks/live/0110-piloti-hide-menu.hook.binary`
