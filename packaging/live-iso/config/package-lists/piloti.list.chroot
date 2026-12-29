@@ -162,7 +162,7 @@ bluez
 libspa-0.2-bluetooth
 upower
 power-profiles-daemon
-systemd-timesyncd
+systemd-timesyncd systemd-resolved
 mesa-va-drivers
 
 # Filesystems & archives

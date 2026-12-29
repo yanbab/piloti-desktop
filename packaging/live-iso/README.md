@@ -194,6 +194,16 @@ by `0135-piloti-firewall.hook.chroot`; replies, ping, DHCP and mDNS (`piloti.loc
 is there). Untested on a machine: check `sudo ufw status verbose` and `aa-status`, and that ssh and
 `piloti.local` still answer.
 
+## Network, disk and memory defaults
+
+DNS goes through `systemd-resolved` (NetworkManager `dns=systemd-resolved`, `/etc/resolv.conf` linked to its
+stub by `tmpfiles.d/piloti-resolv.conf`), with opportunistic DNS over TLS and DNSSEC with downgrade
+(`resolved.conf.d/10-piloti.conf`). Wi-Fi uses random scan MACs and a stable random MAC per network
+(`NetworkManager/conf.d/30-piloti-privacy.conf`). `fstrim.timer` is enabled (hook 0140). `zswap.enabled=0`
+is on every kernel command line (live, GRUB, UKI): zram is the swap, so zswap would compress twice.
+Boot time: the loader menu is already hidden (`timeout 0`); a smaller initramfs (`MODULES=dep`) is not
+done on purpose, the image must boot on any machine. Untested on a machine.
+
 ## Boot splash
 
 The image boots with Plymouth, on the installed system too (the theme comes from

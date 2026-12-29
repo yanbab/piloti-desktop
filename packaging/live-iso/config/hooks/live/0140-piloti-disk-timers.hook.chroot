@@ -1,0 +1,5 @@
+#!/bin/sh
+# Weekly TRIM for SSDs (util-linux's fstrim.timer; a no-op on disks without discard).
+set -u
+systemctl enable fstrim.timer || true
+exit 0
