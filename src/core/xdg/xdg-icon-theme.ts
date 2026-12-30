@@ -636,6 +636,10 @@ function lookupXdgIconPath(
   const candidateNames = expandIconCandidateNames(rawList);
   if (candidateNames.length === 0) return undefined;
 
+  // Piloti's animated folders, trash and documents, whatever the icon theme.
+  const animated = lookupAnimatedIconPath(index, candidateNames, size);
+  if (animated) return animated;
+
   // Per XDG Icon Theme Spec, search every candidate name within each theme
   // before falling back to inherited themes, `hicolor`, or pixmaps. One
   // exception: `AdwaitaLegacy` holds the old GNOME app icons, so it comes after
@@ -990,9 +994,22 @@ export type {
  * when the theme is Adwaita; a theme that is not installed is skipped.
  */
 export function iconThemeChain(active: string): string[] {
-  // Piloti comes last for another theme: it is indexed for `lookupOwnAppIconPath`
-  // only, so its folders and files never replace the chosen theme's.
-  return [...new Set([active, "Adwaita", "Papirus", "hicolor", "Piloti"])];
+  // Piloti is no icon theme to choose: its folder holds the animated icons and the
+  // accent colours, read in every theme (`lookupAnimatedIconPath`).
+  return [...new Set([active === "Piloti" ? "Adwaita" : active, "Adwaita", "Papirus", "hicolor", "Piloti"])];
+}
+
+/** The animated icons (Lottie) Piloti ships, in any icon theme; the first candidate that has one. */
+export function lookupAnimatedIconPath(
+  index: XdgIconThemeIndex,
+  candidates: readonly string[],
+  size = 64
+): string | undefined {
+  for (const name of candidates) {
+    const hit = lookupSingleIconInTheme(index, "Piloti", name, size, 1);
+    if (hit?.includes("/animated/")) return hit;
+  }
+  return undefined;
 }
 
 /**

@@ -133,7 +133,7 @@ function ThemePicture({ url, className }: { url: string; className: string }) {
 }
 
 const SYSTEM_DEFAULT = "__system__";
-const BUILTIN_ICON_THEMES = ["Piloti", "Adwaita"];
+const BUILTIN_ICON_THEMES = ["Adwaita"];
 const BUILTIN_GTK_THEMES = ["Adwaita", "Adwaita-dark"];
 const BUILTIN_QT_STYLES = ["Fusion", "Windows"];
 
@@ -260,7 +260,7 @@ function IconThemeRow() {
     };
   }, [piloti, systemServices]);
   const names = React.useMemo(
-    () => [...new Set([...BUILTIN_ICON_THEMES, ...(installed?.icons ?? []), settings.iconTheme].filter(Boolean))],
+    () => [...new Set([...BUILTIN_ICON_THEMES, ...(installed?.icons ?? []).filter((n) => n !== "Piloti"), settings.iconTheme].filter(Boolean))],
     [installed, settings.iconTheme],
   );
   const families = React.useMemo(() => iconThemeFamilies(names), [names]);
@@ -272,7 +272,7 @@ function IconThemeRow() {
       names={families}
       icons={icons}
       allowDefault={false}
-      onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Piloti" })}
+      onChange={(iconTheme) => updateSettings({ iconTheme: iconTheme || "Adwaita" })}
     />
   );
 }

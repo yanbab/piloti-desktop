@@ -2,7 +2,6 @@
 /**
  * Builds the icon-theme packages (all `Architecture: all`) into `dist/`:
  *
- *   piloti-icon-theme            Piloti       from rootfs/usr/share/icons/Piloti
  *   morewaita-icon-theme         MoreWaita    somepaulo/MoreWaita (GPL-3.0), fetched
  *   adwaita-colors-icon-theme    Adwaita-<c>  dpejoh/Adwaita-Colors (GPL-3.0), fetched
  *   morewaita-colors-icon-theme  MoreWaita-<c> made by Adwaita-Colors' morewaita.sh
@@ -125,16 +124,6 @@ function runAdwaitaColors(src, outDir) {
 }
 
 const BUILDERS = {
-  "piloti-icon-theme"({ stage, version }) {
-    copyTree(path.join(REPO_ROOT, "rootfs/usr/share/icons/Piloti"), path.join(stage, "usr/share/icons/Piloti"));
-    addDoc(stage, "piloti-icon-theme", { copyright: path.join(REPO_ROOT, "packaging/debian/copyright") });
-    return {
-      Depends: "papirus-icon-theme, adwaita-icon-theme, hicolor-icon-theme",
-      Replaces: `piloti-desktop (<= ${version})`,
-      summary: "Piloti icon theme with animated Lottie icons",
-      details: ["Icon theme of Piloti Desktop: animated folders, documents, trash and", "app icons that follow the desktop accent colour. It inherits Papirus,", "Adwaita and hicolor, so it works as a normal icon theme in any desktop."],
-    };
-  },
   "morewaita-icon-theme"({ stage, cache }) {
     const src = fetchTarball("somepaulo/MoreWaita", MOREWAITA_REF, cache);
     const dst = path.join(stage, "usr/share/icons/MoreWaita");

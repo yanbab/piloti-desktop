@@ -1,6 +1,7 @@
 [Icon Theme]
 Name=Piloti
-Comment=Piloti icon theme: animated folders and documents, accent-colored icons
+Comment=Piloti's own icons (not a theme to choose): animated folders and documents, accent-colored icons
+Hidden=true
 Inherits=Papirus,Adwaita,hicolor
 Directories=animated/places,animated/mimetypes,animated/apps,animated/devices,scalable/apps,scalable/mimetypes
 

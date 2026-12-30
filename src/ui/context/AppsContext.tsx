@@ -224,7 +224,7 @@ async function resolveThemedIconUrl(
 
 // Bump when icon resolution or accent marking changes, so cached icons and
 // icon paths from an older build are not reused.
-const ICON_CACHE_VERSION = 10;
+const ICON_CACHE_VERSION = 11;
 
 interface DockIconsCachePayload {
   v?: number;

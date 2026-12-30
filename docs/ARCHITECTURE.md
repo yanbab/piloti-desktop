@@ -377,7 +377,7 @@ theme through `data-slot`, never by editing shared classes.
 
 ## Icons
 
-The Piloti theme inherits Papirus, Adwaita, hicolor; the Adwaita theme, hicolor. All candidate names
+Piloti is not a theme to choose (default Adwaita; an old `Piloti` setting reads as Adwaita; `Hidden=true`). Its folder `rootfs/usr/share/icons/Piloti/` stays as the shell's own layer, last in every chain: animated Lottie icons win in any theme (`lookupAnimatedIconPath`), and `index.theme` holds the accent colours. All candidate names
 are tried in one theme before the next. The system provides Papirus and Adwaita: the copies in
 `rootfs/usr/share/icons/` are the demo's and are left out of the `.deb`. Names are in
 `core/data/catalog.ts`, `core/icons/shell-icon-names.ts` and `core/xdg/xdg-user-dirs.ts`;
@@ -385,10 +385,8 @@ are tried in one theme before the next. The system provides Papirus and Adwaita:
 
 **App icons.** A built-in app owns its icon: `piloti-<app>.svg` in `hicolor/scalable/apps/`, named in its
 `.desktop` (`Icon=`, `X-Piloti-XdgIcons=`) with no generic name behind it, so it looks the same in every
-theme (`lookupOwnAppIconPath`; accent still applies). The Piloti theme keeps only what a theme should hold:
-animated folders and documents, accent-colored places and mimetypes, and a few generic names for other apps.
-Long term the theme can shrink to those, or go: the accent comes from the markers, and Lottie icons can load
-from `hicolor` by name.
+theme (`lookupOwnAppIconPath`; accent still applies). That layer holds only the animated folders, trash and documents, the accent markers
+and a few generic names for other apps.
 
 **UI symbols.** Import a Lucide name from `ui/components/ui/symbols.tsx`, or write
 `<SymbolicIcon name fallback>` when the meaning differs from its default. Adwaita draws the theme's

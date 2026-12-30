@@ -256,7 +256,9 @@ export function resolveInitialSettings(
 
         const interfaceTheme =
           parsed.interfaceTheme || DEFAULT_SETTINGS.interfaceTheme;
-        const iconTheme = parsed.iconTheme || DEFAULT_SETTINGS.iconTheme;
+        // "Piloti" was an icon theme once: its animated icons now load in every theme.
+        const iconTheme =
+          !parsed.iconTheme || parsed.iconTheme === "Piloti" ? DEFAULT_SETTINGS.iconTheme : parsed.iconTheme;
 
         const wallpaperColorMode: WallpaperColorMode =
           parsed.wallpaperColorMode === "linear" ||
