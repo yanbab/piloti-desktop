@@ -2,6 +2,20 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.38.0 — 2026-12-30
+
+Changes since v0.37.0.
+
+- `e48a4bf5` Release: an icon-theme .deb that cannot be built (Adwaita-colors on macOS) is a warning, not a failure
+- `4ea280b7` Settings: sidebar search, fonts in Appearance, web extensions in the Browser; search fields clear button; startup progress bar and 30 s warning
+- `48e99137` Own app icons in hicolor: Folders folder, Piloti Browser sphere, App Market 2x2 download
+- `bc0e6e52` Piloti Shell: dated history command, --json on every command
+- `277d2dec` Packaging: MoreWaita out of the image (published in the APT repo), Debian installer option removed
+- `6f72ae70` Clean up: drop the old installer plan, remove Calamares and ext4 leftovers from comments
+- `c7d7065c` piloti-shell: Piloti Shell in text consoles (kmscon, VT, ssh), run by Node.js
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.37.0 — 2026-12-29
 
 Changes since v0.36.0.
