@@ -30,6 +30,7 @@
     "build:web": "vite build --config config/vite.config.ts",
     "build:shell": "vite build --config config/vite.shell.config.ts",
     "build:apps": "rm -rf dist/apps && for a in applications calculator files images selfies logs monitor terminal texts; do APP=$a vite build -c config/vite.apps.config.ts || exit 1; done",
+    "build:console": "vite build --config config/vite.console.config.ts",
     "build:greeter": "vite build --config config/vite.greeter.config.ts",
     "build:deb": "node scripts/build-deb.mjs",
     "build:icon-debs": "node scripts/build-icon-debs.mjs",

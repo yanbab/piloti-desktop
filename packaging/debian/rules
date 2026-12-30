@@ -6,6 +6,7 @@
 override_dh_auto_build:
 	if [ ! -f dist/shell.js ]; then npm run build:shell; fi
 	if [ ! -f dist/greeter.js ]; then npm run build:greeter; fi
+	if [ ! -f dist/piloti-shell.mjs ]; then npm run build:console; fi
 
 override_dh_auto_install:
 	node scripts/build-deb.mjs --stage-only --stage-dir packaging/debian/piloti-desktop --skip-build

@@ -38,6 +38,7 @@ kbd
 # Console on the Linux VTs (Ctrl+Alt+F3...): kmscon, with fonts, Unicode, sixel.
 # Not in trixie: build-image.sh installs it from trixie-backports (pinned); sid has it.
 kmscon
+nodejs   # piloti-shell (Piloti Shell in the text consoles)
 
 
 # Piloti performance (zram, early OOM killer)

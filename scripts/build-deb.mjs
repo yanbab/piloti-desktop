@@ -201,6 +201,17 @@ export function stagePackageRoot({
     }
   }
 
+  // Piloti Shell for text consoles (`piloti-shell`, runs under Node.js).
+  const consoleBundle = path.join(repoRoot, "dist", "piloti-shell.mjs");
+  if (fs.existsSync(consoleBundle)) {
+    const consoleRel = "usr/share/piloti-desktop/piloti-shell.mjs";
+    const consoleDst = path.join(stageDir, consoleRel);
+    fs.mkdirSync(path.dirname(consoleDst), { recursive: true });
+    const consoleBytes = fs.readFileSync(consoleBundle);
+    fs.writeFileSync(consoleDst, consoleBytes, { mode: 0o644 });
+    stagedFiles.push({ rel: consoleRel, mode: 0o644, size: consoleBytes.length });
+  }
+
   // Install standalone Display Manager greeter bundle when built
   if (greeterBundlePath && fs.existsSync(greeterBundlePath)) {
     const greeterDstRel = "usr/share/piloti-desktop/greeter.js";
@@ -336,7 +347,7 @@ function generateDebianControl({ version, installedSizeKiB, repoRoot }) {
     "Priority: optional",
     "Architecture: all",
     "Depends: domicile, adwaita-icon-theme, adwaita-icon-theme-legacy, hicolor-icon-theme, papirus-icon-theme, libarchive-tools, curl, pulseaudio-utils, libglib2.0-bin, adwaita-qt6, adwaita-qt, gnome-themes-extra, appmenu-gtk3-module, libqt6svg6, libqt5svg5, qtwayland5, qt6-svg-plugins, xfonts-terminus",
-    "Recommends: btrfs-progs, python3, cups, xwayland-satellite, fonts-adwaita, fonts-noto-color-emoji, xdg-utils, dbus-user-session, udisks2, gvfs, gvfs-backends, gvfs-fuse, pkexec, python3-gi, openssh-client, console-setup, accountsservice, x11-xserver-utils, systemd-zram-generator, appstream",
+    "Recommends: btrfs-progs, nodejs, python3, cups, xwayland-satellite, fonts-adwaita, fonts-noto-color-emoji, xdg-utils, dbus-user-session, udisks2, gvfs, gvfs-backends, gvfs-fuse, pkexec, python3-gi, openssh-client, console-setup, accountsservice, x11-xserver-utils, systemd-zram-generator, appstream",
     "Suggests: qt5ct, qt6ct, orca, at-spi2-core, fonts-cantarell, fonts-ubuntu, greetd, gnome-control-center, flatpak, network-manager, pipewire, tecla, wvkbd",
     "Provides: wayland-session",
     `Installed-Size: ${installedSizeKiB}`,
@@ -601,6 +612,10 @@ export function buildDebPackage({
       stdio: "inherit",
     });
     execFileSync("npm", ["run", "build:greeter"], {
+      cwd: repoRoot,
+      stdio: "inherit",
+    });
+    execFileSync("npm", ["run", "build:console"], {
       cwd: repoRoot,
       stdio: "inherit",
     });
