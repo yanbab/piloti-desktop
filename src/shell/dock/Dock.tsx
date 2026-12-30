@@ -373,7 +373,7 @@ export const Dock = React.memo(function Dock() {
       pushNotification({
         appName: name,
         summary: _("%s did not start").replace("%s", name),
-        body: _("No window appeared within 20 seconds."),
+        body: _("No window appeared within 30 seconds."),
       });
     });
   }, [pushNotification]);
@@ -657,7 +657,8 @@ export const Dock = React.memo(function Dock() {
                   if (key in xdgProgress) return xdgProgress[key];
                   const cmd = app.command?.toLowerCase();
                   if (cmd && cmd in xdgProgress) return xdgProgress[cmd];
-                  return undefined;
+                  // Starting: the default indeterminate bar, until its window is ready.
+                  return isLaunching ? null : undefined;
                 })()}
                 tileRef={(node) => {
                   registerDockRef(app.id, node);
@@ -720,14 +721,6 @@ export const Dock = React.memo(function Dock() {
                     className="size-full"
                     glyphClassName="size-[56%]"
                   />
-                  {isLaunching && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 z-20 flex size-4 items-center justify-center rounded-full bg-ui-window/90 shadow-sm ring-1 ring-ui-label/15"
-                    >
-                      <span className="size-2.5 animate-spin rounded-full border-[1.75px] border-ui-accent border-t-transparent motion-reduce:animate-none" />
-                    </span>
-                  )}
                   {(() => {
                     const badge =
                       xdgBadgeCounts[app.id.toLowerCase()] ??

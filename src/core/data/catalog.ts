@@ -276,7 +276,7 @@ const APP_MENUS: Record<string, AppMenuSection[]> = {
         { label: "Sound", actionId: "settings:sound" },
         { label: "Applications", actionId: "settings:default-apps" },
         { label: "Date & Time", actionId: "settings:datetime", separatorAfter: true },
-        { label: "Extensions", actionId: "settings:extensions" },
+        { label: "Plugins", actionId: "settings:extensions" },
         { label: "Network", actionId: "settings:network" },
         { label: "Accessibility", actionId: "settings:accessibility" },
         { label: "Printers", actionId: "settings:printers" },

@@ -98,7 +98,7 @@ after a change, on focus and every 15 s. Not kept by the File System API: execut
 - Apps with one window and no tabs are listed in `core/windows/single-window-apps.ts`.
 - New web-view windows stay hidden until ready (2.5 s at most).
 - **Live icons** (`core/apps/dock-live-icon.ts`): an app replaces its Dock icon with an SVG document it redraws (`apps.setIcon`, ≤ 16 KB, shown as an `<img>`); `null` restores it. Monitor draws the CPU history (`apps/monitor/live-icon.ts`) and clears it on close.
-- **Startup notification** (the Dock's bounce): `launchDesktopCommand({ startup })` starts it,
+- **Startup notification** (the Dock tile's indeterminate progress bar; a warning after 30 s without a window): `launchDesktopCommand({ startup })` starts it,
   `use-startup-notifications.ts` ends it. Launches by other GIO programs are heard on D-Bus
   (`core/xdg/gio-launch.ts`); a terminal command, a Qt launcher or D-Bus activation sends nothing.
 - A **Folders window waits in advance** (`platform/shared/spare-module.ts`), hidden, because starting
@@ -458,3 +458,4 @@ of an inherited theme are listed in `InheritedIcons`, in the `[X-Piloti Accent]`
 A Jekyll page in `docs/`: content in `index.md`, layout in `_layouts/home.html`, style in
 `assets/site.css`, plus the UI gallery `ui.html`. `README.md` has the same sections: keep both in step.
 Preview: `sh scripts/try.sh . website` (`npm run build` first for `/demo/`). A push to `main` deploys it.
+- **Settings search** (sidebar field, like App Market's) ranks panes with the Launcher's `core/launcher/search.ts` over their name, subtitle and `LAUNCHER_SETTINGS_PANES` keywords. Fonts are part of Appearance (`fonts` still opens it); web extensions are the Browser's `about:extensions`, Settings keeps the desktop plugins. `SearchField` has its own clear button.

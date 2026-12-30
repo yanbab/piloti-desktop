@@ -1442,7 +1442,7 @@ export function WebViewSurface({
               items={extensionMenuItems}
               pinnedIds={settings.pinnedExtensionIds ?? []}
               onTogglePin={toggleExtensionPin}
-              onManage={() => launchApp("settings", { payload: "extensions" })}
+              onManage={() => (isBrowserApp ? openBrowserTab(win.id, "about:extensions") : launchApp("settings", { payload: "extensions" }))}
             />
             <BrowserMoreMenu
               run={runCommand}

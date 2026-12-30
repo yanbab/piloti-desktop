@@ -8,7 +8,7 @@ import { rankFileHits, type FileHit } from "@/core/files/file-search";
 import { launcherActions } from "@/core/launcher/actions";
 import type { LauncherHost, LauncherIcon, LauncherItem, LauncherLayout, LauncherSection, LauncherWindow } from "@/core/launcher/items";
 import { evaluateLauncherMath, type LauncherMathResult } from "@/core/launcher/math";
-import { filterAndSort, filterAndSortByName, normalizeSearch, scoreMatch } from "@/core/launcher/search";
+import { filterAndSort, filterAndSortByName, normalizeSearch, scoreMatch, searchTokens } from "@/core/launcher/search";
 import type { PluginCommandEntry } from "@/core/plugins/types";
 import { VFS_HOME } from "@/core/state/vfs-home";
 import { isAppSearchEnabled } from "@/core/system/app-permissions";
@@ -66,7 +66,7 @@ const MAX_RECENT_LAUNCHED = 4;
 /** Apps of several windows: another one opens. The others' only window is focused. */
 const MULTI_WINDOW_APPS = ["terminal", "nautilus", "texts", "images"];
 
-export const searchTokens = (query: string): string[] => normalizeSearch(query).split(/\s+/).filter(Boolean);
+export { searchTokens };
 
 /** The web address typed, if the query is one (the address bar's reading). */
 function typedUrl(query: string): string | null {

@@ -10,6 +10,7 @@ export const BROWSER_PAGES = [
   "bookmarks",
   "downloads",
   "settings",
+  "extensions",
   "version",
   "license",
 ] as const;
@@ -26,6 +27,7 @@ export const BROWSER_PAGE_TITLES: Readonly<Record<BrowserPageId, string>> = {
   bookmarks: "Bookmarks",
   downloads: "Downloads",
   settings: "Browser Settings",
+  extensions: "Extensions",
   version: "About Piloti",
   license: "License",
 };

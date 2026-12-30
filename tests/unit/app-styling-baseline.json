@@ -1,4 +1,5 @@
 {
+  "browser-pages/ExtensionsPage.tsx": 17,
   "console/InspectorJsonCard.tsx": 2,
   "console/PerformanceSection.tsx": 10,
   "console/StateSection.tsx": 25,
@@ -16,10 +17,10 @@
   "settings/AppearancePane.tsx": 8,
   "settings/DisplaysPane.tsx": 6,
   "settings/DockPane.tsx": 11,
-  "settings/ExtensionsPane.tsx": 32,
+  "settings/ExtensionsPane.tsx": 15,
   "settings/FontsPane.tsx": 36,
   "settings/SettingsApp.tsx": 2,
   "settings/WallpaperPane.tsx": 51,
   "terminal/XtermTerminalApp.tsx": 3,
-  "texts/TextsApp.tsx": 45
+  "texts/TextsApp.tsx": 43
 }

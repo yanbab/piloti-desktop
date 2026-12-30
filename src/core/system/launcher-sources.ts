@@ -17,9 +17,8 @@ export type LauncherSourceId = (typeof LAUNCHER_SOURCES)[number]["id"];
  * The keywords are translated as one text, so they are found in both languages.
  */
 export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keywords: string }[] = [
-  { id: "appearance", label: "Appearance", keywords: "theme accent color dark light" },
+  { id: "appearance", label: "Appearance", keywords: "theme accent color dark light fonts typeface text size rendering" },
   { id: "dock", label: "Desktop & Dock", keywords: "dock size position magnification tooltips desktop icons" },
-  { id: "fonts", label: "Fonts", keywords: "typeface text size rendering" },
   { id: "topbar", label: "Menubar", keywords: "clock date battery launcher" },
   { id: "datetime", label: "Date & Time", keywords: "clock time zone timezone hour 24 12 ntp automatic seconds" },
   { id: "protection", label: "System Protection", keywords: "restore point snapshot rollback undo update backup previous versions btrfs" },
@@ -28,7 +27,7 @@ export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keyw
   { id: "keyboard", label: "Keyboard", keywords: "layout input source shortcuts" },
   { id: "sound", label: "Sound", keywords: "volume audio speaker microphone output input" },
   { id: "default-apps", label: "Applications", keywords: "default apps open with browser" },
-  { id: "extensions", label: "Extensions", keywords: "plugins web extensions" },
+  { id: "extensions", label: "Plugins", keywords: "extensions plugins user css js" },
   { id: "network", label: "Network", keywords: "wifi internet ethernet connection" },
   { id: "notifications", label: "Notifications", keywords: "banners do not disturb" },
   { id: "sharing", label: "Sharing", keywords: "files web remote login hostname" },

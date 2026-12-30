@@ -8,6 +8,9 @@ export function normalizeSearch(raw: string): string {
     .trim();
 }
 
+/** The words of a typed search, normalized. */
+export const searchTokens = (query: string): string[] => normalizeSearch(query).split(/\s+/).filter(Boolean);
+
 /**
  * Scores how well search tokens match a primary title and optional keywords.
  * Returns -1 when any token fails to match.

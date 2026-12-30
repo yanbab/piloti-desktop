@@ -16,13 +16,15 @@ import {
   MonitorIcon,
   PaletteIcon,
   SlidersHorizontalIcon,
-  TypeIcon,
   UsersIcon,
   Volume2Icon,
 } from "lucide-react";
 import { SymbolicIcon } from "@/ui/components/ui/symbolic-icon";
 import { HeaderBar, HeaderHeading } from "@/ui/components/elements/header-bar";
 import { AppSplitView, type SidebarItem } from "@/ui/components/elements/split-view";
+import { SearchField } from "@/ui/components/ui/search-field";
+import { LAUNCHER_SETTINGS_PANES } from "@/core/system/launcher-sources";
+import { scoreMatch, searchTokens } from "@/core/launcher/search";
 import { useSidebarKeyboardNav } from "@/ui/hooks/use-sidebar-keyboard-nav";
 import { _, getLocale, subscribeLocale } from "@/core/util/i18n";
 import {
@@ -44,7 +46,6 @@ import { DeviceStrip, DeviceStripView } from "@/shell/desktop/DeviceStrip";
 
 type SettingsPaneId =
   | "appearance"
-  | "fonts"
   | "dock"
   | "topbar"
   | "datetime"
@@ -84,13 +85,6 @@ const PANES: {
     label: "Desktop & Dock",
     subtitle: "Size, position, zoom",
     icon: <LucideDockIcon />,
-  },
-  {
-    id: "fonts",
-    section: 0,
-    label: "Fonts",
-    subtitle: "Typeface, size, style & rendering",
-    icon: <SymbolicIcon name="preferences-desktop-font" fallback={TypeIcon} />,
   },
   {
     id: "topbar",
@@ -151,8 +145,8 @@ const PANES: {
   {
     id: "extensions",
     section: 2,
-    label: "Extensions",
-    subtitle: "Web extensions & desktop plugins",
+    label: "Plugins",
+    subtitle: "Desktop plugins & themes",
     icon: <SymbolicIcon name="application-x-addon" fallback={PuzzleIcon} />,
   },
   {
@@ -207,6 +201,7 @@ const PANES: {
 ];
 
 // Each pane is a chunk of its own: only the one shown is loaded.
+const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default: m.FontsPane })));
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
 const ProtectionPane = React.lazy(() => import("./ProtectionPane").then((m) => ({ default: m.ProtectionPane })));
@@ -220,17 +215,28 @@ const SystemPane = React.lazy(() => import("./SystemPane").then((m) => ({ defaul
 const AppearancePane = React.lazy(() => import("./AppearancePane").then((m) => ({ default: m.AppearancePane })));
 const DisplaysPane = React.lazy(() => import("./DisplaysPane").then((m) => ({ default: m.DisplaysPane })));
 const DockPane = React.lazy(() => import("./DockPane").then((m) => ({ default: m.DockPane })));
-const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default: m.FontsPane })));
 const KeyboardPane = React.lazy(() => import("./KeyboardPane").then((m) => ({ default: m.KeyboardPane })));
 const NotificationsPane = React.lazy(() => import("./NotificationsPane").then((m) => ({ default: m.NotificationsPane })));
 const SharingPane = React.lazy(() => import("./SharingPane").then((m) => ({ default: m.SharingPane })));
 const TopBarPane = React.lazy(() => import("./TopBarPane").then((m) => ({ default: m.TopBarPane })));
 const WallpaperPane = React.lazy(() => import("./WallpaperPane").then((m) => ({ default: m.WallpaperPane })));
 
+/** Panes that moved: Fonts is a part of Appearance. */
+/** What else a pane is found by, shared with the Launcher. */
+const paneKeywords = (id: string): string => LAUNCHER_SETTINGS_PANES.find((p) => p.id === id)?.keywords ?? "";
+
+const PANE_ALIASES: Readonly<Record<string, SettingsPaneId>> = { fonts: "appearance" };
+
 function isSettingsPaneId(
   value: string | null | undefined
 ): value is SettingsPaneId {
   return Boolean(value && PANES.some((p) => p.id === value));
+}
+
+/** The pane a name stands for, `fonts` included. */
+function resolvePane(value: string | null | undefined): SettingsPaneId | null {
+  if (isSettingsPaneId(value)) return value;
+  return (value && PANE_ALIASES[value]) || null;
 }
 
 export function SettingsApp({
@@ -241,16 +247,16 @@ export function SettingsApp({
   const piloti = usePiloti();
 
   const [activePane, setActivePane] = React.useState<SettingsPaneId>(() => {
-    if (isSettingsPaneId(initialPane)) {
-      return initialPane;
-    }
-    const iniPane = getCachedPilotiAppIni("settings").General?.lastPane;
-    if (isSettingsPaneId(iniPane)) return iniPane;
+    const first = resolvePane(initialPane);
+    if (first) return first;
+    const iniPane = resolvePane(getCachedPilotiAppIni("settings").General?.lastPane);
+    if (iniPane) return iniPane;
     try {
       const saved = readVfsStateString(
         VFS_STATE_PATHS.settingsPane,
       )?.trim();
-      if (isSettingsPaneId(saved)) return saved;
+      const savedPane = resolvePane(saved);
+      if (savedPane) return savedPane;
     } catch {
       // ignore storage errors
     }
@@ -258,33 +264,28 @@ export function SettingsApp({
   });
 
   React.useEffect(() => {
-    if (isSettingsPaneId(initialPane)) {
-      setActivePane(initialPane);
+    const requested = resolvePane(initialPane);
+    if (requested) {
+      setActivePane(requested);
       return;
     }
     let cancelled = false;
     readPilotiAppIni(piloti, "settings").then((ini) => {
       if (cancelled) return;
-      const pane = ini.General?.lastPane;
-      if (isSettingsPaneId(pane)) {
-        setActivePane(pane);
-      }
+      const pane = resolvePane(ini.General?.lastPane);
+      if (pane) setActivePane(pane);
     });
     const unsubIni = subscribeVfsPath(
       getPilotiAppIniVfsPath("settings"),
       (raw) => {
         if (!raw) return;
-        const pane = parseIniText(raw).General?.lastPane;
-        if (isSettingsPaneId(pane)) {
-          setActivePane(pane);
-        }
+        const pane = resolvePane(parseIniText(raw).General?.lastPane);
+        if (pane) setActivePane(pane);
       }
     );
     const unsubPane = subscribeVfsPath(VFS_STATE_PATHS.settingsPane, (raw) => {
-      const pane = parseVfsStateString(raw);
-      if (isSettingsPaneId(pane)) {
-        setActivePane(pane);
-      }
+      const pane = resolvePane(parseVfsStateString(raw));
+      if (pane) setActivePane(pane);
     });
     return () => {
       cancelled = true;
@@ -305,13 +306,28 @@ export function SettingsApp({
   }, [activePane, piloti]);
 
   const locale = React.useSyncExternalStore(subscribeLocale, getLocale);
-  const sortedPanes = React.useMemo(
-    () =>
-      [...PANES].sort(
-        (a, b) => a.section - b.section || _(a.label).localeCompare(_(b.label), locale),
-      ),
-    [locale],
-  );
+  const [query, setQuery] = React.useState("");
+  const searchRef = React.useRef<HTMLInputElement | null>(null);
+  const sortedPanes = React.useMemo(() => {
+    const tokens = searchTokens(query);
+    if (tokens.length === 0) {
+      return [...PANES].sort((a, b) => a.section - b.section || _(a.label).localeCompare(_(b.label), locale));
+    }
+    // The Launcher's algorithm, best match first.
+    return PANES.map((pane) => ({
+      pane,
+      score: scoreMatch(tokens, _(pane.label), `${pane.label} ${_(pane.subtitle)} ${paneKeywords(pane.id)} ${_(paneKeywords(pane.id))}`),
+    }))
+      .filter((entry) => entry.score >= 0)
+      .sort((a, b) => b.score - a.score || _(a.pane.label).localeCompare(_(b.pane.label), locale))
+      .map((entry) => entry.pane);
+  }, [locale, query]);
+  const searching = query.trim() !== "";
+  // A search shows the best match at once, unless the pane open is one of them.
+  React.useEffect(() => {
+    const best = sortedPanes[0];
+    if (searching && best && !sortedPanes.some((p) => p.id === activePane)) setActivePane(best.id);
+  }, [searching, sortedPanes, activePane]);
   const currentPaneMeta = PANES.find((p) => p.id === activePane);
   useWindowTitle(currentPaneMeta ? _(currentPaneMeta.label) : null);
   const sidebarNavRef = React.useRef<HTMLElement | null>(null);
@@ -334,7 +350,7 @@ export function SettingsApp({
     label: _(pane.label),
     icon: pane.icon,
     selected: highlightedPane === pane.id,
-    separatorAfter: (sortedPanes[i + 1]?.section ?? pane.section) !== pane.section,
+    separatorAfter: !searching && (sortedPanes[i + 1]?.section ?? pane.section) !== pane.section,
     onClick: () => setActivePane(pane.id),
   }));
 
@@ -347,6 +363,25 @@ export function SettingsApp({
       sidebarId="settings-sidebar"
       sidebarDensity="tall"
       sidebarRef={sidebarNavRef}
+      sidebarTop={
+        <SearchField
+          ref={searchRef}
+          variant="filled"
+          size="lg"
+          className="w-full"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && sortedPanes[0]) {
+              e.preventDefault();
+              setActivePane(sortedPanes[0].id);
+              detailContentRef.current?.querySelector<HTMLElement>("button, input, [tabindex]")?.focus();
+            }
+          }}
+          placeholder={_("Search")}
+          aria-label={_("Search")}
+        />
+      }
       onSidebarKeyDown={onSidebarKeyDown}
       onSidebarKeyUp={onSidebarKeyUp}
       contentClassName="bg-ui-window"
@@ -371,8 +406,12 @@ export function SettingsApp({
         const withDevice = activePane === "wallpaper" || activePane === "displays" || activePane === "system";
         const pane = (
           <React.Suspense fallback={null}>
-            {activePane === "appearance" && <AppearancePane />}
-            {activePane === "fonts" && <FontsPane />}
+            {activePane === "appearance" && (
+              <>
+                <AppearancePane />
+                <FontsPane />
+              </>
+            )}
             {activePane === "dock" && <DockPane />}
             {activePane === "topbar" && <TopBarPane />}
             {activePane === "datetime" && <DateTimePane />}
