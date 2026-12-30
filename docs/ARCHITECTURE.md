@@ -383,6 +383,13 @@ are tried in one theme before the next. The system provides Papirus and Adwaita:
 `core/data/catalog.ts`, `core/icons/shell-icon-names.ts` and `core/xdg/xdg-user-dirs.ts`;
 `icon-theme-coverage.test.ts` resolves them all.
 
+**App icons.** A built-in app owns its icon: `piloti-<app>.svg` in `hicolor/scalable/apps/`, named in its
+`.desktop` (`Icon=`, `X-Piloti-XdgIcons=`) with no generic name behind it, so it looks the same in every
+theme (`lookupOwnAppIconPath`; accent still applies). The Piloti theme keeps only what a theme should hold:
+animated folders and documents, accent-colored places and mimetypes, and a few generic names for other apps.
+Long term the theme can shrink to those, or go: the accent comes from the markers, and Lottie icons can load
+from `hicolor` by name.
+
 **UI symbols.** Import a Lucide name from `ui/components/ui/symbols.tsx`, or write
 `<SymbolicIcon name fallback>` when the meaning differs from its default. Adwaita draws the theme's
 symbol; Piloti, Cupertino and missing names draw Lucide. A new name goes in `SYMBOLIC_ICONS`, with its

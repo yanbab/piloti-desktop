@@ -13,6 +13,6 @@ X-Piloti-Category=System
 X-Piloti-Order=100
 X-Piloti-Pinned=false
 X-Piloti-IconName=code
-X-Piloti-XdgIcons=piloti-monitor;utilities-system-monitor;
+X-Piloti-XdgIcons=piloti-monitor;
 X-Piloti-Size=560x520
 X-Piloti-MinSize=320x320

@@ -13,8 +13,9 @@ test("another theme comes first, without duplicates", () => {
 
 test("Piloti's own app icons show in any theme, its other icons do not", async () => {
   const index = await buildXdgIconThemeIndex(diskIconReader as never, iconThemeChain("Adwaita"));
-  expect(lookupOwnAppIconPath(index, ["internet-web-browser", "web-browser"])).toContain("/Piloti/scalable/apps/");
-  expect(lookupOwnAppIconPath(index, ["system-software-install"])).toContain("/Piloti/scalable/apps/");
+  expect(lookupOwnAppIconPath(index, ["piloti-browser"])).toContain("/hicolor/scalable/apps/piloti-browser.svg");
+  expect(lookupOwnAppIconPath(index, ["piloti-applications"])).toContain("/hicolor/scalable/apps/piloti-applications.svg")
+  expect(lookupOwnAppIconPath(index, ["piloti-files"])).toContain("/hicolor/scalable/apps/piloti-files.svg");
   expect(lookupOwnAppIconPath(index, ["folder"])).toBeUndefined();
   expect(lookupXdgIconPath(index, ["folder"], 64, 1)).not.toContain("/Piloti/");
 });

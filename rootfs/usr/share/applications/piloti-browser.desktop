@@ -1,17 +1,17 @@
 [Desktop Entry]
 Type=Application
-Name=Browser
+Name=Piloti Browser
 Comment=Browse the web (same windows and extensions as web apps)
 Exec=piloti-browser %u
-Icon=internet-web-browser
+Icon=piloti-browser
 Categories=Network;WebBrowser;
 MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
 OnlyShowIn=Piloti;
 X-Piloti-AppId=browser
-X-Piloti-ShortName=Browser
+X-Piloti-ShortName=Piloti Browser
 X-Piloti-Category=Internet
 X-Piloti-Order=35
 X-Piloti-Pinned=true
 X-Piloti-IconName=globe
-X-Piloti-XdgIcons=internet-web-browser;web-browser;org.gnome.Epiphany;firefox-esr;firefox;chromium;
+X-Piloti-XdgIcons=piloti-browser;
 X-Piloti-Size=960x640

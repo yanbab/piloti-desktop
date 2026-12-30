@@ -996,9 +996,11 @@ export function iconThemeChain(active: string): string[] {
 }
 
 /**
- * The app icons Piloti draws itself (Browser, App Market, Terminal…:
- * `Piloti/scalable/apps`), whatever icon theme is chosen. The built-in apps
- * use these first, so they look the same in every theme.
+ * The app icons Piloti ships itself, whatever icon theme is chosen: its own
+ * `piloti-*` names in hicolor (`scalable/apps`), the way any app ships its icon,
+ * so they belong to the apps and not to a theme. The built-in apps use these
+ * first, so they look the same in every theme. (`scalable/apps` of the Piloti
+ * theme is still read for older names.)
  */
 export function lookupOwnAppIconPath(
   index: XdgIconThemeIndex,
@@ -1006,8 +1008,10 @@ export function lookupOwnAppIconPath(
   size = 64
 ): string | undefined {
   for (const name of candidates) {
-    const hit = lookupSingleIconInTheme(index, "Piloti", name, size, 1);
-    if (hit?.includes("/scalable/apps/")) return hit;
+    for (const theme of name.startsWith("piloti-") ? ["hicolor", "Piloti"] : ["Piloti"]) {
+      const hit = lookupSingleIconInTheme(index, theme, name, size, 1);
+      if (hit?.includes("/scalable/apps/")) return hit;
+    }
   }
   return undefined;
 }

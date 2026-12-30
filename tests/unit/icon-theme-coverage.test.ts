@@ -52,15 +52,14 @@ describe("bundled icon themes (web demo)", () => {
 
   it("resolves every shell and app icon with the Adwaita theme", async () => {
     const index = await buildXdgIconThemeIndex(diskIconReader as never, ["Adwaita", "hicolor"]);
-    // GNOME has no colour icon for a login screen: the shell draws its own glyph.
-    expect(missingIcons(index)).toEqual(["app:login-screen"]);
+    expect(missingIcons(index)).toEqual([]);
   });
 
-  it("uses the GNOME app icons under Adwaita", async () => {
+  it("keeps Piloti's own app icons under Adwaita, not GNOME's", async () => {
     const index = await buildXdgIconThemeIndex(diskIconReader as never, ["Adwaita", "hicolor"]);
     const files = APP_CATALOG.find((a) => a.id === "nautilus")!;
     expect(lookupXdgIconPath(index, files.xdgIcons!, 64, 1)).toBe(
-      "/usr/share/icons/hicolor/scalable/apps/org.gnome.Nautilus.svg"
+      "/usr/share/icons/hicolor/scalable/apps/piloti-files.svg"
     );
   });
 });
