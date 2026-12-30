@@ -11,7 +11,7 @@ FLATHUB_REPO="https://dl.flathub.org/repo/flathub.flatpakrepo"
 flatpak remote-add --if-not-exists --system flathub "$FLATHUB_REPO" \
   || echo "WARNING: could not preconfigure system flathub remote" >&2
 
-# User-level remote in /etc/skel so live-config and Calamares-created users
+# User-level remote in /etc/skel so live-config and installer-created users
 # can install Flatpaks with `--user` (no password prompt) out of the box.
 mkdir -p /etc/skel/.local/share/flatpak
 FLATPAK_USER_DIR=/etc/skel/.local/share/flatpak \

@@ -37,7 +37,7 @@ export function infoValue(text: string, key: string): string | undefined {
   return undefined;
 }
 
-/** The /home snapshots, newest first. Empty where there are none (ext4, the demo, a live system). */
+/** The /home snapshots, newest first. Empty where there are none (a non-Btrfs disk, the demo, a live system). */
 export async function listHomeSnapshots(vfs: ReadVfs): Promise<HomeSnapshot[]> {
   const entries = await vfs.list(HOME_SNAPSHOTS).catch(() => null);
   if (!entries) return [];
