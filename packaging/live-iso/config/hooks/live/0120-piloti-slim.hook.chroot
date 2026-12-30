@@ -1,7 +1,7 @@
 #!/bin/sh
 # Slim the image: drop man pages, docs, info and locales other than en/fr/es/de/zh.
 # Copyright files stay (licence requirement). Locale data (/usr/lib/locale) and
-# Qt/Calamares/Chromium resources are kept: only gettext catalogs and Chromium
+# Qt/Chromium resources are kept: only gettext catalogs and Chromium
 # language packs are pruned.
 set -eu
 
