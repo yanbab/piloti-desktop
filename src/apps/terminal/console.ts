@@ -14,6 +14,7 @@ import { complete } from "@/apps/terminal/piloti-completion";
 import { createShellCommands, SHELL_COMMAND_HELP } from "@/apps/terminal/piloti-commands";
 import {
   parseHistory,
+  parseHistoryTimes,
   parseShellConfig,
   readShellConfig,
   saveAliases,
@@ -39,8 +40,16 @@ if (!scriptArg && !process.stdin.isTTY) {
   process.exit(1);
 }
 
+const history: string[] = [];
+const historyTimes: (number | undefined)[] = [];
 const shellCommands = createShellCommands({
   vfs: () => vfs,
+  history: () => history.map((command, i) => ({ command, ...(historyTimes[i] === undefined ? {} : { date: new Date(historyTimes[i]!).toISOString() }) })),
+  clearHistory: () => {
+    history.length = 0;
+    historyTimes.length = 0;
+    void saveHistory(vfs, historyPath, history, historyTimes).catch(warn("command history"));
+  },
   home,
   color: true,
   columns: () => out.columns || 80,
@@ -48,6 +57,7 @@ const shellCommands = createShellCommands({
   onAliases: (aliases) => void saveAliases(vfs, shellCommands.resolve(SHELL_CONFIG), aliases).catch(warn("aliases")),
 });
 
+const historyPath = shellCommands.resolve(SHELL_HISTORY);
 const pathDirs = () => (process.env.PATH ?? "").split(delimiter).filter(Boolean);
 const executable = (path: string) => {
   try {
@@ -120,11 +130,10 @@ const scope = (): Record<string, unknown> => ({
     ].join("\n"),
 });
 
-const history: string[] = [];
-const historyPath = shellCommands.resolve(SHELL_HISTORY);
 repl = createRepl({
   history,
-  onHistory: (list) => void saveHistory(vfs, historyPath, list).catch(warn("command history")),
+  historyTimes,
+  onHistory: (list, times) => void saveHistory(vfs, historyPath, list, times).catch(warn("command history")),
   write: (text) => out.write(text),
   scope,
   prompt: () => `\x1b[38;2;53;132;228m${shellCommands.shortCwd().replace(/[\x00-\x1f\x7f-\x9f]/g, "?") || "~"}>\x1b[0m `,
@@ -184,7 +193,9 @@ repl.start(async () => {
   const config = parseShellConfig(await readShellConfig(vfs, shellCommands.resolve(SHELL_CONFIG)));
   shellCommands.setAliases(config.aliases);
   shellCommands.setEnv(config.env);
-  history.push(...parseHistory(await readShellConfig(vfs, historyPath)));
+  const saved = await readShellConfig(vfs, historyPath);
+  history.push(...parseHistory(saved));
+  historyTimes.push(...parseHistoryTimes(saved));
   if (config.aboutAtStart) await repl.runCommand("about");
   const text = await vfs.readText(shellCommands.resolve("~/.config/piloti-shell/autoexec.psh"));
   if (text !== null) await repl.runScript(text, "autoexec.psh", { keepGoing: true });

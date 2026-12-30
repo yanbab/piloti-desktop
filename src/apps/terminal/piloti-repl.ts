@@ -40,7 +40,9 @@ export interface ReplOptions {
   columns?: () => number;
   /** Commands typed before, oldest first; `onHistory` gets the list after each new one. */
   history?: string[];
-  onHistory?: (history: readonly string[]) => void;
+  /** When each command of `history` was typed (ms, same positions; `undefined` for older ones). */
+  historyTimes?: (number | undefined)[];
+  onHistory?: (history: readonly string[], times: readonly (number | undefined)[]) => void;
   /** Runs scripts line by line even where `eval` works (tests). */
   lineScripts?: boolean;
 }
@@ -245,7 +247,12 @@ export async function runLine(
   if (!command) return evaluateLine(line, scope);
   const asText = textCommands?.has(command.name) ?? false;
   const args: unknown[] = [];
+  let json = false;
   for (const { text, kind } of splitWords(command.rest)) {
+    if (kind === "bare" && text === "--json") {
+      json = true;
+      continue;
+    }
     // For `cat` and functions without options of their own, `-a` is about the table.
     if (kind === "bare" && text === "-a" && (!asText || command.name === "cat")) onAll?.();
     else if (kind === "js") args.push(await evaluate(text));
@@ -253,10 +260,21 @@ export async function runLine(
     else if (asText) args.push(...(glob ? await glob(text) : [text]));
     else args.push(LITERAL.test(text) ? await evaluateLine(text, {}) : text);
   }
-  return (scope[command.name] as (...a: unknown[]) => unknown)(...args);
+  const fn = scope[command.name] as ((...a: unknown[]) => unknown) & { json?: (...a: unknown[]) => unknown };
+  if (!json) return fn(...args);
+  return Promise.resolve((fn.json ?? fn)(...args)).then((value) => new JsonOutput(value));
 }
 
+/** What a command prints for `--json`: the value as JSON, never a table. */
+export class JsonOutput {
+  constructor(readonly value: unknown) {}
+}
+
+/** A command that has a structured form: `ls --json` calls `ls.json`. */
+export type JsonCommand = ((...args: never[]) => unknown) & { json?: (...args: never[]) => unknown };
+
 export function formatValue(value: unknown, columns?: number, all?: boolean): string {
+  if (value instanceof JsonOutput) return value.value === undefined ? "" : (JSON.stringify(value.value, null, 2) ?? "null");
   if (value === undefined) return "";
   const rows = tableRows(value);
   if (rows) return formatTable(rows, { columns, all });
@@ -272,7 +290,7 @@ export function formatValue(value: unknown, columns?: number, all?: boolean): st
 const KEY = /\x1b\[[0-9;]*[A-Za-z~]|\x1b.|[\s\S]/g;
 const CRLF = (s: string) => s.replace(/\r?\n/g, "\r\n");
 
-export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns, lineScripts, history = [], onHistory }: ReplOptions) {
+export function createRepl({ write, scope, prompt = "piloti> ", textCommands, glob, programs, aliases, complete, columns, lineScripts, history = [], historyTimes = [], onHistory }: ReplOptions) {
   let line = "";
   let cursor = 0;
   let historyIndex = -1;
@@ -555,8 +573,13 @@ export function createRepl({ write, scope, prompt = "piloti> ", textCommands, gl
     historyIndex = -1;
     if (!code) return redraw();
     if (history[history.length - 1] !== code) history.push(code);
-    if (history.length > 500) history.splice(0, history.length - 500);
-    onHistory?.(history);
+    historyTimes.length = history.length - 1;
+    historyTimes.push(Date.now());
+    if (history.length > 500) {
+      history.splice(0, history.length - 500);
+      historyTimes.splice(0, historyTimes.length - 500);
+    }
+    onHistory?.(history, historyTimes);
     await during(() => execute(code));
   };
 

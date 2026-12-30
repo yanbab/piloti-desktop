@@ -46,6 +46,7 @@ import { runInTerminal } from "@/apps/terminal/piloti-run";
 import {
   formatAbout,
   parseHistory,
+  parseHistoryTimes,
   parseShellConfig,
   readShellConfig,
   saveAliases,
@@ -304,8 +305,20 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
   };
   // Keeps the current folder for the window's life.
   const resolveRef = React.useRef<(path: string) => string>((path) => path);
+  // The commands typed in this window, with their times: `history` shows them.
+  const historyRef = React.useRef<{ list: string[]; times: (number | undefined)[]; save?: () => void }>({ list: [], times: [] });
   const [shellCommands] = React.useState(() =>
     createShellCommands({ vfs: () => appHost.current.vfs, open: (path, kind) => appHost.current.open(path, kind),
+      history: () =>
+        historyRef.current.list.map((command, i) => {
+          const at = historyRef.current.times[i];
+          return { command, ...(at === undefined ? {} : { date: new Date(at).toISOString() }) };
+        }),
+      clearHistory: () => {
+        historyRef.current.list.length = 0;
+        historyRef.current.times.length = 0;
+        historyRef.current.save?.();
+      },
       color: true,
       icons: () => iconsRef.current,
       columns: () => termRef.current?.cols ?? 80,
@@ -668,11 +681,16 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
     let input: { dispose(): void } | null = null;
 
     if (mode === PILOTI) {
-      const history: string[] = [];
+      const history = historyRef.current.list;
+      const historyTimes = historyRef.current.times;
+      history.length = 0;
+      historyTimes.length = 0;
       const historyPath = shellCommands.resolve(SHELL_HISTORY);
+      historyRef.current.save = () => void saveHistory(vfs, historyPath, history, historyTimes).catch((error: unknown) => console.warn("[Piloti] could not save the command history", error));
       const repl = createRepl({
         history,
-        onHistory: (list) => void saveHistory(vfs, historyPath, list).catch((error: unknown) => console.warn("[Piloti] could not save the command history", error)),
+        historyTimes,
+        onHistory: (list, times) => void saveHistory(vfs, historyPath, list, times).catch((error: unknown) => console.warn("[Piloti] could not save the command history", error)),
         write: (t) => term.write(t),
         scope: () => scopeRef.current(),
         prompt: () => {
@@ -733,7 +751,9 @@ export function XtermTerminalApp({ host }: { host: TerminalHost }) {
         const config = parseShellConfig(await readShellConfig(vfs, shellCommands.resolve(SHELL_CONFIG)));
         shellCommands.setAliases(config.aliases);
         shellCommands.setEnv(config.env);
-        history.push(...parseHistory(await readShellConfig(vfs, historyPath)));
+        const savedHistory = await readShellConfig(vfs, historyPath);
+        history.push(...parseHistory(savedHistory));
+        historyTimes.push(...parseHistoryTimes(savedHistory));
         if (config.aboutAtStart) await repl.runCommand("about");
         if (initial.dir) await shellCommands.commands.cd(initial.dir).catch(() => undefined);
         const text = await vfs.readText(shellCommands.resolve(AUTOEXEC));

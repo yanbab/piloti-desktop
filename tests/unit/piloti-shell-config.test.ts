@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   formatAbout,
   parseHistory,
+  parseHistoryTimes,
   parseShellConfig, withEnv,
   serializeHistory,
   withAliases,
@@ -59,5 +60,14 @@ describe("exported variables", () => {
     const text = withEnv("[alias]\nll=ls -la\n", new Map([["EDITOR", "vim"]]));
     expect(parseShellConfig(text).env.get("EDITOR")).toBe("vim");
     expect(parseShellConfig(text).aliases.get("ll")).toBe("ls -la");
+  });
+});
+
+describe("history times", () => {
+  test("are saved next to the commands and read back", () => {
+    const text = serializeHistory(["a", "b"], [Date.parse("2026-12-30T19:12:03.000Z"), undefined]);
+    expect(parseHistory(text)).toEqual(["a", "b"]);
+    expect(parseHistoryTimes(text)).toEqual([Date.parse("2026-12-30T19:12:03.000Z"), undefined]);
+    expect(parseHistoryTimes(serializeHistory(["a"]))).toEqual([undefined]);
   });
 });

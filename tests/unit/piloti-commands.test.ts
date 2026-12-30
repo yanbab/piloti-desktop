@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createShellCommands } from "@/apps/terminal/piloti-commands";
-import { runLine, splitWords } from "@/apps/terminal/piloti-repl";
+import { formatValue, runLine, splitWords } from "@/apps/terminal/piloti-repl";
 import type { Vfs } from "@/core/ports/vfs";
 
 /** Folders are `null`, files their text. */
@@ -78,5 +78,38 @@ describe("piloti shell commands", () => {
     await expect(run("rm -rf ~")).rejects.toThrow("refusing");
     await expect(run("mv d d")).rejects.toThrow();
     expect(files.has("/h/f") && files.has("/h/d")).toBe(true);
+  });
+});
+
+describe("--json and history", () => {
+  test("ls --json lists entries as data, pwd --json as a string", async () => {
+    const { files, run } = setup();
+    files.set("/h/a.txt", "x");
+    files.set("/h/d", null);
+    const out = (await run("ls --json")) as { value: { name: string; type: string; path: string }[] };
+    expect(out.value.map(({ name, type }) => ({ name, type }))).toEqual([
+      { name: "a.txt", type: "file" },
+      { name: "d", type: "dir" },
+    ]);
+    expect(formatValue(await run("pwd --json"))).toBe('"/h"');
+  });
+
+  test("history lists commands with their dates; --json gives { command, date }", async () => {
+    const files = new Map<string, string | null>([["/h", null]]);
+    const entries = [
+      { command: "date -h", date: "2026-12-30T19:12:03.000Z" },
+      { command: "ls" },
+    ];
+    const shell = createShellCommands({ vfs: () => fakeVfs(files), home: "/h", history: () => entries });
+    const scope: Record<string, unknown> = { ...shell.commands };
+    const text = (await runLine("history", scope, { textCommands: new Set(["history"]) })) as string;
+    expect(text.split("\n")[0]).toBe("   1  2026-12-30 19:12:03  date -h");
+    expect(text.split("\n")[1]).toBe("   2                       ls");
+    expect(((await runLine("history 1", scope, { textCommands: new Set(["history"]) })) as string).trim()).toStartWith("2");
+    const json = (await runLine("history --json", scope, { textCommands: new Set(["history"]) })) as { value: unknown };
+    expect(json.value).toEqual([
+      { command: "date -h", date: "2026-12-30T19:12:03.000Z" },
+      { command: "ls", date: null },
+    ]);
   });
 });

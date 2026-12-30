@@ -193,6 +193,13 @@ runs a script. Source: `src/apps/terminal/console.ts`, built by `npm run build:c
   their type.
 - Shell names win over programs (`/bin/ls` is the system's). No pipes, redirections or `&&`: use
   `sh -c '…'`, or `run(cmd)` for `{ code, stdout, stderr }`.
+- **`--json`:** any command (not a program) takes it and prints its result as JSON instead of text or a
+  table: `ls --json` (`name`, `path`, `type`, `size`, `modified`, `target`), `history --json`
+  (`[{ "command": "date -h", "date": "2026-12-30T19:12:03.000Z" }]`, `date` is `null` for older entries),
+  `alias`, `export`, `windows`, `apps`… A command gives its own data with a `json` property
+  (`ls.json`), else its return value is printed.
+- **`history [n] [-c]`** lists the commands typed, with date and time (kept in `[times]` of
+  `~/.config/piloti-shell/piloti-shell-history.ini`, next to `[history]`); `-c` clears it.
 - File commands run on `piloti.vfs`, outside Folders' undo history. `rm` is for good and refuses `/`,
   home and the current folder; `trash` is not. `ls -l` shows no permissions.
 - Arrays of objects print as tables of six columns at most; `-a` shows all.

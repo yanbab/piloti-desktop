@@ -55,9 +55,30 @@ export function parseHistory(text: string | null): string[] {
     .slice(-HISTORY_LIMIT);
 }
 
-export function serializeHistory(history: readonly string[]): string {
+/** The `[times]` section, by position: when each command was typed (ISO), absent for older ones. */
+export function parseHistoryTimes(text: string | null): (number | undefined)[] {
+  const ini = text ? parseIniText(text) : {};
+  return Object.entries(ini.history ?? {})
+    .filter(([, line]) => line)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .slice(-HISTORY_LIMIT)
+    .map(([key]) => {
+      const ms = Date.parse(ini.times?.[key] ?? "");
+      return Number.isNaN(ms) ? undefined : ms;
+    });
+}
+
+export function serializeHistory(history: readonly string[], times: readonly (number | undefined)[] = []): string {
   const kept = history.slice(-HISTORY_LIMIT);
-  return serializeIniText({ history: Object.fromEntries(kept.map((line, i) => [String(i + 1), line])) });
+  const offset = history.length - kept.length;
+  const stamps = kept.flatMap((_line, i) => {
+    const ms = times[i + offset];
+    return ms === undefined ? [] : [[String(i + 1), new Date(ms).toISOString()] as const];
+  });
+  return serializeIniText({
+    history: Object.fromEntries(kept.map((line, i) => [String(i + 1), line])),
+    ...(stamps.length ? { times: Object.fromEntries(stamps) } : {}),
+  });
 }
 
 async function writeFile(vfs: Vfs, path: string, text: string) {
@@ -75,8 +96,8 @@ export async function saveEnv(vfs: Vfs, path: string, env: ReadonlyMap<string, s
   await writeFile(vfs, path, withEnv(await readShellConfig(vfs, path), env));
 }
 
-export const saveHistory = (vfs: Vfs, path: string, history: readonly string[]) =>
-  writeFile(vfs, path, serializeHistory(history));
+export const saveHistory = (vfs: Vfs, path: string, history: readonly string[], times: readonly (number | undefined)[] = []) =>
+  writeFile(vfs, path, serializeHistory(history, times));
 
 /** `about`: the About Computer window's facts, neofetch style. */
 export function formatAbout(info: ComputerInfo, version: string): string {

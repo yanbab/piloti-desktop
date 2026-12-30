@@ -19,6 +19,10 @@ export interface ShellCommandOptions {
   icons?: () => boolean;
   /** Terminal width, for `ls -l`. */
   columns?: () => number;
+  /** The commands typed so far, oldest first (`history`); `date` is ISO, absent for older ones. */
+  history?: () => { command: string; date?: string }[];
+  /** `history -c`. */
+  clearHistory?: () => void;
   /** Called after `alias` or `unalias` changed the set, to save it. */
   onAliases?: (aliases: ReadonlyMap<string, string>) => void;
   /** Called after `export` or `unset` changed the variables, to save them. */
@@ -41,10 +45,12 @@ export const SHELL_COMMAND_HELP = [
   "rmdir dir...       delete empty folders",
   "trash path...      move to the Trash",
   "open [path]        open with its application",
+  "history [n] [-c]   commands typed, with their date (-c clears)",
   "alias [name=value] list or set aliases (ll, la, less, more)",
   "unalias name...    remove aliases",
   "export [NAME=value] list or set the variables programs get",
   "unset name...      remove variables",
+  "Any command takes --json: ls --json, history --json, pwd --json…",
 ].join("\n");
 
 
@@ -96,7 +102,7 @@ export function parseFlags(command: string, args: string[], allowed: string) {
   return { flags, rest };
 }
 
-export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, icons, columns, onAliases, onEnv }: ShellCommandOptions) {
+export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = false, icons, columns, history, clearHistory, onAliases, onEnv }: ShellCommandOptions) {
   let cwd = home;
   let previous = home;
   const aliases = new Map<string, string>(Object.entries(DEFAULT_ALIASES));
@@ -239,6 +245,21 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
       }
       return blocks.join(rest.length > 1 ? "\n\n" : "\n");
     },
+    history(...args: string[]) {
+      const { flags, rest } = parseFlags("history", args, "c");
+      if (flags.has("c")) {
+        clearHistory?.();
+        return;
+      }
+      const all = history?.() ?? [];
+      const count = rest[0] === undefined ? all.length : Number(rest[0]);
+      if (!Number.isInteger(count) || count < 0) throw new Error(`history: ${rest[0]}: not a number`);
+      const first = all.length - Math.min(count, all.length);
+      return all
+        .slice(first)
+        .map(({ command, date }, i) => `${String(first + i + 1).padStart(4)}  ${date ? `${date.slice(0, 10)} ${date.slice(11, 19)}` : " ".repeat(19)}  ${printable(command)}`)
+        .join("\n");
+    },
     alias(...args: string[]) {
       const show = (name: string) => `alias ${name}='${aliases.get(name)}'`;
       if (!args.length) return [...aliases.keys()].sort().map(show).join("\n");
@@ -348,6 +369,39 @@ export function createShellCommands({ vfs, open, home = WEB_VFS_HOME, color = fa
       await open(resolve(String(path)), stat.kind);
     },
   };
+
+  /** `--json`: what the command returns as data (`ls.json`, `history.json`…). */
+  const structured = commands as Record<string, ((...a: never[]) => unknown) & { json?: (...a: never[]) => unknown }>;
+  structured.ls!.json = async (...args: string[]) => {
+    const { flags, rest } = parseFlags("ls", args, "aAl1h");
+    const hidden = flags.has("a") || flags.has("A");
+    const describe = async (e: Listed) => {
+      const stat = await vfs().stat(e.path).catch(() => null);
+      return {
+        name: e.name,
+        path: e.path,
+        type: e.isSymlink ? "link" : e.kind === "directory" ? "dir" : "file",
+        size: stat?.size ?? null,
+        modified: stat?.modifiedMs === undefined ? null : new Date(stat.modifiedMs).toISOString(),
+        ...(e.isSymlink && stat ? { target: stat.realPath } : {}),
+      };
+    };
+    const out: Awaited<ReturnType<typeof describe>>[] = [];
+    for (const target of rest.length ? rest : ["."]) {
+      const stat = await existing("ls", target);
+      const path = resolve(target);
+      if (stat.kind !== "directory") {
+        out.push(await describe({ name: target, path, kind: "file", isSymlink: (await entryOf(target))?.isSymlink }));
+        continue;
+      }
+      const entries = ((await vfs().list(path)) ?? []).filter((e) => hidden || !e.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name));
+      out.push(...(await Promise.all(entries.map(describe))));
+    }
+    return out;
+  };
+  structured.history!.json = () => (history?.() ?? []).map(({ command, date }) => ({ command, date: date ?? null }));
+  structured.alias!.json = () => [...aliases].map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
+  structured.export!.json = () => [...env].map(([name, value]) => ({ name, value })).sort((a, b) => a.name.localeCompare(b.name));
 
   /** Expands `*` and `?` in the last part of a word; kept as is when nothing matches. */
   const glob = async (word: string): Promise<string[]> => {
