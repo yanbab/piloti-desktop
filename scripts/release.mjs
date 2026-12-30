@@ -140,9 +140,17 @@ write("CHANGELOG.md", at < 0 ? `${changelog.trimEnd()}\n\n${entry}` : changelog.
 
 // --- Build, commit, tag ----------------------------------------------------
 const deb = path.join("dist", `piloti-desktop_${version}-1_all.deb`);
+// MoreWaita and the Adwaita-colors themes are not in the image: they live in the APT repository,
+// which is built from the assets of the releases. Only the ones that built are attached.
+const iconDebs = [];
 if (!noBuild) {
   show("npm", ["run", "build:deb"]);
   if (!fs.existsSync(path.join(ROOT, deb))) die(`${deb} was not built`);
+  const iconOnly = "morewaita-icon-theme,adwaita-colors-icon-theme,morewaita-colors-icon-theme";
+  show("node", ["scripts/build-icon-debs.mjs", "--only", iconOnly]);
+  for (const f of fs.readdirSync(path.join(ROOT, "dist"))) {
+    if (/^(morewaita|adwaita-colors|morewaita-colors)-icon-theme_.*_all\.deb$/.test(f)) iconDebs.push(path.join("dist", f));
+  }
 }
 show("git", ["add", "package.json", "package-lock.json", "packaging/debian/changelog", "CHANGELOG.md"]);
 show("git", ["commit", "-m", `Release ${tag}`]);
@@ -157,7 +165,7 @@ show("git", ["push", "origin", "main", tag]);
 const notesPath = path.join(ROOT, "dist", `release-notes-${version}.md`);
 fs.mkdirSync(path.dirname(notesPath), { recursive: true });
 fs.writeFileSync(notesPath, `${notes}\n`);
-show("gh", ["release", "create", tag, ...(noBuild ? [] : [deb]), "--title", tag, "--notes-file", notesPath]);
+show("gh", ["release", "create", tag, ...(noBuild ? [] : [deb, ...iconDebs]), "--title", tag, "--notes-file", notesPath]);
 
 // --- Workflows ---------------------------------------------------------------
 console.log(`

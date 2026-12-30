@@ -58,8 +58,11 @@ for rel in releases:
             downloaded["piloti"] = (name, url)
         elif "xwayland-satellite" not in downloaded and name.startswith("xwayland-satellite_") and name.endswith("_amd64.deb"):
             downloaded["xwayland-satellite"] = (name, url)
-    if "piloti" in downloaded and "xwayland-satellite" in downloaded:
-        break
+        else:
+            # The icon-theme debs (scripts/build-icon-debs.mjs): the newest release that has each.
+            pkg = name.split("_")[0]
+            if pkg in ("morewaita-icon-theme", "adwaita-colors-icon-theme", "morewaita-colors-icon-theme") and pkg not in downloaded and name.endswith("_all.deb"):
+                downloaded[pkg] = (name, url)
 
 if not downloaded:
     sys.stderr.write(f"No .deb assets found in published releases of {repo}\n")

@@ -14,7 +14,6 @@ TIMEZONE=Etc/UTC
 KB_LAYOUT=us
 KB_VARIANT=
 HOSTNAME=piloti
-INSTALLER=none                 # none (live only) or live (adds the Debian installer)
 MIRROR=http://deb.debian.org/debian/
 RELEASE=latest                 # GitHub release to take piloti-desktop_*.deb from
 PILOTI_REPO=yanbab/piloti-desktop
@@ -36,7 +35,6 @@ Usage: packaging/live-iso/build-image.sh [options]
   --check                 do not build: bootstrap a minimal system of the suite and
                           check that the .deb and the package lists install (minutes)
   --distribution SUITE    trixie (default) or sid
-  --installer none|live   live adds the Debian installer to the ISO
   --release TAG|latest    piloti-desktop release to download (default: latest)
   --piloti-deb FILE       use this .deb, no download
   --output DIR            where the ISO goes (default: packaging/live-iso/output)
@@ -49,7 +47,6 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --check) MODE=check ;;
     --distribution) DISTRIBUTION=$2; shift ;;
-    --installer) INSTALLER=$2; shift ;;
     --release) RELEASE=$2; shift ;;
     --piloti-deb) PILOTI_DEB=$(realpath "$2"); shift ;;
     --output) mkdir -p "$2"; OUTPUT=$(realpath "$2"); shift ;;
@@ -61,13 +58,6 @@ while [ $# -gt 0 ]; do
 done
 
 case "$DISTRIBUTION" in trixie|sid) ;; *) echo "DISTRIBUTION: trixie or sid (got $DISTRIBUTION)" >&2; exit 2 ;; esac
-case "$INSTALLER" in none|live) ;; *) echo "INSTALLER: none or live" >&2; exit 2 ;; esac
-# live-build's installer step needs the loadlin package, which sid no longer has
-# ("Package 'loadlin' has no installation candidate"): build without it there.
-if [ "$DISTRIBUTION" = sid ] && [ "$INSTALLER" = live ]; then
-  echo "warning: the Debian installer is not available on sid (no loadlin package): building without it" >&2
-  INSTALLER=none
-fi
 
 if [ "$USE_DOCKER" = 1 ]; then
   # Re-run this script, without --docker, inside a Debian container. Paths given
@@ -181,12 +171,6 @@ for hook in "$here"/custom/hooks/*; do
   install -m 0755 "$hook" "$build/config/hooks/live/$name"
 done
 { echo "# from packaging/live-iso/custom/packages.list"; custom_packages; } > "$build/config/package-lists/custom.list.chroot"
-# Debian installer files (preseed.cfg, ...), used with --installer live.
-if [ -d "$here/custom/installer" ]; then
-  mkdir -p "$build/config/includes.installer"
-  cp -a "$here/custom/installer/." "$build/config/includes.installer/"
-  rm -f "$build/config/includes.installer/.gitkeep"
-fi
 for f in "$here"/custom/archives/*; do [ -f "$f" ] && cp "$f" "$build/config/archives/" || true; done
 rm -f "$build/config/includes.chroot/.gitkeep"
 
@@ -211,7 +195,7 @@ lb_args=(
   --distribution "$DISTRIBUTION" --architectures amd64
   --archive-areas "main contrib non-free-firmware"
   --mirror-bootstrap "$MIRROR" --mirror-chroot "$MIRROR" --mirror-binary "$MIRROR"
-  --binary-images iso-hybrid --debian-installer "$INSTALLER"
+  --binary-images iso-hybrid --debian-installer none
   --apt-recommends false
   # live-build would otherwise install every firmware package of the archive
   # (several hundred MB): the image gets the ones named in the package list.
@@ -232,7 +216,7 @@ else lb_args+=(--backports true); fi
 export MKSQUASHFS_OPTIONS="-b 1M -Xdict-size 100%"
 
 cd "$build"
-log "lb config ($DISTRIBUTION, installer: $INSTALLER)"
+log "lb config ($DISTRIBUTION)"
 lb config noauto "${lb_args[@]}"
 log "lb build (downloads packages: 20-60 min)"
 lb build 2>&1 | tee "$build/build.log"

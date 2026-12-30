@@ -18,10 +18,6 @@ on:
         type: choice
         options: [trixie, sid]
         default: trixie
-      installer:
-        description: "Add the Debian installer to the ISO"
-        type: boolean
-        default: false
       check_only:
         description: "Only check that the .deb and the package lists install (a few minutes, no ISO)"
         type: boolean
@@ -80,7 +76,6 @@ jobs:
     env:
       RELEASE: ${{ github.event.release.tag_name || inputs.release || 'latest' }}
       DISTRIBUTION: ${{ matrix.distribution }}
-      INSTALLER: ${{ inputs.installer && 'live' || 'none' }}
       ATTACH: ${{ github.event_name == 'release' || inputs.attach_to_release }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -135,7 +130,7 @@ jobs:
         if: ${{ !inputs.check_only }}
         run: |
           docker run --rm --privileged -e GITHUB_TOKEN="$GH_TOKEN" -v "$PWD:/work" -w /work debian:trixie \
-            bash packaging/live-iso/build-image.sh --distribution "$DISTRIBUTION" --installer "$INSTALLER" --release "$RELEASE"
+            bash packaging/live-iso/build-image.sh --distribution "$DISTRIBUTION" --release "$RELEASE"
           ls -lh packaging/live-iso/output
 
       - name: Keep the build log

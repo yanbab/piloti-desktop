@@ -1,6 +1,6 @@
 # Debian image with Piloti
 
-Builds a bootable Debian ISO (live system, optional installer) with Piloti
+Builds a bootable Debian ISO (live system and Piloti's own installer) with Piloti
 Desktop, [Domicile](https://domicile-desktop.com/), greetd (Piloti's own
 login screen, autologin on the live system) with the Piloti session, a US keyboard, and your own packages and files.
 
@@ -37,7 +37,7 @@ Needs Docker, or Debian 13 / sid with root. About 15 GB of free disk.
 debian/iso/build-image.sh --docker --check          # quick: do the packages install?
 # kmscon (VT console) is not in trixie: the build installs it from trixie-backports (pinned); --check does too.
 debian/iso/build-image.sh --docker                  # the ISO, in debian/iso/output/
-debian/iso/build-image.sh --docker --distribution sid --installer live
+debian/iso/build-image.sh --docker --distribution sid
 ```
 
 Without `--docker`, run it on Debian 13 or sid: it installs `live-build` and
@@ -58,17 +58,16 @@ debian/iso/
 │   ├── package-lists/piloti.list.chroot     Debian packages every image gets
 │   ├── includes.chroot/etc/…                live-only: quiet console, autologin unit, install-disk, first-boot service (installed-system defaults go in data/files)
 │   └── hooks/live/0090-piloti-plymouth.hook.chroot  sets the Piloti boot splash
-│   └── hooks/live/0095-piloti-icon-themes.hook.chroot  installs MoreWaita, Adwaita-colors and MoreWaita-colors
+│   └── hooks/live/0095-piloti-icon-themes.hook.chroot  installs Adwaita-colors
 │   └── hooks/live/0100-piloti-session.hook.chroot   makes greetd the display manager
 │   └── hooks/live/0105-piloti-flatpak.hook.chroot   adds Flathub (--system and --user in /etc/skel)
 ├── custom/                   YOURS: what you add
-│   ├── image.conf            suite, locale, timezone, keyboard, installer
+│   ├── image.conf            suite, locale, timezone, keyboard
 │   ├── packages.list         your Debian packages, one per line
 │   ├── debs/                 your own .deb files (installed with dependencies)
 │   ├── files/                copied into the system as is: files/etc/…, files/etc/skel/…
 │   ├── hooks/                your scripts, run while the image is built
 │   ├── archives/             other apt repositories (<name>.list.chroot + <name>.key.chroot)
-│   └── installer/            preseed.cfg for the Debian installer (--installer live)
 ├── build/                    scratch folder of a build (not in git)
 └── output/                   the ISO and its .sha256 (not in git)
 ```
@@ -91,7 +90,6 @@ There are three moments, and three places. Pick by when it must run.
 |---|---|---|
 | **While the image is built**, inside the system being made (install a config, enable a service, delete a file) | `custom/hooks/NAME.sh` | as root in the chroot, once, at the end of the build. A file without a suffix becomes `NAME.sh.hook.chroot`; name it `NAME.hook.binary` to run on the ISO's own files instead (boot menu, extra files on the disc), outside the system |
 | **On every boot of the live system** | a service or script you put in `custom/files/` (for example a systemd unit in `files/etc/systemd/system/`, enabled by a hook) | at each start |
-| **When the Debian installer installs to disk** (`--installer live`) | `custom/installer/preseed.cfg` | `d-i preseed/late_command`: after the install, before the reboot |
 
 Hooks run in file-name order, after the base ones (`0100-…`): number yours
 `0500-…`, `0600-…`. Packages and files are in place when they run. A hook that
@@ -110,19 +108,6 @@ cat > /etc/skel/Desktop/README.txt <<'TXT'
 Welcome. This image was made with debian/iso/build-image.sh.
 TXT
 ```
-
-Example, `custom/installer/preseed.cfg`, run after the installer wrote the disk
-(`in-target` runs the command inside the new system):
-
-```
-d-i preseed/late_command string \
-    in-target systemctl enable ssh.service ; \
-    in-target sh -c 'echo "installed by the Piloti image" > /etc/motd'
-```
-
-`preseed.cfg` can also answer the installer's questions (user, disk, locale);
-see Debian's [preseed documentation](https://www.debian.org/releases/stable/amd64/apb.html).
-Not tried here: the installer path is the least tested part of the image.
 
 ## Installing Piloti to a disk
 
@@ -281,8 +266,9 @@ Debian packages neither.
   (version pinned in the workflow), feeds it to the image through `custom/debs`
   and attaches it to the release. To build it by hand: run the script in a
   `rust:1-trixie` container, then copy the `.deb` into `debian/iso/custom/debs/`.
-- **MoreWaita, Adwaita-colors, MoreWaita-colors** (icon themes):
-  `hooks/live/0095-piloti-icon-themes.hook.chroot` downloads pinned upstream
-  tags, installs MoreWaita, runs Adwaita-colors' `setup -i -g` on the Adwaita
-  theme of the image, then its `morewaita.sh`. It never fails the build.
-  Yaru comes from Debian (`yaru-theme-icon` in the package list).
+- **Adwaita-colors** (icon theme):
+  `hooks/live/0095-piloti-icon-themes.hook.chroot` downloads the pinned upstream
+  tag and runs its `setup -i -g` on the Adwaita theme of the image. It never
+  fails the build. MoreWaita is not in the image: `apt install morewaita-icon-theme`
+  from Piloti's APT repository. Yaru comes from Debian (`yaru-theme-icon` in the
+  package list).
