@@ -146,8 +146,12 @@ const iconDebs = [];
 if (!noBuild) {
   show("npm", ["run", "build:deb"]);
   if (!fs.existsSync(path.join(ROOT, deb))) die(`${deb} was not built`);
-  const iconOnly = "morewaita-icon-theme,adwaita-colors-icon-theme,morewaita-colors-icon-theme";
-  show("node", ["scripts/build-icon-debs.mjs", "--only", iconOnly]);
+  // One at a time, and a failure is only a warning: the Adwaita-colors ones need Debian (bash 4,
+  // /usr/share/icons/Adwaita), so they do not build on a Mac. The APT repo keeps the last published ones.
+  for (const name of ["morewaita-icon-theme", "adwaita-colors-icon-theme", "morewaita-colors-icon-theme"]) {
+    const r = spawnSync("node", ["scripts/build-icon-debs.mjs", "--only", name], { cwd: ROOT, stdio: "inherit" });
+    if (r.status !== 0) console.warn(`warning: ${name} was not built; it stays at its last published version in the APT repo`);
+  }
   for (const f of fs.readdirSync(path.join(ROOT, "dist"))) {
     if (/^(morewaita|adwaita-colors|morewaita-colors)-icon-theme_.*_all\.deb$/.test(f)) iconDebs.push(path.join("dist", f));
   }
