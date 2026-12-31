@@ -2,6 +2,33 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.38.3 — 2026-12-31
+
+Changes since v0.38.2.
+
+- `6ab96fed` README: Install section wording
+- `ed6af526` Release notes: relative links of the Install sections become absolute
+- `32b14d39` Release notes: take the README's "### Install on ..." sections whatever their wording
+- `2de5496c` Release notes: leave out a commit and the revert that undoes it
+- `1c09bdf5` set-display-manager: refuse an X login screen when no X server is installed
+
+### Install on Debian or Ubuntu
+
+Download and install the `piloti-desktop.deb` package. 
+Also `xwayland-satellite.deb` for running X11 apps.
+
+Or use our [APT repository](https://github.com/yanbab/piloti-desktop/blob/main/rootfs/etc/apt/sources.list.d/piloti.sources).
+```bash
+sudo apt update && sudo apt install piloti-desktop adwaita-colors-icon-theme xwayland-satellite
+```
+
+Then simply choose the **Piloti** session when logging in.
+
+### Install on VM or real hardware
+
+Install from our `.iso`, based on Debian GNU/Linux.
+Both Trixie and Sid releases available.
+
 ## 0.38.2 — 2026-12-31
 
 Changes since v0.38.1.
