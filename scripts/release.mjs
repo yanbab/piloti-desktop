@@ -97,11 +97,8 @@ const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
 const commits = run("git", ["log", "--no-merges", "--format=- `%h` %s", range]);
 const summary = notesFile ? fs.readFileSync(path.resolve(notesFile), "utf8").trim() : "";
 const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
-const images =
-  "Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. " +
-  "**sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. " +
-  "An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).";
-const notes = [intro, summary, commits, images].filter(Boolean).join("\n\n");
+const install = "### Install on Debian / Ubuntu\n\nDownload and install piloti-*.deb package. Also xwayland-satellite.deb for X11 support.";
+const notes = [intro, summary, commits, install].filter(Boolean).join("\n\n");
 
 const now = new Date();
 const iso = now.toISOString().slice(0, 10);
