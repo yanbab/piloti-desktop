@@ -304,6 +304,12 @@ the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autost
 - Root's X apps (Synaptic) are allowed on Xwayland with `xhost +si:localuser:root`, once it runs:
   connecting would start it.
 
+### Boot time
+
+Measured 2026-12-31 on the VM: kernel 5.4 s, user space 6.6 s, desktop ready ~19 s (greetd opens the session at
+~12 s, the shell then needs ~7 s). `rootfs/usr/lib/systemd/system/greetd.service.d/10-piloti-early.conf` detaches
+greetd from `network.target` (the login needs no network). Not yet tried on a machine.
+
 ### Disk, restore points and versions
 
 Piloti installs on Btrfs only, with GRUB on BIOS and UEFI (no ext4, no systemd-boot, no UKI).
