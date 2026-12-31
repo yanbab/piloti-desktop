@@ -17,6 +17,12 @@ const MAX_DEPTH = 3;
 /** Read after the others: big, and only needed once the desktop is up. */
 const DEFERRED = [".cache/piloti/xdg-apps.json"];
 
+/**
+ * Never read here: big (1.2 MB on a VM, 40 % of the startup reading), and not shell state.
+ * Whoever needs it reads it through `hostFiles` (the App Market, on demand).
+ */
+const NOT_LOADED = [".cache/piloti/flathub-catalog.json"];
+
 /** Text the shell reads back: not logs (only written), images or plugin code. */
 const isStateFile = (name: string) => /\.(ini|json|list)$/.test(name) || !/.\.[^.]+$/.test(name);
 
@@ -165,6 +171,7 @@ export async function createNativeStateStore(
       if (!values.has(path) && !pending.get(path)) values.set(path, text);
     }
   };
+  const notLoaded = new Set(NOT_LOADED.map((relative) => `${home}/${relative}`));
   const deferred = new Map<string, Promise<void>>();
   for (const relative of DEFERRED) deferred.set(`${home}/${relative}`, Promise.resolve());
   type DiscoveredTree = { dirs: Array<{ dir: string; depth: number }>; files: string[] };
@@ -180,7 +187,7 @@ export async function createNativeStateStore(
             trackConfig?.dirs.push({ dir: entry.path, depth: depth + 1 });
             await loadTree(entry.path, depth + 1, trackConfig);
           }
-        } else if (!isStateFile(entry.name)) return;
+        } else if (!isStateFile(entry.name) || notLoaded.has(entry.path)) return;
         else {
           trackConfig?.files.push(entry.path);
           if (deferred.has(entry.path)) deferred.set(entry.path, load(entry.path));
