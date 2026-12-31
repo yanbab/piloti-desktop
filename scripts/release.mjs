@@ -108,8 +108,8 @@ const summary = notesFile ? fs.readFileSync(path.resolve(notesFile), "utf8").tri
 const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
 // One source: the "Install on ..." subsections of the README, up to the APT repository one.
 const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
-const installAt = readme.indexOf("### Install on Debian / Ubuntu");
-if (installAt < 0) die('README.md has no "### Install on Debian / Ubuntu" section');
+const installAt = readme.indexOf("### Install on ");
+if (installAt < 0) die('README.md has no "### Install on ..." section');
 const install = readme.slice(installAt).split(/\n### (?!Install on )|\n## /)[0].trim();
 const notes = [intro, summary, commits, install].filter(Boolean).join("\n\n");
 
