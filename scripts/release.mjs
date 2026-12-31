@@ -94,7 +94,16 @@ try {
   /* first release */
 }
 const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
-const commits = run("git", ["log", "--no-merges", "--format=- `%h` %s", range]);
+// A commit and the revert that undoes it (both in this range) say nothing to the reader: drop the pair.
+const logLines = run("git", ["log", "--no-merges", "--format=%h %s", range]).split("\n").filter(Boolean);
+const reverted = new Set(logLines.map((l) => /^\S+ Revert "(.*)"$/.exec(l)?.[1]).filter(Boolean));
+const commits = logLines
+  .filter((l) => {
+    const subject = l.slice(l.indexOf(" ") + 1);
+    return !reverted.has(subject) && !(/^Revert "(.*)"$/.exec(subject) && reverted.has(/^Revert "(.*)"$/.exec(subject)[1]));
+  })
+  .map((l) => `- \`${l.slice(0, l.indexOf(" "))}\` ${l.slice(l.indexOf(" ") + 1)}`)
+  .join("\n");
 const summary = notesFile ? fs.readFileSync(path.resolve(notesFile), "utf8").trim() : "";
 const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
 // One source: the "Install on ..." subsections of the README, up to the APT repository one.
