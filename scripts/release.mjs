@@ -110,7 +110,12 @@ const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
 const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
 const installAt = readme.indexOf("### Install on ");
 if (installAt < 0) die('README.md has no "### Install on ..." section');
-const install = readme.slice(installAt).split(/\n### (?!Install on )|\n## /)[0].trim();
+// Relative links point into the repository: make them absolute, a release page has no such folder.
+const install = readme
+  .slice(installAt)
+  .split(/\n### (?!Install on )|\n## /)[0]
+  .trim()
+  .replace(/\]\((?!https?:|#|mailto:)\.?\/?([^)\s]+)\)/g, "](https://github.com/yanbab/piloti-desktop/blob/main/$1)");
 const notes = [intro, summary, commits, install].filter(Boolean).join("\n\n");
 
 const now = new Date();
