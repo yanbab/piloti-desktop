@@ -2,6 +2,22 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.38.2 — 2026-12-31
+
+Changes since v0.38.1.
+
+- `43bb7527` README Install: Debian / Ubuntu and VM / real hardware; the release notes take that section from the README
+- `b6929a55` Release notes: Install on Debian / Ubuntu instead of the live images paragraph
+- `22a9b428` Settings: Keyboard with the installer's layout, variant and test field, Webcam panel, Accessibility in the last group
+
+### Install on Debian / Ubuntu
+
+Download and install piloti-*.deb package. Also xwayland-satellite.deb for X11 support.
+
+### Install on VM / Real hardware
+
+Install from our .iso, based on Debian GNU/Linux.
+
 ## 0.38.1 — 2026-12-31
 
 Changes since v0.38.0.
