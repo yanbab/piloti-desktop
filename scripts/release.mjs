@@ -159,6 +159,8 @@ const deb = path.join("dist", `piloti-desktop_${version}-1_all.deb`);
 // which is built from the assets of the releases. Only the ones that built are attached.
 const iconDebs = [];
 if (!noBuild) {
+  // The icon-theme cache lives in dist/: a leftover one made the shell build fail (ENOTEMPTY) twice.
+  fs.rmSync(path.join(ROOT, "dist", "icon-cache"), { recursive: true, force: true });
   show("npm", ["run", "build:deb"]);
   if (!fs.existsSync(path.join(ROOT, deb))) die(`${deb} was not built`);
   // One at a time, and a failure is only a warning: the Adwaita-colors ones need Debian (bash 4,
