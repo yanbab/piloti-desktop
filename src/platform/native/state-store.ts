@@ -151,8 +151,14 @@ export async function createNativeStateStore(
       .finally(() => pending.set(path, (pending.get(path) ?? 1) - 1));
   };
 
+  // Startup profile: how many host calls the first load makes, and how long they wait (they overlap).
+  const prof = { lists: 0, listMs: 0, reads: 0, readMs: 0, bytes: 0 };
   const load = async (path: string) => {
+    const t0 = performance.now();
     const text = await vfs.readText(path).catch(() => null);
+    prof.reads++;
+    prof.readMs += performance.now() - t0;
+    prof.bytes += text?.length ?? 0;
     // A write made while reading is newer.
     if (text !== null) {
       createdDirs.add(parentPath(path));
@@ -163,7 +169,10 @@ export async function createNativeStateStore(
   for (const relative of DEFERRED) deferred.set(`${home}/${relative}`, Promise.resolve());
   type DiscoveredTree = { dirs: Array<{ dir: string; depth: number }>; files: string[] };
   const loadTree = async (dir: string, depth: number, trackConfig?: DiscoveredTree): Promise<void> => {
+    const t0 = performance.now();
     const entries = await vfs.list(dir).catch(() => null);
+    prof.lists++;
+    prof.listMs += performance.now() - t0;
     await Promise.all(
       (entries ?? []).map(async (entry) => {
         if (entry.kind === "directory") {
@@ -215,11 +224,17 @@ export async function createNativeStateStore(
     load(`${home}/.piloti_history`),
     load(mimeapps),
   ]);
+  const watchStart = performance.now();
   watchConfigDir(configRoot, 0);
   watchConfigDir(textsRoot, 0);
   for (const sub of configTree.dirs) watchConfigDir(sub.dir, sub.depth);
   for (const file of configTree.files) keepWatched(file);
   keepWatched(mimeapps);
+  console.info(
+    `[piloti:boot] state store: ${prof.lists} listings (${Math.round(prof.listMs)} ms summed), ` +
+      `${prof.reads} reads (${Math.round(prof.readMs)} ms summed, ${Math.round(prof.bytes / 1024)} KiB), ` +
+      `${sessionWatches.size} watches set in ${Math.round(performance.now() - watchStart)} ms`,
+  );
 
   const add = (map: Map<string, Set<() => void>>, key: string, listener: () => void) => {
     const set = map.get(key) ?? new Set();
