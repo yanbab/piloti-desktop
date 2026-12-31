@@ -17,31 +17,24 @@ A Linux desktop. Built with the web. Runs on Wayland.
 
 ## Install
 
-### Install on Debian / Ubuntu
+### Install on Debian or Ubuntu
 
-Download and install piloti-*.deb package. Also xwayland-satellite.deb for X11 support.
+Download and install the `piloti-desktop.deb` package. 
+Also `xwayland-satellite.deb` for running X11 apps.
 
-### Install on VM / Real hardware
-
-Install from our .iso, based on Debian GNU/Linux.
-
-### APT repository
-
+Or use our [APT repository](rootfs/etc/apt/sources.list.d/piloti.sources).
 ```bash
-# APT repository (piloti-desktop, morewaita-icon-theme, adwaita-colors-icon-theme)
-curl -fsSL https://yanbab.github.io/piloti-desktop/apt/piloti.gpg | sudo tee /usr/share/keyrings/piloti-archive-keyring.gpg >/dev/null
-sudo tee /etc/apt/sources.list.d/piloti.sources <<'EOF'
-Types: deb
-URIs: https://yanbab.github.io/piloti-desktop/apt
-Suites: current
-Components: main
-Architectures: amd64
-Signed-By: /usr/share/keyrings/piloti-archive-keyring.gpg
-EOF
-sudo apt update && sudo apt install piloti-desktop morewaita-icon-theme adwaita-colors-icon-theme
+sudo apt update && sudo apt install piloti-desktop adwaita-colors-icon-theme xwayland-satellite
 ```
 
-### Development
+Then simply choose the **Piloti** session when logging in.
+
+### Install on VM or real hardware
+
+Install from our `.iso`, based on Debian GNU/Linux.
+Both Trixie and Sid releases available.
+
+### From source
 
 ```bash
 # Browser demo
