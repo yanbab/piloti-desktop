@@ -57,6 +57,18 @@ if [ "$default_file" = "/etc/X11/default-display-manager" ]; then
     exit 1
   fi
 
+  # An X-based login screen with no X server cannot start: the next boot would show a black
+  # screen with no login. Refuse it here (Settings shows this message). gdm3 and greetd run on Wayland.
+  case "$unit" in
+    sddm.service|lightdm.service|xdm.service|slim.service|lxdm.service)
+      if [ ! -x /usr/bin/Xorg ] && [ ! -x /usr/bin/X ] \
+         && ! grep -qs '^DisplayServer=wayland' /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null; then
+        echo "${unit%.service} needs an X server, and none is installed (xserver-xorg-core): the login screen would not start. Install it first, or keep Piloti (greetd)." >&2
+        exit 1
+      fi
+      ;;
+  esac
+
   # When switching to Piloti's greetd, ensure greetd is configured for piloti-greeter
   # if no Piloti config is in place yet (e.g. stock Debian greetd install).
   if [ "$unit" = "greetd.service" ]; then
