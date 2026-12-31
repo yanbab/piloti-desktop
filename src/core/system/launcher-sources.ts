@@ -26,6 +26,7 @@ export const LAUNCHER_SETTINGS_PANES: readonly { id: string; label: string; keyw
   { id: "displays", label: "Displays", keywords: "monitor screen resolution workspaces" },
   { id: "keyboard", label: "Keyboard", keywords: "layout input source shortcuts" },
   { id: "sound", label: "Sound", keywords: "volume audio speaker microphone output input" },
+  { id: "webcam", label: "Webcam", keywords: "camera video preview photo microphone" },
   { id: "default-apps", label: "Applications", keywords: "default apps open with browser" },
   { id: "extensions", label: "Plugins", keywords: "extensions plugins user css js" },
   { id: "network", label: "Network", keywords: "wifi internet ethernet connection" },

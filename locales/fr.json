@@ -1691,5 +1691,16 @@
   "%s free of %s. Old restore points and versions go first when space runs low.": "%s libres sur %s. Les anciens points de restauration et versions partent d’abord quand l’espace manque.",
   "Desktop plugins & themes": "Extensions du bureau et thèmes",
   "theme accent color dark light fonts typeface text size rendering": "thème accent couleur sombre clair polices police texte taille rendu",
-  "extensions plugins user css js": "extensions modules utilisateur css js"
+  "extensions plugins user css js": "extensions modules utilisateur css js",
+  "Webcam": "Webcam",
+  "Camera & preview": "Caméra et aperçu",
+  "camera video preview photo microphone": "caméra vidéo aperçu photo microphone",
+  "No Camera Found": "Aucune caméra trouvée",
+  "The camera is not available.": "La caméra n’est pas disponible.",
+  "Connect a webcam, or try the preview to allow the camera.": "Branchez une webcam, ou essayez l’aperçu pour autoriser la caméra.",
+  "The camera could not be opened.": "Impossible d’ouvrir la caméra.",
+  "The camera is on only while the preview is.": "La caméra n’est allumée que pendant l’aperçu.",
+  "Mirror the Preview": "Aperçu en miroir",
+  "Take a Photo or Video": "Prendre une photo ou une vidéo",
+  "Open Selfies": "Ouvrir Selfies"
 }

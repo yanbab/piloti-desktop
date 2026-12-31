@@ -1691,5 +1691,16 @@
   "%s free of %s. Old restore points and versions go first when space runs low.": "%s 可用，共 %s。空间不足时会先删除旧的还原点和版本。",
   "Desktop plugins & themes": "桌面插件和主题",
   "theme accent color dark light fonts typeface text size rendering": "主题 强调色 深色 浅色 字体 文字 大小 渲染",
-  "extensions plugins user css js": "扩展 插件 用户 css js"
+  "extensions plugins user css js": "扩展 插件 用户 css js",
+  "Webcam": "网络摄像头",
+  "Camera & preview": "摄像头和预览",
+  "camera video preview photo microphone": "摄像头 视频 预览 照片 麦克风",
+  "No Camera Found": "未找到摄像头",
+  "The camera is not available.": "摄像头不可用。",
+  "Connect a webcam, or try the preview to allow the camera.": "请连接网络摄像头，或打开预览以允许使用摄像头。",
+  "The camera could not be opened.": "无法打开摄像头。",
+  "The camera is on only while the preview is.": "仅在预览时开启摄像头。",
+  "Mirror the Preview": "镜像预览",
+  "Take a Photo or Video": "拍照或录像",
+  "Open Selfies": "打开 Selfies"
 }

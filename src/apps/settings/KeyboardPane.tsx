@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/ui/components/ui/select";
+import { Input } from "@/ui/components/ui/input";
 import { CheckIcon, EyeIcon, PlusIcon, Trash2Icon } from "@/ui/components/ui/symbols";
 import { useDesktopSettings, useUpdateSettings } from "@/ui/context/DesktopStateContext";
 import { keymapName, type KeymapEntry } from "@/core/keyboard/keymaps";
@@ -277,8 +278,45 @@ export function KeyboardPane() {
     apply([...keymaps, { name, layout, variant, model: "" }], name);
   };
 
+  /** Changes the keyboard in use in place, as the installer does. */
+  const current = keymaps?.[index];
+  const change = (layout: string, variant: string) => {
+    if (!keymaps || !current) return;
+    if (layout === current.layout && variant === current.variant) return;
+    const others = keymaps.filter((_km, i) => i !== index);
+    const same = others.find((km) => km.layout === layout && km.variant === variant);
+    if (same) return typeOn(same.name);
+    const name = keymapName(layout, variant, others);
+    apply(keymaps.map((km, i) => (i === index ? { ...km, name, layout, variant } : km)), name);
+  };
+
   return (
     <GroupedForm>
+      {current && rules && (
+        <GroupedFormSection>
+          <GroupedFormGroup>
+            <ChoiceRow title={_("Layout")} value={current.layout} choices={rules.layouts} onChange={(layout) => change(layout, "")} />
+            {(rules.variants[current.layout]?.length ?? 0) > 0 && (
+              <ChoiceRow
+                title={_("Variant")}
+                value={current.variant}
+                choices={rules.variants[current.layout] ?? []}
+                defaultLabel={_("Default")}
+                onChange={(variant) => change(current.layout, variant)}
+              />
+            )}
+            <GroupedFormRow>
+              <GroupedFormRowLabel>
+                <GroupedFormRowTitle>{_("Try it here")}</GroupedFormRowTitle>
+              </GroupedFormRowLabel>
+              <GroupedFormRowControl>
+                <Input className="w-56" placeholder={_("Type to test the keyboard")} />
+              </GroupedFormRowControl>
+            </GroupedFormRow>
+          </GroupedFormGroup>
+        </GroupedFormSection>
+      )}
+
       <GroupedFormSection>
         <GroupedFormSectionTitle>{_("Input Sources")}</GroupedFormSectionTitle>
         <GroupedFormGroup>

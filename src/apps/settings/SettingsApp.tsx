@@ -4,6 +4,7 @@ import * as React from "react";
 import { usePiloti } from "@/platform/shared/piloti";
 import {
   AppWindowIcon,
+  CameraIcon,
   BellIcon,
   NetworkIcon,
   PrinterIcon,
@@ -52,6 +53,7 @@ type SettingsPaneId =
   | "protection"
   | "displays"
   | "sound"
+  | "webcam"
   | "notifications"
   | "keyboard"
   | "wallpaper"
@@ -122,6 +124,13 @@ const PANES: {
     icon: <SymbolicIcon name="audio-volume-high" fallback={Volume2Icon} />,
   },
   {
+    id: "webcam",
+    section: 1,
+    label: "Webcam",
+    subtitle: "Camera & preview",
+    icon: <SymbolicIcon name="camera-photo" fallback={CameraIcon} />,
+  },
+  {
     id: "default-apps",
     section: 2,
     label: "Applications",
@@ -158,7 +167,7 @@ const PANES: {
   },
   {
     id: "accessibility",
-    section: 0,
+    section: 2,
     label: "Accessibility",
     subtitle: "Text size",
     icon: <AccessibilityIcon />,
@@ -203,6 +212,7 @@ const PANES: {
 // Each pane is a chunk of its own: only the one shown is loaded.
 const FontsPane = React.lazy(() => import("./FontsPane").then((m) => ({ default: m.FontsPane })));
 const ExtensionsPane = React.lazy(() => import("./ExtensionsPane").then((m) => ({ default: m.ExtensionsPane })));
+const WebcamPane = React.lazy(() => import("./WebcamPane").then((m) => ({ default: m.WebcamPane })));
 const SoundPane = React.lazy(() => import("./SoundPane").then((m) => ({ default: m.SoundPane })));
 const ProtectionPane = React.lazy(() => import("./ProtectionPane").then((m) => ({ default: m.ProtectionPane })));
 const DateTimePane = React.lazy(() => import("./DateTimePane").then((m) => ({ default: m.DateTimePane })));
@@ -419,6 +429,7 @@ export function SettingsApp({
             {activePane === "displays" && <DisplaysPane />}
             {activePane === "keyboard" && <KeyboardPane />}
             {activePane === "sound" && <SoundPane />}
+            {activePane === "webcam" && <WebcamPane />}
             {activePane === "notifications" && <NotificationsPane />}
             {activePane === "wallpaper" && <WallpaperPane />}
             {activePane === "sharing" && <SharingPane />}
