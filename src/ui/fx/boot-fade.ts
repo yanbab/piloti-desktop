@@ -3,7 +3,6 @@
  * (the compositor's start colour, the page) is never cut hard.
  */
 import { FX_DURATION, fxTransition } from "@/ui/fx/motion";
-import { cancelBootLogoForExit, hideBootLogo, showBootLogoForExit } from "@/ui/fx/boot-logo";
 
 const fade = () => fxTransition(FX_DURATION.fade, "fade", "opacity");
 
@@ -42,8 +41,6 @@ export function revealAfterFirstFrame(root: HTMLElement): void {
       requestAnimationFrame(() => {
         root.style.transition = fade();
         root.style.opacity = "";
-        // The boot logo crosses to the desktop.
-        hideBootLogo();
       }),
     ),
   );
@@ -56,7 +53,4 @@ export function fadeRoot(visible: boolean): void {
   if (!root) return;
   root.style.transition = fade();
   root.style.opacity = visible ? "" : "0";
-  // The logo is what stays on screen between the desktop and Plymouth's shutdown splash.
-  if (visible) cancelBootLogoForExit();
-  else showBootLogoForExit();
 }

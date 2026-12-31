@@ -47,8 +47,8 @@ setup_theme() {
   }
   setkey ImageDir "$dst"
   setkey UseFirmwareBackground true
-  setkey BackgroundStartColor 0x000000
-  setkey BackgroundEndColor 0x000000
+  setkey BackgroundStartColor 0x152c3f
+  setkey BackgroundEndColor 0x152c3f
   setkey WatermarkHorizontalAlignment .5
   setkey WatermarkVerticalAlignment .96
   echo "plymouth: piloti.plymouth (module $section):"; cat "$dst/piloti.plymouth"

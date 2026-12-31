@@ -4,7 +4,6 @@ import { hostFiles } from "./core/files/host-files";
 import { loadSystemLanguage } from "./core/util/system-language";
 import "./ui/styles/globals.css";
 import { ensureBlackBackdrop } from "./ui/fx/boot-fade";
-import { showBootLogo } from "./ui/fx/boot-logo";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 
 /**
@@ -56,7 +55,5 @@ export const Shell: ShellModule = (root, domicile) => {
   // Black from the first frame: the styles paint the window grey otherwise.
   root.style.backgroundColor = "transparent";
   ensureBlackBackdrop();
-  // Plymouth's logo stays, through the login and until the session starts.
-  showBootLogo();
   void boot(root, domicile);
 };
