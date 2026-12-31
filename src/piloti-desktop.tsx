@@ -9,6 +9,7 @@ import { startBootPhase } from "./core/util/perf-log";
 import type { Shell as ShellModule } from "@domicile-desktop/sdk/shell";
 import "./ui/styles/globals.css";
 import { ensureBlackBackdrop, hideForBoot, revealAfterFirstFrame } from "./ui/fx/boot-fade";
+import { showBootLogo } from "./ui/fx/boot-logo";
 import { setKeyTyper } from "./ui/edit/edit-commands";
 import { typeKeyChord } from "./platform/shared/system-commands";
 import { nativeEngine, setEngine } from "./core/ports/engine";
@@ -125,6 +126,7 @@ export const Shell: ShellModule = (root, piloti) => {
   attachConsoleDiskSink(createShellLogWriter(piloti));
   startStallMonitor();
   hideForBoot(root);
+  showBootLogo();
   // Cut, copy and paste from menus are typed: the page may not read the clipboard.
   setKeyTyper((chord) => typeKeyChord(piloti, chord));
   void boot(root, profileStartup(piloti));

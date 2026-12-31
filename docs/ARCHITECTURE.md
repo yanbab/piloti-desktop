@@ -304,6 +304,14 @@ the prompt. If it cannot run, the shell starts a GTK agent from `/etc/xdg/autost
 - Root's X apps (Synaptic) are allowed on Xwayland with `xhost +si:localuser:root`, once it runs:
   connecting would start it.
 
+### Boot sequence
+
+Firmware logo, Plymouth (`piloti` theme), greeter, desktop: one black background and the Piloti logo at the
+same place and size throughout. `ui/fx/boot-logo.ts` draws Plymouth's `watermark.png` (inline, plain DOM above
+React) in the greeter and the shell; the shell fades it out with the desktop's fade-in (`boot-fade.ts`), the
+greeter never does. `greetd.service` runs `plymouth quit --retain-splash` so the last frame stays until the
+greeter draws. Keep `WatermarkVerticalAlignment` in the theme equal to `VERTICAL_ALIGNMENT`. Not yet tried on the VM.
+
 ### Disk, restore points and versions
 
 Piloti installs on Btrfs only, with GRUB on BIOS and UEFI (no ext4, no systemd-boot, no UKI).
