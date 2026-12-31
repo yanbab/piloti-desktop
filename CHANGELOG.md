@@ -2,6 +2,16 @@
 
 Releases of Piloti Desktop, latest first. Dates are the tagged commit's.
 
+## 0.38.1 — 2026-12-31
+
+Changes since v0.38.0.
+
+- `87450ae8` piloti-shell: run on Domicile's Bun, no Node.js package
+- `32075d21` Image: nodejs comment on its own line (live-build read it as package names); a test checks the package lists
+- `e5a6e0a3` Remove Piloti as an icon theme: Adwaita by default, animated icons and accent kept in every theme
+
+Live images: **trixie** (Debian 13) is the recommended ISO and is attached first. **sid** is a testing build from Debian unstable: it is attached later, may be broken, or may be missing. An ISO over 2 GB comes in `.iso.part-NN` files (rejoin with `cat <name>.iso.part-* > <name>.iso`).
+
 ## 0.38.0 — 2026-12-30
 
 Changes since v0.37.0.
