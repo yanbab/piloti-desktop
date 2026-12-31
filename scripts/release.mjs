@@ -97,7 +97,11 @@ const range = lastTag ? `${lastTag}..HEAD` : "HEAD";
 const commits = run("git", ["log", "--no-merges", "--format=- `%h` %s", range]);
 const summary = notesFile ? fs.readFileSync(path.resolve(notesFile), "utf8").trim() : "";
 const intro = lastTag ? `Changes since ${lastTag}.` : "First release.";
-const install = "### Install on Debian / Ubuntu\n\nDownload and install piloti-*.deb package. Also xwayland-satellite.deb for X11 support.";
+// One source: the "Install on ..." subsections of the README, up to the APT repository one.
+const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+const installAt = readme.indexOf("### Install on Debian / Ubuntu");
+if (installAt < 0) die('README.md has no "### Install on Debian / Ubuntu" section');
+const install = readme.slice(installAt).split(/\n### (?!Install on )|\n## /)[0].trim();
 const notes = [intro, summary, commits, install].filter(Boolean).join("\n\n");
 
 const now = new Date();

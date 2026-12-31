@@ -17,6 +17,16 @@ A Linux desktop. Built with the web. Runs on Wayland.
 
 ## Install
 
+### Install on Debian / Ubuntu
+
+Download and install piloti-*.deb package. Also xwayland-satellite.deb for X11 support.
+
+### Install on VM / Real hardware
+
+Install from our .iso, based on Debian GNU/Linux.
+
+### APT repository
+
 ```bash
 # APT repository (piloti-desktop, morewaita-icon-theme, adwaita-colors-icon-theme)
 curl -fsSL https://yanbab.github.io/piloti-desktop/apt/piloti.gpg | sudo tee /usr/share/keyrings/piloti-archive-keyring.gpg >/dev/null
@@ -29,7 +39,11 @@ Architectures: amd64
 Signed-By: /usr/share/keyrings/piloti-archive-keyring.gpg
 EOF
 sudo apt update && sudo apt install piloti-desktop morewaita-icon-theme adwaita-colors-icon-theme
+```
 
+### Development
+
+```bash
 # Browser demo
 npm install && npm run dev
 
