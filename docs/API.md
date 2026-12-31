@@ -178,7 +178,7 @@ not have go to [`domicile`](https://domicile-desktop.com/docs/reference/cli) (`s
 ## Piloti Shell
 
 The Terminal's JavaScript mode; `help` lists its functions, Tab completes. In a text console
-(kmscon, a VT, ssh) run `piloti-shell`: the same shell under Node.js on the real files, without the
+(kmscon, a VT, ssh) run `piloti-shell`: the same shell, on Domicile's Bun (`/usr/libexec/domicile/bun`), on the real files, without the
 desktop names (`windows`, `launch`, `settings`…), with programs on the console itself. `piloti-shell file.psh [args]`
 runs a script. Source: `src/apps/terminal/console.ts`, built by `npm run build:console`. A line is read as:
 

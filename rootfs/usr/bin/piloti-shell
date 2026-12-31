@@ -1,10 +1,12 @@
 #!/bin/sh
 # piloti-shell — Piloti Shell in a text console (kmscon, a VT, ssh): no desktop needed.
 # In the desktop, the Terminal has the same shell (right-click ▸ Shell ▸ Piloti Shell).
+# It runs on the Bun that Domicile installs; PILOTI_SHELL_RUNTIME names another (bun or node).
 set -eu
 bundle="${PILOTI_CONSOLE_BUNDLE:-/usr/share/piloti-desktop/piloti-shell.mjs}"
-if ! command -v node >/dev/null 2>&1; then
-  echo "piloti-shell: Node.js is needed (apt install nodejs)" >&2
+runtime="${PILOTI_SHELL_RUNTIME:-/usr/libexec/domicile/bun}"
+if ! command -v "$runtime" >/dev/null 2>&1; then
+  echo "piloti-shell: no JavaScript runtime at $runtime (it comes with Domicile)" >&2
   exit 127
 fi
-exec node "$bundle" "$@"
+exec "$runtime" "$bundle" "$@"

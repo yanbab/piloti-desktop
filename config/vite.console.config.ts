@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 
 const ROOT = path.resolve(__dirname, "..");
 
-// Piloti Shell for a text console: a Node program -> dist/piloti-shell.mjs.
+// Piloti Shell for a text console: a program for Bun (and Node) -> dist/piloti-shell.mjs.
 export default defineConfig({
   define: {
     __PILOTI_VERSION__: JSON.stringify(buildVersion()),

@@ -31,7 +31,6 @@ Depends:
  ${misc:Depends}
 Recommends:
  btrfs-progs,
- nodejs,
  python3,
  cups,
  xwayland-satellite,
